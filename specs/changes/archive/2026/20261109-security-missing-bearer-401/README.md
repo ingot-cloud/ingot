@@ -18,4 +18,4 @@
 
 - 2026-11-09 在本机分别直连 IAM 与经网关请求 `GET /v1/me/bootstrap`。无令牌与格式错误的 Bearer 四个请求均返回 HTTP 401、`invalid_token` 和 Bearer challenge，IAM 库 SELECT 增量为 0。
 - 使用平台与租户测试会话，通过 IAM 直连及网关读取 `bootstrap` 均返回 HTTP 200。
-- 关联实现提交为 `07d98953`。实现与设计一致。已更新[会话安全基线](../../../../current/security/session-safety/SPEC.md#3-resource-server-校验)。
+- 关联实现提交为 `07d98953`。实现与设计一致。已更新[会话安全基线](../../../../current/security/session-safety/SPEC.md#3-校验与并发)。
