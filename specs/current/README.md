@@ -21,7 +21,7 @@
 - [security / access-protection](./security/access-protection/README.md)：网关策略执行面、登录失败保护与 remote 弹性。
 - [security / challenge-verification](./security/challenge-verification/README.md)：412 + PassToken 挑战验证，登录与敏感接口图形/滑块闭环。
 - [security / security-event-center](./security/security-event-center/README.md)：统一安全事件模型、中心入库与跨模块上报接入。
-- [security / session-safety](./security/session-safety/README.md)：sid 会话模型、强制下线、安全中心会话管理面与可降级并发策略。
+- [security / session-safety](./security/session-safety/README.md)：账本权威sid、AT/RT撤销、强制下线与安全中心会话/并发策略。
 - [gateway / header-conventions](./gateway/header-conventions/README.md)：网关自定义 Header 命名与内部头安全约定。
 - [framework / oss](./framework/oss/README.md)：对象访问 URL 预签名与失败回退原始路径。
 - [framework / download-center](./framework/download-center/README.md)：导出任务异步生成、按人隔离保存，并在保留期内签发下载链接。
@@ -41,3 +41,6 @@
 
 - [iam / identity-access-management](./iam/identity-access-management/README.md)：双域身份、平台角色/字段、分配委派、SYSTEM 与跨能力边界。
 - [framework / authorization-execution](./framework/authorization-execution/README.md)：SDK、MyBatis 范围及独立资源 RPC。
+
+- [security / tenant-organization-switch](./security/tenant-organization-switch/README.md)：当前账号直接切换、严格恢复、权限与多标签上下文隔离。
+- [security / session-ledger](./security/session-ledger/README.md)：持久身份/凭据/幂等/撤销账本及IAM安全变更结果；性能和目标发布门禁独立保留。

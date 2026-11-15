@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 59 张表、501 个字段。
+manifest 管理 60 张表、514 个字段。
 
 ## 阅读约定
 
@@ -330,6 +330,37 @@ KEY idx_iam_tenant_department_groups (tenant_id, department_id, group_id)
 CONSTRAINT fk_iam_tenant_group_dept_group FOREIGN KEY (tenant_id, group_id) REFERENCES iam_tenant_group (tenant_id, id)
 CONSTRAINT fk_iam_tenant_group_dept_department FOREIGN KEY (tenant_id, department_id) REFERENCES iam_department (tenant_id, id)
 CONSTRAINT ck_iam_group_include_descendants CHECK (include_descendants IN (0, 1))
+```
+
+## iam_security_mutation
+
+安全变更跨库恢复的本地事务结果
+
+权威来源：[databases/iam/001_identity.sql](../../../databases/iam/001_identity.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `id` | ``id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 不复用的服务端操作标识 |
+| `account_id` | ``account_id BIGINT UNSIGNED NOT NULL`` | 全局账号标识 |
+| `user_type` | ``user_type VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 稳定账号域 |
+| `tenant_id` | ``tenant_id BIGINT NOT NULL`` | 既有正式会话撤销租户范围 |
+| `expected_version` | ``expected_version BIGINT UNSIGNED NOT NULL`` | 预检业务版本 |
+| `mutation_type` | ``mutation_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 稳定变更类型 |
+| `request_digest` | ``request_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 绑定操作ID和固定非敏感元数据的摘要 |
+| `status` | ``status VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 本地事务状态 |
+| `lease_fence` | ``lease_fence BIGINT UNSIGNED NOT NULL`` | 禁止迟到工作者写入的执行代次 |
+| `lease_until` | ``lease_until DATETIME(6) NOT NULL`` | UTC执行租约截止 |
+| `deadline` | ``deadline DATETIME(6) NOT NULL`` | UTC业务执行硬截止，不能自动解除Auth阻断 |
+| `created_at` | ``created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | UTC登记时间 |
+| `updated_at` | ``updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | UTC最后变更时间 |
+
+约束与索引：
+
+```sql
+PRIMARY KEY (id)
+UNIQUE KEY uq_security_mutation_digest (request_digest)
+KEY ix_security_mutation_expiry (status,lease_until,id)
+KEY ix_security_mutation_account (account_id,created_at)
 ```
 
 ## iam_application

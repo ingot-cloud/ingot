@@ -1,76 +1,28 @@
-# 会话安全 SPEC
+# 会话安全规格
 
-> 记录当前已验收并在线生效的系统事实（L5 As-Built）。
+## 1. 身份与权威
 
-## 1. 会话模型
+sid为OAuth2Authorization.id，JWT携带sid；普通refresh复用sid，组织切换新建sid。OnlineToken保存账号、成员身份上下文、角色码、部门及期限，业务权限码由请求期授权快照提供，不能以JWT或角色集合代替RBAC。
 
-- 会话主键 **`sid`** = `OAuth2Authorization.id`，登录时写入 JWT claim `sid`（`InJwtClaimNames.SID`），此后 refresh 不换 sid。
-- 自定义 grant 在签发前预生成 authorizationId，写入 stub `OAuth2Authorization`，保证 Customizer 能取到 sid。
-- 运行时类型名仍为 `OnlineToken` / `OnlineTokenService`；主键与查询入口是 sid（`getBySid` / `removeBySid` / `isOnlineSid`）。`jti` 仅表示当前 Access Token，供管理面展示，不再建 Redis 索引。
-- JWT 仍为瘦身形态：定位字段（`sid` / userId / tenantId / 客户端 OAuth scope）。`JwtInUserConverter` 按 sid 读 `token:sid:{sid}`，合并会话中的**角色码**、`userType`、`deptIds` 构建 `InUser`。业务权限码不进 JWT，也不以 `OnlineToken.authorities` 为 RBAC 事实来源；请求期由 `AuthorizationSnapshotFilter` 把快照 `permissionCodes` 合并进 `Authentication`，见 [data-authorization](../../framework/authorization-execution/SPEC.md)。会话存储宽限不延长业务授权期限。
+实际AT、当前sid/root/generation、未撤销正式scope及截止必须同时有效。Auth事务账本是权威，资源服务经受服务认证的session-authority校验；无sid、未登记AT、候选/已撤销/过期身份拒绝。权威不可用503，无Redis/LKG/JWT-only正向宽限，详见[持久账本](../session-ledger/SPEC.md)。
 
-## 2. Redis 会话 schema
+## 2. 存储与身份集合
 
-前缀收口在 `RedisKeyConstants.OnlineToken`。权威在线态只在 Auth Redis；安全中心不直连，一律 Inner Feign。
+Auth九表统一保存授权、凭据索引、会话、root/绑定、操作与撤销代次。Redis仅是非敏感派生投影，旧token:sid、用户/IP集合、oauth2授权索引和BFF v2残态均不能证明身份有效，也不能用于导入或补签。
 
-| Key | 类型 | TTL | 用途 |
-|---|---|---|---|
-| `token:sid:{sid}` | String(`OnlineToken`) | 对齐 Refresh Token 剩余寿命（无 RT 则对齐 AT） | 会话主数据 |
-| `token:user:set:{tenantId}:{clientId}:{userId}` | Set\<sid\> | 成员会话 TTL 的最大值；新建后必须 `EXPIRE` | 用户会话集合 |
-| `online:user:{tenantId}:{clientId}` | ZSet\<userId, expiresAtMs\> | 无 key TTL | 在线用户分页；撤销后按剩余会话最晚 `expiresAt` 回写 score |
-| `session:ip:{tenantId}:{ip}` | Set\<sid\> | 同 userSet（只延长不缩短） | 同 IP 查询 |
-| `session:online:registry` | Set\<`online:user:...` key\> | 无 | 小时任务扫描目标，替代 `KEYS` |
+部门列表、跨租户部门映射及嵌套集合以防御性复制和不可变读取保护当前身份；JSON字段和存储编码保持既有契约。API时间UTC ISO-8601，内部数据库和瞬时判断UTC，OAuth/JWT/TTL数字保留协议语义。
 
-运行时**不再写入**：
+## 3. 校验与并发
 
-- `token:jti:{jti}`：RS 只按 JWT `sid` 读主数据。
-- UNIQUE `token:user:{tenantId}:{clientId}:{userId}`：互踢走完整 `revokeBySid`。
+JWT验签/issuer/有效期/client/domain与权威实际AT登记共同认证，服务端确定账号/租户/客户端。Gateway在Cookie转Bearer前核对租户请求创建时捕获的contextVersion，不匹配409且不转发。旧请求不因共享Cookie变化而改绑，新身份重验后旧响应也不能回填。
 
-前缀常量保留，仅供 `bin/session_keys_purge.sh` 清存量匹配。
+并发策略继续支持REJECT、KICK_OLDEST、KICK_ALL及客户端UNIQUE；有效会话统计来自账本。撤销唯一AT且无其他未过期有效AT/RT时，原子退休固定sid并仅条件关闭对应root，释放名额；其他合法AT/RT或新登录sid不受旧撤销影响。
 
-**TTL 规则**：集合索引只延长不缩短。`extendExpire`：TTL `-2`（键不存在）跳过；`-1`（存在未设过期）或短于本次会话寿命则设为 `sessionTtl`。小时任务 `OnlineTokenTask` 从 ZSet `ZREM` 过期 userId 时 `DEL` 对应 `token:user:set`。IP 孤儿集合靠该 IP 下次登录补 TTL，不 `SCAN session:ip:*`。
+## 4. 撤销、注销与恢复
 
-**读路径**：`getBySid` 只读 `token:sid:{sid}`，miss 即空。列出用户会话时 `MGET` 主数据后 `SREM` 墓碑 sid；空集合 `DEL`。分页 `listUserSessions(tenantId, clientId, userIds)` 对 userSet 做 pipeline `SMEMBERS`。
+管理员/账号范围撤销、BFF注销和标准OAuth撤销必须先持久提交，后确认成功；旧worker、旧RT、Redis回滚及重启不能写回已撤销身份。RT撤销固定族及全部该sid AT；AT撤销选定凭据，耗尽时退休sid。重复、未知token幂等，已知他客户端token拒绝，依赖不确定503。
 
-**IP 集合上限**：`ingot.security.session.ip-set-max-members` 默认 1000，超限不再 `SADD`。
-
-**不在本 schema**：BFF v2 私有 `in:bff:v2:{appId}:session:{sessionId}`、绑定/事务/代次/交付及清理状态由 BFF/Gateway 安全链路管理；Auth / 安全中心不直读，也不建 sid 反向索引。详见[同源登录](../same-origin-login/SPEC.md)。`oauth2:auth:*` / `oauth2:token:*` 仍由 `RedisOAuth2AuthorizationService` 管理，本能力不改其 TTL 计算。
-
-## 3. Resource Server 校验
-
-| 条件 | 行为 |
-|---|---|
-| 受保护接口无 Bearer 令牌或 Bearer 无效 | 返回 HTTP 401、`invalid_token` 和 `WWW-Authenticate: Bearer`，在业务处理前拒绝 |
-| JWT 无 `sid` | 返回 HTTP 401、`invalid_token` 和 Bearer challenge，无 jti 回退 |
-| `token:sid:{sid}` miss | 拒绝（视为已撤销） |
-| Redis 读写异常 | `ingot.security.session.store-unavailable-grace`（默认 30s）内，签名仍有效的 JWT 可过；超期一律拒绝。打点 `session.redis.unavailable` |
-| 长期 JWT-only fallback | **禁止**，无 `convertFromJwtOnly` 路径 |
-
-`InTokenAuthFilter` 只把 sid 放入 `SessionContextHolder`；踢人效力来自 Converter 读 sid miss。热路径不写 `lastAccessAt`（仅登录与 refresh 更新）。
-
-网关：`BearerJwtPayloadReader.readSid`；`AuthContextRelayFilter` / `ReactiveOnlineTokenUserTypeReader` 按 sid 读会话。
-
-## 4. 撤销
-
-唯一实现 `SessionRevocationService`（`DefaultSessionRevocationService`）：
-
-```text
-revokeBySid(sid, reason, actor):
-  1. authorizationService.findById(sid) 存在 → remove(authorization)
-     （remove 级联 onlineTokenService.removeBySid）
-  2. 授权已不在但仍有会话残留 → removeBySid
-  3. 按 reason 发 SESSION_REVOKED 或 LOGOUT（USER_LOGOUT）
-
-revokeByUser(tenantId, clientId, userId, reason, actor):
-  遍历 token:user:set 中每个 sid 调用 revokeBySid
-  clientId 为空 → 该用户当前租户下全部 Client
-```
-
-`removeBySid` 若用户仍有其它会话，按剩余最晚 `expiresAt` 回写 `online:user` score。
-
-**原因**（`SessionRevokeReason`）：`USER_LOGOUT`、`ADMIN_REVOKE`、`CONCURRENT_KICKOUT`、`PASSWORD_CHANGED`、`ACCOUNT_LOCKED`、`ACCOUNT_DISABLED`、`TENANT_REVOKE`。
-
-Auth 撤销不直接修改 BFF v2 私有状态。管理员/账号联动/并发踢旧后，Gateway/BFF按权威sid拒绝，旧BFF残态不能证明在线。BFF自助退出还原子失效当前会话并删除当前应用绑定、清两枚Cookie，已知sid经可靠补偿撤销；结果不可resume，另一应用不受影响。
+BFF注销固定原contextVersion/Cookie证明；绑定错位仍须验证原归属，不能按当前新Cookie改写原意图。200不发送正式/绑定Cookie删除，旧Cookie自然到期，新登录覆盖；未知结果前端保持pending并暂停业务。登录和组织切换恢复统一严格RECOVER_SESSION，IAM后重验全局凭据代次与正式范围及当前结果，不允许普通READ_SESSION替代恢复。原组织成员失效与账号身份分离处理。
 
 ## 5. 模块结构与依赖方向
 
@@ -80,7 +32,7 @@ ingot-service/ingot-auth/
 └── ingot-auth-provider/   # InnerSessionAPI、会话执行
 ```
 
-`@FeignClient(AUTH_SERVICE)` 只出现在 `ingot-auth-api`。BFF / 安全中心 / 账号域 → Auth；Auth **不**反向调用它们，也不读写 BFF v2 私有状态。
+`@FeignClient(AUTH_SERVICE)` 只出现在 `ingot-auth-api`。BFF / 安全中心 / 账号域 → Auth；Auth通过受认证端口实时查询IAM资格/账号安全和安全变更结果；外呼不占长行锁。BFF状态由Auth账本执行，Redis残态不参与身份判定。
 
 | 路径 | 调用方 | 网关 |
 |---|---|---|
@@ -136,7 +88,7 @@ Auth 拉全量快照：`GET /inner/security/session/concurrency-policies`（含 
 
 ## 7. 账号联动与安全事件
 
-密码修改/重置、锁定、禁用成功后，账号域经 `SessionRevocationPort`（Feign `FeignSessionRevocationAdapter`，无 Auth 时 `NoOpSessionRevocationPort`）撤销该用户**当前租户、全部 Client** 的会话。
+IAM密码修改/重置、锁定、禁用及强制改密等变更通过持久安全变更协议执行：Auth先阻断派生能力并推进全局凭据代次，IAM本地事务保存结果，Auth按可信结果完成原租户正式撤销范围并可靠收敛。未知结果保持阻断，不以业务提交后吞错RPC替代可靠完成；普通另一租户已生效AT保持既有正式范围。详见[账本规格](../session-ledger/SPEC.md)。
 
 | 原因 | 事件 |
 |---|---|
@@ -144,7 +96,7 @@ Auth 拉全量快照：`GET /inner/security/session/concurrency-policies`（含 
 | 其它强制下线 | `SESSION_REVOKED` |
 | 并发踢旧 | `SESSION_CONCURRENT_KICKOUT` |
 
-事件上报失败不回滚登出 / 下线。
+审计事实与安全事务同持久提交；提交成功后投递失败重试，不撤回已提交的登出/下线。登记失败不能提前确认成功。
 
 ## 8. 并发策略
 
@@ -165,36 +117,27 @@ Auth 拉全量快照：`GET /inner/security/session/concurrency-policies`（含 
 
 **D15**：client `UNIQUE` 仅在策略为无限时缺省 N=1；策略表显式值优先。紧急回退：`ingot.security.session.concurrency.enabled=false` 只认 client `UNIQUE/STANDARD`。
 
-登录成功写会话前，`SessionConcurrencyEnforcer` 按 dimension 数 sid 集合并应用 overflow。踢旧走 `revokeBySid(..., CONCURRENT_KICKOUT)`。
+登录成功写会话前，账本在同一事务内按dimension核对当前有效sid并应用overflow，策略解析在行锁外执行。踢旧走 `revokeBySid(..., CONCURRENT_KICKOUT)`。
 
 **Auth 配置**（`in-service-auth.yml`，前缀 `ingot.security.session`）：
 
 | 键 | 现行 |
 |---|---|
-| `store-unavailable-grace` | `30s` |
+| `store-unavailable-grace` | 账本权威路径不启用JWT-only宽限；依赖不确定503 |
 | `mode` | DEV `local`；TEST / PROD `remote` |
 | `concurrency.enabled` | `true` |
 | `concurrency.max-sessions` | 地板；PROD 为 `0`（中心不可用时不误伤登录） |
 | `concurrency.overflow` | `KICK_OLDEST` |
-| `ip-set-max-members` | `1000` |
+| `ip-set-max-members` | 仅既有派生索引配置，不决定权威在线身份 |
 
 remote 缓存名 `session-concurrency-policy`：`LayeredCacheBuilder`（L1 → 失效通知 → L2 → Resilient(Feign → LKG → Nacos 地板)）。地板关闭且无 LKG → **拒绝新登录**。配置键归属 Auth，框架只收 `LayeredCacheSettings`。
 
 失效域 `SecurityPolicyDomain.SESSION_CONCURRENCY`。订阅在 `SessionConcurrencyInvalidationAutoConfiguration`（不能放进经 `@EnableInAuthorizationServer` 导入的用户 `@Configuration`，否则 `@ConditionalOnBean(InvalidationBus)` 恒假）。
 
-## 9. 运维
+## 9. 运维与边界
 
-- 发布清空存量会话 / 旧 jti 索引 / BFF 会话键：`bin/session_keys_purge.sh`（SCAN + UNLINK，默认 dry-run，`--apply` 执行）。上线无 sid 的旧 JWT 立即失效，用户重新登录。
-- 小时任务扫 `session:online:registry`，禁止对 `online:user:` 使用 `RedisTemplate.keys`。
-- `login-auth` 的初始路径为 `POST /bff/auth/login`，见 [Security 数据库初始化](../../../../databases/ingot_security.sql)。
+Auth九表、IAM安全变更结果表、部署实例、服务认证及密钥环须协调部署，见[运行手册](../../../../databases/auth/README.md)。只接受当前实例登记身份，不从旧Redis键/旧JWT导入；删除投影不能注销或恢复权威会话。回滚仅允许已验收且无已知安全缺陷的账本兼容包，不能恢复已撤销身份。
 
-## 10. 已知限制
+管理员与账号域撤销、BFF注销、标准OAuth RT/AT撤销均落到权威事实；当前AT-only无其他有效凭据时退休sid，单会话REJECT策略可重新登录，旧凭据撤销不扩展到新sid。可靠投递和有界保留作业的角色、截止及持久性门禁不能关闭。
 
-- 需求 5.2 设备维度（可信设备、按设备撤销）未做；管理面只展示已采集的 IP / UA / deviceType / OS / browser。
-- 无交互式「由用户选择踢哪一个」；overflow 只有拒绝 / 踢最旧 / 踢全部。
-- 非自助路径不清 BFF 会话键（依赖单向）。残键不是漏洞：对应 Refresh Token 已随 Authorization 失效。
-- 网关仍暴露 `/auth/client/**`。
-- Inner `DELETE /inner/session/tenant/{tenantId}` 返回 501；Platform 无租户级踢光交互。
-- `OnlineToken` 仍内嵌 `authorities`（登录角色码）与 `deptIds`，不在本能力删除；业务 RBAC 以授权快照为准。
-- 小时任务不扫描 `session:ip:*`；IP 孤儿集合靠下次登录补 TTL。
-- `oauth2:auth:*` / `oauth2:token:*` 的 TTL 取授权下最晚过期（通常 RT），本能力未改。
+设备维度、地点解析和交互式选择踢哪一个不在当前能力；管理面保留sid/jti/UA等授权可见字段。`/auth/client/**`继续沿既有管理接口；Inner租户级DELETE返回501，平台无“按租户踢光”入口。业务RBAC仍以授权快照为准，不以JWT或OnlineToken角色集合代替。

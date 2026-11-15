@@ -1,6 +1,6 @@
 # IAM 数据库初始化
 
-首次部署只执行 [ingot_iam.sql](../ingot_iam.sql)，即可建立 `ingot_iam` 数据库、59张运行表及全部基础数据，无需预建库或另外导入账号、应用、角色和菜单。默认平台账号为 `platform`，初始密码为 `11111111`，首次登录必须改密。
+首次部署只执行 [ingot_iam.sql](../ingot_iam.sql)，即可建立 `ingot_iam` 数据库、60张运行表及全部基础数据，无需预建库或另外导入账号、应用、角色和菜单。默认平台账号为 `platform`，初始密码为 `11111111`，首次登录必须改密。
 
 文件固定删除并重建 `ingot_iam` 库；重新执行也会清空该库全部表及数据，历史表和其他遗留表随之清除。其他数据库不受影响。执行账号须具备该库的建库、删库、建表及写入权限。
 
@@ -41,7 +41,7 @@ python3 tools/iam/generate_database.py --check
 mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.sql
 ```
 
-连接地址和执行账号按环境调整，密码通过客户端提示输入。完整SQL自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立59张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL自动提交，首次部署失败时修正原因重跑；不能用这个文件保留或升级已有业务数据。
+连接地址和执行账号按环境调整，密码通过客户端提示输入。完整SQL自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立60张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL自动提交，首次部署失败时修正原因重跑；不能用这个文件保留或升级已有业务数据。
 
 001–007及框架DDL是内部维护和测试来源，部署只执行完整文件。分片适用于明确选定的空库，按manifest的001–005、框架CREATE、006、007顺序使用；框架SQL只投影CREATE段。验证应用启动器或历史人工夹具时，分片导入到006即可。
 
@@ -129,3 +129,7 @@ python3 tools/iam/generate_database_review.py --check
 python3 tools/iam/test_schema_comments.py
 python3 tools/iam/test_schema_comments_mysql.py
 ```
+
+## 039 安全变更结果表
+
+已有库先执行 [039_security_mutation_result.sql](migrations/039_security_mutation_result.sql)，新库001已包含。该表只保存账号安全变更的固定元数据和本地事务结果，不含凭据。Auth九表、IAM结果表和具备双向服务签名的兼容版本须协调发布。不得删表、删除意图或人工清除Auth阻断来回滚；未知结果保持阻断，部署与复验见[归档变更F08-C02](../../specs/changes/archive/2026/20261112-security-tenant-organization-switch/IAM-MUTATION-FENCE-REVIEW.md)。

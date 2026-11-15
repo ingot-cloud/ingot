@@ -2,7 +2,7 @@
 
 ## 权威定义与说明
 
-`databases/iam/manifest.json` 管理 59 张运行表和 501 个字段。IAM 自有 53 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
+`databases/iam/manifest.json` 管理 60 张运行表和 514 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
 
 | 框架模块 | 共享表 |
 |---|---|
@@ -85,3 +85,10 @@ Leaf高水位只向前推进，历史数据回填和结构回退均不得降低�
 社会化配置 tenant_id 允许 NULL，表示平台全局记录；既有记录保留租户值。正式初始化直接提供此结构，038 仅供适用已有库补齐并支持重跑，不引入历史数据迁移门禁。
 
 授权和分配状态判断采用 UTC 及 CURRENT_TIMESTAMP(6)，有效起点包含、截止排除，列表筛选/count/详情一致。任务到期清理按候选主键定位并复核，不在登记事务中以无界范围更新造成跨节点死锁；对象删除在事务提交后执行。
+
+
+## 安全变更结果
+
+`iam_security_mutation`记录固定安全操作、账号/原租户范围、请求摘要、执行fence、UTC租约/截止及COMMITTED/ROLLED_BACK结果，不存密码、token、Cookie或业务载荷。完整初始化已包含该表；已有库使用[039可重入迁移](../../../../databases/iam/migrations/039_security_mutation_result.sql)。Auth的九张身份权威表归Auth库，不计入IAM共库60表。
+
+IAM业务事务在fence约束下写本地结果，Auth根据受认证结果查询推进凭据/正式撤销范围并可靠恢复；未知结果保持阻断，不删结果或清Auth栅栏冒充回滚。结构与安全门禁详见[会话账本](../../security/session-ledger/SPEC.md)。

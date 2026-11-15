@@ -21,7 +21,7 @@ Gateway 按可信 Host、scheme、端口匹配注册表；剥离外部应用身�
 | GET `/bff/auth/{entry}/transactions/{id}` | 只读阶段、期限及本次结果是否已建立；不签 Cookie、不续期 |
 | POST `/bff/auth/{entry}/transactions/{id}/resume` | 仅异常恢复，重新发送同一当前有效结果的 Cookie |
 | GET `/bff/auth/me` | 按当前 Cookie、代次和权威 sid 核对应用身份 |
-| DELETE `/bff/auth/logout` | 撤销当前应用，清其正式/绑定 Cookie，禁止恢复；不清另一应用 |
+| DELETE `/bff/auth/logout` | 持久撤销当前应用原root，禁止旧结果恢复；200不发正式/绑定Cookie删除，不影响另一应用 |
 
 普通访问登录页可以执行一次 me；无会话留表单，有会话进入 bootstrap。无进行中事务时，停留或恢复焦点不创建事务、轮询或心跳。正常提交为 csrf → transactions → login →（多组织 select）→ 本次事务 GET → me → IAM bootstrap，各步骤一次。事务恢复刚得到的同一完成结果可用于一次确认，仍须检查本次 Cookie 与 me。
 
@@ -33,11 +33,13 @@ Gateway 按可信 Host、scheme、端口匹配注册表；剥离外部应用身�
 
 默认完成恢复窗口60秒、正式会话配置期限7200秒、每绑定最多5个未终结事务。Auth 的自身期限仍生效；GET 不延长这些期限。前端不确定结果查询总预算15秒，最多15次，不盲目再次提交密码或选择；仅本次完成且 Cookie 未建立时允许一次 resume。
 
-Redis 状态使用 `BffRedisKeys`：`in:bff:v2:{appId}:` 下的 binding、tx、session、binding-current、delivered，以及清理 Hash/到期索引。每应用单一 Cluster hash tag，保证 CAS/租约/栅栏与提交同槽，不表示跨槽均衡。Redis 不可用时不以本地缓存伪造成功。
+绑定、事务、root、正式会话、token登记、代次、交付及可靠清理由Auth持久安全账本管理；BFF/Gateway通过受认证的session-authority访问，不从旧Redis状态补造身份。详见[账本规格](../session-ledger/SPEC.md)。
 
-同事务仅取得执行权的工作者调用 Auth 和提交；旧工作者、旧完成结果不能覆盖新代次。正式提交先通过 Auth getBySid 核对客户端、租户、到期和 userId；公开 Token 响应中的内部字段不是身份来源。成功存储后才签 Cookie；身份确认失败不签发。
+同一操作固定结果sid和摘要，由持久租约/fence控制执行；候选未激活不能认证，Auth原子提交后才写Cookie。旧来源CAS、旧worker和已撤销事务不能覆盖新代次。正常完成及完成结果快速返回也重验凭据/账号/当前结果；外呼失败不能借“已完成”跳过门禁。
 
-首次合法正式 Cookie 使用幂等确认交付。恢复窗口结束不撤销已交付活跃会话；未提交/未交付的已知 sid 进入持久补偿。旧身份替换和退出立即使旧代次失效，远端撤销失败继续重试。Auth 完全丢响应且未获得 sid 时停止同操作重做，保留 UNKNOWN 和告警，不宣称能自动查回未知 sid。
+登录和组织切换resume统一严格RECOVER_SESSION，在IAM账号检查后最终复验凭据代次与正式范围，不退回普通READ_SESSION或通用verify。首次合法Cookie持久确认交付；已交付会话不因恢复窗结束失效，未采用/未交付候选可靠回收。丢响应查询同一持久结果，不重签。
+
+注销请求捕获原contextVersion和Cookie证明，错位绑定仍须验证原归属；迟到旧注销不能影响新root。200仅确认持久撤销，不发送正式/绑定Cookie的Set-Cookie；旧Cookie按原截止自然过期，新登录覆盖。网络未知/503保持待确认并暂停本地业务，重试原意图，不当作注销成功。
 
 ## Cookie 与安全边界
 
@@ -47,12 +49,12 @@ HTTPS 使用 `__Host-IN_PLATFORM_SESSION/BINDING` 与 `__Host-IN_TENANT_SESSION/
 
 写接口校验精确 Origin、JSON 和 CSRF；csrf 自举只豁免 CSRF 本身，不豁免同源检查。读取校验绑定/会话及同源来源。不开 credentialed CORS，不从 query/Referer 覆盖非法 Origin。指纹按配置 DEVICE 或 IPUA 固定执行，DEVICE 缺头拒绝，不逐请求降级。匿名认证路径不继承旧 Bearer。
 
-错误区分凭证失败、403来源/绑定、410过期、409处理中/结果不可恢复、429容量和503依赖故障。503不伪装过期、不自动撤销旧身份；HTTP/业务401在前端清理后强制表单。日志与 API 不暴露密码、Token、sid、PKCE、Auth Cookie、CSRF或正式 sessionId。时间点使用带时区 ISO-8601，响应 UTC Z。
+错误区分凭证失败、403来源/绑定、410过期、409处理中/结果不可恢复、429容量和503依赖故障。503不伪装过期、不自动撤销旧身份；切换期间401先结合待处理事务和实际me确认，真正失效才清理并进入表单。日志与 API 不暴露密码、Token、sid、PKCE、Auth Cookie、CSRF或正式 sessionId。时间点使用带时区 ISO-8601，响应 UTC Z。
 
 ## 浏览器身份与部署
 
 提交、选择、恢复、确认、进入、退出及导航合并在途操作。公开登录页独立渲染，不受身份/权限 KeepAlive key 重挂；受保护页面在重验/退出期间暂停，清旧菜单、缓存和表单后才进入新身份。旧请求准备、响应及重试受身份纪元约束，不能回填或退出新身份。
 
-切换组织显式强制表单并保留安全相对深链；普通退出清深链，本地401保留安全深链。显式退出最长等待1500ms并中止请求；其他同源标签收到退出直接清理与显示表单，不重验、不重复退出。新身份通知让活动管理页重新 bootstrap；平台/租户的不同 origin 不共享通知。
+租户切换组织进入独立`/auth/organizations`，以当前token证明账号身份，建立目标新会话及权限；平台无切换。无其他组织友好replace返回且不改会话；详细规则见[组织切换](../tenant-organization-switch/SPEC.md)。普通退出清深链，本地真正401保留安全深链。注销未确认时保持pending并暂停业务，新身份确认、焦点重验和通知都先由宿主接纳实际me；不同origin不共享通知。
 
-注册、Gateway/BFF/Auth、两前端与反代必须协调发布；只读取 v2 状态和新 Cookie，不混跑旧协议。Nacos 配置和公开部署样例已收口两入口。生产发布、客户 CA/SAN、真实休眠与完整回滚的环境证据另由发布验收变更维护，不将本地验收宣称为生产已切换。
+注册、Gateway/BFF/Auth、两前端与反代必须协调发布；只接受当前账本实例和正式Cookie，不混跑旧Redis权威协议；旧前端缺contextVersion时拒绝租户业务转发并要求刷新。Nacos 配置和公开部署样例已收口两入口。生产发布、客户 CA/SAN、真实休眠与完整回滚的环境证据另由发布验收变更维护，不将本地验收宣称为生产已切换。

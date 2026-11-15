@@ -66,13 +66,15 @@
 - `RegisterUserUseCaseService` 的 `ADMIN_CREATE` 由 `isForceChangeOnFirstLogin()` 决定 `mustChangePwd`（命令显式值优先）；`SELF_REGISTER` 保持默认 `true`。
 - 登录期初始密码 `validHours` 硬超期拦截落点为 `AuthContextSupport`（账号域单点）：`mustChangePwd` 且已到达 `passwordChangedAt + validHours` 时置 `credentialsNonExpired=false` 阻断并引导重置；可选依赖（`InitialPasswordService` / `UserAccountPort`）缺失时降级跳过。仅登录而不改密不延长有效期；创建与重置共用这个场景。
 
-## 6. 强制改密访问限制（受限 scope）
+## 6. 强制改密与安全变更
 
-强制改密期间**不使用独立拦截器**，而是登录签发受限 scope：
+新鲜凭据登录可进入受限改密流程。IAM强制改密账号只允许公开入口及精确GET/PUT `/v1/me/password`；业务、仅登录和SYSTEM分支不能绕过，账号状态不可取得时拒绝。改密接口沿用HYBRID整包和当前密码策略；成功后按撤销范围重新登录，不靠权限刷新解除旧凭据限制。
 
-- `mustChangePwd=true` 时，`IdentityUtil`（PMS / Member）仅下发 `PermissionConstants.INIT_PASSWORD`（`in:init_pwd`）。
-- 改密接口以 `@AdminOrHasAnyAuthority({INIT_PASSWORD})` 保护；资源服务基于 scope 鉴权天然拒绝其余接口。
-- 改密成功后重新登录，恢复正常权限 scope。
+IAM账号安全变更通过[持久账本](../session-ledger/SPEC.md)的跨库结果协议执行。全局凭据代次阻断旧授权码、RT、切换、候选交付与恢复；原租户正式会话撤销范围独立，其他租户已生效普通AT不被误加全局派生门禁。未知业务结果保持阻断并可靠收敛，不能在行锁内调用Auth或吞掉撤销失败。
+
+登录及组织切换恢复都在IAM实时账号检查后最终重验凭据证明。初始受限登录豁免只由固定原操作种类和未变化的凭据代次决定，浏览器不能指定；跨租户改密后的旧结果不能恢复。组织切换不计密码登录、不扣宽限登录次数。
+
+框架明确生成的密码过期原因可使用当前配置的纯文本提示；其他认证异常或内部消息仍使用安全通用文案，未知配置不能改变认证阻断。
 
 ## 7. 策略来源、缓存与弹性降级
 

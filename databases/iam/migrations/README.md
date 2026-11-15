@@ -198,3 +198,7 @@ python3 tools/iam/schema_key_upgrade.py --database ingot_iam --defaults-file /ab
 回退预检拒绝新增id外键引用或其他未知结构；保留原唯一键、外键、CHECK及全部关系/密码历史，**永不降低Leaf高水位**。回退可重跑，重新升级从新的高水位预留。若维护期间已有不在本方案内的DDL，先核对并制定专项处理，不能绕过预检。026注释无需随结构回退撤销。
 
 隔离演练：`python3 tools/iam/test_schema_key_upgrade_mysql.py`；通过`IAM_SCHEMA_MYSQL_IMAGE`选择本地已有8.0.44镜像。索引验证入口`python3 tools/iam/verify_password_history_index.py --output /absolute/path/evidence.json`只启动无网络临时容器，不接受业务库连接。
+
+## 039 安全变更持久结果
+
+[039_security_mutation_result.sql](039_security_mutation_result.sql) 为幂等增量建表，不修改账号数据。上线前先迁移，再协调部署IAM/Auth安全账本协议；结果不确定时保留阻断和重试。兼容回滚保留该表与Auth操作记录，不提供删除表或清除阻断的回退SQL。一次性重新登录及完整验收要求见[组织切换归档变更F08-C02](../../../specs/changes/archive/2026/20261112-security-tenant-organization-switch/IAM-MUTATION-FENCE-REVIEW.md)。

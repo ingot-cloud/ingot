@@ -188,6 +188,7 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（draft；L07-P独立承接，目标规格/QPS待确认，性能未通过、发布仍阻断）。
 
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft；双域首次部署，复用已有验收，CA/真实休眠与目标发布恢复待验）
 
@@ -324,3 +325,9 @@ current/<domain>/<capability>/
 - [内部后台同源登录与双入口部署](./changes/archive/2026/20261031-security-same-origin-login/README.md)（completed，2026-10-31用户确认两端核心流程本地验收）；[当前能力](./current/security/same-origin-login/README.md)。
 
 - [IAM帮助内容方案（已取消）](./changes/archive/2026/20261103-iam-help-center/README.md)（cancelled；2026-11-03 用户改用前端静态帮助，保留历史）
+
+## 2026-11-15 主变更归档
+
+- [租户直接切换组织与持久会话账本](./changes/archive/2026/20261112-security-tenant-organization-switch/README.md)（completed；已更新current，F14功能安全收口；性能与目标发布仍独立阻断，未提交）。
+
+- 当前基线：[直接组织切换](./current/security/tenant-organization-switch/README.md)、[会话账本](./current/security/session-ledger/README.md)。
