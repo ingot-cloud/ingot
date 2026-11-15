@@ -70,6 +70,7 @@ public class PlatformAccountService {
     private static final String ACCOUNT_NOT_FOUND = "账号不存在";
     private static final String MEMBERSHIP_EXISTS = "该账号已是平台成员";
     private static final FieldAccess HIDDEN_FIELD = new FieldAccess(FieldVisibility.HIDDEN, false);
+    private final com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort mutations;
     private final IamAccess access;
     private final ResourceScopeAccessService scopes;
     private final ObjectCapabilities capabilities;
@@ -109,6 +110,7 @@ public class PlatformAccountService {
      * @param transactionManager 同一数据源事务
      * @param memberFields 平台成员创建用途的字段投影
      * @param masks 公共脱敏执行策略
+     * @param mutations 持久跨库账号安全变更边界
      */
     public PlatformAccountService(IamAccess access, ResourceScopeAccessService scopes, ObjectCapabilities capabilities,
                           AccountQueryRepository accounts, AccountWriteRepository writes,
@@ -117,7 +119,9 @@ public class PlatformAccountService {
                           ManageAccountStatusUseCase statuses, LockAccountUseCase locks,
                           UnlockAccountUseCase unlocks, ChangePasswordUseCase passwords,
                           InitialPasswordService initialPasswords, PlatformTransactionManager transactionManager,
-                          RoleFieldPermissionService memberFields, com.ingot.framework.authorization.field.MaskStrategy masks) {
+                          RoleFieldPermissionService memberFields, com.ingot.framework.authorization.field.MaskStrategy masks,
+                          com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort mutations) {
+        this.mutations = mutations;
         this.access = access;
         this.scopes = scopes;
         this.capabilities = capabilities;
@@ -331,7 +335,7 @@ public class PlatformAccountService {
     public CreatedResource delete(String id, VersionInput input) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_ACCOUNT_DELETE);
         long accountId = IamIds.require(id);
-        return transaction.execute(status -> {
+        return securityMutation(actor, IamAction.PLATFORM_ACCOUNT_DELETE, accountId, input.expectedVersion(), com.ingot.framework.commons.model.security.SecurityMutationType.DELETE, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
             IamAccountEntity locked = requireLocked(actor, IamAction.PLATFORM_ACCOUNT_DELETE, accountId,
                     input.expectedVersion());
@@ -346,7 +350,7 @@ public class PlatformAccountService {
                     AuditChangeType.REMOVE, Map.of(AuditField.NAME, locked.getUsername()), Map.of(),
                     Map.of("account", version(locked)));
             return new CreatedResource(IamIds.text(accountId), version(locked));
-        });
+        }));
     }
 
     /**
@@ -381,7 +385,7 @@ public class PlatformAccountService {
     public CreatedResource lock(String id, AccountLockInput input) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_ACCOUNT_LOCK);
         long accountId = IamIds.require(id);
-        return transaction.execute(status -> {
+        return securityMutation(actor, IamAction.PLATFORM_ACCOUNT_LOCK, accountId, input.expectedVersion(), com.ingot.framework.commons.model.security.SecurityMutationType.LOCK, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
             IamAccountEntity locked = requireLocked(actor, IamAction.PLATFORM_ACCOUNT_LOCK, accountId,
                     input.expectedVersion());
@@ -402,7 +406,7 @@ public class PlatformAccountService {
                     AuditChangeType.UPDATE, Map.of(AuditField.STATUS, enabled(locked)),
                     Map.of(AuditField.STATUS, "LOCKED"), Map.of("account", version(locked)));
             return new CreatedResource(IamIds.text(accountId), version(locked));
-        });
+        }));
     }
 
     /**
@@ -415,7 +419,7 @@ public class PlatformAccountService {
     public CreatedResource unlock(String id, VersionInput input) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_ACCOUNT_UNLOCK);
         long accountId = IamIds.require(id);
-        return transaction.execute(status -> {
+        return securityMutation(actor, IamAction.PLATFORM_ACCOUNT_UNLOCK, accountId, input.expectedVersion(), com.ingot.framework.commons.model.security.SecurityMutationType.UNLOCK, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
             IamAccountEntity locked = requireLocked(actor, IamAction.PLATFORM_ACCOUNT_UNLOCK, accountId,
                     input.expectedVersion());
@@ -431,7 +435,7 @@ public class PlatformAccountService {
                     AuditChangeType.UPDATE, Map.of(AuditField.STATUS, "LOCKED"),
                     Map.of(AuditField.STATUS, enabled(locked)), Map.of("account", version(locked)));
             return new CreatedResource(IamIds.text(accountId), version(locked));
-        });
+        }));
     }
 
     /**
@@ -444,7 +448,7 @@ public class PlatformAccountService {
     public AccountSecret resetPassword(String id, VersionInput input) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD);
         long accountId = IamIds.require(id);
-        return transaction.execute(status -> {
+        return securityMutation(actor, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD, accountId, input.expectedVersion(), com.ingot.framework.commons.model.security.SecurityMutationType.PASSWORD_RESET, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
             IamAccountEntity locked = requireLocked(actor, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD, accountId,
                     input.expectedVersion());
@@ -462,14 +466,14 @@ public class PlatformAccountService {
                     AuditChangeType.UPDATE, Map.of(AuditField.NAME, locked.getUsername()),
                     Map.of(AuditField.NAME, locked.getUsername()), Map.of("account", version(locked)));
             return new AccountSecret(password);
-        });
+        }));
     }
 
     private CreatedResource changeStatus(String id, VersionInput input, boolean enabled, IamAction action,
                                          AuditChangeType changeType) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, action);
         long accountId = IamIds.require(id);
-        return transaction.execute(status -> {
+        return securityMutation(actor, action, accountId, input.expectedVersion(), enabled ? com.ingot.framework.commons.model.security.SecurityMutationType.ENABLE : com.ingot.framework.commons.model.security.SecurityMutationType.DISABLE, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
             IamAccountEntity locked = requireLocked(actor, action, accountId, input.expectedVersion());
             ManageAccountStatusUseCase.StatusCommand command = ManageAccountStatusUseCase.StatusCommand.builder()
@@ -492,7 +496,17 @@ public class PlatformAccountService {
                     Map.of(AuditField.STATUS, enabled(locked)), Map.of(AuditField.STATUS, enabled(next)),
                     Map.of("account", version(next)));
             return new CreatedResource(IamIds.text(accountId), version(next));
-        });
+        }));
+    }
+
+    private <T> T securityMutation(ActiveIdentity actor, IamAction action, long accountId, String expectedVersion,
+            com.ingot.framework.commons.model.security.SecurityMutationType type, java.util.function.Supplier<T> business) {
+        // 权限、对象可见性和版本先作无锁预检，避免拒绝请求先撤销无权管理的账号。
+        scopes.requireVisibleObject(actor.context(), action, accountId);
+        var row = accounts.find(accountId);
+        if (row == null) throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
+        if (!version(row).equals(expectedVersion)) throw new BizException(IamReasonCode.REVISION_CONFLICT);
+        return mutations.execute(accountId, UserTypeEnum.ADMIN, type, business);
     }
 
     private IamAccountEntity requireLocked(ActiveIdentity actor, IamAction action, long accountId,

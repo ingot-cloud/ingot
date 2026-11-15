@@ -121,8 +121,8 @@ public class SessionConcurrencyEnforcer {
     private void kick(InUser user, List<OnlineToken> victims, int maxSessions) {
         for (OnlineToken victim : victims) {
             log.info("[SessionConcurrency] 会话数超限，踢除旧会话: userId={}, clientId={}, "
-                            + "victimSid={}, maxSessions={}",
-                    user.getId(), user.getClientId(), victim.getSid(), maxSessions);
+                            + "maxSessions={}",
+                    user.getId(), user.getClientId(), maxSessions);
             sessionRevocationService.revokeBySid(victim.getSid(), SessionRevokeReason.CONCURRENT_KICKOUT);
         }
     }

@@ -49,22 +49,17 @@ public class AuthContextRelayFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
         String authorization = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        String userId = BearerJwtPayloadReader.readUserId(authorization);
-        if (userId != null) {
-            exchange.getAttributes().put(AuthContextAttributes.USER_ID, userId);
-            log.debug("[AuthContextRelay] resolved userId={} path={}", userId, request.getURI().getPath());
-        }
-
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, "Bearer ".length())) return chain.filter(exchange);
         String sid = BearerJwtPayloadReader.readSid(authorization);
-        if (!StringUtils.hasText(sid)) {
-            return chain.filter(exchange);
-        }
-        return onlineTokenUserTypeReader.readUserType(sid)
-                .doOnNext(userType -> {
-                    exchange.getAttributes().put(AuthContextAttributes.USER_TYPE, userType);
-                    log.debug("[AuthContextRelay] resolved userType={} from session sid={}", userType, sid);
-                })
-                .then(chain.filter(exchange));
+        if (!StringUtils.hasText(sid)) return Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
+        String token = authorization.substring("Bearer ".length()).trim();
+        return onlineTokenUserTypeReader.readIdentity(token, sid)
+                .switchIfEmpty(Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED)))
+                .flatMap(identity -> {
+                    if (identity.userId() != null) exchange.getAttributes().put(AuthContextAttributes.USER_ID, identity.userId().toString());
+                    if (identity.userType() != null) exchange.getAttributes().put(AuthContextAttributes.USER_TYPE, identity.userType());
+                    return chain.filter(exchange);
+                });
     }
 
     @Override

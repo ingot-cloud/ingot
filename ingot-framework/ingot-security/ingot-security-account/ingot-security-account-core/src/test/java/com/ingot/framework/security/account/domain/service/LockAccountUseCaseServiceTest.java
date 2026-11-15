@@ -48,6 +48,8 @@ class LockAccountUseCaseServiceTest {
     @BeforeEach
     void setUp() {
         service = new LockAccountUseCaseService(
+                mock(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class,
+                        invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(3)).get()),
                 userAccountPort, lockStatePort, securityEventPort,
                 accountLockSignalPort, sessionRevocationPort);
     }

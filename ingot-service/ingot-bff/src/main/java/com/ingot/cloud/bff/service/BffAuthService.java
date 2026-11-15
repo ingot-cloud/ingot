@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import com.ingot.framework.commons.constants.HeaderConstants;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -18,8 +19,8 @@ import com.ingot.cloud.bff.config.AccountLockBffProperties;
 import com.ingot.cloud.bff.config.BffAppRegistry;
 import com.ingot.cloud.bff.config.BffProperties;
 import com.ingot.cloud.bff.error.BffAuthException;
-import com.ingot.cloud.bff.model.AuthBinding;
-import com.ingot.cloud.bff.model.LoginTransaction;
+import com.ingot.framework.commons.model.bff.AuthBinding;
+import com.ingot.framework.commons.model.bff.LoginTransaction;
 import com.ingot.cloud.bff.model.dto.BffLoginDTO;
 import com.ingot.cloud.bff.model.dto.BffTransactionView;
 import com.ingot.framework.commons.constants.BffConstants;
@@ -91,8 +92,6 @@ public class BffAuthService {
     private final LoginTransactionService store;
 
     private final RemoteAuthTokenService auth;
-
-    private final BffCleanupService cleanup;
 
     private final AccountLockSignalPort accountLocks;
 
@@ -252,7 +251,7 @@ public class BffAuthService {
         LoginTransaction tx = transaction(id, request, app, true);
         if (tx.getStage() != BffLoginStage.COMPLETED)
             throw new BffAuthException(BffErrorCode.RESULT_UNAVAILABLE);
-        BffSession session = store.readSession(app.getAppId(), tx.getResultSessionId());
+        BffSession session = store.recoverSession(tx);
         if (session == null || !tx.getBindingId().equals(session.getBindingId())
                 || !sessions.verifyFingerprint(session, request) || !sessions.validSid(session, app))
             throw new BffAuthException(BffErrorCode.RESULT_UNAVAILABLE);
@@ -273,19 +272,19 @@ public class BffAuthService {
         data.put("tenantId", session.getTenantId());
         data.put("userId", session.getUserId());
         data.put("clientId", session.getClientId());
+        data.put("contextVersion", session.getTransactionId());
+        data.put("expiresAt", Instant.ofEpochSecond(session.getExpiresAt()));
         return R.ok(data);
     }
 
-    /** 同源退出保留 CSRF 失效仍清当前应用的兜底，不清另一应用。 */
+    /** 同源退出校验绑定/CSRF，持久关闭捕获的原上下文。 */
     public R<?> logout(HttpServletRequest request, HttpServletResponse response) {
         BffAppRegistration app = app(request);
         String bindingId = sessions.bindingId(request, app);
-        BffSession session = store.readSession(app.getAppId(), sessions.sessionId(request, app));
-        if (session != null)
-            store.invalidate(session);
-        store.deleteBinding(app.getAppId(), bindingId);
-        sessions.clear(app, response);
-        cleanup.cleanupApp(app.getAppId());
+        binding(request, app, true);
+        // 版本在浏览器请求创建时固定，不能在退出期间重新读取成另一次登录。
+        store.logout(app.getAppId(), bindingId, request.getHeader(HeaderConstants.BFF_CONTEXT_VERSION), sessions.sessionId(request, app));
+        // F08-C01：同名Cookie删除无法条件化，迟到响应不能清掉后续登录的Cookie。
         return R.ok();
     }
 
@@ -307,59 +306,39 @@ public class BffAuthService {
         form.put(PkceParameterNames.CODE_VERIFIER, tx.getCodeVerifier());
         form.put(OAuth2ParameterNames.CLIENT_ID, app.getOauthClientId());
         form.put(OAuth2ParameterNames.REDIRECT_URI, app.getOauthRedirectUri());
-        Map<String, Object> token;
-        try {
-            token = authData(auth.token(form));
-        }
-        catch (InFeignException exception) {
-            throw new BffAuthException(classify(exception.getCode()));
-        }
-        finally {
-            form.clear();
-        }
         BffSession session = new BffSession();
-        session.setSessionId(random(BffConstants.TOKEN_BYTES));
+        session.setSessionId(tx.getResultSessionId());
         session.setAppId(app.getAppId());
         session.setDomain(app.getDomain().getValue());
         session.setBindingId(tx.getBindingId());
         session.setTransactionId(tx.getTransactionId());
         session.setClientId(app.getOauthClientId());
         session.setTenantId(tenantId);
-        session.setAuthCookie(tx.getAuthCookie());
         session.setCreatedAt(store.now());
         session.setExpiresAt(store.now() + properties.getSessionTtl());
-        session.setRecoveryExpiresAt(
-                Math.min(session.getExpiresAt(), store.now() + properties.getCompletionRecoveryTtl()));
+        session.setRecoveryExpiresAt(Math.min(session.getExpiresAt(), store.now() + properties.getCompletionRecoveryTtl()));
+        session.setFingerprint(sessions.fingerprint(request));
+        session.setFingerprintMode(session.getFingerprint() == null ? null : properties.getSecurity().getFingerprintMode());
+        // 保存意图后才能发起签发；Auth回包丢失仍可在原操作中找回同一候选。
+        store.registerIssuance(tx, session);
+        Map<String, Object> token;
+        try { token = authData(auth.token(form)); }
+        catch (InFeignException exception) { throw new BffAuthException(classify(exception.getCode())); }
+        finally { form.clear(); }
         session.setAccessToken((String) token.get(InOAuth2ParameterNames.ACCESS_TOKEN));
         session.setRefreshToken((String) token.get(InOAuth2ParameterNames.REFRESH_TOKEN));
         session.setSid(JwtPayloadUtil.readClaim(session.getAccessToken(), InJwtClaimNames.SID));
-        boolean committing = false;
-        try {
-            session.setFingerprint(sessions.fingerprint(request));
-            session.setFingerprintMode(
-                    session.getFingerprint() == null ? null : properties.getSecurity().getFingerprintMode());
-            if (StrUtil.hasBlank(session.getAccessToken(), session.getSid()))
-                throw new BffAuthException(BffErrorCode.AUTH_UNAVAILABLE);
-            sessions.bindIdentity(session, app);
-            store.transition(tx, BffLoginStage.COMMITTING, session);
-            committing = true;
-            store.commit(tx, session, sessions.sessionId(request, app));
-            metrics.event("commit", app.getAppId(), BffLoginStage.COMPLETED.getValue());
-        }
-        catch (RuntimeException exception) {
-            try {
-                store.enqueueRevoke(session);
-            }
-            catch (RuntimeException unavailable) {
-                if (!committing)
-                    cleanup.revokeUncommitted(session);
-                // commit前已有原子清理记录；commit回包不明时绝不误撤可能已交付的身份。
-                else
-                    log.warn("[BffAuth] commit reply uncertain; durable cleanup record retained, app={}",
-                            app.getAppId());
-            }
-            throw exception;
-        }
+        // 原签发意图已持久化；核验或提交回包不明时保留候选，由账本确认或可靠回收。
+        // 前台不得撤销尚可恢复的同一结果，也不得在未确认提交时发送正式Cookie。
+        session.setFingerprint(sessions.fingerprint(request));
+        session.setFingerprintMode(
+                session.getFingerprint() == null ? null : properties.getSecurity().getFingerprintMode());
+        if (StrUtil.hasBlank(session.getAccessToken(), session.getSid()))
+            throw new BffAuthException(BffErrorCode.AUTH_UNAVAILABLE);
+        sessions.bindIdentity(session, app);
+        store.transition(tx, BffLoginStage.COMMITTING, session);
+        store.commit(tx, session, sessions.sessionId(request, app));
+        metrics.event("commit", app.getAppId(), BffLoginStage.COMPLETED.getValue());
         sessions.writeSession(session, response);
         sessions.writeBinding(app.getAppId(), tx.getBindingId(), store.bindingTtl(app.getAppId(), tx.getBindingId()),
                 response);
@@ -425,7 +404,10 @@ public class BffAuthService {
     }
 
     private LoginTransaction transaction(String id, HttpServletRequest request, BffAppRegistration app, boolean csrf) {
-        return store.require(app.getAppId(), id, binding(request, app, csrf).getBindingId());
+        LoginTransaction tx = store.require(app.getAppId(), id, binding(request, app, csrf).getBindingId());
+        if (tx.getKind() != com.ingot.framework.commons.model.bff.BffTransactionKind.LOGIN)
+            throw new BffAuthException(BffErrorCode.INVALID_REQUEST);
+        return tx;
     }
 
     private long authenticationDeadline(Map<String, Object> data) {

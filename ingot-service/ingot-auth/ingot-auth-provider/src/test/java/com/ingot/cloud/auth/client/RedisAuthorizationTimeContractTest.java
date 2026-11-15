@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.client;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,8 @@ import java.util.TimeZone;
 import java.util.UUID;
 
 import com.ingot.framework.commons.constants.RedisKeyConstants;
+import com.ingot.framework.commons.model.iam.AuthorizationContext;
+import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.data.redis.config.InRedisTemplateConfiguration;
 import com.ingot.framework.security.core.InSecurityProperties;
 import com.ingot.framework.security.core.userdetails.InUser;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
@@ -31,7 +36,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * <p>真实 Redis 验证授权码、令牌索引、会话续期、类型信息、TTL 和撤销与 API 编码隔离。</p>
+ * <p>真实 Redis 验证授权主体、部门只读视图、令牌索引、会话续期、TTL 和时间编码隔离。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -68,12 +73,18 @@ class RedisAuthorizationTimeContractTest {
                 var access = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, prefix + "-access",
                         issued, accessUntil, Set.of("probe"));
                 var refresh = new OAuth2RefreshToken(prefix + "-refresh", issued, sessionUntil);
+                var identity = new AuthorizationContext(AuthorizationDomain.TENANT, "987654321", "987654321", "987654322");
+                var departments = List.of(987654323L, 987654324L);
+                var user = InUser.stateless(987654321L, 987654321L, prefix, "standard", "0", prefix,
+                        List.of(), departments, Map.of()).toBuilder().authorizationContext(identity)
+                        .meta(Map.of("deadline", sessionUntil.toEpochMilli())).build();
+                var principal = UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
                 var authorization = OAuth2Authorization.withRegisteredClient(client).id(prefix)
                         .principalName(prefix).authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                         .authorizedScopes(Set.of("probe")).attribute("deadline", sessionUntil.toEpochMilli())
+                        .attribute("state", prefix + "-state")
+                        .attribute(Principal.class.getName(), principal)
                         .token(code).token(access).token(refresh).build();
-                var user = InUser.stateless(987654321L, 987654321L, prefix, "standard", "0", prefix,
-                        List.of(), List.of(), Map.of()).toBuilder().meta(Map.of("deadline", sessionUntil.toEpochMilli())).build();
                 try {
                     authorizations.save(authorization);
                     sessions.save(user, new OnlineSessionRegistration(prefix, prefix + "-jti", accessUntil, sessionUntil));
@@ -83,8 +94,20 @@ class RedisAuthorizationTimeContractTest {
                     assertEquals(sessionUntil, loaded.getRefreshToken().getToken().getExpiresAt());
                     assertEquals(prefix, authorizations.findByToken(access.getTokenValue(), OAuth2TokenType.ACCESS_TOKEN).getId());
                     assertEquals(prefix, authorizations.findByToken(refresh.getTokenValue(), OAuth2TokenType.REFRESH_TOKEN).getId());
+                    assertEquals(prefix, authorizations.findByToken(prefix + "-state", new OAuth2TokenType("state")).getId());
+                    assertEquals(prefix, authorizations.findByToken(prefix + "-state", null).getId());
+                    assertNull(authorizations.findByToken(refresh.getTokenValue(), OAuth2TokenType.ACCESS_TOKEN));
+                    assertNull(authorizations.findByToken(access.getTokenValue(), OAuth2TokenType.REFRESH_TOKEN));
                     var online = sessions.getBySid(prefix).orElseThrow();
                     assertEquals(sessionUntil, online.getExpiresAt());
+                    assertEquals(identity, online.getAuthorizationContext());
+                    assertEquals(departments, online.getDeptIds());
+                    Authentication restoredPrincipal = loaded.getAttribute(Principal.class.getName());
+                    assertNotNull(restoredPrincipal);
+                    var restoredUser = assertInstanceOf(InUser.class, restoredPrincipal.getPrincipal());
+                    assertEquals(identity, restoredUser.getAuthorizationContext());
+                    assertEquals(departments, restoredUser.getDeptIds());
+                    assertThrows(UnsupportedOperationException.class, () -> restoredUser.getDeptIds().add(987654325L));
                     assertEquals(sessionUntil.toEpochMilli(), (Long) loaded.getAttribute("deadline"));
                     Instant firstIssuedAt = online.getIssuedAt();
                     Long ttl = template.getExpire(RedisKeyConstants.OnlineToken.sidKey(prefix));
@@ -93,7 +116,8 @@ class RedisAuthorizationTimeContractTest {
 
                     var renewedAccess = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, prefix + "-renewed-access",
                             issued.plusSeconds(1), issued.plusSeconds(121), Set.of("probe"));
-                    authorization = OAuth2Authorization.from(loaded).token(renewedAccess).build();
+                    var renewedRefresh = new OAuth2RefreshToken(prefix + "-renewed-refresh", issued.plusSeconds(1), sessionUntil);
+                    authorization = OAuth2Authorization.from(loaded).token(renewedAccess).token(renewedRefresh).build();
                     authorizations.save(authorization);
                     sessions.save(user, new OnlineSessionRegistration(prefix, prefix + "-renewed-jti",
                             renewedAccess.getExpiresAt(), sessionUntil));
@@ -102,7 +126,19 @@ class RedisAuthorizationTimeContractTest {
                     assertEquals(prefix + "-renewed-jti", renewed.getJti());
                     assertEquals(firstIssuedAt, renewed.getIssuedAt());
                     assertEquals(sessionUntil, renewed.getExpiresAt());
+                    assertEquals(identity, renewed.getAuthorizationContext());
+                    assertEquals(departments, renewed.getDeptIds());
+                    Authentication renewedPrincipal = authorizations.findById(prefix).getAttribute(Principal.class.getName());
+                    var renewedUser = assertInstanceOf(InUser.class, renewedPrincipal.getPrincipal());
+                    assertEquals(identity, renewedUser.getAuthorizationContext());
+                    assertEquals(departments, renewedUser.getDeptIds());
+                    assertThrows(UnsupportedOperationException.class, () -> renewedUser.getDeptIds().clear());
                     assertEquals(prefix, authorizations.findByToken(renewedAccess.getTokenValue(), OAuth2TokenType.ACCESS_TOKEN).getId());
+                    assertEquals(prefix, authorizations.findByToken(renewedRefresh.getTokenValue(), OAuth2TokenType.REFRESH_TOKEN).getId());
+                    assertNull(authorizations.findByToken(refresh.getTokenValue(), OAuth2TokenType.REFRESH_TOKEN));
+                    assertNull(authorizations.findByToken(refresh.getTokenValue(), null));
+                    assertNull(authorizations.findByToken(access.getTokenValue(), OAuth2TokenType.ACCESS_TOKEN));
+                    assertNull(authorizations.findByToken(access.getTokenValue(), null));
                     authorizations.remove(authorization);
                     assertNull(authorizations.findById(prefix));
                     assertNull(authorizations.findByToken(refresh.getTokenValue(), OAuth2TokenType.REFRESH_TOKEN));
@@ -116,7 +152,8 @@ class RedisAuthorizationTimeContractTest {
                     template.opsForSet().remove(RedisKeyConstants.OnlineToken.ONLINE_REGISTRY, onlineKey);
                     template.delete(List.of(RedisKeyConstants.OnlineToken.sidKey(prefix),
                             RedisKeyConstants.OnlineToken.userSetKey(987654321L, prefix, 987654321L), onlineKey));
-                    for (String token : List.of(code.getTokenValue(), access.getTokenValue(), refresh.getTokenValue(), prefix + "-renewed-access")) {
+                    for (String token : List.of(code.getTokenValue(), access.getTokenValue(), refresh.getTokenValue(),
+                            prefix + "-renewed-access", prefix + "-renewed-refresh", prefix + "-state")) {
                         template.delete("oauth2:token:" + com.ingot.framework.commons.utils.DigestUtil.sha256(token));
                     }
                 }

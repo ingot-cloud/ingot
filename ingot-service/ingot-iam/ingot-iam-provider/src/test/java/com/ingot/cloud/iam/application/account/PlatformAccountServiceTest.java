@@ -147,7 +147,9 @@ class PlatformAccountServiceTest {
                 mock(RegisterUserUseCase.class), mock(ManageAccountStatusUseCase.class),
                 mock(LockAccountUseCase.class), mock(UnlockAccountUseCase.class),
                 mock(ChangePasswordUseCase.class), mock(InitialPasswordService.class),
-                new DataSourceTransactionManager(dataSource), memberFields, new com.ingot.framework.authorization.field.DefaultMaskStrategy());
+                new DataSourceTransactionManager(dataSource), memberFields, new com.ingot.framework.authorization.field.DefaultMaskStrategy(),
+                mock(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class,
+                        invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(3)).get()));
         authenticate();
     }
 

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -146,6 +147,26 @@ public class InUser extends User implements InUserDetails {
         tenantDeptIds.forEach((tenantId, ids) ->
                 copy.put(tenantId, ids == null ? null : new ArrayList<>(ids)));
         return copy;
+    }
+
+    /**
+     * 返回当前组织部门的只读视图，防止调用方修改已绑定身份。
+     *
+     * <p>内部仍保存独立 ArrayList，由安全 Jackson mixin 按字段序列化，保持既有会话编码。</p>
+     */
+    public List<Long> getDeptIds() {
+        return deptIds == null ? null : Collections.unmodifiableList(deptIds);
+    }
+
+    /** 返回各组织部门的只读映射和嵌套列表，保留未提供映射或列表时的 null 语义。 */
+    public Map<Long, List<Long>> getTenantDeptIds() {
+        if (tenantDeptIds == null) {
+            return null;
+        }
+        Map<Long, List<Long>> view = new LinkedHashMap<>(tenantDeptIds.size());
+        tenantDeptIds.forEach((tenantId, ids) ->
+                view.put(tenantId, ids == null ? null : Collections.unmodifiableList(ids)));
+        return Collections.unmodifiableMap(view);
     }
 
     /**

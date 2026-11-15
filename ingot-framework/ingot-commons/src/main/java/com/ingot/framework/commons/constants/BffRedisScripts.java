@@ -54,6 +54,13 @@ public final class BffRedisScripts {
             if tostring(t.version) ~= ARGV[1] or t.stage ~= ARGV[2] then return 0 end
             if tonumber(t.expiresAt) <= tonumber(ARGV[3]) or tonumber(t.leaseUntil) <= tonumber(ARGV[3]) then return 0 end
             if not redis.call('GET',KEYS[5]) then return 0 end
+            if t.kind == ARGV[13] then
+             if redis.call('GET',KEYS[3]) ~= t.sourceSessionId then return 0 end
+             local source=redis.call('GET',ARGV[9]..'session:'..t.sourceSessionId)
+             if not source then return 0 end
+             local s=cjson.decode(source)
+             if s.sid ~= t.sourceSid or s.transactionId ~= t.sourceContextVersion then return 0 end
+            end
             local prefix=ARGV[9]
             local function retire(id)
              if not id or id == '' or id == ARGV[6] then return end
@@ -86,6 +93,15 @@ public final class BffRedisScripts {
             if redis.call('GET',ARGV[3]..'binding-current:'..s.bindingId) ~= s.sessionId then return nil end
             if redis.call('EXISTS',ARGV[3]..'delivered:'..s.sessionId) == 0 and tonumber(s.recoveryExpiresAt) <= tonumber(ARGV[2]) then return nil end
             return raw
+            """;
+
+    /** 签发前记录已知 sid 的可靠回收任务；仅当前执行租约可登记，不覆盖已正式提交的会话。 */
+    public static final String REGISTER_ISSUANCE = """
+            local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end
+            local t=cjson.decode(raw)
+            if tostring(t.version) ~= ARGV[1] or t.stage ~= ARGV[2] then return 0 end
+            if tonumber(t.leaseUntil) <= tonumber(ARGV[3]) or tonumber(t.expiresAt) <= tonumber(ARGV[3]) then return 0 end
+            redis.call('HSET',KEYS[2],ARGV[4],ARGV[5]); redis.call('ZADD',KEYS[3],ARGV[6],ARGV[4]); return 1
             """;
 
     /** confirm session 的条件推进协议。 */
@@ -127,6 +143,9 @@ public final class BffRedisScripts {
     /** finish cleanup 的条件推进协议。 */
     public static final String FINISH_CLEANUP = """
             if redis.call('GET',KEYS[3]) ~= ARGV[1] then return 0 end
+            if tonumber(ARGV[4]) > tonumber(ARGV[3]) then
+             redis.call('ZADD',KEYS[2],ARGV[5],ARGV[2]); redis.call('DEL',KEYS[3]); return 1
+            end
             redis.call('HDEL',KEYS[1],ARGV[2]); redis.call('ZREM',KEYS[2],ARGV[2]); redis.call('DEL',KEYS[3]); return 1
             """;
 

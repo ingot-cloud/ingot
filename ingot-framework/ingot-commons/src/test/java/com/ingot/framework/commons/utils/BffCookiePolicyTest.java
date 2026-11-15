@@ -1,5 +1,7 @@
 package com.ingot.framework.commons.utils;
 
+import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +33,19 @@ class BffCookiePolicyTest {
         assertEquals("IN_TENANT_SESSION", BffCookiePolicy.sessionCookieName(false, "tenant-admin"));
         assertFalse(BffCookiePolicy.setCookieHeader("IN_TENANT_SESSION", "value", 0, false).contains("Secure"));
         assertThrows(IllegalArgumentException.class, () -> BffCookiePolicy.sessionCookieName(true, "untrusted"));
+    }
+
+    @Test
+    void absoluteSessionExpiryUsesUtcHttpDateWithoutRelativeLifetime() {
+        String header = BffCookiePolicy.setCookieHeaderUntil("__Host-IN_TENANT_SESSION", "opaque",
+                Instant.parse("2026-11-03T12:34:56Z"), true);
+        assertTrue(header.contains("Expires=Tue, 03 Nov 2026 12:34:56 GMT"));
+        assertFalse(header.contains("Max-Age="));
+        assertTrue(header.contains("Path=/; HttpOnly; SameSite=Lax"));
+        assertTrue(header.endsWith("; Secure"));
+        assertFalse(header.contains("Domain="));
+        assertFalse(BffCookiePolicy.setCookieHeaderUntil("IN_TENANT_SESSION", "opaque",
+                Instant.EPOCH, false).contains("Secure"));
     }
 
     @Test

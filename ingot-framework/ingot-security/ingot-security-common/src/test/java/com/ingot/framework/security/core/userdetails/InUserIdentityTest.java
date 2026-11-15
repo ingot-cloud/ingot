@@ -1,6 +1,7 @@
 package com.ingot.framework.security.core.userdetails;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,6 +57,35 @@ class InUserIdentityTest {
         departments.add(4L);
         assertEquals(List.of(3L), user.getDeptIds());
         assertThrows(UnsupportedOperationException.class, () -> user.getDeptIds().add(4L));
+    }
+
+    @Test
+    void tenantDepartmentMappingsAndNestedListsCannotMutateUser() {
+        var departments = new ArrayList<>(List.of(3L));
+        var tenantDepartments = new LinkedHashMap<Long, List<Long>>();
+        tenantDepartments.put(10L, departments);
+        InUser user = user(1L, 10L, departments, tenantDepartments);
+        departments.add(4L);
+        tenantDepartments.put(20L, List.of(5L));
+        assertEquals(List.of(3L), user.getDeptIds());
+        assertEquals(Map.of(10L, List.of(3L)), user.getTenantDeptIds());
+        assertThrows(UnsupportedOperationException.class, () -> user.getTenantDeptIds().put(20L, List.of(5L)));
+        assertThrows(UnsupportedOperationException.class, () -> user.getTenantDeptIds().get(10L).add(4L));
+        assertEquals(Map.of(10L, List.of(3L)), user.toBuilder().clientId("other-client").build().getTenantDeptIds());
+    }
+
+    @Test
+    void readOnlyViewsPreserveNullAndEmptyCollectionSemantics() {
+        InUser absent = user(1L, 10L, null, null);
+        assertNull(absent.getDeptIds());
+        assertNull(absent.getTenantDeptIds());
+        InUser empty = user(1L, 10L, List.of(), Map.of());
+        assertTrue(empty.getDeptIds().isEmpty());
+        assertTrue(empty.getTenantDeptIds().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> empty.getDeptIds().add(1L));
+        var tenantDepartments = new LinkedHashMap<Long, List<Long>>();
+        tenantDepartments.put(10L, null);
+        assertNull(user(1L, 10L, null, tenantDepartments).getTenantDeptIds().get(10L));
     }
 
     @Test

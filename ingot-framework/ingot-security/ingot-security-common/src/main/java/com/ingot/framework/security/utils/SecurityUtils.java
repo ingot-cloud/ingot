@@ -46,7 +46,6 @@ public final class SecurityUtils {
             if (StrUtil.startWithIgnoreCase(item, OAUTH2_BEARER_TYPE_WITH_SPACE)) {
                 bearerToken = item;
             }
-            log.info("[SecurityUtils] - getBearerToken authorization while - header={}", item);
         }
 
         return Optional.ofNullable(bearerToken);
@@ -83,7 +82,6 @@ public final class SecurityUtils {
             if (StrUtil.startWithIgnoreCase(item, OAUTH2_BASIC_TYPE_WITH_SPACE)) {
                 basicHeader = item;
             }
-            log.info("[SecurityUtils] - getBasicToken authorization while - header={}", item);
         }
 
         return Optional.ofNullable(basicHeader);

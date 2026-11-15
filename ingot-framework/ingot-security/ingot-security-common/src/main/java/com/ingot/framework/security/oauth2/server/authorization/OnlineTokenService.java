@@ -20,6 +20,9 @@ import com.ingot.framework.security.core.userdetails.InUser;
  */
 public interface OnlineTokenService {
 
+    /** 事务存储由 Authorization 提交统一登记身份时，签名定制器不得提前注册在线会话。 */
+    default boolean requiresAtomicAuthorizationRegistration() { return false; }
+
     /**
      * 落库会话（登录新建或 refresh 原地更新）。
      *

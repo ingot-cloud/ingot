@@ -1,6 +1,11 @@
 package com.ingot.cloud.security.api.model.enums;
 
 import com.ingot.framework.security.event.codes.SecurityEventCodes;
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import com.ingot.framework.commons.utils.EnumUtils;
+import java.util.Map;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +28,7 @@ public enum SecurityEventType {
     LOGIN_FAILURE(SecurityEventCodes.LOGIN_FAILURE, SecurityEventCategory.AUTH),
     LOGOUT(SecurityEventCodes.LOGOUT, SecurityEventCategory.AUTH),
     TOKEN_REFRESH(SecurityEventCodes.TOKEN_REFRESH, SecurityEventCategory.AUTH),
+    TENANT_ORGANIZATION_SWITCH(SecurityEventCodes.TENANT_ORGANIZATION_SWITCH, SecurityEventCategory.AUTH),
     SESSION_REVOKED(SecurityEventCodes.SESSION_REVOKED, SecurityEventCategory.AUTH),
     SESSION_CONCURRENT_KICKOUT(SecurityEventCodes.SESSION_CONCURRENT_KICKOUT, SecurityEventCategory.AUTH),
 
@@ -48,12 +54,20 @@ public enum SecurityEventType {
     /**
      * 事件类型 code，与 {@link SecurityEventCodes} 对应常量逐字相同。
      */
+    @JsonValue
+    @EnumValue
     private final String code;
 
     /**
      * 所属大类，用于 recording 类别开关与入库 {@code event_category}。
      */
     private final SecurityEventCategory category;
+
+    private static final Map<String, SecurityEventType> INDEX = EnumUtils.index(values(), SecurityEventType::getCode);
+
+    /** JSON 稳定字面量解析，未知非空值拒绝。 */
+    @JsonCreator
+    public static SecurityEventType getEnum(String value) { return EnumUtils.require(INDEX, value); }
 
     /**
      * 按 code 解析类型；空白或未知值返回 {@code null}，不抛异常。
@@ -66,11 +80,6 @@ public enum SecurityEventType {
             return null;
         }
         String normalized = raw.trim();
-        for (SecurityEventType type : values()) {
-            if (type.code.equals(normalized)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.get(INDEX, normalized);
     }
 }

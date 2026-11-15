@@ -1,0 +1,133 @@
+package com.ingot.cloud.auth.ledger;
+
+import java.security.Principal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import com.ingot.framework.commons.model.iam.*;
+import com.ingot.framework.commons.model.security.*;
+import com.ingot.framework.security.core.userdetails.InUser;
+import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
+import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyRule;
+import org.junit.jupiter.api.*;
+import org.springframework.security.authentication.*;
+import org.springframework.security.oauth2.core.*;
+import org.springframework.security.oauth2.server.authorization.*;
+import org.springframework.security.oauth2.server.authorization.client.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+
+/**
+ * <p>真实MySQL验证跨库阻断、同一操作恢复和旧凭据派生栅栏；IAM终态为显式fixture。</p>
+ * @author jy
+ * @since 1.0.0
+ */
+class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
+    private LedgerAuthorizations authorizations;
+    private LedgerCredentialAdmission admission;
+    private LedgerMutationFences mutations;
+    private RegisteredClient client;
+    private InUser user;
+    private Map<String, Long> proof;
+    private final AtomicReference<SecurityMutationResult> result = new AtomicReference<>();
+
+    @BeforeEach void prepare() {
+        client = RegisteredClient.withId("registered").clientId("client")
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE).authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+                .redirectUri("https://example.test/callback").scope("system").build();
+        var clients = new InMemoryRegisteredClientRepository(client);
+        authorizations = new LedgerAuthorizations(ledger, new LedgerAuthorizationCodec(clients), clients,
+                mock(AuthenticatedMemberBinder.class), ignored -> SessionConcurrencyRule.unlimited(), Set.of());
+        admission = new LedgerCredentialAdmission(ledger);
+        user = InUser.stateless(1L, 2L, "client", "0", UserTypeEnum.ADMIN.getValue(), "account", List.of(), List.of(11L), Map.of())
+                .toBuilder().authorizationContext(new AuthorizationContext(AuthorizationDomain.TENANT, "2", "1", "1002")).build();
+        proof = admission.capture(user);
+        mutations = new LedgerMutationFences(ledger, authorizations, ignored -> result.get());
+    }
+    @Test void codeWithoutOnlineSnapshotUsesTrustedPrincipalAndIsDeniedAfterFence() {
+        Instant now = Instant.now();
+        var before = OAuth2Authorization.withRegisteredClient(client).id("code-only").principalName(user.getUsername())
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE).authorizedScopes(Set.of("system"))
+                .attribute(Principal.class.getName(), UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()))
+                .attribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE, proof)
+                .token(new OAuth2AuthorizationCode("fixture-code", now, now.plusSeconds(60))).build();
+        authorizations.save(before);
+        var kind = new OAuth2TokenType(org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CODE);
+        assertNotNull(authorizations.findByToken("fixture-code", kind));
+        mutations.block(request());
+        assertNull(authorizations.findByToken("fixture-code", kind));
+    }
+    @Test void unknownAndNonterminalResultsNeverUnblockEvenAfterDeadline() {
+        var request = request(); mutations.block(request);
+        assertThrows(BadCredentialsException.class, () -> admission.capture(user));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> mutations.reconcile(task(request)));
+        result.set(new SecurityMutationResult(request, SecurityMutationStatus.PREPARED, 1));
+        assertFalse(mutations.reconcile(task(request)));
+        assertThrows(BadCredentialsException.class, () -> admission.capture(user));
+        // 重复阻断不推进epoch、不产生另一任务。
+        var before = scopes(); mutations.block(request); assertEquals(before, scopes());
+    }
+    @Test void rollbackReleasesOnlyAtNewEpochAndLateTerminalCannotClearNextOwner() {
+        var first = request(); mutations.block(first);
+        result.set(new SecurityMutationResult(first, SecurityMutationStatus.ROLLED_BACK, 2));
+        assertTrue(mutations.reconcile(task(first)));
+        var fresh = admission.capture(user); assertNotEquals(proof, fresh);
+        ledger.transaction(tx -> { assertThrows(BadCredentialsException.class, () -> LedgerCredentialAdmission.validate(tx, user, proof)); return null; });
+        var before = scopes(); mutations.block(first); assertEquals(before, scopes());
+        var second = request(); mutations.block(second);
+        assertTrue(mutations.reconcile(task(first)));
+        assertThrows(BadCredentialsException.class, () -> admission.capture(user));
+    }
+    @Test void existingTenantRevocationAndGlobalDerivationKeepSeparateBoundaries() {
+        authorizations.save(authorization("sid-A", user, "at-A", "rt-A"));
+        var other = user.toBuilder().tenantId(3L).authorizationContext(new AuthorizationContext(AuthorizationDomain.TENANT, "3", "1", "1003")).build();
+        authorizations.save(authorization("sid-C", other, "at-C", "rt-C"));
+        var pendingRefresh = authorizations.findByToken("rt-C", OAuth2TokenType.REFRESH_TOKEN);
+        var request = request(); mutations.block(request);
+        assertTrue(authorizations.resolveAccessToken("at-A", "sid-A").isEmpty());
+        assertTrue(authorizations.resolveAccessToken("at-C", "sid-C").isPresent());
+        assertNull(authorizations.findByToken("rt-C", OAuth2TokenType.REFRESH_TOKEN));
+        assertThrows(BadCredentialsException.class, () -> authorizations.save(OAuth2Authorization.from(pendingRefresh)
+                .refreshToken(new OAuth2RefreshToken("late-rt", Instant.now(), Instant.now().plusSeconds(30))).build()));
+        assertThrows(BadCredentialsException.class, () -> authorizations.validateDerivation("sid-C"));
+        result.set(new SecurityMutationResult(request, SecurityMutationStatus.COMMITTED, 1)); assertTrue(mutations.reconcile(task(request)));
+        assertNull(authorizations.findByToken("rt-C", OAuth2TokenType.REFRESH_TOKEN));
+        assertTrue(authorizations.resolveAccessToken("at-C", "sid-C").isPresent());
+    }
+    @Test void wrongDigestOrAnotherOperationResultCannotReleaseBlockedAccount() {
+        var request = request(); mutations.block(request);
+        result.set(new SecurityMutationResult(request(), SecurityMutationStatus.COMMITTED, 1));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> mutations.reconcile(task(request)));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> mutations.block(new SecurityMutationRequest(request.id(), 9L,
+                request.userType(), request.tenantId(), request.expectedVersion(), request.type(), request.requestDigest(), request.deadline())));
+        assertThrows(BadCredentialsException.class, () -> admission.capture(user));
+    }
+    @Test void ordinaryRevocationCannotUnblockPendingMutationAndSecondOwnerIsRefused() {
+        var first = request(); mutations.block(first); authorizations.revokeUser(2L, null, 1L);
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> mutations.block(request()));
+        assertThrows(BadCredentialsException.class, () -> admission.capture(user));
+        result.set(new SecurityMutationResult(first, SecurityMutationStatus.COMMITTED, 1));
+        assertTrue(mutations.reconcile(task(first))); assertNotEquals(proof, admission.capture(user));
+    }
+    private SecurityMutationRequest request() {
+        return new SecurityMutationRequest(UUID.randomUUID().toString(), 1L, UserTypeEnum.ADMIN, 2L, 0L,
+                SecurityMutationType.PASSWORD_CHANGE, UUID.randomUUID().toString().replace("-", "").repeat(2), Instant.now().plusSeconds(120).truncatedTo(ChronoUnit.MICROS));
+    }
+    private String task(SecurityMutationRequest request) {
+        return ledger.transaction(tx -> tx.read(LedgerTable.OUTBOX, tx.digest("ledger-mutation-task", request.id()), false).orElseThrow().payload());
+    }
+    private List<LedgerEntry> scopes() {
+        return ledger.transaction(tx -> tx.find(LedgerTable.SCOPE, Map.of(LedgerField.SUBJECT_ID, "1"), 100, false));
+    }
+    private OAuth2Authorization authorization(String sid, InUser actual, String access, String refresh) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS), cutoff = now.plusSeconds(120);
+        return OAuth2Authorization.withRegisteredClient(client).id(sid).principalName(actual.getUsername())
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE).authorizedScopes(Set.of("system"))
+                .attribute(Principal.class.getName(), UsernamePasswordAuthenticationToken.authenticated(actual, null, actual.getAuthorities()))
+                .attribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE, proof)
+                .token(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, access, now, cutoff, Set.of("system")))
+                .refreshToken(new OAuth2RefreshToken(refresh, now, cutoff)).build();
+    }
+}

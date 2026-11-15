@@ -34,6 +34,13 @@ public interface BffConstants {
 
     String TENANT_SELECT = ROOT + "/tenant/select";
 
+    /** 已登录租户账号的组织分页与独立切换事务。 */
+    String ORGANIZATIONS_QUERY = ROOT + "/tenant/organizations/query";
+    String SWITCH_TRANSACTIONS = ROOT + "/tenant/switch-transactions";
+    String SWITCH_TRANSACTION = SWITCH_TRANSACTIONS + "/{" + TRANSACTION_VARIABLE + "}";
+    String SWITCH_COMMIT = SWITCH_TRANSACTION + "/commit";
+    String SWITCH_RESUME = SWITCH_TRANSACTION + "/resume";
+
     String ME = ROOT + "/me";
 
     String LOGOUT = ROOT + "/logout";

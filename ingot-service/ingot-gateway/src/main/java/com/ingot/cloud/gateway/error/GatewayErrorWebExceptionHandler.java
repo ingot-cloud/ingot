@@ -2,7 +2,9 @@ package com.ingot.cloud.gateway.error;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingot.framework.commons.constants.BffConstants;
 import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.commons.model.support.R;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBufferFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -21,10 +24,10 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * <p>Description  : GatewayErrorWebExceptionHandler.</p>
- * <p>Author       : wangchao.</p>
- * <p>Date         : 2021/1/4.</p>
- * <p>Time         : 8:55 下午.</p>
+ * <p>映射网关协议异常，保持 BFF 存储故障的 503 语义并隐藏底层诊断。</p>
+ *
+ * @author wangchao
+ * @since 1.0.0
  */
 @Slf4j
 @Order(-1)
@@ -33,7 +36,7 @@ import reactor.core.publisher.Mono;
 public class GatewayErrorWebExceptionHandler implements ErrorWebExceptionHandler {
     private final ObjectMapper objectMapper;
 
-    /** 保留已知状态与业务码，异常实现细节只写入日志。 */
+    /** BFF 存储故障失败关闭并返回 503，其他异常沿用已知状态及安全通用提示。 */
     @NonNull
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, @NonNull Throwable ex) {
@@ -46,7 +49,12 @@ public class GatewayErrorWebExceptionHandler implements ErrorWebExceptionHandler
 
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         R<?> r;
-        if (ex instanceof BizException business
+        String path = exchange.getRequest().getURI().getPath();
+        if (ex instanceof DataAccessException
+                && (BffConstants.ROOT.equals(path) || path.startsWith(BffConstants.ROOT + "/"))) {
+            response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+            r = R.error(BffErrorCode.AUTH_UNAVAILABLE);
+        } else if (ex instanceof BizException business
                 && !BaseErrorCode.INTERNAL_SERVER_ERROR.getCode().equals(business.getCode())) {
             r = R.error(business.getCode(), business.getMessage());
         } else if (ex instanceof ResponseStatusException status) {

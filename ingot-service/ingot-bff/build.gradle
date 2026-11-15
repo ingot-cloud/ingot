@@ -18,6 +18,9 @@ dependencies {
     implementation project(ingot.framework_security_account_core)
     implementation project(ingot.auth_api)
     implementation project(ingot.iam_api)
+    implementation project(ingot.security_api)
+    implementation project(ingot.framework_security_recording)
+    implementation project(ingot.framework_security_event_transport_feign)
 
     testImplementation project(ingot.framework_security_auth_server)
 }

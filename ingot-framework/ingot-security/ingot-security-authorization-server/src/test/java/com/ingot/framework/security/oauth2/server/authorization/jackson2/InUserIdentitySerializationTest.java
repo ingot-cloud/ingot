@@ -28,6 +28,7 @@ class InUserIdentitySerializationTest {
         var restored = mapper.readValue(mapper.writeValueAsBytes(user), InUser.class);
         assertEquals(context, restored.getAuthorizationContext());
         assertEquals(List.of(11L), restored.getDeptIds());
+        assertThrows(UnsupportedOperationException.class, () -> restored.getDeptIds().add(12L));
     }
 
     @Test
@@ -42,13 +43,20 @@ class InUserIdentitySerializationTest {
     }
 
     @Test
-    void authenticationJsonRestoresMutableDeptCollections() throws Exception {
+    void authenticationJsonPreservesCollectionEncodingAndReadOnlyViews() throws Exception {
         var user = InUser.stateless(1L, 10L, "web", "standard", "0", "account", List.of(),
                 List.of(11L, 12L), Map.of(10L, List.of(11L)));
         var mapper = mapper();
-        var restored = mapper.readValue(mapper.writeValueAsBytes(user), InUser.class);
+        var json = mapper.writeValueAsBytes(user);
+        var tree = mapper.readTree(json);
+        assertEquals("java.util.ArrayList", tree.get("deptIds").get(0).asText());
+        assertEquals("java.util.LinkedHashMap", tree.get("tenantDeptIds").path("@class").asText());
+        var restored = mapper.readValue(json, InUser.class);
         assertEquals(List.of(11L, 12L), restored.getDeptIds());
         assertEquals(List.of(11L), restored.getTenantDeptIds().get(10L));
+        assertThrows(UnsupportedOperationException.class, () -> restored.getDeptIds().add(13L));
+        assertThrows(UnsupportedOperationException.class, () -> restored.getTenantDeptIds().put(20L, List.of(21L)));
+        assertThrows(UnsupportedOperationException.class, () -> restored.getTenantDeptIds().get(10L).add(12L));
     }
 
     private ObjectMapper mapper() {

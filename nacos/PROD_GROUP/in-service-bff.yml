@@ -11,10 +11,26 @@ ingot:
         enabled: true
         # BFF 拦截时是否仍调 Auth 以产生 LOGIN_FAILURE；默认关闭。
         emit-login-failure-on-bff-block: false
+    # 组织切换按独立 AUTH 事件投递安全中心，不计为密码登录。
+    event:
+      enabled: true
+      target: center
+      shadow-targets: []
+      sourceModule: BFF
+      categories:
+        auth: true
+        account: false
+        credential: false
+        access: false
+      retention:
+        enabled: false
+      delivery:
+        spool:
+          directory: ${BFF_SECURITY_SPOOL_DIRECTORY:/ingot-data/security-recording/bff/spool}
   bff:
     # 管理用户:0, C端用户:1
     user-type: "0"
-    session-ttl: 7200
+    session-ttl: ${BFF_SESSION_TTL:7200}
     transaction-ttl: 600
     completion-recovery-ttl: 60
     max-active-transactions: 5
@@ -61,4 +77,6 @@ spring:
           RemoteAuthTokenService:
             loggerLevel: NONE
           RemoteAuthSessionService:
+            loggerLevel: NONE
+          organizationSessionService:
             loggerLevel: NONE

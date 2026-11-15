@@ -15,7 +15,8 @@ import com.ingot.framework.security.account.domain.support.AfterCommitActions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort;
+import com.ingot.framework.commons.model.security.SecurityMutationType;
 
 /**
  * 账号状态管理用例实现
@@ -28,13 +29,20 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ManageAccountStatusUseCaseService implements ManageAccountStatusUseCase {
 
+    private final AccountMutationPort mutations;
     private final UserAccountPort userAccountPort;
     private final SecurityEventPort securityEventPort;
     private final SessionRevocationPort sessionRevocationPort;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void enableAccount(StatusCommand command) {
+        if (isAlreadyInTargetStatus(command, true)) return;
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.ENABLE, () -> {
+            doEnableAccount(command); return null;
+        });
+    }
+
+    private void doEnableAccount(StatusCommand command) {
         log.info("启用账号 {}", command.getUserId());
 
         if (isAlreadyInTargetStatus(command, true)) {
@@ -62,8 +70,14 @@ public class ManageAccountStatusUseCaseService implements ManageAccountStatusUse
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void disableAccount(StatusCommand command) {
+        if (isAlreadyInTargetStatus(command, false)) return;
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.DISABLE, () -> {
+            doDisableAccount(command); return null;
+        });
+    }
+
+    private void doDisableAccount(StatusCommand command) {
         log.info("禁用账号 {}", command.getUserId());
 
         if (isAlreadyInTargetStatus(command, false)) {

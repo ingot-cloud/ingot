@@ -3,7 +3,7 @@ package com.ingot.cloud.auth.web;
 import java.util.Map;
 
 import com.ingot.framework.security.config.annotation.web.configuration.Permit;
-import com.ingot.framework.security.oauth2.jwt.JwkSupplier;
+import com.ingot.cloud.auth.ledger.LedgerSigningKeys;
 import com.nimbusds.jose.jwk.JWKSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class JwksEndpoint {
     
-    private final JwkSupplier jwkSupplier;
+    private final LedgerSigningKeys signingKeys;
     
     /**
      * JWK Set 端点
@@ -34,7 +34,7 @@ public class JwksEndpoint {
     @GetMapping(value = "/.well-known/jwks.json", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> jwks() {
         try {
-            JWKSet jwkSet = jwkSupplier.get();
+            JWKSet jwkSet = signingKeys.publicKeys();
             
             // 移除私钥，只返回公钥部分
             JWKSet publicJwkSet = jwkSet.toPublicJWKSet();

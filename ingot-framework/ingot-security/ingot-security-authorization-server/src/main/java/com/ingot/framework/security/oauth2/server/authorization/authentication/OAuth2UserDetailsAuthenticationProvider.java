@@ -1,5 +1,6 @@
 package com.ingot.framework.security.oauth2.server.authorization.authentication;
 
+import com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission;
 import com.ingot.framework.commons.model.security.TokenAuthTypeEnum;
 import com.ingot.framework.security.config.annotation.web.configuration.PasswordEncoderConfiguration;
 import com.ingot.framework.security.core.InSecurityMessageSource;
@@ -8,6 +9,7 @@ import com.ingot.framework.security.core.credential.UserCredentialChecker;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.core.userdetails.InUserDetailsChecker;
 import com.ingot.framework.security.core.userdetails.OAuth2UserDetailsServiceManager;
+import com.ingot.framework.security.oauth2.core.InAuthorizationGrantType;
 import com.ingot.framework.security.oauth2.core.OAuth2ErrorUtils;
 import com.ingot.framework.security.oauth2.server.authorization.client.DefaultRegisteredClientChecker;
 import com.ingot.framework.security.oauth2.server.authorization.client.RegisteredClientChecker;
@@ -33,10 +35,10 @@ import org.springframework.util.Assert;
 import static com.ingot.framework.security.oauth2.server.authorization.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
 
 /**
- * <p>Description  : {@link OAuth2UserDetailsAuthenticationToken} Provider.</p>
- * <p>Author       : wangchao.</p>
- * <p>Date         : 2021/9/9.</p>
- * <p>Time         : 6:11 下午.</p>
+ * <p>按直接 grant 或预授权凭证请求校验客户端准入，再检查账号状态与凭证。</p>
+ *
+ * @author wangchao
+ * @since 1.0.0
  */
 @Slf4j
 public class OAuth2UserDetailsAuthenticationProvider extends AbstractUserDetailsAuthenticationProvider {
@@ -62,11 +64,19 @@ public class OAuth2UserDetailsAuthenticationProvider extends AbstractUserDetails
     private RegisteredClientChecker clientChecker = new DefaultRegisteredClientChecker();
     private GrantedAuthoritiesMapper authoritiesMapper = new NullAuthoritiesMapper();
     private UserCredentialChecker credentialChecker = new DefaultUserCredentialChecker();
+    private final CredentialAdmission credentialAdmission;
 
     public OAuth2UserDetailsAuthenticationProvider() {
+        this(null);
+    }
+
+    /** Auth启用持久账本时提供凭据门禁，独立框架使用者保留原无参构造契约。 */
+    public OAuth2UserDetailsAuthenticationProvider(CredentialAdmission credentialAdmission) {
+        this.credentialAdmission = credentialAdmission;
         setPasswordEncoder(PasswordEncoderConfiguration.createDelegatingPasswordEncoder());
     }
 
+    /** 预授权标记仅改变客户端 grant 准入，保留原凭证方式和全部账号、密码校验。 */
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         OAuth2UserDetailsAuthenticationToken unauthenticatedToken =
@@ -77,15 +87,25 @@ public class OAuth2UserDetailsAuthenticationProvider extends AbstractUserDetails
                 getAuthenticatedClientElseThrowInvalidClient(unauthenticatedToken);
         RegisteredClient registeredClient = clientPrincipal.getRegisteredClient();
 
+        var requiredGrant = unauthenticatedToken instanceof OAuth2PreAuthorizationUserDetailsAuthenticationToken
+                ? InAuthorizationGrantType.PRE_AUTHORIZATION_CODE : unauthenticatedToken.getGrantType();
         if (registeredClient == null ||
-                !registeredClient.getAuthorizationGrantTypes().contains(unauthenticatedToken.getGrantType())) {
+                !registeredClient.getAuthorizationGrantTypes().contains(requiredGrant)) {
             OAuth2ErrorUtils.throwAuthenticationException(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT);
         }
 
         this.clientChecker.check(registeredClient);
         UserDetails user = retrieveUser(registeredClient, unauthenticatedToken);
+        java.util.Map<String, Long> proof = null;
+        if (credentialAdmission != null && user instanceof InUser first) {
+            proof = credentialAdmission.capture(first);
+            user = retrieveUser(registeredClient, unauthenticatedToken);
+            if (!(user instanceof InUser fresh) || !first.getId().equals(fresh.getId())
+                    || !first.getUserType().equals(fresh.getUserType())) throw new BadCredentialsException("Credential identity changed");
+        }
         this.authenticationChecks.check(user);
         this.credentialChecker.check(user, unauthenticatedToken);
+        if (credentialAdmission != null && user instanceof InUser current) credentialAdmission.verified(current, proof);
         return createSuccessAuthentication(user, unauthenticatedToken);
     }
 

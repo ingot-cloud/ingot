@@ -45,7 +45,9 @@ class UnlockAccountUseCaseServiceTest {
     @BeforeEach
     void setUp() {
         service = new UnlockAccountUseCaseService(
-                userAccountPort, lockStatePort, securityEventPort, transactionManager, accountLockSignalPort);
+                mock(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class,
+                        invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(3)).get()),
+                userAccountPort, lockStatePort, securityEventPort, accountLockSignalPort);
     }
 
     @Test

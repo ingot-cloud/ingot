@@ -80,6 +80,11 @@ public class JwtOAuth2TokenCustomizer implements OAuth2TokenCustomizer<JwtEncodi
 
         // 1. JWT 瘦身：只保留会话定位与租户上下文
         context.getClaims().claims(claims -> {
+            Instant expiresAt = AbsoluteTokenExpiry.cap(context.getAuthorization(), (Instant) claims.get(JwtClaimNamesExtension.EXP));
+            if (!expiresAt.isAfter(Instant.now())) {
+                throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT));
+            }
+            claims.put(JwtClaimNamesExtension.EXP, expiresAt);
             claims.put(JwtClaimNamesExtension.SID, sid);
             claims.put(JwtClaimNamesExtension.ID, user.getId());
             claims.put(JwtClaimNamesExtension.TENANT, user.getTenantId());
@@ -94,10 +99,11 @@ public class JwtOAuth2TokenCustomizer implements OAuth2TokenCustomizer<JwtEncodi
         // 3. authType、userType、authorities、deptIds 均不进 JWT，落到会话由资源服务器回读
         Instant accessTokenExp = (Instant) accessTokenExpiresAt.get();
         sessionRegistrar.register(user, new OnlineSessionRegistration(
-                sid, String.valueOf(jti.get()), accessTokenExp, resolveSessionExpiresAt(context, accessTokenExp)));
+                sid, String.valueOf(jti.get()), accessTokenExp,
+                AbsoluteTokenExpiry.cap(context.getAuthorization(), resolveSessionExpiresAt(context, accessTokenExp))));
 
-        log.debug("[JwtOAuth2TokenCustomizer] 已签发 JWT: sid={}, userId={}, scopes={}",
-                sid, user.getId(), scopes.size());
+        log.debug("[JwtOAuth2TokenCustomizer] 已签发 JWT: userId={}, scopes={}",
+                user.getId(), scopes.size());
     }
 
     /**

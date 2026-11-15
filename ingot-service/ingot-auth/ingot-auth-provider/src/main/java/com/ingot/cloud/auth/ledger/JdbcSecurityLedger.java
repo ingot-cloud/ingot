@@ -1,0 +1,415 @@
+package com.ingot.cloud.auth.ledger;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * <p>Auth 自有事务账本：唯一插入、带版本 CAS、行锁及加密存储，不从 Redis 补造记录。</p>
+ * @author jy
+ * @since 1.0.0
+ */
+public final class JdbcSecurityLedger {
+    /** 本版本所需 DDL 结构版本。 */
+    public static final long SCHEMA_VERSION = 1;
+    /** 部署控制记录的固定主键。 */
+    public static final String CONTROL_ID = "current";
+    private static final String EMPTY_JSON = "{}";
+    private static final String INDEX_KEY_PROOF = "indexKeyProof";
+    private static final String INDEX_KEY_PURPOSE = "ledger-index-configuration";
+    private static final String SWITCH_ALLOWED = "organizationSwitchAllowed";
+    private static final com.fasterxml.jackson.databind.ObjectMapper CONTROL_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final int MAX_QUERY_ROWS = 1000;
+    private static final int TRANSACTION_TIMEOUT_SECONDS = 5;
+    private static final Map<LedgerTable, Set<LedgerField>> COLUMNS = columns();
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
+    private final LedgerStorageGuard guard;
+    private final LedgerCryptography crypto;
+    private final String incarnation;
+    private final ThreadLocal<Object> verifiedConnection = new ThreadLocal<>();
+
+    /** 所有依赖必须使用同一 Auth DataSource；实例标识由持久部署配置提供。 */
+    public JdbcSecurityLedger(JdbcTemplate jdbc, PlatformTransactionManager manager, LedgerStorageGuard guard,
+            LedgerCryptography crypto, String incarnation) {
+        if (incarnation == null || !incarnation.matches("[A-Za-z0-9_-]{16,64}"))
+            throw new IllegalArgumentException("A durable ledger incarnation is required");
+        this.jdbc = jdbc;
+        this.guard = guard;
+        this.crypto = crypto;
+        this.incarnation = incarnation;
+        this.transactions = new TransactionTemplate(manager);
+        transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        transactions.setTimeout(TRANSACTION_TIMEOUT_SECONDS);
+    }
+
+    /** 执行本地原子单元；控制记录和一致性校验失败会回滚，不执行缓存回退。 */
+    public <T> T transaction(Function<JdbcSecurityLedger, T> action) {
+        try {
+            return transactions.execute(status -> {
+                Object connection = TransactionSynchronizationManager.getResource(jdbc.getDataSource());
+                Object previous = verifiedConnection.get();
+                boolean verified = connection != null && connection == previous;
+                if (!verified) {
+                    guard.verify();
+                    requireControl(LedgerMode.REQUIRED);
+                    if (connection != null) verifiedConnection.set(connection);
+                }
+                try { return action.apply(this); }
+                finally {
+                    if (!verified) {
+                        if (previous == null) verifiedConnection.remove(); else verifiedConnection.set(previous);
+                    }
+                }
+            });
+        } catch (IllegalStateException | org.springframework.transaction.TransactionException invalidState) {
+            throw new DataAccessResourceFailureException("Security ledger state is unavailable", invalidState);
+        }
+    }
+
+    /** 仅为全空、已迁移的库建立 PREPARE 门禁；已有数据不得自动收编或覆盖。 */
+    public void initializeEmpty() {
+        transactions.executeWithoutResult(status -> {
+            guard.verify();
+            for (LedgerTable table : LedgerTable.values()) {
+                Long count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table.getValue(), Long.class);
+                if (count == null || count != 0) throw unavailable();
+            }
+            if (!insert(LedgerTable.CONTROL, new LedgerEntry(CONTROL_ID, 0, null, controlPayload(),
+                    Map.of(LedgerField.SCHEMA_VERSION, Long.toString(SCHEMA_VERSION), LedgerField.MODE, LedgerMode.PREPARE.getValue())))) throw unavailable();
+        });
+    }
+
+    /** 协调切换时单向启用强制模式；不提供降级回 Redis 的操作。 */
+    public void promotePrepared() {
+        transactions.executeWithoutResult(status -> {
+            guard.verify();
+            LedgerEntry control = requireControl(LedgerMode.PREPARE);
+            var fields = new EnumMap<LedgerField, String>(LedgerField.class);
+            fields.putAll(control.fields());
+            fields.put(LedgerField.MODE, LedgerMode.REQUIRED.getValue());
+            if (!compareAndSet(LedgerTable.CONTROL, control.version(),
+                    new LedgerEntry(control.id(), control.version() + 1, null, control.payload(), fields))) throw unavailable();
+        });
+    }
+
+    /** 只读持久发布门禁；关闭新切换不影响既有会话验证、注销及原结果恢复。 */
+    public boolean organizationSwitchAllowed() {
+        try { return CONTROL_MAPPER.readTree(requireControl(LedgerMode.REQUIRED).payload()).path(SWITCH_ALLOWED).asBoolean(false); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+    }
+
+    /** 离线维护控制新切换放量，不提供关闭账本权威或恢复已撤销身份的开关。 */
+    public void allowOrganizationSwitch(boolean allowed) {
+        transaction(tx -> {
+            var current = tx.read(LedgerTable.CONTROL, CONTROL_ID, true).orElseThrow(this::unavailable);
+            try {
+                var payload = (com.fasterxml.jackson.databind.node.ObjectNode) CONTROL_MAPPER.readTree(current.payload()); payload.put(SWITCH_ALLOWED, allowed);
+                if (!tx.compareAndSet(LedgerTable.CONTROL, current.version(), new LedgerEntry(CONTROL_ID, current.version() + 1,
+                        current.expiresAt(), CONTROL_MAPPER.writeValueAsString(payload), current.fields()))) throw unavailable();
+            } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+            return null;
+        });
+    }
+
+    /**
+     * 灾备维护时准备全新实例；必须先隔离旧节点，绝不导入恢复副本中的活跃身份。
+     * @param expectedRestoredIncarnation 操作者核对的备份原实例代号
+     */
+    public void prepareRestoredIncarnation(String expectedRestoredIncarnation) {
+        if (expectedRestoredIncarnation == null || expectedRestoredIncarnation.equals(incarnation))
+            throw new IllegalArgumentException("A different restored authority incarnation is required");
+        transactions.executeWithoutResult(status -> {
+            guard.verify();
+            var current = jdbc.queryForList("SELECT authority_incarnation, version, schema_version FROM " + LedgerTable.CONTROL.getValue() + " WHERE id = ? FOR UPDATE", CONTROL_ID);
+            if (current.size() != 1 || !expectedRestoredIncarnation.equals(current.getFirst().get("authority_incarnation"))
+                    || ((Number) current.getFirst().get("schema_version")).longValue() != SCHEMA_VERSION) throw unavailable();
+            long version = ((Number) current.getFirst().get("version")).longValue();
+            var replacement = new LedgerEntry(CONTROL_ID, 0, null, controlPayload(),
+                    Map.of(LedgerField.SCHEMA_VERSION, Long.toString(SCHEMA_VERSION), LedgerField.MODE, LedgerMode.PREPARE.getValue()));
+            int changed = jdbc.update("UPDATE " + LedgerTable.CONTROL.getValue() + " SET authority_incarnation = ?, version = 0, mode = ?, payload = ?, updated_at = UTC_TIMESTAMP(6) "
+                            + "WHERE id = ? AND authority_incarnation = ? AND version = ?",
+                    incarnation, LedgerMode.PREPARE.getValue(), crypto.encrypt(replacement.payload(), aad(LedgerTable.CONTROL, replacement)), CONTROL_ID, expectedRestoredIncarnation, version);
+            if (changed != 1) throw unavailable();
+        });
+    }
+
+    /** 在当前事务中读取记录；forUpdate 仅用于短事务内的固定锁顺序。 */
+    public Optional<LedgerEntry> read(LedgerTable table, String id, boolean forUpdate) {
+        requireTransaction();
+        var rows = jdbc.query("SELECT * FROM " + table.getValue() + " WHERE id = ? AND authority_incarnation = ?"
+                + (forUpdate ? " FOR UPDATE" : ""), (rs, row) -> decode(table, rs), id, incarnation);
+        return rows.stream().findFirst();
+    }
+
+    /** 按有界主键集合批读当前实例，逐行验证完整AAD，不缓存不存在的记录。 */
+    public Map<String, LedgerEntry> readMany(LedgerTable table, Collection<String> ids) {
+        requireTransaction();
+        if (ids == null || ids.size() > MAX_QUERY_ROWS || ids.stream().anyMatch(java.util.Objects::isNull))
+            throw new IllegalArgumentException("A bounded ledger key set is required");
+        if (ids.isEmpty()) return Map.of();
+        var keys = ids.stream().distinct().sorted().toList();
+        var values = new ArrayList<Object>(); values.add(incarnation); values.addAll(keys);
+        var rows = jdbc.query("SELECT * FROM " + table.getValue() + " WHERE authority_incarnation = ? AND id IN ("
+                + String.join(",", java.util.Collections.nCopies(keys.size(), "?")) + ")",
+                (rs, row) -> decode(table, rs), values.toArray());
+        return rows.stream().collect(Collectors.toUnmodifiableMap(LedgerEntry::id, Function.identity()));
+    }
+
+    Optional<LedgerAccessFacts> readAccessFacts(String credentialId) {
+        requireTransaction();
+        String query = "SELECT " + projection(LedgerTable.TOKEN, "t") + "," + projection(LedgerTable.SESSION, "s")
+                + "," + projection(LedgerTable.CONTEXT, "c") + " FROM " + LedgerTable.TOKEN.getValue() + " t LEFT JOIN "
+                + LedgerTable.SESSION.getValue() + " s ON s.id=t.sid AND s.authority_incarnation=t.authority_incarnation LEFT JOIN "
+                + LedgerTable.CONTEXT.getValue() + " c ON c.id=s.root_id AND c.authority_incarnation=t.authority_incarnation"
+                + " WHERE t.id=? AND t.authority_incarnation=?";
+        return jdbc.query(query, (rs, row) -> new LedgerAccessFacts(decode(LedgerTable.TOKEN, rs, "t_"),
+                rs.getString("s_id") == null ? null : decode(LedgerTable.SESSION, rs, "s_"),
+                rs.getString("c_id") == null ? null : decode(LedgerTable.CONTEXT, rs, "c_")), credentialId, incarnation).stream().findFirst();
+    }
+
+    /** 按白名单索引条件读取有界记录；全量撤销应优先推进作用域代次。 */
+    public List<LedgerEntry> find(LedgerTable table, Map<LedgerField, String> filters, int limit, boolean forUpdate) {
+        return findAfter(table, filters, null, limit, forUpdate);
+    }
+
+    /** 按到期索引筛选任务，未来任务不能遮挡后续到期任务。 */
+    public List<LedgerEntry> dueOutbox(LedgerOutboxStatus status, int limit) { return dueOutbox(status, limit, LedgerOutboxQueue.ALL); }
+
+    /** 安全任务与审计按既有非敏感索引分离，有界查询不能被另一通道积压遮挡。 */
+    public List<LedgerEntry> dueOutbox(LedgerOutboxStatus status, int limit, LedgerOutboxQueue queue) {
+        requireTransaction();
+        if (limit < 1 || limit > MAX_QUERY_ROWS || status == LedgerOutboxStatus.DONE) throw new IllegalArgumentException("A bounded due task query is required");
+        String clockColumn = status == LedgerOutboxStatus.RUNNING ? LedgerField.LEASE_UNTIL.getValue() : LedgerField.AVAILABLE_AT.getValue();
+        String channel = switch (queue) {
+            case ALL -> "";
+            case SECURITY -> " AND (root_id IS NOT NULL OR operation_id IS NOT NULL) AND id NOT LIKE '" + LedgerProjections.OUTBOX_PREFIX + "%'";
+            case PROJECTION -> " AND id LIKE '" + LedgerProjections.OUTBOX_PREFIX + "%'";
+            case AUDIT -> " AND root_id IS NULL AND operation_id IS NULL";
+        };
+        return jdbc.query("SELECT * FROM " + LedgerTable.OUTBOX.getValue() + " WHERE authority_incarnation = ? AND status = ?" + channel + " AND "
+                + clockColumn + " <= UTC_TIMESTAMP(6) ORDER BY " + clockColumn + ", id LIMIT ?", (rs, row) -> decode(LedgerTable.OUTBOX, rs), incarnation, status.getValue(), limit);
+    }
+
+    /** 服务端按主键游标读取下一批，避免集合接口静默截断为第一页。 */
+    public List<LedgerEntry> findAfter(LedgerTable table, Map<LedgerField, String> filters, String afterId, int limit, boolean forUpdate) {
+        requireTransaction();
+        if (limit < 1 || limit > MAX_QUERY_ROWS || filters.isEmpty() || !COLUMNS.get(table).containsAll(filters.keySet()))
+            throw new IllegalArgumentException("A bounded ledger index query is required");
+        var predicates = new ArrayList<>(List.of("authority_incarnation = ?"));
+        var values = new ArrayList<Object>(List.of(incarnation));
+        new TreeMap<>(filters).forEach((field, value) -> { predicates.add(field.getValue() + " = ?"); values.add(bind(field, value)); });
+        if (afterId != null) { predicates.add("id > ?"); values.add(afterId); }
+        values.add(limit);
+        return jdbc.query("SELECT * FROM " + table.getValue() + " WHERE " + String.join(" AND ", predicates)
+                + " ORDER BY id LIMIT ?" + (forUpdate ? " FOR UPDATE" : ""), (rs, row) -> decode(table, rs), values.toArray());
+    }
+
+    /** 仅内部保留作业可调用；按已过安全保留期的索引加锁删除，不清除控制和撤销代次。 */
+    int purgeRetained(LedgerTable table, Instant before, int limit) {
+        requireTransaction();
+        if (limit < 1 || limit > MAX_QUERY_ROWS || before == null || !before.isBefore(now()))
+            throw new IllegalArgumentException("A past, bounded retention cutoff is required");
+        String timeColumn = switch (table) {
+            case BINDING, CONTEXT, SESSION, TOKEN, OPERATION -> "expires_at";
+            case OUTBOX -> "updated_at";
+            case SIGNING_KEY -> "retire_after";
+            default -> throw new IllegalArgumentException("Permanent security fences must not be purged");
+        };
+        var values = new ArrayList<Object>(); values.add(incarnation); values.add(timestamp(before));
+        String extra = "";
+        if (table == LedgerTable.OUTBOX) {
+            extra += " AND a.status = ?"; values.add(LedgerOutboxStatus.DONE.getValue());
+        }
+        if (table == LedgerTable.SIGNING_KEY) {
+            extra += " AND a.status = ?"; values.add(LedgerKeyStatus.VERIFY.getValue());
+        }
+        String rootColumn = switch (table) {
+            case BINDING -> "current_context";
+            case SESSION, TOKEN, OPERATION, OUTBOX -> "root_id";
+            default -> null;
+        };
+        if (rootColumn != null) {
+            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.CONTEXT.getValue()
+                    + " r WHERE r.authority_incarnation = a.authority_incarnation AND r.id = a." + rootColumn
+                    + " AND (r.expires_at IS NULL OR r.expires_at >= ?))";
+            values.add(timestamp(before));
+        }
+        if (table == LedgerTable.OPERATION) {
+            extra += " AND (a.recovery_expires_at IS NULL OR a.recovery_expires_at < ?)"
+                    + " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.SESSION.getValue()
+                    + " s WHERE s.authority_incarnation = a.authority_incarnation AND s.id = a.result_sid"
+                    + " AND (s.expires_at IS NULL OR s.expires_at >= ?))";
+            values.add(timestamp(before)); values.add(timestamp(before));
+        }
+        if (table == LedgerTable.CONTEXT) {
+            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.SESSION.getValue()
+                    + " s WHERE s.authority_incarnation = a.authority_incarnation AND s.root_id = a.id"
+                    + " AND (s.expires_at IS NULL OR s.expires_at >= ?))";
+            values.add(timestamp(before));
+        }
+        if (table == LedgerTable.SESSION) {
+            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.TOKEN.getValue()
+                    + " t WHERE t.authority_incarnation = a.authority_incarnation AND t.sid = a.id"
+                    + " AND (t.expires_at IS NULL OR t.expires_at >= ?))";
+            values.add(timestamp(before));
+        }
+        values.add(limit);
+        List<LedgerEntry> rows = jdbc.query("SELECT a.* FROM " + table.getValue()
+                + " a WHERE a.authority_incarnation = ? AND a." + timeColumn + " < ?" + extra
+                + " ORDER BY a." + timeColumn + ", a.id LIMIT ? FOR UPDATE SKIP LOCKED",
+                (rs, row) -> decode(table, rs), values.toArray());
+        int removed = 0;
+        for (LedgerEntry row : rows) {
+            // 先通过AEAD/AAD校验；不能按未经验证的可索引字段清除密钥或身份记录。
+            if (table == LedgerTable.SIGNING_KEY) {
+                try {
+                    if (row.id().equals(CONTROL_MAPPER.readTree(requireControl(LedgerMode.REQUIRED).payload())
+                            .path(LedgerSigningKeys.POINTER).asText())) continue;
+                } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+            }
+            removed += jdbc.update("DELETE FROM " + table.getValue() + " WHERE id = ? AND authority_incarnation = ? AND version = ?",
+                    row.id(), incarnation, row.version());
+        }
+        return removed;
+    }
+
+    /** 唯一登记初始版本；返回 false 表示主键已存在，绝不覆盖已有结果。 */
+    public boolean insert(LedgerTable table, LedgerEntry entry) {
+        requireTransaction();
+        if (entry.version() != 0) throw new IllegalArgumentException("Initial ledger version must be zero");
+        validate(table, entry);
+        var fields = new TreeMap<>(entry.fields());
+        var names = new ArrayList<>(List.of("id", "authority_incarnation", "version", "expires_at", "payload"));
+        var values = new ArrayList<Object>(List.of(entry.id(), incarnation, entry.version()));
+        values.add(timestamp(entry.expiresAt()));
+        values.add(crypto.encrypt(entry.payload(), aad(table, entry)));
+        fields.forEach((field, value) -> { names.add(field.getValue()); values.add(bind(field, value)); });
+        String placeholders = names.stream().map(name -> "?").collect(Collectors.joining(","));
+        try {
+            jdbc.update("INSERT INTO " + table.getValue() + " (" + String.join(",", names) + ") VALUES (" + placeholders + ")", values.toArray());
+            return true;
+        } catch (DuplicateKeyException conflict) { return false; }
+    }
+
+    /** 只更新预期版本，禁止丢失撤销后通过 upsert 重新插入活跃身份。 */
+    public boolean compareAndSet(LedgerTable table, long expectedVersion, LedgerEntry replacement) {
+        requireTransaction();
+        if (replacement.version() != expectedVersion + 1) throw new IllegalArgumentException("Ledger version must advance exactly once");
+        validate(table, replacement);
+        var assignments = new ArrayList<>(List.of("version = ?", "expires_at = ?", "payload = ?", "updated_at = UTC_TIMESTAMP(6)"));
+        var values = new ArrayList<Object>();
+        values.add(replacement.version());
+        values.add(timestamp(replacement.expiresAt()));
+        values.add(crypto.encrypt(replacement.payload(), aad(table, replacement)));
+        for (LedgerField field : COLUMNS.get(table).stream().sorted().toList()) {
+            assignments.add(field.getValue() + " = ?");
+            String value = replacement.fields().get(field);
+            values.add(value == null ? null : bind(field, value));
+        }
+        values.add(replacement.id()); values.add(incarnation); values.add(expectedVersion);
+        return jdbc.update("UPDATE " + table.getValue() + " SET " + String.join(",", assignments)
+                + " WHERE id = ? AND authority_incarnation = ? AND version = ?", values.toArray()) == 1;
+    }
+
+    /** 使用数据库 UTC 时钟，不从缓存或节点相对 TTL 推算权威截止。 */
+    public Instant now() {
+        requireTransaction();
+        return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", (rs, row) -> instant(rs, 1));
+    }
+
+    /** 按目的隔离摘要，可用于 Cookie/token/绑定索引，不能公开返回。 */
+    public String digest(String purpose, String value) { return crypto.digest(incarnation + ":" + purpose, value); }
+
+    private LedgerEntry requireControl(LedgerMode expectedMode) {
+        LedgerEntry control = read(LedgerTable.CONTROL, CONTROL_ID, false).orElseThrow(this::unavailable);
+        if (!Long.toString(SCHEMA_VERSION).equals(control.fields().get(LedgerField.SCHEMA_VERSION))
+                || !expectedMode.getValue().equals(control.fields().get(LedgerField.MODE))) throw unavailable();
+        try {
+            String actual = CONTROL_MAPPER.readTree(control.payload()).path(INDEX_KEY_PROOF).asText();
+            String expected = crypto.digest(INDEX_KEY_PURPOSE, incarnation);
+            if (!java.security.MessageDigest.isEqual(expected.getBytes(java.nio.charset.StandardCharsets.US_ASCII), actual.getBytes(java.nio.charset.StandardCharsets.US_ASCII))) throw unavailable();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+        return control;
+    }
+
+    private String controlPayload() {
+        try { return CONTROL_MAPPER.writeValueAsString(Map.of(INDEX_KEY_PROOF, crypto.digest(INDEX_KEY_PURPOSE, incarnation), SWITCH_ALLOWED, false)); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+    }
+
+    private LedgerEntry decode(LedgerTable table, ResultSet rs) throws SQLException {
+        return decode(table, rs, "");
+    }
+    private LedgerEntry decode(LedgerTable table, ResultSet rs, String prefix) throws SQLException {
+        var fields = new EnumMap<LedgerField, String>(LedgerField.class);
+        for (LedgerField field : COLUMNS.get(table)) {
+            Object value = field.isInstant() ? rs.getObject(prefix + field.getValue(), LocalDateTime.class) : rs.getObject(prefix + field.getValue());
+            if (value != null) fields.put(field, value instanceof LocalDateTime time ? time.toInstant(ZoneOffset.UTC).toString() : value.toString());
+        }
+        LocalDateTime expiry = rs.getObject(prefix + "expires_at", LocalDateTime.class);
+        var encrypted = new LedgerEntry(rs.getString(prefix + "id"), rs.getLong(prefix + "version"),
+                expiry == null ? null : expiry.toInstant(ZoneOffset.UTC), EMPTY_JSON, fields);
+        return new LedgerEntry(encrypted.id(), encrypted.version(), encrypted.expiresAt(),
+                crypto.decrypt(rs.getString(prefix + "payload"), aad(table, encrypted)), fields);
+    }
+
+    private String projection(LedgerTable table, String alias) {
+        var columns = new ArrayList<>(List.of("id", "version", "expires_at", "payload"));
+        COLUMNS.get(table).stream().sorted().map(LedgerField::getValue).forEach(columns::add);
+        return columns.stream().map(column -> alias + "." + column + " AS " + alias + "_" + column).collect(Collectors.joining(","));
+    }
+
+    private String aad(LedgerTable table, LedgerEntry entry) {
+        StringBuilder value = new StringBuilder();
+        for (String part : List.of(table.getValue(), entry.id(), incarnation, Long.toString(entry.version()),
+                entry.expiresAt() == null ? "" : entry.expiresAt().toString())) append(value, part);
+        new TreeMap<>(entry.fields()).forEach((field, part) -> { append(value, field.getValue()); append(value, part); });
+        return value.toString();
+    }
+    private void append(StringBuilder target, String value) { target.append(value.length()).append(':').append(value); }
+    private Object bind(LedgerField field, String value) {
+        return field.isInstant() ? timestamp(Instant.parse(value)) : field.isNumber() ? Long.valueOf(value) : value;
+    }
+    private LocalDateTime timestamp(Instant value) { return value == null ? null : LocalDateTime.ofInstant(value, ZoneOffset.UTC); }
+    private Instant instant(ResultSet rs, int column) throws SQLException { return rs.getObject(column, LocalDateTime.class).toInstant(ZoneOffset.UTC); }
+    private void validate(LedgerTable table, LedgerEntry entry) {
+        if (!COLUMNS.get(table).containsAll(entry.fields().keySet())) throw new IllegalArgumentException("Field does not belong to ledger table");
+    }
+    private void requireTransaction() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Ledger transaction required");
+    }
+    private DataAccessResourceFailureException unavailable() { return new DataAccessResourceFailureException("Security ledger deployment gate is unavailable"); }
+
+    private static Map<LedgerTable, Set<LedgerField>> columns() {
+        return Map.of(
+                LedgerTable.CONTROL, Set.of(LedgerField.SCHEMA_VERSION, LedgerField.MODE),
+                LedgerTable.BINDING, Set.of(LedgerField.APP_ID, LedgerField.CLIENT_ID, LedgerField.DOMAIN, LedgerField.SLOT_EPOCH, LedgerField.CURRENT_CONTEXT),
+                LedgerTable.CONTEXT, Set.of(LedgerField.APP_ID, LedgerField.SUBJECT_ID, LedgerField.CLIENT_ID, LedgerField.DOMAIN, LedgerField.GENERATION, LedgerField.CURRENT_SID, LedgerField.STATUS, LedgerField.ABSOLUTE_EXPIRES_AT),
+                LedgerTable.SESSION, Set.of(LedgerField.ROOT_ID, LedgerField.SUBJECT_ID, LedgerField.CLIENT_ID, LedgerField.TENANT_ID, LedgerField.GENERATION, LedgerField.CREDENTIAL_VERSION, LedgerField.STATUS, LedgerField.ABSOLUTE_EXPIRES_AT),
+                LedgerTable.TOKEN, Set.of(LedgerField.ROOT_ID, LedgerField.SID, LedgerField.FAMILY_ID, LedgerField.TOKEN_TYPE, LedgerField.GENERATION, LedgerField.STATUS),
+                LedgerTable.OPERATION, Set.of(LedgerField.ROOT_ID, LedgerField.BINDING_DIGEST, LedgerField.CLIENT_ID, LedgerField.REQUEST_DIGEST, LedgerField.RESULT_SID, LedgerField.GENERATION, LedgerField.LEASE_FENCE, LedgerField.STATUS, LedgerField.LEASE_UNTIL, LedgerField.RECOVERY_EXPIRES_AT, LedgerField.DELIVERED_AT),
+                LedgerTable.SCOPE, Set.of(LedgerField.SUBJECT_ID, LedgerField.CLIENT_ID, LedgerField.TENANT_ID, LedgerField.SCOPE_EPOCH, LedgerField.STATUS),
+                LedgerTable.OUTBOX, Set.of(LedgerField.OPERATION_ID, LedgerField.ROOT_ID, LedgerField.STATUS, LedgerField.ATTEMPTS, LedgerField.LEASE_FENCE, LedgerField.AVAILABLE_AT, LedgerField.LEASE_UNTIL),
+                LedgerTable.SIGNING_KEY, Set.of(LedgerField.STATUS, LedgerField.RETIRE_AFTER));
+    }
+}

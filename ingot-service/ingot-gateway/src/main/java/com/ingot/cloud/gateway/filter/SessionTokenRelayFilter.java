@@ -15,6 +15,7 @@ import com.ingot.framework.commons.constants.SecurityConstants;
 import com.ingot.framework.commons.model.bff.BffAppRegistration;
 import com.ingot.framework.commons.model.bff.BffFingerprintMode;
 import com.ingot.framework.commons.model.bff.BffSession;
+import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.commons.model.support.R;
@@ -50,7 +51,7 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
 
     private static final Pattern OPAQUE_ID = Pattern.compile(BffConstants.OPAQUE_ID_REGEX);
 
-    private final ReactiveStringRedisTemplate redis;
+    private final com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority authority;
 
     private final ObjectMapper mapper;
 
@@ -95,6 +96,10 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
                 BffSession session = decision.session();
                 if (session == null)
                     return chain.filter(exchange);
+                if (app.getDomain() == AuthorizationDomain.TENANT
+                        && (session.getTransactionId() == null || !java.util.Objects.equals(session.getTransactionId(),
+                                request.getHeaders().getFirst(HeaderConstants.BFF_CONTEXT_VERSION))))
+                    return contextChanged(exchange);
                 var builder = request.mutate()
                     .header(HttpHeaders.AUTHORIZATION,
                             SecurityConstants.OAUTH2_BEARER_TYPE_WITH_SPACE + session.getAccessToken());
@@ -113,44 +118,22 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Decision> decide(BffAppRegistration app, String id, ServerHttpRequest request) {
-        String appId = app.getAppId();
-        String now = Long.toString(Instant.now().getEpochSecond());
-        return redis
-            .execute(new DefaultRedisScript<>(BffRedisScripts.READ_SESSION, String.class),
-                    List.of(BffRedisKeys.session(appId, id)), List.of(appId, now, BffRedisKeys.prefix(appId)))
-            .next()
-            .map(Optional::of)
-            .defaultIfEmpty(Optional.empty())
-            .flatMap(raw -> {
-                if (raw.isEmpty())
-                    return Mono.just(new Decision(null, HttpStatus.UNAUTHORIZED));
-                BffSession session;
-                try {
-                    session = mapper.readValue(raw.get(), BffSession.class);
-                }
-                catch (Exception exception) {
-                    return Mono.just(new Decision(null, HttpStatus.UNAUTHORIZED));
-                }
-                if (!app.getDomain().getValue().equals(session.getDomain())
-                        || !app.getOauthClientId().equals(session.getClientId()) || session.getSid() == null
-                        || session.getAccessToken() == null || !fingerprint(session, request))
-                    return Mono.just(new Decision(null, HttpStatus.UNAUTHORIZED));
-                return redis.hasKey(RedisKeyConstants.OnlineToken.sidKey(session.getSid()))
-                    .defaultIfEmpty(false)
-                    .flatMap(online -> {
-                        if (!online)
-                            return Mono.just(new Decision(null, HttpStatus.UNAUTHORIZED));
-                        return redis
-                            .execute(new DefaultRedisScript<>(BffRedisScripts.CONFIRM_SESSION, Long.class),
-                                    List.of(BffRedisKeys.session(appId, id), BffRedisKeys.delivered(appId, id),
-                                            BffRedisKeys.current(appId, session.getBindingId())),
-                                    List.of(appId, now))
-                            .next()
-                            .defaultIfEmpty(0L)
-                            .map(ok -> new Decision(ok == 1 ? session : null,
-                                    ok == 1 ? null : HttpStatus.UNAUTHORIZED));
-                    });
-            });
+        var command = new com.ingot.framework.commons.model.bff.BffLedgerCommand();
+        command.setAction(com.ingot.framework.commons.model.bff.BffLedgerAction.READ_SESSION);
+        command.setAppId(app.getAppId()); command.setId(id); command.setConfirmDelivery(true);
+        command.setClientIp(request.getHeaders().getFirst(HeaderConstants.INNER_CLIENT_REAL_IP));
+        command.setUserAgent(request.getHeaders().getFirst(HttpHeaders.USER_AGENT));
+        command.setDeviceFingerprint(request.getHeaders().getFirst(HeaderConstants.BFF_DEVICE_FINGERPRINT_HEADER));
+        return authority.bff(command).map(result -> {
+            BffSession session = result.getSession();
+            if (session == null || !app.getDomain().getValue().equals(session.getDomain())
+                    || !app.getOauthClientId().equals(session.getClientId()) || session.getSid() == null
+                    || session.getAccessToken() == null || !fingerprint(session, request))
+                return new Decision(null, HttpStatus.UNAUTHORIZED);
+            return new Decision(session, null);
+        }).defaultIfEmpty(new Decision(null, HttpStatus.UNAUTHORIZED))
+                .onErrorResume(org.springframework.web.server.ResponseStatusException.class, error -> Mono.just(new Decision(null,
+                        error.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value() ? HttpStatus.UNAUTHORIZED : HttpStatus.SERVICE_UNAVAILABLE)));
     }
 
     private boolean fingerprint(BffSession s, ServerHttpRequest request) {
@@ -172,7 +155,18 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
                         || path.startsWith(BffConstants.TENANT_TRANSACTIONS + "/"))
                 || path.equals(BffConstants.CSRF) || path.equals(BffConstants.PLATFORM_LOGIN)
                 || path.equals(BffConstants.TENANT_LOGIN) || path.equals(BffConstants.TENANT_SELECT)
+                || path.equals(BffConstants.ORGANIZATIONS_QUERY) || path.equals(BffConstants.SWITCH_TRANSACTIONS)
+                || path.startsWith(BffConstants.SWITCH_TRANSACTIONS + "/")
                 || path.equals(BffConstants.ME) || path.equals(BffConstants.LOGOUT);
+    }
+
+    private Mono<Void> contextChanged(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.CONFLICT);
+        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        try {
+            return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory()
+                    .wrap(mapper.writeValueAsBytes(R.error(BffErrorCode.CONTEXT_CHANGED)))));
+        } catch (Exception exception) { return exchange.getResponse().setComplete(); }
     }
 
     private Mono<Void> error(ServerWebExchange exchange, HttpStatus status) {

@@ -1,4 +1,4 @@
-package com.ingot.cloud.bff.model;
+package com.ingot.framework.commons.model.bff;
 
 import lombok.Data;
 

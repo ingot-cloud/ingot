@@ -122,6 +122,7 @@ public final class OAuth2PreAuthorizationCodeRequestEndpointFilter extends OnceP
             Authentication authentication) throws IOException {
         // create session
         request.getSession(true);
+        request.changeSessionId();
 
         sendResponse(request, response, authentication);
     }

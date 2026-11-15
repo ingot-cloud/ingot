@@ -55,46 +55,25 @@ public class CustomOAuth2ResourceServerJwtConfiguration {
         return jwtDecoder;
     }
 
+    /** Auth使用本地持久公钥，其余服务从Auth公开JWK端点获得验签公钥。 */
     @Bean
     @ConditionalOnMissingBean(JwtDecoder.class)
     JwtDecoder jwtDecoder(InSecurityProperties properties,
-                          JWKSource<SecurityContext> jwkSource,
-                          OnlineTokenService onlineTokenService) {
-        log.info("[CustomOAuth2ResourceServerJwtConfiguration] default jwtDecoder");
-        Set<JWSAlgorithm> jwsAlgs = new HashSet<>();
-        jwsAlgs.addAll(JWSAlgorithm.Family.RSA);
-        jwsAlgs.addAll(JWSAlgorithm.Family.EC);
-        jwsAlgs.addAll(JWSAlgorithm.Family.HMAC_SHA);
-        ConfigurableJWTProcessor<SecurityContext> jwtProcessor = new DefaultJWTProcessor<>();
-        JWSKeySelector<SecurityContext> jwsKeySelector =
-                new JWSVerificationKeySelector<>(jwsAlgs, jwkSource);
-        jwtProcessor.setJWSKeySelector(jwsKeySelector);
-        // Override the default Nimbus claims set verifier as NimbusJwtDecoder handles it instead
-        jwtProcessor.setJWTClaimsSetVerifier((claims, context) -> {
-        });
-
-        NimbusJwtDecoder jwtDecoder = new NimbusJwtDecoder(jwtProcessor);
-        // 扩展 JwtValidator
-        jwtDecoder.setJwtValidator(
-                CustomJwtValidators.createDefault(properties, onlineTokenService));
-        return jwtDecoder;
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(JwkSupplier.class)
-    JwkSupplier jwkSupplier(StringRedisTemplate template, InSecurityProperties properties) {
-        log.info("[CustomOAuth2ResourceServerJwtConfiguration] default jwkSupplier - ResourceServerJwkSupplier");
-        // 资源服务器默认使用只读公钥的 Supplier
-        return new ResourceServerJwkSupplier(template, properties);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(JWKSource.class)
-    JWKSource<SecurityContext> jwkSource(JwkSupplier service) {
-        // 每次都动态获取 JWKSet，支持密钥轮换
-        return (jwkSelector, securityContext) -> {
-            JWKSet jwkSet = service.get();
-            return jwkSelector.select(jwkSet);
-        };
+            org.springframework.beans.factory.ObjectProvider<JWKSource<SecurityContext>> localKeys,
+            com.ingot.framework.commons.model.bff.SessionAuthorityClientProperties authority,
+            OnlineTokenService onlineTokenService) {
+        NimbusJwtDecoder decoder;
+        var source = localKeys.getIfAvailable();
+        if (source != null) {
+            var processor = new DefaultJWTProcessor<SecurityContext>();
+            processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.Family.RSA, source));
+            processor.setJWTClaimsSetVerifier((claims, context) -> { });
+            decoder = new NimbusJwtDecoder(processor);
+        } else {
+            authority.validate();
+            decoder = NimbusJwtDecoder.withJwkSetUri(authority.getBaseUrl().resolve("/oauth2/jwks").toString()).build();
+        }
+        decoder.setJwtValidator(CustomJwtValidators.createDefault(properties, onlineTokenService));
+        return decoder;
     }
 }

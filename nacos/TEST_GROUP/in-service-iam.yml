@@ -6,6 +6,13 @@ spring:
 # Ingot业务配置
 ingot:
   security:
+    # 持久迁移和协调部署先行；密钥由部署秘密注入。
+    mutation-peer:
+      base-url: ${SESSION_AUTHORITY_BASE_URL}
+      client-id: iam-mutation
+      client-secret: ${IAM_MUTATION_HMAC_KEY}
+      callers:
+        auth-mutation: ${AUTH_MUTATION_HMAC_KEY}
     account:
       # local 或 remote；remote 时下方 lockout 仅作 Nacos 地板
       mode: local
@@ -132,3 +139,12 @@ logging:
       max-file-size: ${LOG_FILE_MAX_SIZE:100MB}
       max-history: ${LOG_FILE_MAX_HISTORY:30}
       total-size-cap: ${LOG_FILE_TOTAL_SIZE:20GB}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,securityMutation

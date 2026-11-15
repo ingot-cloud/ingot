@@ -1,0 +1,59 @@
+package com.ingot.cloud.auth.ledger;
+
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+
+/**
+ * <p>每项集成用例只拥有自己的随机MySQL库，不复用或修改业务数据。</p>
+ * @author jy
+ * @since 1.0.0
+ */
+@EnabledIfEnvironmentVariable(named = "LEDGER_TEST_JDBC_URL", matches = ".+/ingot_ledger_test.*")
+abstract class LedgerMysqlFixture {
+    protected static final String INCARNATION = "ledger-test-authority-0001";
+    protected JdbcTemplate admin;
+    protected JdbcTemplate jdbc;
+    protected DriverManagerDataSource dataSource;
+    protected JdbcSecurityLedger ledger;
+    protected String database;
+
+    @BeforeEach
+    void createIsolatedDatabase() {
+        String url = System.getenv("LEDGER_TEST_JDBC_URL");
+        String password = System.getenv("LEDGER_TEST_JDBC_PASSWORD");
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, "root", password));
+        database = "ingot_ledger_it_" + UUID.randomUUID().toString().replace("-", "");
+        admin.execute("CREATE DATABASE " + database + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
+        dataSource = new DriverManagerDataSource(url.replace("/ingot_ledger_test", "/" + database), "root", password);
+        jdbc = new JdbcTemplate(dataSource);
+        migrate();
+        new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/retention-indexes.sql")).execute(dataSource);
+        ledger = store(INCARNATION, true);
+        ledger.initializeEmpty();
+        ledger.promotePrepared();
+        ledger.allowOrganizationSwitch(true);
+    }
+
+    @AfterEach
+    void removeOnlyThisTestDatabase() {
+        if (admin != null && database != null) admin.execute("DROP DATABASE " + database);
+    }
+
+    protected void migrate() { new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/schema.sql")).execute(dataSource); }
+    protected JdbcSecurityLedger store(String incarnation, boolean standalone) {
+        byte[] first = new byte[32]; java.util.Arrays.fill(first, (byte) 1);
+        byte[] second = new byte[32]; java.util.Arrays.fill(second, (byte) 2);
+        var crypto = new LedgerCryptography("test", Map.of("test", Base64.getEncoder().encodeToString(first)), Base64.getEncoder().encodeToString(second));
+        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone), crypto, incarnation);
+    }
+}

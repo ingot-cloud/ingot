@@ -3,6 +3,7 @@ package com.ingot.framework.security.oauth2.server.authorization;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
+import com.ingot.framework.security.oauth2.server.authorization.token.AbsoluteTokenExpiry;
 
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -13,9 +14,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.security.oauth2.core.OAuth2DeviceCode;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.core.OAuth2UserCode;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -85,15 +90,15 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
         try {
             String snapshotJson = objectMapper.writeValueAsString(snapshot);
             redisTemplate.opsForValue().set(key, snapshotJson, ttl, TimeUnit.SECONDS);
-            log.debug("[RedisOAuth2AuthorizationService] Saved OAuth2Authorization: id={}, ttl={}s", authorizationId, ttl);
+            log.debug("[RedisOAuth2AuthorizationService] Saved OAuth2Authorization: ttl={}s", ttl);
         } catch (JsonProcessingException e) {
-            log.error("[RedisOAuth2AuthorizationService] Failed to save OAuth2Authorization: id={}, ttl={}s", authorizationId, ttl, e);
+            log.error("[RedisOAuth2AuthorizationService] Failed to save OAuth2Authorization: ttl={}s, errorType={}", ttl, e.getClass().getSimpleName());
         }
 
         // 2. 创建最小索引
         saveMinimalIndexes(authorization, ttl);
 
-        log.debug("[RedisOAuth2AuthorizationService] Saved OAuth2Authorization: id={}, ttl={}s", authorizationId, ttl);
+        log.debug("[RedisOAuth2AuthorizationService] Saved OAuth2Authorization: ttl={}s", ttl);
     }
 
     @Override
@@ -112,7 +117,7 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
         // 3. 级联删除在线会话：sid 即 authorizationId，两者必须同生共死
         onlineTokenService.removeBySid(authorizationId);
 
-        log.debug("[RedisOAuth2AuthorizationService] Removed OAuth2Authorization: id={}", authorizationId);
+        log.debug("[RedisOAuth2AuthorizationService] Removed OAuth2Authorization");
     }
 
     @Override
@@ -124,7 +129,7 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
         Object value = redisTemplate.opsForValue().get(key);
 
         if (value == null) {
-            log.debug("[RedisOAuth2AuthorizationService] OAuth2Authorization not found: id={}", id);
+            log.debug("[RedisOAuth2AuthorizationService] OAuth2Authorization not found");
             return null;
         }
 
@@ -133,14 +138,15 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
             AuthorizationSnapshot snapshot = objectMapper.readValue(snapshotJson, AuthorizationSnapshot.class);
             return AuthorizationSnapshotMapper.fromSnapshot(snapshot, registeredClientRepository);
         } catch (JsonProcessingException e) {
-            log.error("[RedisOAuth2AuthorizationService] Failed to read value: id={}", id, e);
+            log.error("[RedisOAuth2AuthorizationService] Failed to read value: errorType={}", e.getClass().getSimpleName());
         }
 
-        log.error("[RedisOAuth2AuthorizationService] Unexpected value type: id={}, type={}",
-                id, value.getClass().getName());
+        log.error("[RedisOAuth2AuthorizationService] Unexpected value type: type={}",
+                value.getClass().getName());
         return null;
     }
 
+    /** 索引仅定位授权；必须核对当前同类型凭证，拒绝轮换后残留索引指向的旧 token。 */
     @Override
     @Nullable
     public OAuth2Authorization findByToken(String token, @Nullable OAuth2TokenType tokenType) {
@@ -160,12 +166,33 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
         String authorizationId = authorizationIdObj.toString();
         OAuth2Authorization authorization = findById(authorizationId);
 
-        if (authorization != null) {
-            log.debug("[RedisOAuth2AuthorizationService] Found OAuth2Authorization by token: id={}, type={}",
-                    authorizationId, tokenType != null ? tokenType.getValue() : "unknown");
+        if (authorization != null && matchesToken(authorization, token, tokenType)) {
+            log.debug("[RedisOAuth2AuthorizationService] Found OAuth2Authorization by token: type={}",
+                    tokenType != null ? tokenType.getValue() : "unknown");
+            return authorization;
         }
 
-        return authorization;
+        return null;
+    }
+
+    private boolean matchesToken(OAuth2Authorization authorization, String token, @Nullable OAuth2TokenType tokenType) {
+        if (tokenType == null) {
+            return token.equals(authorization.getAttribute(OAuth2ParameterNames.STATE))
+                    || authorization.getToken(token) != null;
+        }
+        if (OAuth2ParameterNames.STATE.equals(tokenType.getValue())) {
+            return token.equals(authorization.getAttribute(OAuth2ParameterNames.STATE));
+        }
+        OAuth2Authorization.Token<?> current = switch (tokenType.getValue()) {
+            case OAuth2ParameterNames.CODE -> authorization.getToken(OAuth2AuthorizationCode.class);
+            case OAuth2ParameterNames.ACCESS_TOKEN -> authorization.getToken(OAuth2AccessToken.class);
+            case OAuth2ParameterNames.REFRESH_TOKEN -> authorization.getToken(OAuth2RefreshToken.class);
+            case OidcParameterNames.ID_TOKEN -> authorization.getToken(OidcIdToken.class);
+            case OAuth2ParameterNames.DEVICE_CODE -> authorization.getToken(OAuth2DeviceCode.class);
+            case OAuth2ParameterNames.USER_CODE -> authorization.getToken(OAuth2UserCode.class);
+            default -> null;
+        };
+        return current != null && token.equals(current.getToken().getTokenValue());
     }
 
     /**
@@ -360,6 +387,10 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
 
         // 计算TTL
         if (maxExpiresAt != null) {
+            if (AbsoluteTokenExpiry.deadline(authorization) != null) {
+                return Math.max(1, ChronoUnit.SECONDS.between(Instant.now(),
+                        AbsoluteTokenExpiry.cap(authorization, maxExpiresAt)));
+            }
             long ttl = ChronoUnit.SECONDS.between(Instant.now(), maxExpiresAt);
             return Math.max(ttl, 60); // 至少60秒
         }

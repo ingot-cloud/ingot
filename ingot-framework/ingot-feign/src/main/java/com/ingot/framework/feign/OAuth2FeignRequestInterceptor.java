@@ -22,14 +22,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class OAuth2FeignRequestInterceptor implements RequestInterceptor {
 
+    /** 按既有白名单转发身份头，日志只记录字段名，不记录凭据或设备值。 */
     @Override
     public void apply(RequestTemplate template) {
-        log.info(">>> OAuth2FeignRequestInterceptor - start.");
+        log.debug(">>> OAuth2FeignRequestInterceptor - start.");
 
         relayHeader(template);
         FeignHeaderRelay.applyInsideHeader(template);
 
-        log.info(">>> OAuth2FeignRequestInterceptor - end.");
+        log.debug(">>> OAuth2FeignRequestInterceptor - end.");
     }
 
     private void relayHeader(RequestTemplate template) {
@@ -46,8 +47,7 @@ public class OAuth2FeignRequestInterceptor implements RequestInterceptor {
             }
             Enumeration<String> values = request.getHeaders(headerName);
             List<String> headerValues = Collections.list(values);
-            log.info(">>> OAuth2FeignRequestInterceptor - relay header >> set key={}, values={}",
-                    headerName, headerValues);
+            log.debug(">>> OAuth2FeignRequestInterceptor - relay header >> set key={}", headerName);
             template.header(headerName, headerValues);
         }
     }

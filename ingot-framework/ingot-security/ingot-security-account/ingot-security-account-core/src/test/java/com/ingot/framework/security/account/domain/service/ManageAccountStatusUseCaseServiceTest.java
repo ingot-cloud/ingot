@@ -42,6 +42,8 @@ class ManageAccountStatusUseCaseServiceTest {
     @BeforeEach
     void setUp() {
         service = new ManageAccountStatusUseCaseService(
+                mock(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class,
+                        invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(3)).get()),
                 userAccountPort, securityEventPort, sessionRevocationPort);
     }
 

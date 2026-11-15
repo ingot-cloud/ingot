@@ -1,5 +1,10 @@
 package com.ingot.framework.commons.utils;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
 import com.ingot.framework.commons.constants.BffConstants;
 
 /**
@@ -25,6 +30,9 @@ public final class BffCookiePolicy {
     private static final String SESSION = "SESSION";
 
     private static final String BINDING = "BINDING";
+
+    private static final DateTimeFormatter COOKIE_DATE = DateTimeFormatter
+            .ofPattern("EEE, dd MMM uuuu HH:mm:ss 'GMT'", Locale.US).withZone(ZoneOffset.UTC);
 
     private BffCookiePolicy() {
     }
@@ -52,6 +60,12 @@ public final class BffCookiePolicy {
     public static String setCookieHeader(String name, String value, long maxAgeSeconds, boolean requireHttps) {
         return name + "=" + (value == null ? "" : value) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age="
                 + Math.max(0, maxAgeSeconds) + (requireHttps ? "; Secure" : "");
+    }
+
+    /** 使用固定 UTC HTTP-date 截止，不附加会从回包接收时重新计时的 Max-Age。 */
+    public static String setCookieHeaderUntil(String name, String value, Instant expiresAt, boolean requireHttps) {
+        return name + "=" + (value == null ? "" : value) + "; Path=/; HttpOnly; SameSite=Lax; Expires="
+                + COOKIE_DATE.format(expiresAt) + (requireHttps ? "; Secure" : "");
     }
 
 }

@@ -64,7 +64,8 @@ public class InitializeUserDetailsBeanManagerConfigurer extends GlobalAuthentica
             PasswordEncoder passwordEncoder = getBeanOrNull(PasswordEncoder.class);
             UserDetailsPasswordService passwordManager = getBeanOrNull(UserDetailsPasswordService.class);
             CompromisedPasswordChecker passwordChecker = getBeanOrNull(CompromisedPasswordChecker.class);
-            InDaoAuthenticationProvider provider = new InDaoAuthenticationProvider(userDetailsService);
+            InDaoAuthenticationProvider provider = new InDaoAuthenticationProvider(userDetailsService,
+                    getBeanOrNull(com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission.class));
             if (passwordEncoder != null) {
                 provider.setPasswordEncoder(passwordEncoder);
             }

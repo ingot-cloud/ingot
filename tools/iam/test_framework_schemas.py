@@ -25,7 +25,9 @@ class FrameworkSchemaTest(unittest.TestCase):
         local = {t for p in sources('schemas') for t in CREATE_TABLE.findall(read_source(p))}
         shared = set(definitions())
         self.assertTrue(local.isdisjoint(shared))
-        self.assertEqual(53, len(local))
+        self.assertEqual(54, len(local))
+        self.assertIn('iam_security_mutation', local)
+        self.assertNotIn('iam_security_mutation', shared)
         self.assertTrue({'iam_dictionary', 'iam_social_config', 'iam_account_social_binding'} <= local)
 
     def test_service_projections_match_the_authoritative_library_ddl(self):

@@ -22,16 +22,13 @@ final class OAuth2AuthenticationProviderUtils {
 
     static OAuth2ClientAuthenticationToken getAuthenticatedClientElseThrowInvalidClient(Authentication authentication) {
         OAuth2ClientAuthenticationToken clientPrincipal = null;
-        if (OAuth2ClientAuthenticationToken.class.isAssignableFrom(authentication.getPrincipal().getClass())) {
-            clientPrincipal = (OAuth2ClientAuthenticationToken) authentication.getPrincipal();
+        if (authentication != null && authentication.getPrincipal() instanceof OAuth2ClientAuthenticationToken client) {
+            clientPrincipal = client;
         }
         // 扩展增加 OAuth2UserDetailsAuthenticationToken 判断
-        if (authentication instanceof OAuth2UserDetailsAuthenticationToken) {
-            if (OAuth2ClientAuthenticationToken.class.isAssignableFrom(
-                    ((OAuth2UserDetailsAuthenticationToken) authentication).getClient().getClass())) {
-                clientPrincipal = (OAuth2ClientAuthenticationToken)
-                        ((OAuth2UserDetailsAuthenticationToken) authentication).getClient();
-            }
+        if (authentication instanceof OAuth2UserDetailsAuthenticationToken userRequest
+                && userRequest.getClient() instanceof OAuth2ClientAuthenticationToken client) {
+            clientPrincipal = client;
         }
         if (clientPrincipal != null && clientPrincipal.isAuthenticated()) {
             return clientPrincipal;

@@ -51,13 +51,34 @@ public class InDaoAuthenticationProvider extends AbstractUserDetailsAuthenticati
     private volatile String userNotFoundEncodedPassword;
 
     private final UserDetailsService userDetailsService;
+    private final com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission credentialAdmission;
 
     private UserDetailsPasswordService userDetailsPasswordService;
 
     private CompromisedPasswordChecker compromisedPasswordChecker;
 
     public InDaoAuthenticationProvider(UserDetailsService userDetailsService) {
+        this(userDetailsService, null);
+    }
+
+    /** Auth提供持久凭据门禁；独立框架接入保留原构造契约。 */
+    public InDaoAuthenticationProvider(UserDetailsService userDetailsService,
+            com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission credentialAdmission) {
         this.userDetailsService = userDetailsService;
+        this.credentialAdmission = credentialAdmission;
+    }
+
+    /** 表单登录也在重新读取密码之前捕获代次，不能以旧HttpSession恢复密码证明。 */
+    @Override public Authentication authenticate(Authentication authentication) {
+        if (credentialAdmission == null) return super.authenticate(authentication);
+        var first = userDetailsService.loadUserByUsername(authentication.getName());
+        if (!(first instanceof InUser user)) return super.authenticate(authentication);
+        var proof = credentialAdmission.capture(user);
+        Authentication result = super.authenticate(authentication);
+        if (!(result.getPrincipal() instanceof InUser current) || !user.getId().equals(current.getId()) || !user.getUserType().equals(current.getUserType()))
+            throw new BadCredentialsException("Credential identity changed");
+        credentialAdmission.verified(current, proof);
+        return result;
     }
 
     @Override

@@ -60,7 +60,7 @@ public class RedisOnlineTokenService implements OnlineTokenService {
     public void save(InUser user, OnlineSessionRegistration registration) {
         long sessionTtl = remainingSeconds(registration.sessionExpiresAt());
         if (sessionTtl <= 0) {
-            log.warn("[RedisOnlineTokenService] 会话已过期，跳过落库: sid={}", registration.sid());
+            log.warn("[RedisOnlineTokenService] 会话已过期，跳过落库");
             return;
         }
 
@@ -89,9 +89,9 @@ public class RedisOnlineTokenService implements OnlineTokenService {
         markUserOnline(tenantId, clientId, userId, registration.sessionExpiresAt());
         indexByIp(session, sessionTtl);
 
-        log.debug("[RedisOnlineTokenService] 会话已落库: sid={}, jti={}, userId={}, authType={}, "
+        log.debug("[RedisOnlineTokenService] 会话已落库: userId={}, authType={}, "
                         + "sessionTtl={}s, renew={}",
-                sid, session.getJti(), userId, session.getAuthType(), sessionTtl, previous != null);
+                userId, session.getAuthType(), sessionTtl, previous != null);
     }
 
     @Override
@@ -197,7 +197,7 @@ public class RedisOnlineTokenService implements OnlineTokenService {
         OnlineToken session = getBySid(sid).orElse(null);
         redisTemplate.delete(RedisKeyConstants.OnlineToken.sidKey(sid));
         if (session == null) {
-            log.debug("[RedisOnlineTokenService] 会话主数据不存在，仅确认删除: sid={}", sid);
+            log.debug("[RedisOnlineTokenService] 会话主数据不存在，仅确认删除");
             return;
         }
 
@@ -234,8 +234,8 @@ public class RedisOnlineTokenService implements OnlineTokenService {
             }
         }
 
-        log.info("[RedisOnlineTokenService] 会话已删除: sid={}, userId={}, tenantId={}, clientId={}",
-                sid, userId, tenantId, clientId);
+        log.info("[RedisOnlineTokenService] 会话已删除: userId={}, tenantId={}, clientId={}",
+                userId, tenantId, clientId);
     }
 
     @Override
@@ -377,8 +377,8 @@ public class RedisOnlineTokenService implements OnlineTokenService {
         if (cap > 0) {
             Long size = redisTemplate.opsForSet().size(ipSetKey);
             if (size != null && size >= cap) {
-                log.warn("[RedisOnlineTokenService] IP 会话集合已达上限，跳过索引: key={}, size={}, cap={}, sid={}",
-                        ipSetKey, size, cap, session.getSid());
+                log.warn("[RedisOnlineTokenService] IP 会话集合已达上限，跳过索引: key={}, size={}, cap={}",
+                        ipSetKey, size, cap);
                 return;
             }
         }

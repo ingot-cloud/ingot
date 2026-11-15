@@ -12,6 +12,9 @@ package com.ingot.framework.commons.constants;
  */
 public interface HeaderConstants {
 
+    /** 非凭证的浏览器上下文版本，防止旧页面使用新组织 Cookie 发出业务请求。 */
+    String BFF_CONTEXT_VERSION = "In-Bff-Context-Version";
+
     // ── 标准 / 通用 HTTP Header（代理、负载均衡等）──
 
     /**
@@ -126,6 +129,9 @@ public interface HeaderConstants {
             INNER_CLIENT_ID,
             INNER_BFF_APP_ID,
             INNER_BFF_ENTRY,
+            SessionAuthorityConstants.KEY_ID_HEADER,
+            SessionAuthorityConstants.SIGNED_AT_HEADER,
+            SessionAuthorityConstants.SIGNATURE_HEADER,
     };
 
     /**

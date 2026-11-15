@@ -55,17 +55,11 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
             throw invalidToken("The sid claim is missing.");
         }
 
-        OnlineToken session = readSession(sid);
+        OnlineToken session = readSession(source.getTokenValue(), sid);
         Long id = JwtClaimNamesExtension.getId(source);
         Long tenantId = JwtClaimNamesExtension.getTenantId(source);
         String clientId = JwtClaimNamesExtension.getAud(source);
         String username = JwtClaimNamesExtension.getUsername(source);
-
-        if (session == null) {
-            // 宽限期内的降级形态：仅保留 JWT 自带的 scope，authType / userType / 部门均不可知
-            return InUser.stateless(id, tenantId, clientId, null, null, username,
-                    getAuthorities(source), List.of(), MapUtil.empty());
-        }
 
         if (session.getAuthorizationContext() != null
                 && (!Objects.equals(id, session.getUserId())
@@ -74,8 +68,7 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
             throw invalidToken("The session identity does not match the token.");
         }
 
-        log.debug("[JwtInUserConverter] JWT 已还原为 InUser: sid={}, userId={}, authType={}, userType={}",
-                sid, id, session.getAuthType(), session.getUserType());
+        log.debug("[JwtInUserConverter] authoritative identity resolved");
 
         try {
             return InUser.stateless(
@@ -94,27 +87,15 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
         }
     }
 
-    /**
-     * 读取会话；返回 {@code null} 表示会话存储不可用且仍在宽限期内，调用方按降级形态处理。
-     *
-     * <p>会话键不存在与存储访问异常是两件事：前者是明确的「已下线」，必须拒绝；后者只能在有界
-     * 宽限期内放行，超期同样拒绝。</p>
-     */
-    private OnlineToken readSession(String sid) {
+    /** 实际AT和sid必须得到权威确认；不存在拒绝，依赖故障返回503。 */
+    private OnlineToken readSession(String actualToken, String sid) {
         try {
-            OnlineToken session = onlineTokenService.getBySid(sid).orElse(null);
-            sessionStoreAvailability.markAvailable();
-            if (session == null) {
-                log.warn("[JwtInUserConverter] 会话不存在或已撤销: sid={}", sid);
-                throw invalidToken("The session is no longer active.");
-            }
+            OnlineToken session = onlineTokenService instanceof com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority authority
+                    ? authority.resolveAccessToken(actualToken, sid).orElse(null) : onlineTokenService.getBySid(sid).orElse(null);
+            if (session == null) throw invalidToken("The session is no longer active.");
             return session;
-        } catch (DataAccessException e) {
-            log.error("[JwtInUserConverter] 读取会话失败: sid={}", sid, e);
-            if (sessionStoreAvailability.markUnavailableAndAllow()) {
-                return null;
-            }
-            throw invalidToken("The session store is unavailable.");
+        } catch (DataAccessException unavailable) {
+            throw new com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException();
         }
     }
 

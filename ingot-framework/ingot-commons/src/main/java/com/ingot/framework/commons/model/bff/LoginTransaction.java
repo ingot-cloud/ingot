@@ -1,8 +1,9 @@
-package com.ingot.cloud.bff.model;
+package com.ingot.framework.commons.model.bff;
 
 import lombok.Data;
 import java.util.List;
 import com.ingot.framework.commons.model.bff.BffLoginStage;
+import com.ingot.framework.commons.model.bff.BffTransactionKind;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.common.TenantMainDTO;
 import lombok.ToString;
@@ -18,6 +19,42 @@ import lombok.ToString;
 @Data
 @ToString(onlyExplicitlyIncluded = true)
 public class LoginTransaction {
+
+    /** 事务用途；旧数据没有此字段时保持密码登录语义。 */
+    private BffTransactionKind kind = BffTransactionKind.LOGIN;
+
+    /** 切换时固定的来源正式会话。 */
+    private String sourceSessionId;
+
+    /** 来源 Auth sid，不能由浏览器指定。 */
+    private String sourceSid;
+
+    /** 来源公开上下文版本。 */
+    private String sourceContextVersion;
+
+    /** 创建时固定的Auth登录上下文，仅服务端。 */
+    private String sourceRootId;
+
+    /** 创建时固定的组织代次。 */
+    private long sourceGeneration;
+
+    /** 创建时绑定的重新登录/退出代次。 */
+    private long sourceBindingEpoch;
+
+    /** 创建时固定的来源指纹及来源模式，用于事务读取和恢复核对。 */
+    private String sourceFingerprint;
+
+    /** 来源指纹计算模式，不能逐请求降级。 */
+    private com.ingot.framework.commons.model.bff.BffFingerprintMode sourceFingerprintMode;
+
+    /** 来源已认证账号。 */
+    private Long sourceUserId;
+
+    /** 创建时固定的目标租户。 */
+    private String targetTenantId;
+
+    /** 签发前预登记的结果 sid，即使 Auth 丢回包也可可靠撤销。 */
+    private String issuedSid;
 
     /** 随机事务。 */
     private String transactionId;

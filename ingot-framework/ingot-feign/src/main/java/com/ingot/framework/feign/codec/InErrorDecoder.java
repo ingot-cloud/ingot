@@ -20,19 +20,20 @@ import lombok.extern.slf4j.Slf4j;
 public class InErrorDecoder implements ErrorDecoder {
     private final ErrorDecoder defaultErrorDecoder = new ErrorDecoder.Default();
 
+    /** 保留现有R错误码解码，日志不记录下游正文或解析异常中的原始内容。 */
     @SuppressWarnings("rawtypes")
     @Override
     public Exception decode(String methodKey, Response response) {
         ObjectMapper mapper = new ObjectMapper();
-        log.info("IngotErrorDecoder - start decode, methodKey={}", methodKey);
+        log.debug("IngotErrorDecoder - decode, methodKey={}, status={}", methodKey, response.status());
         try {
             HashMap map = mapper.readValue(response.body().asInputStream(), HashMap.class);
             String code = (String) map.get(R.CODE);
             String message = (String) map.get(R.MESSAGE);
-            log.info("IngotErrorDecoder - map={}", map);
             return new InFeignException(code, message);
         } catch (IOException e) {
-            log.error("IngotErrorDecoder - IOException, message={}", e.getMessage(), e);
+            log.warn("IngotErrorDecoder - unavailable response, methodKey={}, status={}, type={}",
+                    methodKey, response.status(), e.getClass().getSimpleName());
         }
         return defaultErrorDecoder.decode(methodKey, response);
     }

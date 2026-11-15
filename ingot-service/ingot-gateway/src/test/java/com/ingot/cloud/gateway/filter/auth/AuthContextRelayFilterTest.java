@@ -31,7 +31,7 @@ class AuthContextRelayFilterTest {
     @Test
     void slimJwt_enrichesUserTypeFromSession() {
         ReactiveOnlineTokenUserTypeReader reader = mock(ReactiveOnlineTokenUserTypeReader.class);
-        when(reader.readUserType(SID)).thenReturn(Mono.just("0"));
+        when(reader.readIdentity(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(SID))).thenReturn(Mono.just(new com.ingot.framework.commons.model.bff.AuthorityIdentity(SID, 9L, 42L, "client", "alice", "0", "0", null, java.util.Set.of(), java.util.List.of(), java.time.Instant.now(), java.time.Instant.now().plusSeconds(60))));
         AuthContextRelayFilter filter = new AuthContextRelayFilter(reader);
 
         MockServerWebExchange exchange = exchangeWithPayload("{\"i\":9,\"sid\":\"" + SID + "\"}");
@@ -46,24 +46,23 @@ class AuthContextRelayFilterTest {
     }
 
     @Test
-    void slimJwt_sessionMiss_leavesUserTypeEmpty() {
+    void unadmittedActualTokenCannotEnterOrEstablishIdentity() {
         ReactiveOnlineTokenUserTypeReader reader = mock(ReactiveOnlineTokenUserTypeReader.class);
-        when(reader.readUserType(SID)).thenReturn(Mono.empty());
+        when(reader.readIdentity(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(SID))).thenReturn(Mono.empty());
         AuthContextRelayFilter filter = new AuthContextRelayFilter(reader);
 
         MockServerWebExchange exchange = exchangeWithPayload("{\"i\":9,\"sid\":\"" + SID + "\"}");
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
-        filter.filter(exchange, chain).block();
-
-        assertEquals("9", exchange.getAttributes().get(AuthContextAttributes.USER_ID));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> filter.filter(exchange, chain).block());
+        assertNull(exchange.getAttributes().get(AuthContextAttributes.USER_ID));
         assertNull(exchange.getAttributes().get(AuthContextAttributes.USER_TYPE));
-        verify(chain).filter(exchange);
+        verifyNoInteractions(chain);
     }
 
     @Test
-    void jwtWithoutSid_doesNotTouchRedis() {
+    void jwtWithoutSidCannotEstablishUnverifiedPayloadIdentity() {
         ReactiveOnlineTokenUserTypeReader reader = mock(ReactiveOnlineTokenUserTypeReader.class);
         AuthContextRelayFilter filter = new AuthContextRelayFilter(reader);
 
@@ -71,11 +70,10 @@ class AuthContextRelayFilterTest {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
-        filter.filter(exchange, chain).block();
-
-        assertEquals("9", exchange.getAttributes().get(AuthContextAttributes.USER_ID));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> filter.filter(exchange, chain).block());
+        assertNull(exchange.getAttributes().get(AuthContextAttributes.USER_ID));
         assertNull(exchange.getAttributes().get(AuthContextAttributes.USER_TYPE));
-        verify(chain).filter(exchange);
+        verifyNoInteractions(chain);
         verifyNoInteractions(reader);
     }
 

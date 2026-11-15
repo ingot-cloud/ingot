@@ -85,7 +85,7 @@ ingot:
         permanent-lock-ttl-days: 30
 
     # IAM/Member/Security 写本地 canonical / spool 时共用。
-    # Auth/Gateway 不 import 本文件；BFF import 但不启用 recording。
+    # Auth/Gateway 不 import 本文件；BFF 的组织切换 recording 开关与来源在消费模块配置。
     event:
       # 投递层：BEST_EFFORT 走 memory，DURABLE 走 spool（两条独立管道，非溢出关系）。
       delivery:

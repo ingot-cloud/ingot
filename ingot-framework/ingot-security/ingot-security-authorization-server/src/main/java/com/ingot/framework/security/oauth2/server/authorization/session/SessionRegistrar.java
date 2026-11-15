@@ -38,12 +38,13 @@ public class SessionRegistrar {
      *         并发策略要求拒绝本次登录，或策略不可用需 fail-closed
      */
     public void register(InUser user, OnlineSessionRegistration registration) {
+        if (onlineTokenService.requiresAtomicAuthorizationRegistration()) return;
         boolean renewal = onlineTokenService.isOnlineSid(registration.sid());
         if (!renewal) {
             concurrencyEnforcer.enforce(user, registration.sid());
         }
         onlineTokenService.save(user, registration);
-        log.debug("[SessionRegistrar] 会话已注册: sid={}, userId={}, renewal={}",
-                registration.sid(), user.getId(), renewal);
+        log.debug("[SessionRegistrar] 会话已注册: userId={}, renewal={}",
+                user.getId(), renewal);
     }
 }

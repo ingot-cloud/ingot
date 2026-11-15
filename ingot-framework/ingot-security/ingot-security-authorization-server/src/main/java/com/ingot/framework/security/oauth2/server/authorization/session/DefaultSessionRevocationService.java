@@ -44,8 +44,8 @@ public class DefaultSessionRevocationService implements SessionRevocationService
         onlineTokenService.removeBySid(sid);
 
         boolean online = session != null;
-        log.info("[SessionRevocation] 撤销会话: sid={}, reason={}, actorId={}, online={}, authorizationFound={}",
-                sid, reason, actorId, online, authorization != null);
+        log.info("[SessionRevocation] 撤销会话: reason={}, actorId={}, online={}, authorizationFound={}",
+                reason, actorId, online, authorization != null);
 
         if (online) {
             notifyListeners(new SessionRevokedEvent(sid, reason, actorId, session));
@@ -80,8 +80,8 @@ public class DefaultSessionRevocationService implements SessionRevocationService
             try {
                 listener.onRevoked(event);
             } catch (Exception e) {
-                log.error("[SessionRevocation] 撤销回调执行失败: sid={}, listener={}",
-                        event.sid(), listener.getClass().getName(), e);
+                log.error("[SessionRevocation] 撤销回调执行失败: listener={}",
+                        listener.getClass().getName(), e);
             }
         }
     }

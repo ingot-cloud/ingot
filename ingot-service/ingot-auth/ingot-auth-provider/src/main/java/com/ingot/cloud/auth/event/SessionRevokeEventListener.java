@@ -32,7 +32,6 @@ import org.springframework.stereotype.Component;
  * 因此这里按需解析 Publisher：未启用时静默跳过，撤销结果不受影响。
  */
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class SessionRevokeEventListener implements SessionRevocationListener {
 
@@ -49,7 +48,7 @@ public class SessionRevokeEventListener implements SessionRevocationListener {
         SecurityEventPublisher publisher = publisherProvider.getIfAvailable();
         SecurityEventProperties properties = propertiesProvider.getIfAvailable();
         if (publisher == null || properties == null) {
-            log.debug("[SessionRevokeEvent] 安全事件上报未启用，跳过: sid={}", event.sid());
+            log.debug("[SessionRevokeEvent] 安全事件上报未启用，跳过");
             return;
         }
         publisher.publish(toRecord(event, properties.getSourceModule()));

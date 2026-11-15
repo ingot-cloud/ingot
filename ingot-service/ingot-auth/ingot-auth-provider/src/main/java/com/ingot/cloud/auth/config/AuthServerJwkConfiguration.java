@@ -1,18 +1,18 @@
 package com.ingot.cloud.auth.config;
 
-import com.ingot.framework.security.core.InSecurityProperties;
-import com.ingot.framework.security.oauth2.jwt.AuthServerJwkSupplier;
+import com.ingot.cloud.auth.ledger.LedgerSigningKeys;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 
 /**
  * <p>Description  : 授权服务器 JWK 配置.</p>
- * <p>使用 AuthServerJwkSupplier 持有私钥用于签名</p>
+ * <p>使用持久账本密钥签名，与Redis在线副本独立</p>
  * <p>Author       : jy.</p>
  * <p>Date         : 2025/12/6.</p>
  */
@@ -21,14 +21,19 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 public class AuthServerJwkConfiguration {
 
     /**
-     * 授权服务器专用的 JwkSupplier
-     * 覆盖默认的 ResourceServerJwkSupplier
+     * 授权服务器专用的账本签名器，先持久保留验签期限再执行签名
      */
     @Bean
-    public AuthServerJwkSupplier authServerJwkSupplier(StringRedisTemplate template,
-                                                       InSecurityProperties properties) {
-        log.info("[AuthServerJwkConfiguration] Using AuthServerJwkSupplier with private keys");
-        return new AuthServerJwkSupplier(template, properties);
+    public JwtEncoder ledgerJwtEncoder(LedgerSigningKeys keys) {
+        return parameters -> {
+            if (parameters.getClaims().getExpiresAt() == null)
+                throw new JwtEncodingException("A token expiry is required");
+            var key = keys.forSigning(parameters.getClaims().getExpiresAt());
+            var encoder = new NimbusJwtEncoder((selector, context) -> selector.select(new JWKSet(key)));
+            var headers = JwsHeader.with(SignatureAlgorithm.RS256);
+            if (parameters.getJwsHeader() != null) headers.headers(values -> values.putAll(parameters.getJwsHeader().getHeaders()));
+            return encoder.encode(JwtEncoderParameters.from(headers.keyId(key.getKeyID()).build(), parameters.getClaims()));
+        };
     }
 
     /**
@@ -36,13 +41,8 @@ public class AuthServerJwkConfiguration {
      * 支持密钥动态刷新
      */
     @Bean
-    public JWKSource<SecurityContext> authServerJwkSource(AuthServerJwkSupplier jwkSupplier) {
-        log.info("[AuthServerJwkConfiguration] Creating JWKSource with dynamic refresh support");
-        // 每次都动态获取，支持密钥轮换
-        return (jwkSelector, securityContext) -> {
-            JWKSet jwkSet = jwkSupplier.get();
-            return jwkSelector.select(jwkSet);
-        };
+    public JWKSource<SecurityContext> authServerJwkSource(LedgerSigningKeys keys) {
+        return (jwkSelector, securityContext) -> jwkSelector.select(keys.publicKeys(jwkSelector.getMatcher().getKeyIDs()));
     }
 }
 

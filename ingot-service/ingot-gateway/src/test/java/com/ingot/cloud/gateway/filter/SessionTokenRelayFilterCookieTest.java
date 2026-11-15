@@ -35,7 +35,7 @@ class SessionTokenRelayFilterCookieTest {
 
     @Test
     void ignoresOtherApplicationAndLegacyCookies() {
-        var redis = mock(ReactiveStringRedisTemplate.class);
+        var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
         var x = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
             .header("Host", "127.0.0.1:8443")
             .cookie(new HttpCookie("__Host-IN_TENANT_SESSION", ID), new HttpCookie("__Host-IN_SESSION", ID)));
@@ -49,8 +49,10 @@ class SessionTokenRelayFilterCookieTest {
     @Test
     void stripsBearerForAnonymousLoginAndMe() {
         for (String path : List.of(BffConstants.CSRF, BffConstants.PLATFORM_LOGIN, BffConstants.TENANT_SELECT,
-                BffConstants.ME, BffConstants.PLATFORM_TRANSACTIONS + "/" + ID + "/resume")) {
-            var redis = mock(ReactiveStringRedisTemplate.class);
+                BffConstants.ME, BffConstants.ORGANIZATIONS_QUERY, BffConstants.SWITCH_TRANSACTIONS,
+                BffConstants.SWITCH_TRANSACTIONS + "/" + ID + "/commit",
+                BffConstants.PLATFORM_TRANSACTIONS + "/" + ID + "/resume")) {
+            var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
             var x = MockServerWebExchange
                 .from(MockServerHttpRequest.post(path).header(HttpHeaders.AUTHORIZATION, "Bearer attacker"));
             new SessionTokenRelayFilter(redis, new ObjectMapper(), BffAppContextFilterTest.properties())
@@ -64,10 +66,36 @@ class SessionTokenRelayFilterCookieTest {
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
+    @Test void staleTenantPageCannotWriteUsingNewOrganizationCookie() throws Exception {
+        var mapper = new ObjectMapper();
+        var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
+        var session = new BffSession();
+        session.setAppId("tenant-admin"); session.setSessionId(ID); session.setBindingId(ID);
+        session.setTransactionId("new-context-version"); session.setDomain("TENANT");
+        session.setClientId("tenant-admin-client"); session.setTenantId("43");
+        session.setSid("new-sid"); session.setAccessToken("new-token");
+        var accepted = new com.ingot.framework.commons.model.bff.BffLedgerResult(); accepted.setSession(session);
+        when(redis.bff(any())).thenReturn(Mono.just(accepted));
+        var filter = new SessionTokenRelayFilter(redis, mapper, BffAppContextFilterTest.properties());
+        for (String version : List.of("", "old-context-version", "new-context-version")) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/iam/v1/tenant/mutation")
+                    .header("Host", "127.0.0.1:9443").header("Origin", "https://127.0.0.1:9443")
+                    .header(HeaderConstants.BFF_CONTEXT_VERSION, version).cookie(new HttpCookie("__Host-IN_TENANT_SESSION", ID)));
+            var forwarded = new java.util.concurrent.atomic.AtomicBoolean();
+            filter.filter(exchange, e -> { forwarded.set(true); return Mono.empty(); }).block();
+            assertEquals(version.equals("new-context-version"), forwarded.get());
+            if (!forwarded.get()) {
+                assertEquals(HttpStatus.CONFLICT, exchange.getResponse().getStatusCode());
+                assertTrue(exchange.getResponse().getBodyAsString().block().contains("BFF_CONTEXT_CHANGED"));
+            }
+        }
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     @Test
     void relayConfirmsDeliveryAndOnlyUsesPlatformKey() throws Exception {
         var mapper = new ObjectMapper();
-        var redis = mock(ReactiveStringRedisTemplate.class);
+        var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
         var session = new BffSession();
         session.setAppId("platform-admin");
         session.setSessionId(ID);
@@ -76,14 +104,12 @@ class SessionTokenRelayFilterCookieTest {
         session.setClientId("platform-admin-client");
         session.setSid("internal-sid");
         session.setAccessToken("server-token");
-        String json = mapper.writeValueAsString(session);
-        doAnswer(i -> {
-            DefaultRedisScript script = i.getArgument(0);
-            List<String> keys = i.getArgument(1);
-            assertEquals(BffRedisKeys.session("platform-admin", ID), keys.getFirst());
-            return script.getResultType() == String.class ? Flux.just(json) : Flux.just(1L);
-        }).when(redis).execute(any(DefaultRedisScript.class), anyList(), anyList());
-        when(redis.hasKey(RedisKeyConstants.OnlineToken.sidKey("internal-sid"))).thenReturn(Mono.just(true));
+        var accepted = new com.ingot.framework.commons.model.bff.BffLedgerResult(); accepted.setSession(session);
+        when(redis.bff(any())).thenAnswer(call -> {
+            com.ingot.framework.commons.model.bff.BffLedgerCommand command = call.getArgument(0);
+            assertEquals("platform-admin", command.getAppId()); assertEquals(ID, command.getId()); assertTrue(command.isConfirmDelivery());
+            return Mono.just(accepted);
+        });
         var x = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
             .header("Host", "127.0.0.1:8443")
             .cookie(new HttpCookie("__Host-IN_PLATFORM_SESSION", ID), new HttpCookie("__Host-IN_TENANT_SESSION", ID)));
@@ -92,7 +118,7 @@ class SessionTokenRelayFilterCookieTest {
             assertEquals("Bearer server-token", e.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
             return Mono.empty();
         }).block();
-        when(redis.hasKey(anyString())).thenReturn(Mono.just(false));
+        doReturn(Mono.just(new com.ingot.framework.commons.model.bff.BffLedgerResult())).when(redis).bff(any());
         var invalid = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
             .header("Host", "127.0.0.1:8443")
             .cookie(new HttpCookie("__Host-IN_PLATFORM_SESSION", ID)));
@@ -105,15 +131,14 @@ class SessionTokenRelayFilterCookieTest {
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
     @Test
-    void unavailableRedisIs503AndDoesNotClearCookies() {
-        var redis = mock(ReactiveStringRedisTemplate.class);
-        doReturn(Flux.error(new IllegalStateException("down"))).when(redis)
-            .execute(any(DefaultRedisScript.class), anyList(), anyList());
+    void unavailableAuthorityIs503AndDoesNotClearCookies() {
+        var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
+        when(redis.bff(any())).thenReturn(Mono.error(new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)));
         var x = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
             .header("Host", "127.0.0.1:8443")
             .cookie(new HttpCookie("__Host-IN_PLATFORM_SESSION", ID)));
         new SessionTokenRelayFilter(redis, new ObjectMapper(), BffAppContextFilterTest.properties()).filter(x, e -> {
-            fail("unavailable Redis routed");
+            fail("unavailable authority routed");
             return Mono.empty();
         }).block();
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, x.getResponse().getStatusCode());
@@ -121,8 +146,8 @@ class SessionTokenRelayFilterCookieTest {
     }
 
     @Test
-    void crossOriginCookieWritesFailBeforeReadingRedisButExplicitBearerIsUnchanged() {
-        var redis = mock(ReactiveStringRedisTemplate.class);
+    void crossOriginCookieWritesFailBeforeReadingAuthorityButExplicitBearerIsUnchanged() {
+        var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
         var filter = new SessionTokenRelayFilter(redis, new ObjectMapper(), BffAppContextFilterTest.properties());
         for (String origin : List.of("null", "https://127.0.0.1:9443", "https://evil.example")) {
             var exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/iam/v1/mutation")

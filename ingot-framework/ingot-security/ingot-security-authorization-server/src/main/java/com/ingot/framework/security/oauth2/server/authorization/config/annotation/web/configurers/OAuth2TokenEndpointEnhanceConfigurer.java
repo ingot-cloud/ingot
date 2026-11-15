@@ -116,7 +116,8 @@ public final class OAuth2TokenEndpointEnhanceConfigurer extends AbstractOAuth2Co
 
         // OAuth2UserDetailsAuthenticationProvider
         OAuth2UserDetailsAuthenticationProvider userDetailsAuthenticationProvider =
-                new OAuth2UserDetailsAuthenticationProvider();
+                new OAuth2UserDetailsAuthenticationProvider(OAuth2ConfigurerUtils.getOptionalBean(httpSecurity,
+                        com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission.class));
         userDetailsAuthenticationProvider.setUserDetailsServiceManager(userDetailsServiceManager);
         if (passwordEncoder != null) {
             userDetailsAuthenticationProvider.setPasswordEncoder(passwordEncoder);

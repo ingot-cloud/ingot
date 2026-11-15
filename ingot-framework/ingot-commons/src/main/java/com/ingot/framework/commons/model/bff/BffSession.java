@@ -7,7 +7,7 @@ import lombok.Data;
 
 /**
  * <p>
- * BFF 私有正式会话，在应用隔离的 Redis v2 中供网关验证和中继。
+ * BFF私有正式会话的内部传输结构；账本保存权威版本，Redis v2仅可保存派生副本。
  * </p>
  *
  * @author jy
@@ -76,6 +76,15 @@ public class BffSession implements Serializable {
 
     /** 原始登录事务，供交付确认和同源恢复关联。 */
     private String transactionId;
+
+    /** Auth原登录上下文，只供内部权威校验。 */
+    private String rootId;
+
+    /** 所属组织代次，回到同一组织也不复用。 */
+    private long generation;
+
+    /** 提交时绑定的登录/退出代次。 */
+    private long bindingEpoch;
 
     /** 指纹来源；关闭指纹时为 null。 */
     private BffFingerprintMode fingerprintMode;

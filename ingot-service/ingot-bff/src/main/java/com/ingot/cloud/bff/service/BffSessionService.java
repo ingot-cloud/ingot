@@ -1,8 +1,7 @@
 package com.ingot.cloud.bff.service;
 
+import java.time.Instant;
 import java.util.Objects;
-import com.ingot.cloud.auth.api.model.vo.InnerSessionVO;
-import com.ingot.cloud.auth.api.rpc.RemoteAuthSessionService;
 import com.ingot.cloud.bff.config.BffAppRegistry;
 import com.ingot.cloud.bff.config.BffProperties;
 import com.ingot.cloud.bff.error.BffAuthException;
@@ -11,7 +10,6 @@ import com.ingot.framework.commons.model.bff.BffAppRegistration;
 import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.bff.BffFingerprintMode;
 import com.ingot.framework.commons.model.bff.BffSession;
-import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.utils.BffCookiePolicy;
 import com.ingot.framework.commons.utils.FingerprintUtil;
 import jakarta.servlet.http.Cookie;
@@ -41,7 +39,6 @@ public class BffSessionService {
 
     private final LoginTransactionService store;
 
-    private final RemoteAuthSessionService authSessions;
 
     /** 校验实际请求 Cookie 和权威 sid；确认交付不会延长会话寿命。 */
     public BffSession getSession(HttpServletRequest request, boolean confirmDelivery) {
@@ -49,58 +46,25 @@ public class BffSessionService {
         BffSession session = store.readSession(app.getAppId(), sessionId(request, app));
         if (session == null || !verifyFingerprint(session, request))
             return null;
-        if (!validSid(session, app)) {
-            store.invalidate(session);
-            return null;
-        }
         if (confirmDelivery && !store.confirm(session))
             return null;
         return session;
     }
 
-    /** 验证 Auth 会话的用户/客户端/期限；依赖故障返回503而非伪装退出。 */
+    /** 再读实际Cookie所对应的当前账本身份，不以sid缓存证明在线。 */
     public boolean validSid(BffSession session, BffAppRegistration app) {
-        InnerSessionVO info = readAuthSession(session);
-        return matchesAuthSession(session, app, info) && Objects.equals(info.getUserId(), session.getUserId());
+        var actual = store.readSession(app.getAppId(), session.getSessionId());
+        return actual != null && Objects.equals(actual.getSid(), session.getSid())
+                && Objects.equals(actual.getUserId(), session.getUserId());
     }
 
-    /**
-     * 从 Auth 权威 sid 会话绑定新登录的用户身份；Token 响应不会公开内部用户字段。
-     * 确认客户端、应用、租户及有效期后才允许提交正式会话，查不到或依赖异常时失败关闭。
-     */
+    /** 候选验证不提前激活，身份和期限采用Auth持久登记的结果。 */
     public void bindIdentity(BffSession session, BffAppRegistration app) {
-        InnerSessionVO info = readAuthSession(session);
-        if (!matchesAuthSession(session, app, info) || info.getUserId() == null) {
-            log.warn("[BffSession] issued Auth session identity not confirmed, app={}", app.getAppId());
+        var actual = store.inspectCandidate(session);
+        if (actual == null || actual.getUserId() == null || !app.getAppId().equals(actual.getAppId())
+                || !app.getDomain().getValue().equals(actual.getDomain()) || !app.getOauthClientId().equals(actual.getClientId()))
             throw new BffAuthException(BffErrorCode.AUTH_UNAVAILABLE);
-        }
-        session.setUserId(info.getUserId());
-    }
-
-    private InnerSessionVO readAuthSession(BffSession session) {
-        R<InnerSessionVO> result;
-        try {
-            result = authSessions.getBySid(session.getSid());
-        }
-        catch (RuntimeException exception) {
-            log.warn("[BffSession] Auth session lookup unavailable, app={}, errorType={}", session.getAppId(),
-                    exception.getClass().getSimpleName());
-            throw new BffAuthException(BffErrorCode.AUTH_UNAVAILABLE);
-        }
-        if (result == null || !result.isSuccess()) {
-            log.warn("[BffSession] Auth session lookup failed, app={}", session.getAppId());
-            throw new BffAuthException(BffErrorCode.AUTH_UNAVAILABLE);
-        }
-        return result.getData();
-    }
-
-    private boolean matchesAuthSession(BffSession session, BffAppRegistration app, InnerSessionVO info) {
-        return app.getAppId().equals(session.getAppId()) && app.getDomain().getValue().equals(session.getDomain())
-                && info != null && Objects.equals(info.getSid(), session.getSid())
-                && Objects.equals(info.getClientId(), app.getOauthClientId())
-                && (session.getTenantId() == null
-                        || Objects.equals(session.getTenantId(), String.valueOf(info.getTenantId())))
-                && info.getExpiresAt() != null && info.getExpiresAt().getEpochSecond() > store.now();
+        org.springframework.beans.BeanUtils.copyProperties(actual, session);
     }
 
     /** 新会话指纹；设备模式要求实际设备头，关闭时不保存。 */
@@ -146,10 +110,11 @@ public class BffSessionService {
         write(BffCookiePolicy.bindingCookieName(properties.isRequireHttps(), appId), id, ttl, response);
     }
 
-    /** 提交或恢复同一个正式会话的Cookie；不产生新session。 */
+    /** 提交或恢复同一个正式会话的 Cookie，固定原绝对截止，不因回包或恢复延长。 */
     public void writeSession(BffSession session, HttpServletResponse response) {
-        write(BffCookiePolicy.sessionCookieName(properties.isRequireHttps(), session.getAppId()),
-                session.getSessionId(), session.getExpiresAt() - store.now(), response);
+        response.addHeader(HttpHeaders.SET_COOKIE, BffCookiePolicy.setCookieHeaderUntil(
+                BffCookiePolicy.sessionCookieName(properties.isRequireHttps(), session.getAppId()),
+                session.getSessionId(), Instant.ofEpochSecond(session.getExpiresAt()), properties.isRequireHttps()));
     }
 
     /** 退出只清当前应用的两个HttpOnly Cookie。 */

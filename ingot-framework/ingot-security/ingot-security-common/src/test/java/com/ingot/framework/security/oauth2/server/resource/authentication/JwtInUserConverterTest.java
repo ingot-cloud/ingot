@@ -97,26 +97,21 @@ class JwtInUserConverterTest {
     }
 
     @Test
-    void storeUnavailableWithinGrace_degradesToScopeOnly() {
-        when(onlineTokenService.getBySid(anyString())).thenThrow(new QueryTimeoutException("redis timeout"));
-        JwtInUserConverter converter = converter(Duration.ofSeconds(30));
-
-        InUser user = converter.convert(jwt(SID));
-
-        assertEquals(USER_ID, user.getId());
-        assertNull(user.getUserType());
-        assertNull(user.getTokenAuthType());
-        assertEquals(1, user.getAuthorities().size());
+    void storeUnavailableWithinLegacyGrace_returns503WithoutIdentity() {
+        when(onlineTokenService.getBySid(anyString())).thenThrow(new QueryTimeoutException("storage unavailable"));
+        var failure = assertThrows(com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException.class,
+                () -> converter(Duration.ofSeconds(30)).convert(jwt(SID)));
+        assertEquals(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                ((org.springframework.security.oauth2.server.resource.BearerTokenError) failure.getError()).getHttpStatus());
     }
 
     @Test
-    void storeUnavailableBeyondGrace_rejects() {
-        when(onlineTokenService.getBySid(anyString())).thenThrow(new QueryTimeoutException("redis timeout"));
-        JwtInUserConverter converter = converter(Duration.ZERO);
-
-        // 第一次失败开启宽限计时并放行，超出窗口后转为拒绝
-        converter.convert(jwt(SID));
-        assertThrows(OAuth2AuthenticationException.class, () -> converter.convert(jwt(SID)));
+    void repeatedStorageFailuresNeverEstablishStatelessIdentity() {
+        when(onlineTokenService.getBySid(anyString())).thenThrow(new QueryTimeoutException("storage unavailable"));
+        var converter = converter(Duration.ZERO);
+        for (int attempt = 0; attempt < 3; attempt++)
+            assertThrows(com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException.class,
+                    () -> converter.convert(jwt(SID)));
     }
 
     private JwtInUserConverter converter(Duration grace) {

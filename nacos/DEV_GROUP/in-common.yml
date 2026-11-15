@@ -125,3 +125,13 @@ feign:
     alphanumeric-ids:
       enabled: true
 
+
+# 逐请求身份权威：消费服务独立密钥，无共享默认秘密及Redis身份回退。
+ingot:
+  security:
+    session-authority:
+      base-url: ${SESSION_AUTHORITY_BASE_URL}
+      client-id: ${SESSION_AUTHORITY_CLIENT_ID}
+      client-secret: ${SESSION_AUTHORITY_CLIENT_SECRET}
+      connect-timeout: 2s
+      read-timeout: 3s

@@ -11,6 +11,7 @@ import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.commons.utils.DateUtil;
 import com.ingot.framework.commons.utils.WebUtil;
 import com.ingot.framework.core.context.SpringContextHolder;
+import com.ingot.framework.security.core.userdetails.UserFacingCredentialsExpiredException;
 import com.ingot.framework.security.oauth2.server.authorization.http.converter.CustomOAuth2ErrorConverter;
 import com.ingot.framework.security.oauth2.server.authorization.http.converter.CustomOAuth2ErrorParametersConverter;
 import jakarta.servlet.ServletException;
@@ -34,13 +35,14 @@ import org.springframework.security.oauth2.core.http.converter.OAuth2ErrorHttpMe
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 /**
- * <p>Description  : 默认认证失败处理器.</p>
- * <p>Author       : wangchao.</p>
- * <p>Date         : 2021/9/13.</p>
- * <p>Time         : 10:46 上午.</p>
+ * <p>将认证失败转换为公开错误响应，保留框架过期提示并隐藏内部异常消息。</p>
+ *
+ * @author wangchao
+ * @since 1.0.0
  */
 @Slf4j
 public class DefaultAuthenticationFailureHandler implements AuthenticationFailureHandler {
+    private static final String CREDENTIALS_EXPIRED_MESSAGE = "登录凭证已过期，请更新凭证后重试";
     private final OAuth2ErrorHttpMessageConverter errorHttpResponseConverter;
 
     /** 初始化统一 OAuth2 错误编码器。 */
@@ -50,7 +52,7 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
         this.errorHttpResponseConverter.setErrorParametersConverter(new CustomOAuth2ErrorParametersConverter());
     }
 
-    /** 发布认证失败事实并写入公开的 OAuth2 错误响应。 */
+    /** 发布认证失败事实；仅框架明确标记的用户过期文案可透传，普通异常继续脱敏。 */
     @Override
     public void onAuthenticationFailure(HttpServletRequest request,
                                         HttpServletResponse response,
@@ -72,7 +74,9 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
                 case LockedException ignored -> "账号已锁定，请稍后重试或联系管理员";
                 case DisabledException ignored -> "账号已停用，请联系管理员";
                 case AccountExpiredException ignored -> "账号已过期，请联系管理员";
-                case CredentialsExpiredException ignored -> "登录凭证已过期，请更新凭证后重试";
+                case UserFacingCredentialsExpiredException expired -> StrUtil.isNotBlank(expired.getMessage())
+                        ? expired.getMessage() : CREDENTIALS_EXPIRED_MESSAGE;
+                case CredentialsExpiredException ignored -> CREDENTIALS_EXPIRED_MESSAGE;
                 default -> "认证未通过，请检查登录信息后重试";
             };
             error = new OAuth2Error(BaseErrorCode.BAD_REQUEST.getCode(), message, "");

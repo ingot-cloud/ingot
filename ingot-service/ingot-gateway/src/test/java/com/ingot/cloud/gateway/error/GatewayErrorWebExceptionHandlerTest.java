@@ -1,9 +1,12 @@
 package com.ingot.cloud.gateway.error;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingot.framework.commons.constants.BffConstants;
+import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,6 +32,33 @@ class GatewayErrorWebExceptionHandlerTest {
     void responseStatusPreservesAccessDenialWithoutDiagnosticReason() throws Exception {
         assertSafe(new ResponseStatusException(HttpStatus.FORBIDDEN, "fixture-diagnostic"),
                 HttpStatus.FORBIDDEN, BaseErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    void bffStorageFailureReturns503WithoutCredentialsOrImplementationDetails() throws Exception {
+        for (String path : new String[]{BffConstants.ORGANIZATIONS_QUERY, BffConstants.SWITCH_TRANSACTIONS,
+                BffConstants.SWITCH_TRANSACTIONS + "/fixture/commit", BffConstants.ME}) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.post(path).build());
+            handler.handle(exchange, new QueryTimeoutException("fixture-diagnostic")).block();
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+            var body = json.readTree(exchange.getResponse().getBodyAsString().block());
+            assertEquals(BffErrorCode.AUTH_UNAVAILABLE.getCode(), body.path("code").asText());
+            assertEquals(BffErrorCode.AUTH_UNAVAILABLE.getText(), body.path("message").asText());
+            assertFalse(body.toString().contains("fixture-diagnostic"));
+            assertFalse(exchange.getResponse().getHeaders().containsKey("Set-Cookie"));
+        }
+    }
+
+    @Test
+    void storageMappingIsLimitedToBffPathsAndDoesNotMaskProgrammingFailures() {
+        for (String path : new String[]{"/fixture", BffConstants.ROOT + "-other"}) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path).build());
+            handler.handle(exchange, new QueryTimeoutException("fixture-diagnostic")).block();
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exchange.getResponse().getStatusCode());
+        }
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(BffConstants.ME).build());
+        handler.handle(exchange, new IllegalStateException("fixture-diagnostic")).block();
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exchange.getResponse().getStatusCode());
     }
 
     private void assertSafe(Throwable failure, HttpStatus status, BaseErrorCode code) throws Exception {

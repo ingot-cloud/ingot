@@ -58,7 +58,7 @@ public class DefaultPriorityClassifier implements PriorityClassifier {
                  SecurityEventCodes.LOGIN_FAIL_DEVICE_EXCEED, SecurityEventCodes.LOGIN_FAIL_CLIENT_EXCEED,
                  SecurityEventCodes.LOGIN_FAIL_ACCOUNT_IP_EXCEED,
                  // 被动下线是安全结论，丢事件等于丢掉「谁在何时被踢下线」的唯一证据
-                 SecurityEventCodes.SESSION_REVOKED,
+                 SecurityEventCodes.SESSION_REVOKED, SecurityEventCodes.TENANT_ORGANIZATION_SWITCH,
                  SecurityEventCodes.SESSION_CONCURRENT_KICKOUT -> DEFAULT_DURABLE;
             default -> DEFAULT_BEST_EFFORT;
         };

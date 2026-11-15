@@ -20,9 +20,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
+import com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort;
+import com.ingot.framework.commons.model.security.SecurityMutationType;
 
 /**
  * 解锁账号用例实现
@@ -38,17 +37,23 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
     /** 每批次处理的最大过期锁定记录数 */
     private static final int UNLOCK_BATCH_SIZE = 100;
 
+    private final AccountMutationPort mutations;
     private final UserAccountPort userAccountPort;
     private final LockStatePort lockStatePort;
     private final SecurityEventPort securityEventPort;
-    private final PlatformTransactionManager transactionManager;
     private final AccountLockSignalPort accountLockSignalPort;
 
     private final MessageSourceAccessor message = AccountMessageSource.getAccessor();
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void unlockManually(UnlockCommand command) {
+        if (!isCurrentlyLocked(command.getUserId(), command.getUserType())) return;
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.UNLOCK, () -> {
+            doUnlockManually(command); return null;
+        });
+    }
+
+    private void doUnlockManually(UnlockCommand command) {
         log.info("管理员 {} 手动解锁用户 {}", command.getOperatorId(), command.getUserId());
 
         if (!isCurrentlyLocked(command.getUserId(), command.getUserType())) {
@@ -98,7 +103,7 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
      *   <li>本方法不开启外层事务，查询与写入完全解耦</li>
      *   <li>使用游标分页（{@code id > lastId}），每批 {@value UNLOCK_BATCH_SIZE} 条，
      *       避免一次性加载全量数据和 OFFSET 大页问题</li>
-     *   <li>每条记录的解锁操作通过 {@link TransactionTemplate} 在独立事务中执行，
+     *   <li>每条记录的解锁操作通过 {@code AccountMutationPort} 在独立事务中执行，
      *       单条失败不影响后续记录的处理</li>
      * </ul>
      * </p>
@@ -107,7 +112,6 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
     public void unlockExpired() {
         log.info("开始自动解锁过期的临时锁定");
 
-        TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long lastId = 0L;
         int totalUnlocked = 0;
@@ -122,7 +126,8 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
 
             for (LockState lockState : batch) {
                 try {
-                    txTemplate.executeWithoutResult(status -> doUnlockExpired(lockState));
+                    mutations.execute(lockState.getUserId(), lockState.getUserType(), SecurityMutationType.UNLOCK,
+                            () -> { doUnlockExpired(lockState); return null; });
                     totalUnlocked++;
                 } catch (Exception e) {
                     log.error("自动解锁用户 {} 失败，跳过继续处理",
@@ -142,7 +147,7 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
     }
 
     /**
-     * 对单条过期锁定记录执行解锁操作，由调用方通过 {@link TransactionTemplate} 保证事务边界。
+     * 对单条过期锁定记录执行解锁操作，由调用方通过 {@code AccountMutationPort} 保证事务边界。
      */
     private void doUnlockExpired(LockState lockState) {
         log.info("自动解锁用户 {}，锁定已过期", lockState.getUserId());

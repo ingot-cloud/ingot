@@ -32,6 +32,8 @@ class ChangePasswordUseCaseServiceTest {
     private final CredentialSecurityService security = mock(CredentialSecurityService.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final ChangePasswordUseCaseService service = new ChangePasswordUseCaseService(
+                mock(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class,
+                        invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(3)).get()),
             accounts, credentials, events, sessions, security, encoder);
 
     @AfterEach void clear() {

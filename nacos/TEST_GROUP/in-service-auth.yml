@@ -13,6 +13,47 @@ spring:
 
 ingot:
   security:
+    # 持久迁移和协调部署先行；密钥由部署秘密注入。
+    ledger:
+      incarnation: ${AUTH_LEDGER_INCARNATION}
+      current-key-id: ${AUTH_LEDGER_CURRENT_KEY_ID}
+      encryption-keys:
+        v1: ${AUTH_LEDGER_ENCRYPTION_KEY_V1}
+      index-key: ${AUTH_LEDGER_INDEX_KEY}
+      session-seconds: ${BFF_SESSION_TTL:7200}
+      transaction-seconds: 600
+      recovery-seconds: 60
+      max-active-transactions: 5
+      apps:
+        tenant-admin:
+          client-id: in-bff-tenant
+          domain: TENANT
+        platform-admin:
+          client-id: in-bff-platform
+          domain: PLATFORM
+    session-authority:
+      callers:
+        bff:
+          secret: ${BFF_AUTHORITY_HMAC_KEY}
+          role: BFF
+        gateway:
+          secret: ${GATEWAY_AUTHORITY_HMAC_KEY}
+          role: GATEWAY
+        iam:
+          secret: ${IAM_AUTHORITY_HMAC_KEY}
+          role: RESOURCE
+        member:
+          secret: ${MEMBER_AUTHORITY_HMAC_KEY}
+          role: RESOURCE
+        security:
+          secret: ${SECURITY_AUTHORITY_HMAC_KEY}
+          role: RESOURCE
+    mutation-peer:
+      base-url: ${IAM_MUTATION_BASE_URL}
+      client-id: auth-mutation
+      client-secret: ${AUTH_MUTATION_HMAC_KEY}
+      callers:
+        iam-mutation: ${IAM_MUTATION_HMAC_KEY}
     oauth2:
       auth:
         issuer: http://${SERVICE_AUTH_HOST:localhost:5100}
@@ -27,8 +68,6 @@ ingot:
       key-grace-period: 2h
       max-active-keys: 3
       cache-refresh-interval: 5m
-      master-key: ${AUTH_JWK_MASTER_KEY:a7A7FJ9KdQutfjbQh8sZSt2kcNtl/JUkmEI73aCR080=}
-      enable-encryption: true
     access:
       mode: local
       loginFailure:
@@ -48,8 +87,8 @@ ingot:
         accountIp:
           enabled: false
     session:
-      # 会话存储不可用宽限期；超期一律拒绝，会话键不存在不在宽限范围内
-      store-unavailable-grace: 30s
+      # 账本不可用时失败关闭，不允许JWT-only宽限。
+      store-unavailable-grace: 0s
       # local：并发策略只读下面的 concurrency 段，不依赖安全中心（A9 场景）
       mode: local
       concurrency:
@@ -117,3 +156,11 @@ logging:
       max-file-size: ${LOG_FILE_MAX_SIZE:100MB}
       max-history: ${LOG_FILE_MAX_HISTORY:30}
       total-size-cap: ${LOG_FILE_TOTAL_SIZE:20GB}
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,securityLedger

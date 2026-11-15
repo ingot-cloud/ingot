@@ -20,14 +20,15 @@ import org.springframework.web.server.ServerWebExchange;
 @Slf4j
 public class ReactiveOAuth2FeignRequestInterceptor implements RequestInterceptor {
 
+    /** 按既有白名单转发身份头，日志只记录字段名，不记录凭据或设备值。 */
     @Override
     public void apply(RequestTemplate template) {
-        log.info(">>> ReactiveOAuth2FeignRequestInterceptor - start.");
+        log.debug(">>> ReactiveOAuth2FeignRequestInterceptor - start.");
 
         relayHeader(template);
         FeignHeaderRelay.applyInsideHeader(template);
 
-        log.info(">>> ReactiveOAuth2FeignRequestInterceptor - end.");
+        log.debug(">>> ReactiveOAuth2FeignRequestInterceptor - end.");
     }
 
     private void relayHeader(RequestTemplate template) {
@@ -41,8 +42,7 @@ public class ReactiveOAuth2FeignRequestInterceptor implements RequestInterceptor
             if (!FeignHeaderRelay.shouldRelay(headerName) || headerValues == null || headerValues.isEmpty()) {
                 return;
             }
-            log.info(">>> ReactiveOAuth2FeignRequestInterceptor - relay header >> set key={}, values={}",
-                    headerName, headerValues);
+            log.debug(">>> ReactiveOAuth2FeignRequestInterceptor - relay header >> set key={}", headerName);
             template.header(headerName, headerValues);
         });
     }

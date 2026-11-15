@@ -101,13 +101,15 @@ public class JwtTenantValidator implements OAuth2TokenValidator<Jwt> {
         // 补齐会话中的完整权限：忽略租户校验的角色不进 JWT，只存在于会话
         // 会话读取失败不在此处判定 Token 有效性（由 JwtInUserConverter 统一裁决），退化为严格租户校验
         try {
-            session = onlineTokenService.getBySid(JwtClaimNamesExtension.getSid(token)).orElse(null);
+            session = onlineTokenService instanceof com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority authority
+                    ? authority.resolveAccessToken(token.getTokenValue(), JwtClaimNamesExtension.getSid(token)).orElse(null)
+                    : onlineTokenService.getBySid(JwtClaimNamesExtension.getSid(token)).orElse(null);
             if (session != null && session.getAuthorities() != null) {
                 session.getAuthorities().forEach(auth ->
                         merged.add(new SimpleGrantedAuthority(InJwtAuthenticationConverter.AUTHORITY_PREFIX + auth)));
             }
         } catch (DataAccessException e) {
-            log.error("[JwtTenantValidator] 读取会话失败，按严格租户校验处理", e);
+            throw new com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException();
         }
 
         boolean ignoreValidate = merged

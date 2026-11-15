@@ -24,7 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort;
+import com.ingot.framework.commons.model.security.SecurityMutationType;
 
 /**
  * 修改密码用例实现
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ChangePasswordUseCaseService implements ChangePasswordUseCase {
 
+    private final AccountMutationPort mutations;
     private final UserAccountPort userAccountPort;
     private final UserCredentialPort userCredentialPort;
     private final SecurityEventPort securityEventPort;
@@ -47,8 +49,20 @@ public class ChangePasswordUseCaseService implements ChangePasswordUseCase {
     private final MessageSourceAccessor message = AccountMessageSource.getAccessor();
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void changePassword(ChangePasswordCommand command) {
+        var account = userAccountPort.findById(command.getUserId(), command.getUserType())
+                .orElseThrow(() -> new IllegalArgumentException(getMessage("Password.UserNonExist")));
+        AssertionUtil.checkArgument(StrUtil.equals(command.getNewPassword(), command.getConfirmPassword()), getMessage("Password.TwoNewPwdNotMatch"));
+        AssertionUtil.checkArgument(passwordEncoder.matches(command.getOldPassword(), account.getPassword()), getMessage("Password.Incorrect"));
+        credentialSecurityService.validate(CredentialValidateRequest.builder().scene(CredentialScene.CHANGE_PASSWORD)
+                .userId(command.getUserId()).username(account.getUsername()).password(command.getNewPassword())
+                .userType(command.getUserType()).manualProcessError(false).autoProcessUpdatePasswordLogic(false).build());
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.PASSWORD_CHANGE, () -> {
+            doChangePassword(command); return null;
+        });
+    }
+
+    private void doChangePassword(ChangePasswordCommand command) {
         log.info("用户 {} 请求修改密码", command.getUserId());
 
         // 1. 校验输入的密码是否一致性
@@ -102,8 +116,15 @@ public class ChangePasswordUseCaseService implements ChangePasswordUseCase {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void resetPassword(ResetPasswordCommand command) {
+        var account = userAccountPort.findById(command.getUserId(), command.getUserType())
+                .orElseThrow(() -> new IllegalArgumentException(getMessage("Password.UserNonExist")));
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.PASSWORD_RESET, () -> {
+            doResetPassword(command); return null;
+        });
+    }
+
+    private void doResetPassword(ResetPasswordCommand command) {
         log.info("管理员 {} 重置用户 {} 密码", command.getOperatorId(), command.getUserId());
 
         // 1. 校验用户存在
@@ -148,8 +169,18 @@ public class ChangePasswordUseCaseService implements ChangePasswordUseCase {
 
     /** {@inheritDoc} */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void forceChangePassword(ForceChangePasswordCommand command) {
+        var account = userAccountPort.findById(command.getUserId(), command.getUserType())
+                .orElseThrow(() -> new IllegalArgumentException(getMessage("Password.UserNonExist")));
+        credentialSecurityService.validate(CredentialValidateRequest.builder().scene(CredentialScene.CHANGE_PASSWORD)
+                .userId(command.getUserId()).username(account.getUsername()).password(command.getNewPassword())
+                .userType(command.getUserType()).manualProcessError(false).autoProcessUpdatePasswordLogic(false).build());
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.PASSWORD_FORCE_CHANGE, () -> {
+            doForceChangePassword(command); return null;
+        });
+    }
+
+    private void doForceChangePassword(ForceChangePasswordCommand command) {
         log.info("用户 {} 强制修改密码", command.getUserId());
 
         // 1. 校验用户存在

@@ -21,7 +21,8 @@ import com.ingot.framework.security.account.domain.support.AfterCommitActions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort;
+import com.ingot.framework.commons.model.security.SecurityMutationType;
 
 /**
  * 锁定账号用例实现
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LockAccountUseCaseService implements LockAccountUseCase {
 
+    private final AccountMutationPort mutations;
     private final UserAccountPort userAccountPort;
     private final LockStatePort lockStatePort;
     private final SecurityEventPort securityEventPort;
@@ -41,8 +43,14 @@ public class LockAccountUseCaseService implements LockAccountUseCase {
     private final SessionRevocationPort sessionRevocationPort;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void lockManually(LockCommand command) {
+        if (alreadyLocked(command.getUserId(), command.getUserType())) return;
+        mutations.execute(command.getUserId(), command.getUserType(), SecurityMutationType.LOCK, () -> {
+            doLockManually(command); return null;
+        });
+    }
+
+    private void doLockManually(LockCommand command) {
         log.info("管理员 {} 手动锁定用户 {}", command.getOperatorId(), command.getUserId());
 
         if (alreadyLocked(command.getUserId(), command.getUserType())) {
@@ -84,9 +92,15 @@ public class LockAccountUseCaseService implements LockAccountUseCase {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void lockAutomatically(Long userId, UserTypeEnum userType,
                                    LockReason reason, Integer durationMinutes) {
+        if (alreadyLocked(userId, userType)) return;
+        mutations.execute(userId, userType, SecurityMutationType.LOCK, () -> {
+            doLockAutomatically(userId, userType, reason, durationMinutes); return null;
+        });
+    }
+
+    private void doLockAutomatically(Long userId, UserTypeEnum userType, LockReason reason, Integer durationMinutes) {
         log.warn("系统自动锁定用户 {}，原因: {}", userId, reason.getDescription());
 
         if (alreadyLocked(userId, userType)) {

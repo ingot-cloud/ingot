@@ -28,6 +28,8 @@ public final class SecurityEventCodes {
 
     /** Token 刷新。 */
     public static final String TOKEN_REFRESH = "TOKEN_REFRESH";
+    /** 当前账号切换组织，不计为密码登录。 */
+    public static final String TENANT_ORGANIZATION_SWITCH = "TENANT_ORGANIZATION_SWITCH";
 
     /** 会话被撤销（管理端或系统强制下线）。 */
     public static final String SESSION_REVOKED = "SESSION_REVOKED";

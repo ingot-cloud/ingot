@@ -11,7 +11,6 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.security.authentication.AccountExpiredException;
-import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -69,7 +68,7 @@ public class InUserDetailsChecker implements UserDetailsChecker {
                     "AccountStatusUserDetailsChecker.expired", "User account has expired"));
         }
         if (!user.isCredentialsNonExpired()) {
-            throw new CredentialsExpiredException(expirationMessages.resolve(expirationReason(user), messages));
+            throw new UserFacingCredentialsExpiredException(expirationMessages.resolve(expirationReason(user), messages));
         }
         if (!user.isAccountNonLocked()) {
             throw new LockedException(resolveLockedMessage(user));

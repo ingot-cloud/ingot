@@ -63,6 +63,7 @@ import static org.springframework.core.Ordered.HIGHEST_PRECEDENCE;
 @EnableMethodSecurity
 @Import(SessionStoreMetricsConfiguration.class)
 @Configuration(proxyBeanMethods = false)
+@org.springframework.boot.context.properties.EnableConfigurationProperties(com.ingot.framework.commons.model.bff.SessionAuthorityClientProperties.class)
 public class InOAuth2ResourceServerConfiguration {
 
     public static final String SECURITY_FILTER_CHAIN_NAME = "resourceServerSecurityFilterChain";
@@ -178,10 +179,8 @@ public class InOAuth2ResourceServerConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(OnlineTokenService.class)
-    public OnlineTokenService onlineTokenService(RedisTemplate<String, Object> redisTemplate,
-                                                 InSecurityProperties properties) {
-        log.info("[InOAuth2ResourceServerConfiguration] Creating RedisOnlineTokenService");
-        return new RedisOnlineTokenService(redisTemplate, properties);
+    public OnlineTokenService onlineTokenService(com.ingot.framework.commons.model.bff.SessionAuthorityClientProperties properties) {
+        return new com.ingot.framework.security.oauth2.server.authorization.RemoteSessionAuthority(properties);
     }
 
     /**

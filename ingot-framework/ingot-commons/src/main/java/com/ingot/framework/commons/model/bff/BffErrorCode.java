@@ -20,6 +20,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum BffErrorCode implements ErrorCode {
 
+    TOKEN_INVALID("BFF_TOKEN_INVALID", "当前登录已失效，请重新登录", 401),
+    CONTEXT_CHANGED("BFF_CONTEXT_CHANGED", "当前组织已变化，请刷新页面", 409),
+    PASSWORD_CHANGE_REQUIRED("PasswordChangeRequired", "请先修改密码后再使用其他功能", 403),
+
     INVALID_REQUEST("BFF_INVALID_REQUEST", "请求不合法", 400), RETURN_TO_INVALID("BFF_RETURN_TO_INVALID", "返回路径不合法", 400),
     TRANSACTION_EXPIRED("BFF_TRANSACTION_EXPIRED", "登录事务已过期", 410),
     TRANSACTION_CONFLICT("BFF_TRANSACTION_CONFLICT", "登录事务状态冲突", 409),
@@ -29,6 +33,7 @@ public enum BffErrorCode implements ErrorCode {
     RESULT_UNAVAILABLE("BFF_RESULT_UNAVAILABLE", "本次登录结果无法恢复，请重新认证", 409),
     LOGIN_CAPACITY("BFF_LOGIN_CAPACITY", "登录流程过多，请稍后重试", 429),
     AUTH_UNAVAILABLE("BFF_AUTH_UNAVAILABLE", "认证服务暂不可用，请稍后重试", 503),
+    ORGANIZATION_SWITCH_DISABLED("BFF_ORGANIZATION_SWITCH_DISABLED", "组织切换暂不可用，请稍后重试", 503),
     IDENTITY_UNAVAILABLE("BFF_IDENTITY_UNAVAILABLE", "当前入口无法建立该身份", 403);
 
     /** 公开稳定错误码。 */

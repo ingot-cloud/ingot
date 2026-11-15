@@ -69,10 +69,10 @@ public class OAuth2PreAuthorizationRequestEndpointConfigurer extends AbstractOAu
     void configure(HttpSecurity httpSecurity) {
         AuthenticationManager authenticationManager = httpSecurity.getSharedObject(AuthenticationManager.class);
 
-        RedisSecurityContextRepository redisSecurityContextRepository = OAuth2ConfigurerUtils.getBean(
-                httpSecurity, RedisSecurityContextRepository.class);
+        var repository = OAuth2ConfigurerUtils.getOptionalBean(httpSecurity, org.springframework.security.web.context.SecurityContextRepository.class);
+        if (repository == null) repository = OAuth2ConfigurerUtils.getBean(httpSecurity, RedisSecurityContextRepository.class);
         OAuth2PreAuthorizationCodeRequestEndpointFilter preAuthorizationEndpointFilter =
-                new OAuth2PreAuthorizationCodeRequestEndpointFilter(authenticationManager, this.requestMatcher, redisSecurityContextRepository);
+                new OAuth2PreAuthorizationCodeRequestEndpointFilter(authenticationManager, this.requestMatcher, repository);
         httpSecurity.addFilterBefore(
                 postProcess(preAuthorizationEndpointFilter), OAuth2AuthorizationServerMetadataEndpointFilter.class);
 

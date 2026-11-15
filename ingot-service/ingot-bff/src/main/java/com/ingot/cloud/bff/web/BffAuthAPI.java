@@ -119,7 +119,7 @@ public class BffAuthAPI implements RShortcuts {
         return auth.selectTenant(body.getTenantId(), body.getTransactionId(), request, response);
     }
 
-    /** 同源退出，当前应用 Cookie 清理兜底。 */
+    /** 同源持久注销；不发Cookie删除头，避免迟到响应影响后续登录。 */
     @Permit
     @DeleteMapping(BffConstants.LOGOUT)
     public R<?> logout(HttpServletRequest request, HttpServletResponse response) {

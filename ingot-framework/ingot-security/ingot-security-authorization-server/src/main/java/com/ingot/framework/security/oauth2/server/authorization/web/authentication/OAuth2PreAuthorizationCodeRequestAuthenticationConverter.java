@@ -119,8 +119,8 @@ public final class OAuth2PreAuthorizationCodeRequestAuthenticationConverter impl
             newAdditionalParameters.put(OAuth2ParameterNames.STATE, state);
         }
 
-        return OAuth2PreAuthorizationCodeRequestAuthenticationToken.authenticated(
-                token.getPrincipal(), token.getAllowList(), newAdditionalParameters, 0L);
+        return new OAuth2PreAuthorizationCodeRequestAuthenticationToken(token.getPrincipal(), newAdditionalParameters,
+                token.getAllowList(), token.getTimeToLive(), token.getAuthenticationExpiresAt());
     }
 
     private static Map<String, Object> getAdditionalParameters(OAuth2PreAuthorizationCodeRequestAuthenticationToken token,

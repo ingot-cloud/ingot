@@ -53,6 +53,13 @@ public class AccountDomainAutoConfiguration {
         return new LocalAccountLockoutPolicyLoader(properties);
     }
 
+    /** 非IAM消费者默认保持本地事务；IAM必须提供自己的持久安全变更实现。 */
+    @Bean @ConditionalOnMissingBean(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class)
+    public com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort accountMutationPort(
+            org.springframework.transaction.PlatformTransactionManager manager) {
+        return new com.ingot.framework.security.account.domain.support.LocalAccountMutationPort(manager);
+    }
+
     /**
      * 用户账号 Port 的 NoOp 回退。
      *

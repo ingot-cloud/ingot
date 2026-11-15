@@ -1,4 +1,4 @@
-package com.ingot.cloud.bff.model;
+package com.ingot.framework.commons.model.bff;
 
 import lombok.Data;
 
@@ -34,5 +34,8 @@ public class BffCleanup {
 
     /** true 表示先验证交付确认，false 表示必须撤销。 */
     private boolean pendingDelivery;
+
+    /** 远端签发回包不确定时保留撤销墓碑到来源认证截止，防止晚到工作者重新写入 sid。 */
+    private long issuancePendingUntil;
 
 }

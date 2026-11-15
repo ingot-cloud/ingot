@@ -1,0 +1,54 @@
+package com.ingot.cloud.auth.ledger;
+
+import java.util.Map;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+/**
+ * <p>离线维护入口；只从外部环境读取秘密，不启动HTTP，也不从Redis收编身份。</p>
+ * @author jy
+ * @since 1.0.0
+ */
+public final class LedgerAdministration {
+    private static final String INITIALIZE = "initialize";
+    private static final String PROMOTE = "promote";
+    private static final String RESTORE_PREPARE = "restore-prepare";
+    private static final String ALLOW_SWITCH = "allow-switch";
+    private static final String STOP_SWITCH = "stop-switch";
+    private LedgerAdministration() { }
+
+    /** 迁移DDL之后显式初始化/提升门禁；灾备前必须停止并隔离旧应用。 */
+    public static void main(String[] arguments) {
+        try {
+            if (arguments.length != 1) throw new IllegalArgumentException("One maintenance operation is required");
+            var environment = System.getenv();
+            String url = required(environment, "LEDGER_JDBC_URL");
+            if (!url.contains("connectionTimeZone=UTC") || !url.contains("forceConnectionTimeZoneToSession=true"))
+                throw new IllegalArgumentException("Explicit UTC JDBC configuration is required");
+            var source = new DriverManagerDataSource(url, required(environment, "LEDGER_JDBC_USER"), required(environment, "LEDGER_JDBC_PASSWORD"));
+            var jdbc = new JdbcTemplate(source);
+            Map<String, String> keys = new ObjectMapper().readValue(required(environment, "LEDGER_ENCRYPTION_KEYS"), new TypeReference<>() { });
+            var crypto = new LedgerCryptography(required(environment, "LEDGER_CURRENT_KEY_ID"), keys, required(environment, "LEDGER_INDEX_KEY"));
+            var ledger = new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(source), new LedgerStorageGuard(jdbc, false), crypto, required(environment, "LEDGER_INCARNATION"));
+            switch (arguments[0]) {
+                case INITIALIZE -> ledger.initializeEmpty();
+                case PROMOTE -> ledger.promotePrepared();
+                case RESTORE_PREPARE -> ledger.prepareRestoredIncarnation(required(environment, "LEDGER_RESTORED_INCARNATION"));
+                case ALLOW_SWITCH -> ledger.allowOrganizationSwitch(true);
+                case STOP_SWITCH -> ledger.allowOrganizationSwitch(false);
+                default -> throw new IllegalArgumentException("Unknown ledger maintenance operation");
+            }
+            System.out.println("Ledger maintenance completed: " + arguments[0]);
+        } catch (Exception exception) {
+            // JDBC异常可能带连接或参数；禁止把底层异常打印到维护日志。
+            System.err.println("Ledger maintenance failed; authority remains unavailable. Check isolated storage and configuration.");
+            System.exit(1);
+        }
+    }
+    private static String required(Map<String, String> environment, String name) {
+        String value = environment.get(name); if (value == null || value.isBlank()) throw new IllegalArgumentException("Required ledger configuration missing"); return value;
+    }
+}
