@@ -28,6 +28,9 @@ import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.commons.utils.crypto.RSAUtil;
 import com.ingot.framework.core.error.GlobalExceptionHandlerResolver;
 import com.ingot.framework.security.account.domain.port.inbound.ChangePasswordUseCase;
+import com.ingot.framework.security.credential.model.CredentialErrorCode;
+import com.ingot.framework.security.credential.model.PolicyCheckContext;
+import com.ingot.framework.security.credential.policy.PasswordStrengthPolicy;
 import com.ingot.framework.security.crypto.InCryptoProperties;
 import com.ingot.framework.security.crypto.hybrid.HybridContext;
 import com.ingot.framework.security.crypto.hybrid.HybridCryptoService;
@@ -98,7 +101,7 @@ class CurrentPasswordEncryptionTest {
         mvc = MockMvcBuilders.standaloneSetup(new CurrentSessionAPI(sessions, service))
                 .addInterceptors(interceptor)
                 .setControllerAdvice(new InDecryptRequestBodyAdvice(properties, mapper, crypto),
-                        new GlobalExceptionHandlerResolver())
+                        new IamErrorHandler(), new GlobalExceptionHandlerResolver())
                 .build();
     }
 
@@ -128,6 +131,35 @@ class CurrentPasswordEncryptionTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(BaseErrorCode.ILLEGAL_REQUEST_PARAMS.getCode()));
         verifyNoInteractions(passwords);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void overlongPasswordReturnsConfiguredLimitAndCanBeCorrected(boolean forced) throws Exception {
+        account.setMustChangePassword(forced);
+        var policy = new PasswordStrengthPolicy();
+        policy.setMaxLength(20);
+        if (forced) {
+            doAnswer(call -> {
+                var command = call.getArgument(0, ChangePasswordUseCase.ForceChangePasswordCommand.class);
+                return policy.check(PolicyCheckContext.builder().password(command.getNewPassword()).build()).ifErrorThrow();
+            }).when(passwords).forceChangePassword(any());
+        } else {
+            doAnswer(call -> {
+                var command = call.getArgument(0, ChangePasswordUseCase.ChangePasswordCommand.class);
+                return policy.check(PolicyCheckContext.builder().password(command.getNewPassword()).build()).ifErrorThrow();
+            }).when(passwords).changePassword(any());
+        }
+
+        String atLimit = "Aa7!".repeat(5);
+        String overLimit = atLimit + "x";
+        String oldPassword = forced ? null : OLD_PASSWORD;
+        mvc.perform(encryptedRequest(new CurrentPasswordInput(oldPassword, overLimit, overLimit), false))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CredentialErrorCode.STRENGTH.getCode()))
+                .andExpect(jsonPath("$.message").value("密码长度过长，最多20个字符"));
+        mvc.perform(encryptedRequest(new CurrentPasswordInput(oldPassword, atLimit, atLimit), false))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
     }
 
     @Test

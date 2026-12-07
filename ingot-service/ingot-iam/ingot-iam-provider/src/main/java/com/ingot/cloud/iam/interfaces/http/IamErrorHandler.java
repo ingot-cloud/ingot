@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
+import com.ingot.framework.security.credential.model.CredentialErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -22,7 +23,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * <p>把 IAM 对外管理面的稳定业务错误码映射为契约约定的 HTTP 状态，不改变其他服务的错误协议。</p>
  *
  * <p>作用于 {@code /v1} 管理面及 v2 资源求值控制器：命中 {@link IamReasonCode} 时按其声明的状态返回，
- * 其余业务错误码沿用框架全局处理器的既有 500 行为，避免为 IAM 改写全仓库 {@link BizException} 语义。
+ * 本人改密的密码强度校验返回 400 及生效策略的提示。其余未映射的业务错误码沿用 500。
  * 其他内部 RPC 不在范围内，仍以 R 信封回传错误码供调用方解析。</p>
  *
  * @author jy
@@ -34,6 +35,7 @@ import org.springframework.web.servlet.HandlerMapping;
 @RestControllerAdvice(basePackages = "com.ingot.cloud.iam.interfaces.http",
         assignableTypes = com.ingot.cloud.iam.interfaces.inner.InnerResourceAuthorizationAPI.class)
 public class IamErrorHandler {
+    private static final String CURRENT_PASSWORD = CurrentSessionAPI.BASE_PATH + CurrentSessionAPI.PASSWORD_PATH;
     private static final Map<String, String> DETAIL_OBJECTS = Map.ofEntries(
             Map.entry("/v1/platform/applications/{id}", "应用"),
             Map.entry("/v1/platform/applications/{id}/action-catalog", "应用"),
@@ -85,10 +87,15 @@ public class IamErrorHandler {
      *
      * @param exception 业务异常
      * @param request 当前 HTTP 请求
-     * @return 保持 R 信封的错误响应；非 IAM 错误码沿用 500
+     * @return 含业务错误码和用户提示的 R 信封
      */
     @ExceptionHandler(BizException.class)
     public ResponseEntity<R<?>> bizException(BizException exception, HttpServletRequest request) {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if (CredentialErrorCode.STRENGTH.getCode().equals(exception.getCode())
+                && HttpMethod.PUT.matches(request.getMethod()) && CURRENT_PASSWORD.equals(pattern)) {
+            return ResponseEntity.badRequest().body(R.error(exception.getCode(), exception.getLocalizedMessage()));
+        }
         IamReasonCode reason = IamReasonCode.find(exception.getCode());
         if (reason == null) {
             log.error("[IamErrorHandler] 非 IAM 业务错误码 code={}", exception.getCode(), exception);
@@ -101,7 +108,6 @@ public class IamErrorHandler {
         if (message == null || message.isBlank()) {
             message = reason.getText();
         }
-        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
         if (pattern != null && message.equals(reason.getText())) {
             message = withContext(reason, pattern.toString(), request.getMethod());
         }

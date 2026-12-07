@@ -33,9 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @Tag(name = "IAM 当前身份")
-@RequestMapping("/v1/me")
+@RequestMapping(CurrentSessionAPI.BASE_PATH)
 @RequiredArgsConstructor
 public class CurrentSessionAPI implements RShortcuts {
+    static final String BASE_PATH = "/v1/me";
+    static final String PASSWORD_PATH = "/password";
+
     private final SessionService sessions;
     private final CurrentAccountService accounts;
 
@@ -86,7 +89,7 @@ public class CurrentSessionAPI implements RShortcuts {
 
     /** @return 当前认证身份最小改密状态 */
     @Operation(summary = "当前账号改密状态")
-    @GetMapping("/password")
+    @GetMapping(PASSWORD_PATH)
     @PasswordChangeAccess
     public R<PasswordChangeState> passwordState() {
         return ok(accounts.passwordState());
@@ -99,7 +102,7 @@ public class CurrentSessionAPI implements RShortcuts {
      * @return 空成功
      */
     @Operation(summary = "当前账号改密")
-    @PutMapping("/password")
+    @PutMapping(PASSWORD_PATH)
     @PasswordChangeAccess
     @InCryptoHybridContext
     @InDecrypt(CryptoType.HYBRID)
