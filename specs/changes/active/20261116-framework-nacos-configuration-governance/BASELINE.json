@@ -1,0 +1,426 @@
+{
+  "date": "2026-11-16",
+  "scope": "repository-static-baseline",
+  "groups": {
+    "DEV_GROUP": {
+      "in-bff-apps.yml": {
+        "sha256": "a946aaeab8ea65479684de00dc46bc71354cf804affca4f1fe63d5989fb40290",
+        "requiredEnvironmentNames": []
+      },
+      "in-common.yml": {
+        "sha256": "197d2615d394bcbcae12db96dbef2bdb40f21bef59a999152bbc827c6901d3c3",
+        "requiredEnvironmentNames": [
+          "SESSION_AUTHORITY_BASE_URL",
+          "SESSION_AUTHORITY_CLIENT_ID",
+          "SESSION_AUTHORITY_CLIENT_SECRET"
+        ]
+      },
+      "in-database.yml": {
+        "sha256": "df9e43198f67992851ec6f68028fb253a7d123dcbed31a359065824d277e64d8",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-crypto.yml": {
+        "sha256": "73f551c31951087ff6d915a293b962af85065e86b3cca9b7b9cb5a51e9311099",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-gateway.yml": {
+        "sha256": "7aed5451729f8ff8f64a90b3b9ad5c8bda646a9870d73c3dd9905099cf0e4802",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-messages.yml": {
+        "sha256": "233c53d812db7f91f1ea1e848920d1bba77eeb77717be0e914017c60b00617f1",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-policy.yml": {
+        "sha256": "29043939a1ebc5d9f5990455fc12bb9905d3590817af73e89da4426a50a8ede3",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-auth.yml": {
+        "sha256": "a6de3009635265259a8c539475fcec8400ba2b9e805f8e94d6e0e1e02d00bc3b",
+        "requiredEnvironmentNames": [
+          "AUTH_LEDGER_CURRENT_KEY_ID",
+          "AUTH_LEDGER_ENCRYPTION_KEY_V1",
+          "AUTH_LEDGER_INCARNATION",
+          "AUTH_LEDGER_INDEX_KEY",
+          "AUTH_MUTATION_HMAC_KEY",
+          "BFF_AUTHORITY_HMAC_KEY",
+          "GATEWAY_AUTHORITY_HMAC_KEY",
+          "IAM_AUTHORITY_HMAC_KEY",
+          "IAM_MUTATION_BASE_URL",
+          "IAM_MUTATION_HMAC_KEY",
+          "MEMBER_AUTHORITY_HMAC_KEY",
+          "SECURITY_AUTHORITY_HMAC_KEY"
+        ]
+      },
+      "in-service-bff.yml": {
+        "sha256": "416c60019528effda9ad8130c1caa0f12049c36369b4732d594d3ec362c4bcf9",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-gateway.yml": {
+        "sha256": "bee7e7ee54a2eb329b1474e1ad46b7599cb6600ed5d71764e57e2f1e68d02ac9",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-iam.yml": {
+        "sha256": "d9bc261d37fa6be0bfca85fa5ced7a4cf46fece18d60f13f0535289b917b3726",
+        "requiredEnvironmentNames": [
+          "AUTH_MUTATION_HMAC_KEY",
+          "IAM_DATABASE",
+          "IAM_MUTATION_HMAC_KEY",
+          "SESSION_AUTHORITY_BASE_URL"
+        ]
+      },
+      "in-service-member.yml": {
+        "sha256": "5cc1df1d84e04502956d9ee54ba92a413c6e9476754615c0538174c2dbb804eb",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-security.yml": {
+        "sha256": "47fcac387cefdb0a018f5df84ca5dc790940351449900571e668c92d46e815ea",
+        "requiredEnvironmentNames": []
+      }
+    },
+    "TEST_GROUP": {
+      "in-bff-apps.yml": {
+        "sha256": "d97c9474ca338f8bbb6fcf8d78245e7e0967e5a119dddf6e1d5d024bbf1ab602",
+        "requiredEnvironmentNames": []
+      },
+      "in-common.yml": {
+        "sha256": "075c9ee8daefd9f590b8d11450e25df574672a4402ed8a915b7f742db3f32540",
+        "requiredEnvironmentNames": [
+          "SESSION_AUTHORITY_BASE_URL",
+          "SESSION_AUTHORITY_CLIENT_ID",
+          "SESSION_AUTHORITY_CLIENT_SECRET"
+        ]
+      },
+      "in-database.yml": {
+        "sha256": "6b070ddff8bae0bc20c11602778602fd9d5d9e8b9ffb60e05dc6d758396fff5e",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-crypto.yml": {
+        "sha256": "73f551c31951087ff6d915a293b962af85065e86b3cca9b7b9cb5a51e9311099",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-gateway.yml": {
+        "sha256": "7aed5451729f8ff8f64a90b3b9ad5c8bda646a9870d73c3dd9905099cf0e4802",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-messages.yml": {
+        "sha256": "233c53d812db7f91f1ea1e848920d1bba77eeb77717be0e914017c60b00617f1",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-policy.yml": {
+        "sha256": "c46ef1bc28e645402b65fa6d0111fc92655be0ba527a167c44cdb7acdb2511e3",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-auth.yml": {
+        "sha256": "a6de3009635265259a8c539475fcec8400ba2b9e805f8e94d6e0e1e02d00bc3b",
+        "requiredEnvironmentNames": [
+          "AUTH_LEDGER_CURRENT_KEY_ID",
+          "AUTH_LEDGER_ENCRYPTION_KEY_V1",
+          "AUTH_LEDGER_INCARNATION",
+          "AUTH_LEDGER_INDEX_KEY",
+          "AUTH_MUTATION_HMAC_KEY",
+          "BFF_AUTHORITY_HMAC_KEY",
+          "GATEWAY_AUTHORITY_HMAC_KEY",
+          "IAM_AUTHORITY_HMAC_KEY",
+          "IAM_MUTATION_BASE_URL",
+          "IAM_MUTATION_HMAC_KEY",
+          "MEMBER_AUTHORITY_HMAC_KEY",
+          "SECURITY_AUTHORITY_HMAC_KEY"
+        ]
+      },
+      "in-service-bff.yml": {
+        "sha256": "9fe7af6d3589a01548ed331943d6e23aa89c2b3dd4365f236652cc1efb922943",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-gateway.yml": {
+        "sha256": "8187d2549afe933baeb189fd944d1c496f07ed08265552ccb8e96e9efaa545ae",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-iam.yml": {
+        "sha256": "aa56db566b7559f4a9bf4992512ad3daca8f9b94127d3a92f9b2c11d70ae60f0",
+        "requiredEnvironmentNames": [
+          "AUTH_MUTATION_HMAC_KEY",
+          "IAM_DATABASE",
+          "IAM_MUTATION_HMAC_KEY",
+          "SESSION_AUTHORITY_BASE_URL"
+        ]
+      },
+      "in-service-member.yml": {
+        "sha256": "bde558708285aa43657806a9fe03a1051f4c42575c06e83556ce43f5f85a9af2",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-security.yml": {
+        "sha256": "c94b0f14f326b456cb3db15bcb99f8bacd9ad424e7ae46f82a41dc9f9a9ecd56",
+        "requiredEnvironmentNames": []
+      }
+    },
+    "PROD_GROUP": {
+      "in-bff-apps.yml": {
+        "sha256": "0531682b096d78233fda89cfb077cc2b234905ef7b6a5f05ca0679c69a44ced1",
+        "requiredEnvironmentNames": []
+      },
+      "in-common.yml": {
+        "sha256": "075c9ee8daefd9f590b8d11450e25df574672a4402ed8a915b7f742db3f32540",
+        "requiredEnvironmentNames": [
+          "SESSION_AUTHORITY_BASE_URL",
+          "SESSION_AUTHORITY_CLIENT_ID",
+          "SESSION_AUTHORITY_CLIENT_SECRET"
+        ]
+      },
+      "in-database.yml": {
+        "sha256": "6b070ddff8bae0bc20c11602778602fd9d5d9e8b9ffb60e05dc6d758396fff5e",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-crypto.yml": {
+        "sha256": "73f551c31951087ff6d915a293b962af85065e86b3cca9b7b9cb5a51e9311099",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-gateway.yml": {
+        "sha256": "7aed5451729f8ff8f64a90b3b9ad5c8bda646a9870d73c3dd9905099cf0e4802",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-messages.yml": {
+        "sha256": "233c53d812db7f91f1ea1e848920d1bba77eeb77717be0e914017c60b00617f1",
+        "requiredEnvironmentNames": []
+      },
+      "in-security-policy.yml": {
+        "sha256": "c46ef1bc28e645402b65fa6d0111fc92655be0ba527a167c44cdb7acdb2511e3",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-auth.yml": {
+        "sha256": "f8e9b9fdadb74e9f5f19438dd726485e20ae24fe37bd471454c807b8918ddc38",
+        "requiredEnvironmentNames": [
+          "AUTH_LEDGER_CURRENT_KEY_ID",
+          "AUTH_LEDGER_ENCRYPTION_KEY_V1",
+          "AUTH_LEDGER_INCARNATION",
+          "AUTH_LEDGER_INDEX_KEY",
+          "AUTH_MUTATION_HMAC_KEY",
+          "BFF_AUTHORITY_HMAC_KEY",
+          "GATEWAY_AUTHORITY_HMAC_KEY",
+          "IAM_AUTHORITY_HMAC_KEY",
+          "IAM_MUTATION_BASE_URL",
+          "IAM_MUTATION_HMAC_KEY",
+          "MEMBER_AUTHORITY_HMAC_KEY",
+          "SECURITY_AUTHORITY_HMAC_KEY"
+        ]
+      },
+      "in-service-bff.yml": {
+        "sha256": "24beb166c1e822d36432ef4a831a280e680e4e860af6b153976e837cec16e239",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-gateway.yml": {
+        "sha256": "ac70000ed9dc0e3179f6cdbd65996c76992f5de45b13ec480b52516245fad183",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-iam.yml": {
+        "sha256": "4c5637ade4c7060166e3f56677e7bc61b6deca5440a27ce0f0c1bc713383d655",
+        "requiredEnvironmentNames": [
+          "AUTH_MUTATION_HMAC_KEY",
+          "IAM_DATABASE",
+          "IAM_MUTATION_HMAC_KEY",
+          "SESSION_AUTHORITY_BASE_URL"
+        ]
+      },
+      "in-service-member.yml": {
+        "sha256": "b24dd21010ab70968d71f23ea320bc4800cce5a1e6591745da1e9995d009fc50",
+        "requiredEnvironmentNames": []
+      },
+      "in-service-security.yml": {
+        "sha256": "ed6652c269355842bdfdfd353829c955da62517d6323b84f3c004f42289d0db6",
+        "requiredEnvironmentNames": []
+      }
+    }
+  },
+  "services": {
+    "in-service-auth": {
+      "port": "${SERVER_PORT:5100}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:6100}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:${spring.application.name}.yml",
+          "optional:nacos:in-security-messages.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:${spring.application.name}.yml",
+          "optional:nacos:in-security-messages.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:${spring.application.name}.yml",
+          "optional:nacos:in-security-messages.yml"
+        ]
+      }
+    },
+    "in-service-bff": {
+      "port": "${SERVER_PORT:5400}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:6400}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ]
+      }
+    },
+    "in-service-gateway": {
+      "port": "${SERVER_PORT:7980}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:8798}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-gateway.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-gateway.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-bff-apps.yml",
+          "optional:nacos:in-security-gateway.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ]
+      }
+    },
+    "in-service-iam": {
+      "port": "${SERVER_PORT:5200}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:6200}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ]
+      }
+    },
+    "in-service-member": {
+      "port": "${SERVER_PORT:5300}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:6300}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ]
+      }
+    },
+    "in-service-security": {
+      "port": "${SERVER_PORT:5050}",
+      "management": {
+        "port": "${MANAGEMENT_PORT:6050}",
+        "address": "127.0.0.1"
+      },
+      "imports": {
+        "dev": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "test": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ],
+        "prod": [
+          "optional:nacos:in-common.yml",
+          "optional:nacos:in-database.yml",
+          "optional:nacos:in-security-crypto.yml",
+          "optional:nacos:in-security-policy.yml",
+          "optional:nacos:${spring.application.name}.yml"
+        ]
+      }
+    },
+    "ingot-service-test": {
+      "port": 5210,
+      "management": {},
+      "imports": {
+        "dev": []
+      }
+    }
+  },
+  "notes": [
+    "Nacos 3.1.1 local health endpoint is reachable; Docker MySQL is 8.0.44, not yet proven suitable for the required ledger GR guard.",
+    "No secrets or private key values recorded.",
+    "Actual application boot jars include Apache httpclient5 but not feign-hc5; OpenFeign HC5 adapter condition is absent, so default JDK Feign transport remains the baseline.",
+    "MyBatis-Plus 3.5.10.1 owns mybatis-plus configuration; plain mybatis.configuration is not the active starter prefix. Bytecode defaults: cacheEnabled=true, defaultExecutorType=SIMPLE; MybatisConfiguration enables mapUnderscoreToCamelCase=true.",
+    "Alibaba still has a legacy feign.sentinel.enabled flag, while the repository-owned higher priority builder uses spring.cloud.openfeign.sentinel.enabled. Removing the legacy enabled flag avoids unintended fallback when disabling the repository builder.",
+    "Local Nacos login using existing configured account succeeded. Namespace ingot/DEV_GROUP contains the 13 current IDs plus legacy in-service-pms.yml; the legacy ID will not be deleted. Local Auth content predates the ledger.",
+    "application-dev.yml defaults can connect to local MySQL 8.0.44; database names were inspected read-only."
+  ]
+}

@@ -1,0 +1,131 @@
+# Nacos 配置归属、有效性与环境使用治理
+
+> 状态：validating
+> 创建日期：2026-11-16
+> 更新日期：2026-12-07
+> 2026-12-03 批准 D15–D20、T13–T17 和 A15–A20。2026-12-04 用户追加授权整理本机开发库、启动测试、同步本机 Nacos 三组并停止脚本进程。实际 TEST/PROD 部署和提交不在本次范围内。
+
+2026-12-07 用户同意将三组 Nacos 配置、账本模式与环境准备代码作为已验收交付包的运行依赖提交。独立 amd64 测试实例的单机账本、部署和回退结果见[交付验收记录](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)。真实 MySQL Group Replication 的正常运行、切主和恢复仍由[本专项 V07](./MANUAL-ACCEPTANCE.md)跟踪，状态保持 `validating`。
+
+## 统一 DEV 配置与 Services
+
+2026-12-04 用户确认单文件初始化和 Spring Boot 配置，补充脚本共用同一文件。按 D27–D29、A25–A27 和 T24–T26 登记批准。本次修订优先于下方历史说明。
+
+当前入口见[开发者手册](../../../../services-env/README.md)。已将本机配置迁移至私有 env.gradle，六个运行项切换为 Spring Boot。见[自动验证](./CROSS-PLATFORM-VALIDATION.md)和[统一人工验收](./MANUAL-ACCEPTANCE.md)。
+
+## 插件目录调整
+
+2026-12-04 用户确认将环境插件和 CLI 统一放入 ingot-plugin，保留独立构建。D25 按 approved、implementing、validating 推进。T22 和 V15 已完成，见[迁移复验](./CROSS-PLATFORM-VALIDATION.md)。此前人工验收项继续保留。
+
+同日用户确认 D26。T23 和 V16 已完成。集成测试已随插件维护，旧目录已移除。完整回归通过，见[验证记录](./CROSS-PLATFORM-VALIDATION.md)。
+
+## 跨平台开发环境
+
+2026-12-04 用户确认[Windows 与 IDEA 初始化设计](./CROSS-PLATFORM-SETUP.md)，授权完成自动实施和验证，保留最后统一人工验收。D21–D24 修订 D20，下方旧记录按原范围保留。
+
+本次先登记 approved，再进入 implementing。T18–T21 已实施，现转 validating。[跨平台验证记录](./CROSS-PLATFORM-VALIDATION.md)列出 154 项通过和 3 项 Windows 专项跳过。实际 IDEA 调试和原生 Windows 操作合并到[统一验收清单](./MANUAL-ACCEPTANCE.md)。
+
+## 统一验收入口
+
+12 月 4 日后续操作见[本机分组同步与停服](./DEV-RUN-20261204.md#本机分组同步与停服)。用户反馈已完成登录。脚本启动的六个后端和两个前端现已停止，后续按需使用 IDEA 独立启动项。本机 TEST/PROD 分组仅作配置基线。
+
+按[人工验收清单](./MANUAL-ACCEPTANCE.md)一次登记剩余结果。T01–T17 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐开发库、启用单机账本、修复打包后的重复映射并启动六服务和两个管理端。209 项自动回归通过。已验证登录页和匿名链路，登录后业务等仍待验收。状态保持 validating。此前的[隔离验证](./SERVICE-ENV-VALIDATION.md)按当时范围保留。
+
+## 12 月修订（验证中）
+
+六服务共用的环境入口已移到仓库根目录 [services-env/](../../../../services-env/README.md)。开发者只填一份本机接入信息，工具按服务生成环境文件和 IDEA 启动配置。镜像、资源和部署脚本继续由 `deploy/services/` 管理。每组仍用原有 13 个 Nacos 文件。
+
+首次使用从中英文主 README 的本地运行章节进入 `services-env/README.md`。在仓库根目录执行 `./services-env/setup.sh`，脚本默认引导 DEV，自动检查依赖、提示填写输入、复用已有材料并生成 IDEA 配置。开发者日常直接在 IDEA 启动。本轮已交付 Shell 入口、手册和兼容接线，见[验证记录](./SERVICE-ENV-VALIDATION.md)。
+
+1. 先看 [目录、三环境操作和迁移设计](./SERVICE-ENV.md)。实际命令见首次使用手册。
+2. [需求及验收](./REQUIREMENTS.md) 与 [任务清单](./TASKS.md) 定义新增范围。T13–T17 已实施，旧部署在切换前继续使用原路径。
+3. [账本容量与 Redis 评审计划](./LEDGER-STORAGE.md#ledger-review) 单独跟进，性能证据交给既有性能专项。
+
+修订评审时从 validating 回到 review，现已批准。原 T01–T12 的完成记录和 V04–V07 的待验项继续有效。下文 11 月记录描述当时的权限和结果。本轮实施工具和兼容迁移，真实环境操作和提交不在范围内。
+
+## 元数据
+
+- Change ID：`20261116-framework-nacos-configuration-governance`
+- 领域：framework / security / deployment
+- 负责人：jy
+- 目标发布日期：TBD；不授权实际TEST/PROD发布，允许已确认本机的独立临时验证。
+- 授权来源：用户确认“保留现有13个配置文件，密钥继续通过环境变量注入，无效配置也列入修复范围。先整理Spec和任务……我确认后再实施，先不要提交”。
+
+## 目标
+
+保留每个 Nacos Group 的 13 个 Data ID，建立“功能在哪配、谁消费、如何覆盖、何时生效”的固定地图；将服务身份与公共连接参数分离，密钥按消费服务通过环境变量注入；修复已确认的无效配置并补齐 DEV IDE、TEST 和 PROD 的使用说明与部署示例。
+
+2026-11-16 用户已确认本目录详细 Spec，授权先更新为 approved 再按任务清单实施并同步验证；继续不创建 Git commit，不提前修改 current。真实服务/Nacos 验证先核查本机条件；用户授权可在所提供的本地 Nacos 上修改验证配置，具体连接与作用域须可识别后操作。
+
+2026-11-16 追加对齐：DEV、TEST、PROD 均支持显式选择单机或 GR，部署拓扑与 profile 解耦；补齐十张表的数据增长、保留、清理现状及缺失归档回收待办，明确配置治理与既有数据库迁移的边界。用户本轮仅授权更新 Spec，不实施、不提交。修订设计记录为 approved，既有验证证据保留；新增 T11/T12/V07 未完成，后续获得实施指令后再进入 implementing，不能沿用先前实施授权执行本轮新增任务。
+
+## 盘点依据与范围
+
+- 仓库 `nacos/{DEV,TEST,PROD}_GROUP/` 共 39 份 YAML，每组 13 个同名文件；已完成只读解析、导入关系、环境变量引用及三组差异检查。
+- 六个运行服务：Auth、BFF、Gateway、IAM、Member、Security。
+- 对照 classpath `application*.yml`、相关配置绑定和装配代码、Gradle 依赖、`deploy/services/`、环境说明及当前规格。
+- 当前依赖为 Spring Boot 3.5.7、Spring Cloud 2025.0.0、OpenFeign 4.3.0、Spring Cloud Alibaba 2025.0.0.0；有效前缀以本仓库实际版本和装配代码为准。
+- 证据属于仓库静态盘点，不证明目标 Nacos 已更新、真实服务已启动或目标发布已验收。
+
+目标实施范围包括配置文件、必要的配置绑定/装配修复、显式存储拓扑及应用/维护工具一致接线、注释、无秘密环境示例、部署接线与使用文档。不改业务权限、密码阈值、会话期限、数据库模型、OAuth 协议或缓存架构；不执行 DDL、账本初始化、实际密钥轮换或清除任何既有身份。表结构、保留期调整和归档回收机制由用户后续新对话另行评审，本 change 仅记录现状、执行清单和待办。
+
+## 工件与阅读顺序
+
+1. [需求与验收标准](./REQUIREMENTS.md)：用户场景、约束和完成条件。
+2. [配置地图与注释规范](./CONFIGURATION-MAP.md)：13 个文件、消费者、覆盖和生效方式。
+3. [三套环境使用与变量契约](./ENVIRONMENTS.md)：IDE、容器、秘密分发、变量迁移和维护命令。
+4. [无效配置修复清单](./INVALID-CONFIGS.md)：已确认问题、待绑定核查项及各自目标行为。
+5. [设计与兼容方案](./DESIGN.md)：关键决策、迁移、回滚及验证边界。
+6. [任务](./TASKS.md)：依赖、阶段、任务级验收和批准门禁。
+7. [存储模式、表增长与迁移边界](./LEDGER-STORAGE.md)：已确认目标与当前实现差异、十表保留矩阵、本机增量脚本和后续账本专题待办。
+
+## 并行变更与系统基线
+
+- [安全配置归属基线](../../../current/security/config-governance/SPEC.md)：本 change 将在验收后更新，不提前改写。
+- [传输加密](../../../current/security/transport-crypto/SPEC.md)、[事件 Recording](../../../current/framework/security-event-recording/SPEC.md)、[会话账本](../../../current/security/session-ledger/SPEC.md)、[同源登录](../../../current/security/same-origin-login/SPEC.md)。
+- [账本性能专项](../20261115-security-session-ledger-performance/README.md)：继续 draft、独立发布阻断；本 change 不调参换取性能达标。
+- [目标环境发布验收](../20261031-security-same-origin-release-acceptance/README.md)：继续 draft、独立发布阻断；本 change 产出配置和证据供其引用，不代签目标环境验收。
+
+## 评审状态
+
+- 已确认：每组保留 13 个配置文件；秘密继续用环境变量；无效配置纳入修复；本轮仅 Spec 与任务；不提交。
+- 已确认：本目录具体归属、变量迁移、修复目标、兼容策略与验收任务。
+- 2026-11-16 批准来源：用户“Spec我确认了，先把状态更新为 approved，再按任务清单开始实施，过程中同步维护任务状态并完成相关验证，先不要提交”。已先记录 approved；完成批准记录后转 implementing，开始 T01/T02。
+- 2026-11-16 修订来源：用户确认“所有环境都支持显式选择单机或GR”，要求写清各表增长/保留/清理、登记归档待办和配置/迁移边界；明确“先只更新Spec，不实施、不提交”，表专题后续新对话处理。当前状态由 validating 回到 approved 记录已确认的修订目标，实施权限以本条最新限制为准。
+- 目标地址、账号、秘密、已部署密钥版本等属于部署输入，按检查表由运行环境提供，不在评审文件中填写真实秘密。
+
+## 文档检查记录
+
+2026-11-16 初版：七份工件、相对文件链接、代码围栏、13 个 Data ID 与仓库三组集合、review 状态和未开始的实施任务门禁检查通过；`git diff --check` 通过。改动仅限本目录与两处 Spec 索引，未运行构建或服务测试，未验证目标环境。
+
+2026-11-16 本轮修订：7份变更文档的34个相对链接/围栏、十表规则与三份迁移脚本覆盖、模式键/CLI一致性、approved状态和新增任务未开始检查通过。对照本轮写入前4056个文件指纹，仅本目录7份文档及specs/README.md变化；代码、实际Nacos/启动/部署配置、SQL、current、HEAD与暂存区均未改变，`git diff --check`通过。S03/S04完成，T11/T12/V07及L01–L04保持未开始；本轮未构建、启动服务、连接Nacos或执行数据库操作。
+
+## 完成记录
+
+- 完成日期：未完成。
+- 关联提交或 PR：无；用户要求先不提交。
+- 更新的 current capability：尚未更新；计划范围见 TASKS.md 的 C01。
+- 与原设计的差异：T01–T10 已按原设计实施并取得部分验证证据；追加全环境显式拓扑及生命周期说明后，用户已授权本轮实施；T11/T12已接线，数据库迁移/初始化和归档回收未执行。
+- 取消原因：不适用。
+
+## 实施进度
+
+2026-12-03 按用户指令登记批准并进入 implementing。T13–T17 实施后转 validating。V04–V07 和真实运行条件继续独立跟踪，不更新 current、不归档。
+
+2026-11-16：批准记录完成后进入 implementing；T01/T02 进行中。已保存不含秘密的仓库配置基线 BASELINE.json。本机发现 Nacos 3.1.1、Redis、MinIO 和 MySQL 8.0.44；已只读确认 Nacos v3 健康接口正常，尚未写入配置或启动应用。
+
+2026-11-16 实施完成进入 validating：T01–T10 已记录完成；45 项相关 Java 测试、4 项环境预检测试及六服务构建通过。两套 Compose 用无秘密夹具解析为六服务，Shell 语法与 39 YAML/18 imports/业务规则对照检查通过。真实 Nacos 的独立临时组 BFF/Gateway 启动验证进行中；完整登录仍缺本机账本 GR/表，尚未验收或更新 current。
+
+## 修订前验证结论（历史）
+
+修订前证据：49项Java与5项Python测试、六服务打包、39 YAML/18导入/业务规则对照和两套Compose解析通过；本机真实Nacos的BFF/Gateway启动、health、公钥路由及网关匿名me=401通过并完成清理。当时当前代码强制GR、本机缺Auth/IAM账本表及匹配运行秘密，完整六服务/真实登录未完成；TEST/PROD未实际部署。详见 [验证记录](./VALIDATION.md) 和 [结果](./VERIFICATION.json)，不回写历史结果。
+
+上一轮Spec修订时尚未实施或验证显式模式。不能要求用户为了配置验收必须部署GR，也不能把补表等同于完成账本初始化或单机支持。不更新current或归档，不提交。Nacos 配置治理优先；后续表结构与归档专题不在本轮实施。
+
+## 修订实施授权
+
+2026-11-16：用户明确要求按更新后的Spec实施Nacos与全环境显式单机/GR接线并验证；T11/T12/V07获得执行授权，状态approved→implementing。禁止数据库迁移/初始化和表结构/归档回收；不提交、不提前更新current。T11/T12已接线，V07验证进行中；原文的“本轮仅Spec”指此前修订轮次，不再限制本次已授权接线。
+
+## 11 月显式模式实施与验证结论（历史）
+
+T11/T12已完成，状态implementing→validating。67项Java（59定向、2真实单机守卫、6真实Nacos ConfigData）与8项Python、六服务bootJar及39份YAML检查通过；三环境均可显式选单机/GR，应用与CLI采用同一枚举且不自动降级。六个临时Nacos组已清理，真实三Group未发布，MySQL表元数据未变。未执行数据库迁移/初始化、表结构/归档回收或提交。V04/V05/V06/V07仍按实际范围保留未完成，尤其没有新做真实GR正向/切主和完整登录验收；不更新current或归档。详见[本轮验证](./STORAGE-MODE-VALIDATION.md)与[结果](./STORAGE-MODE-VERIFICATION.json)。

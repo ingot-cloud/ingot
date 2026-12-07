@@ -65,3 +65,5 @@
 2026-12-07 按用户确认的完成条件结项。客户交付包、升级失败续办、IAM 单服务回退和整套回退已在同一局域网 amd64 测试服务器验收。最终已验证记录为 `deploy-05b26b5df5714988b4378c7b`。[现场证据](./phases/P6.md)
 
 最终验收沿用主机网络和镜像缓存。相对 D11 原始矩阵，用户豁免 GitLab 和 Registry 相关剩余项、要求干净虚拟机或专用空机的场景、独立 arm64 和 Windows。目标机联调中修复了 Gateway 对改密后重新登录的处理及 IAM 超长密码的错误提示，两项均有业务复验记录。系统基线已更新为 [framework/release-delivery](../../../../current/framework/release-delivery/README.md)。相关修复提交为后端 `a038cb4d4`（网关登录公钥）、`7922e876a`（改密长度提示），以及前端 ingot-admin 的 `645794f`（平台注销）和 `9c5944c`（双端复验）。
+
+2026-12-07 交付实现提交包括镜像装配 `918a9b181`、已验实例使用的运行配置与环境准备 `4d693a059`、客户交付包与目标机部署 `de91c2747`、CI 交接示例 `839a3d37a`。配置治理专项的独立待验项见[人工验收清单](../../../active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)。

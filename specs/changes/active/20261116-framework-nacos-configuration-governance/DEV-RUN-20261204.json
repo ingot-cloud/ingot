@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-04",
+  "environment": "local DEV_GROUP",
+  "status": "validating",
+  "java": {
+    "serviceVerification": {
+      "tests": 110,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ingot-security-recording": {
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ingot-security-event-store-mysql": {
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ingot-security-event-transport-feign": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ingot-oss-common": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "python": {
+    "preflight": 8,
+    "iamNaming": 6,
+    "serviceEnv": 21,
+    "failures": 0,
+    "skipped": 0
+  },
+  "totalAutomated": 209,
+  "bootJarSHA256": {
+    "ingot-service/ingot-auth/ingot-auth-provider/build/libs/ingot-auth-provider-0.1.0.jar": "9a90e4fd1d70f92f398c3633778d499f185b41fa21a834cf88219a9de6581855",
+    "ingot-service/ingot-bff/build/libs/ingot-bff-0.1.0.jar": "ae6a9e6aa196e26044dea05582e579cf841bad10fa89f4ab02a83a18793fa5b7",
+    "ingot-service/ingot-gateway/build/libs/ingot-gateway-0.1.0.jar": "69c78aaddf8e50515d55965aa637fb34f29902bd846b462781c278c642ba2401",
+    "ingot-service/ingot-iam/ingot-iam-provider/build/libs/ingot-iam-provider-0.1.0.jar": "1fd727885b9e40ef5219e42cee05bea4a98b5c21a8b3abc2e5224be07706d12c",
+    "ingot-service/ingot-member/ingot-member-provider/build/libs/ingot-member-provider-0.1.0.jar": "1240142fb2cfc972c1ea642b36fbcb509189f3666a1044ff0f7b519d434d09cb",
+    "ingot-service/ingot-security/ingot-security-provider/build/libs/ingot-security-provider-0.1.0.jar": "c82d07733dc151c1110f9141f6ffe4c3608923c70c6b138b80108abf2b3f3894"
+  },
+  "live": {
+    "mysql": "8.0.44",
+    "storageMode": "standalone",
+    "tableCounts": {
+      "auth": 10,
+      "iam": 60,
+      "member": 12,
+      "security": 11
+    },
+    "newTables": 10,
+    "newRetentionIndexes": 7,
+    "extraTables": 0,
+    "nacosFilesMatched": 13,
+    "ledger": "REQUIRED",
+    "registeredHealthy": [
+      "auth",
+      "iam",
+      "member",
+      "security",
+      "bff",
+      "gateway"
+    ],
+    "managementProbes": "6 UP",
+    "redisPing": true,
+    "minioRoundTrip": [
+      "iam",
+      "member"
+    ],
+    "browser": [
+      "platform",
+      "tenant"
+    ],
+    "loginPages": 200,
+    "anonymousMe": 401,
+    "publicKeys": 200
+  },
+  "followUp": {
+    "scope": "local Nacos only",
+    "matchedDataIds": {"DEV_GROUP": 13, "TEST_GROUP": 13, "PROD_GROUP": 13},
+    "testAndProdDeploymentReady": false,
+    "userReportedLoginSuccess": true,
+    "scriptProcessesStopped": 8,
+    "portsReleased": 14,
+    "offlineChecksPassed": 8
+  },
+  "remaining": [
+    "Authenticated platform and tenant business flows",
+    "IDE Run and Debug",
+    "Actual full rollback",
+    "Real GR",
+    "Target environments",
+    "User acceptance"
+  ]
+}

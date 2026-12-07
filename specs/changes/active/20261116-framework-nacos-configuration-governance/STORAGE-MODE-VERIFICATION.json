@@ -1,0 +1,198 @@
+{
+  "phase": "explicit-storage-mode",
+  "status": "validating",
+  "java": {
+    "tests": 67,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": [
+      {
+        "suite": "com.ingot.framework.commons.model.security.LedgerStorageModeTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfigurationTest",
+        "tests": 23,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.auth.ledger.LedgerStorageWiringTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.auth.ledger.LedgerStorageGuardTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.auth.ledger.LedgerAdministrationStorageModeTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.iam.infrastructure.security.IamStorageWiringTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.iam.infrastructure.security.IamMutationStorageGuardTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.auth.ledger.StorageGuardReadOnlyMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.iam.infrastructure.security.StorageGuardReadOnlyMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.ingot.cloud.auth.ledger.LedgerNacosConfigDataTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "python": {
+    "tests": 8,
+    "failures": 0,
+    "skipped": 0
+  },
+  "nacos": {
+    "namespace": "ingot",
+    "temporary_group_prefix": "CODEX_STORAGE_bf6aa96c5c",
+    "groups": [
+      {
+        "profile": "dev",
+        "mode": "standalone",
+        "readback_matches": true
+      },
+      {
+        "profile": "dev",
+        "mode": "group-replication",
+        "readback_matches": true
+      },
+      {
+        "profile": "test",
+        "mode": "standalone",
+        "readback_matches": true
+      },
+      {
+        "profile": "test",
+        "mode": "group-replication",
+        "readback_matches": true
+      },
+      {
+        "profile": "prod",
+        "mode": "standalone",
+        "readback_matches": true
+      },
+      {
+        "profile": "prod",
+        "mode": "group-replication",
+        "readback_matches": true
+      }
+    ],
+    "application_database_access": false,
+    "migration_or_initialization_executed": false,
+    "cleanup": {
+      "CODEX_STORAGE_bf6aa96c5c_dev_STANDALONE": true,
+      "CODEX_STORAGE_bf6aa96c5c_dev_GROUP_REPLICATION": true,
+      "CODEX_STORAGE_bf6aa96c5c_test_STANDALONE": true,
+      "CODEX_STORAGE_bf6aa96c5c_test_GROUP_REPLICATION": true,
+      "CODEX_STORAGE_bf6aa96c5c_prod_STANDALONE": true,
+      "CODEX_STORAGE_bf6aa96c5c_prod_GROUP_REPLICATION": true
+    },
+    "gradle_exit_code": 0,
+    "active_groups_unchanged": true,
+    "credential_not_logged": true
+  },
+  "mysql": {
+    "mysql_version": "8.0.44",
+    "table_metadata_unchanged": true,
+    "metadata_sha256_before": "9d4998b8367222b5a866e507ff4e065071f8a4b84048ca3ebeb21748d8ab4563",
+    "metadata_sha256_after": "9d4998b8367222b5a866e507ff4e065071f8a4b84048ca3ebeb21748d8ab4563",
+    "gradle_exit_code": 0,
+    "scope": "guard SELECT/session settings only; no DDL/DML/ledger administration commands",
+    "credential_source": "existing application-dev defaults; values not emitted"
+  },
+  "build": {
+    "services": 6,
+    "result": "PASS",
+    "artifacts": [
+      {
+        "module": "ingot-service/ingot-auth/ingot-auth-provider",
+        "artifact": "ingot-service/ingot-auth/ingot-auth-provider/build/libs/ingot-auth-provider-0.1.0.jar",
+        "sha256": "43b94e4c3aa44a113e265c3cbb4113ab201e156db61efe725dbf587c228865cb"
+      },
+      {
+        "module": "ingot-service/ingot-iam/ingot-iam-provider",
+        "artifact": "ingot-service/ingot-iam/ingot-iam-provider/build/libs/ingot-iam-provider-0.1.0.jar",
+        "sha256": "b7d29ea93e2e197a991ebd55922cb48dee71fc41bde1e4aad1e60b31f363506c"
+      },
+      {
+        "module": "ingot-service/ingot-bff",
+        "artifact": "ingot-service/ingot-bff/build/libs/ingot-bff-0.1.0.jar",
+        "sha256": "b98b9874b2747f430dd18947b3a6c1ab59f16f850f1c39c52874d545a4aaa5f9"
+      },
+      {
+        "module": "ingot-service/ingot-gateway",
+        "artifact": "ingot-service/ingot-gateway/build/libs/ingot-gateway-0.1.0.jar",
+        "sha256": "49c995259c4fee8b003c0b01ca1fbdc26c9187ee9bba5b777029dd666ab5718b"
+      },
+      {
+        "module": "ingot-service/ingot-member/ingot-member-provider",
+        "artifact": "ingot-service/ingot-member/ingot-member-provider/build/libs/ingot-member-provider-0.1.0.jar",
+        "sha256": "67c8f15703ce315d77fa5d71aa372c9540adac49a3bb7b539abe6fb600599807"
+      },
+      {
+        "module": "ingot-service/ingot-security/ingot-security-provider",
+        "artifact": "ingot-service/ingot-security/ingot-security-provider/build/libs/ingot-security-provider-0.1.0.jar",
+        "sha256": "697c994f3d3412c8608bbc82ed78b6fd1b36a4177fe3e51e11c5db7953b33cbd"
+      }
+    ]
+  },
+  "not_executed": [
+    "database migration",
+    "ledger initialize/promote/restore/allow-switch",
+    "table schema or retention changes",
+    "full six-service login/logout",
+    "fresh real GR positive/failover test",
+    "publish existing DEV/TEST/PROD groups",
+    "git commit"
+  ],
+  "note": "Final passing cases counted once; supplemental enum/CLI rerun does not increase totals. Earlier harness/credential failures remain in temporary attempt logs.",
+  "final_scope_check": {
+    "changed_file_count": 45,
+    "relative_links_checked": 212,
+    "errors": [],
+    "head_and_index_unchanged": true,
+    "sql_current_retention_unchanged": true
+  }
+}

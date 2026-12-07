@@ -1,0 +1,255 @@
+{
+  "date": "2026-12-03",
+  "status": "validating",
+  "scope": "Isolated configuration and targeted regression, no live release",
+  "command": "IDEA_HOME='<IDE installation>' ./ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh",
+  "macOS": {
+    "tests": 143,
+    "java": {
+      "tests": 108,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "suite": "com.ingot.cloud.auth.ledger.AuthorityServiceVerifierTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.auth.ledger.LedgerAdministrationStorageModeTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.auth.ledger.LedgerStorageGuardTest",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.auth.ledger.LedgerStorageWiringTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.iam.infrastructure.config.NacosMybatisBindingTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.iam.infrastructure.security.IamMutationStorageGuardTest",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.cloud.iam.infrastructure.security.IamStorageWiringTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.commons.model.security.LedgerStorageModeTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.FeignCredentialLoggingTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.FeignReactiveHttpMessageConvertersTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.FeignTimeContractTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.NacosFeignConfigurationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.OAuth2FeignRequestInterceptorTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.reactive.ReactiveOAuth2FeignRequestInterceptorTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.InCryptoConfigurationTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.hybrid.HybridCryptoRoundTripTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.hybrid.HybridProtocolVersionTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.jackson.HybridFieldCryptoTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.web.HybridCryptoInterceptorTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.web.InDecryptParamResolverTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfigurationTest",
+          "tests": 23,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.oauth2.server.resource.authentication.RemoteSessionAuthorityHttpTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.sentinel.SentinelConfigurationSwitchTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.sentinel.feign.SentinelFeignBuilderTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "python": {
+      "tests": 35,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "preflight": 8,
+      "iamNaming": 6,
+      "serviceEnv": [
+        "test_abrupt_exit_between_link_and_cleanup",
+        "test_all_profiles_modes_and_history",
+        "test_both_deployment_parsers_and_legacy",
+        "test_catalog_matches_documentation",
+        "test_conditional_credentials_and_import_overrides",
+        "test_delivery_excludes_local_state",
+        "test_dev_distribution_idea_and_readonly",
+        "test_git_executable_and_ignore",
+        "test_import_conflict_missing_and_stale",
+        "test_intellij_reads_all_configurations_twice",
+        "test_interactive_cancel_resume",
+        "test_lock_interruption_and_recovery",
+        "test_missing_dependency_and_fixed_policy",
+        "test_packaged_spring_binding",
+        "test_process_and_snapshot_guards",
+        "test_reject_conflicts_permissions_and_mismatch",
+        "test_release_directory_migration_and_rollback",
+        "test_shell_and_literal",
+        "test_standalone_wrapper_from_another_directory",
+        "test_swarm_wrapper_passes_interpolation_without_deploying",
+        "test_test_and_prod_file_delivery"
+      ]
+    },
+    "coverageWithinTests": {
+      "springBindingJVMs": 24,
+      "intelliJ": "2026.2.1 serializers, six configurations twice",
+      "deployment": "TEST and PROD, two parsers, three resource templates, migration and rollback, process inputs for six services"
+    }
+  },
+  "bootJarSHA256": {
+    "ingot-service/ingot-auth/ingot-auth-provider/build/libs/ingot-auth-provider-0.1.0.jar": "9a90e4fd1d70f92f398c3633778d499f185b41fa21a834cf88219a9de6581855",
+    "ingot-service/ingot-bff/build/libs/ingot-bff-0.1.0.jar": "ae6a9e6aa196e26044dea05582e579cf841bad10fa89f4ab02a83a18793fa5b7",
+    "ingot-service/ingot-gateway/build/libs/ingot-gateway-0.1.0.jar": "69c78aaddf8e50515d55965aa637fb34f29902bd846b462781c278c642ba2401",
+    "ingot-service/ingot-iam/ingot-iam-provider/build/libs/ingot-iam-provider-0.1.0.jar": "1fd727885b9e40ef5219e42cee05bea4a98b5c21a8b3abc2e5224be07706d12c",
+    "ingot-service/ingot-member/ingot-member-provider/build/libs/ingot-member-provider-0.1.0.jar": "1240142fb2cfc972c1ea642b36fbcb509189f3666a1044ff0f7b519d434d09cb",
+    "ingot-service/ingot-security/ingot-security-provider/build/libs/ingot-security-provider-0.1.0.jar": "c82d07733dc151c1110f9141f6ffe4c3608923c70c6b138b80108abf2b3f3894"
+  },
+  "additionalChecks": {
+    "linux": {
+      "platform": "Debian Python 3.13, network disabled",
+      "passed": 16,
+      "failed": 0,
+      "skipped": [
+        "test_both_deployment_parsers_and_legacy",
+        "test_git_executable_and_ignore",
+        "test_intellij_reads_all_configurations_twice",
+        "test_packaged_spring_binding",
+        "test_release_directory_migration_and_rollback"
+      ]
+    },
+    "composeProcess": "Synthetic literal and override verified in isolated container",
+    "libressl": "3.3.6 rendered 13 DEV files"
+  },
+  "pending": [
+    "V04",
+    "V05",
+    "V06",
+    "V07",
+    "V10",
+    "V12",
+    "C01",
+    "C02"
+  ]
+}

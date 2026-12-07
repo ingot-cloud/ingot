@@ -1,0 +1,328 @@
+{
+  "date": "2026-11-16",
+  "gitHead": "7768f92af99751b9f4d8f1406a24940547e812b4",
+  "javaTests": 49,
+  "javaFailures": 0,
+  "pythonTests": 5,
+  "pythonFailures": 0,
+  "javaSuites": [
+    {
+      "module": "ingot-framework/ingot-feign",
+      "suites": [
+        {
+          "suite": "com.ingot.framework.feign.FeignTimeContractTest",
+          "tests": 1,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.reactive.ReactiveOAuth2FeignRequestInterceptorTest",
+          "tests": 3,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.FeignCredentialLoggingTest",
+          "tests": 5,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.OAuth2FeignRequestInterceptorTest",
+          "tests": 1,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.NacosFeignConfigurationTest",
+          "tests": 1,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.feign.FeignReactiveHttpMessageConvertersTest",
+          "tests": 2,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "module": "ingot-framework/ingot-sentinel",
+      "suites": [
+        {
+          "suite": "com.ingot.framework.sentinel.SentinelConfigurationSwitchTest",
+          "tests": 2,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.sentinel.feign.SentinelFeignBuilderTest",
+          "tests": 3,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "module": "ingot-framework/ingot-security/ingot-security-crypto",
+      "suites": [
+        {
+          "suite": "com.ingot.framework.security.crypto.jackson.HybridFieldCryptoTest",
+          "tests": 3,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.hybrid.HybridCryptoRoundTripTest",
+          "tests": 5,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.web.HybridCryptoInterceptorTest",
+          "tests": 4,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.InCryptoConfigurationTest",
+          "tests": 3,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.web.InDecryptParamResolverTest",
+          "tests": 3,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "com.ingot.framework.security.crypto.hybrid.HybridProtocolVersionTest",
+          "tests": 4,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "module": "ingot-framework/ingot-security/ingot-security-common",
+      "suites": [
+        {
+          "suite": "com.ingot.framework.security.oauth2.server.resource.authentication.RemoteSessionAuthorityHttpTest",
+          "tests": 4,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "module": "ingot-service/ingot-auth/ingot-auth-provider",
+      "suites": [
+        {
+          "suite": "com.ingot.cloud.auth.ledger.AuthorityServiceVerifierTest",
+          "tests": 4,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "module": "ingot-service/ingot-iam/ingot-iam-provider",
+      "suites": [
+        {
+          "suite": "com.ingot.cloud.iam.infrastructure.config.NacosMybatisBindingTest",
+          "tests": 1,
+          "failures": 0,
+          "skipped": 0
+        }
+      ]
+    }
+  ],
+  "sixServiceBuildPassed": true,
+  "artifacts": [
+    {
+      "path": "ingot-service/ingot-auth/ingot-auth-provider/build/libs/ingot-auth-provider-0.1.0.jar",
+      "sha256": "5040f8a253266e3039def14effa70ed0e1ac04d83ddd9f0d287ea05fb0ba0d06"
+    },
+    {
+      "path": "ingot-service/ingot-bff/build/libs/ingot-bff-0.1.0.jar",
+      "sha256": "157af506acb46013ccac353694545e60936cce524940597203886cc372e8324b"
+    },
+    {
+      "path": "ingot-service/ingot-gateway/build/libs/ingot-gateway-0.1.0.jar",
+      "sha256": "578699a71155d28f9690c580d88adf0144a0d1ba913b7f47c854ec60ce230fe0"
+    },
+    {
+      "path": "ingot-service/ingot-iam/ingot-iam-provider/build/libs/ingot-iam-provider-0.1.0.jar",
+      "sha256": "8846fa4796db39611564dfdbf5ebff2b894775ce5a6cee7e7b0852725be13ab5"
+    },
+    {
+      "path": "ingot-service/ingot-member/ingot-member-provider/build/libs/ingot-member-provider-0.1.0.jar",
+      "sha256": "7f69fd8ee3f951b2b6307558423d4ec2f69dc5f8a6eb4907eacf7ea8d5e64a5c"
+    },
+    {
+      "path": "ingot-service/ingot-security/ingot-security-provider/build/libs/ingot-security-provider-0.1.0.jar",
+      "sha256": "ee436f58030663027bfcd2f177517b6c0f3d1838a93e9a5953de7b5306b144e3"
+    }
+  ],
+  "composeParsing": [
+    {
+      "file": "docker-compose.standalone.yml",
+      "parsed": true,
+      "services": [
+        "ingot-auth",
+        "ingot-bff",
+        "ingot-gateway",
+        "ingot-iam",
+        "ingot-member",
+        "ingot-security"
+      ],
+      "realSecretsUsed": false
+    },
+    {
+      "file": "docker-compose.yml",
+      "parsed": true,
+      "services": [
+        "ingot-auth",
+        "ingot-bff",
+        "ingot-gateway",
+        "ingot-iam",
+        "ingot-member",
+        "ingot-security"
+      ],
+      "realSecretsUsed": false
+    }
+  ],
+  "liveNacosSmoke": {
+    "group": "CODEX_NACOS_GOVERNANCE_280ce3752f",
+    "namespace": "ingot",
+    "existingDevGroupModified": false,
+    "databaseAccessByApplications": false,
+    "fixtureSecretsOnly": true,
+    "published": [
+      {
+        "dataId": "in-bff-apps.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-common.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-database.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-security-crypto.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-security-gateway.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-security-messages.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-security-policy.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-auth.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-bff.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-gateway.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-iam.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-member.yml",
+        "readBackMatches": true
+      },
+      {
+        "dataId": "in-service-security.yml",
+        "readBackMatches": true
+      }
+    ],
+    "services": {
+      "bff": {
+        "port": 15400,
+        "managementPort": 16400,
+        "mysqlVariablesProvided": false,
+        "cryptoVariablesProvided": true,
+        "health": "UP",
+        "nacosSourceEvidence": [
+          "in-common.yml",
+          "in-service-bff.yml"
+        ],
+        "startedMessage": true
+      },
+      "gateway": {
+        "port": 17980,
+        "managementPort": 18798,
+        "mysqlVariablesProvided": false,
+        "cryptoVariablesProvided": false,
+        "health": "UP",
+        "nacosSourceEvidence": [
+          "in-common.yml",
+          "in-service-gateway.yml"
+        ],
+        "startedMessage": true
+      }
+    },
+    "checks": {
+      "bffPublicKeys": {
+        "status": 200,
+        "publicKeyCount": 2
+      },
+      "gatewayPublicKeys": {
+        "status": 200,
+        "publicKeyCount": 2
+      },
+      "unavailableIamRoute": {
+        "status": 503
+      },
+      "bffAnonymousMe": {
+        "status": 403
+      },
+      "gatewayAnonymousMe": {
+        "status": 401
+      }
+    },
+    "cleanup": {
+      "gatewayStopped": true,
+      "bffStopped": true,
+      "ownedDocumentsRemoved": 13
+    },
+    "fullLoginVerified": false,
+    "fullLoginReason": "Existing local MySQL lacks ledger tables and an active GR group; no database changes were authorized or executed."
+  },
+  "cleanup": {
+    "temporaryGroups": [
+      {
+        "group": "CODEX_NACOS_GOVERNANCE_6331e6ef1f",
+        "remainingActiveConfigurations": 0
+      },
+      {
+        "group": "CODEX_NACOS_GOVERNANCE_280ce3752f",
+        "remainingActiveConfigurations": 0
+      }
+    ],
+    "allFourVerificationPortsReleased": true
+  },
+  "limitations": [
+    "Auth/IAM ledger tables are absent and local MySQL has no active GR group; no DDL/initialization or full real login/logout was executed.",
+    "Member/Security real runtime and target TEST/PROD deployment/TLS/capacity remain unverified.",
+    "No changes to existing Nacos DEV_GROUP, no production deployment, no user secrets rotated, no commit or current baseline update."
+  ]
+}
