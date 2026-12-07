@@ -39,6 +39,9 @@ class ProdImageMemoryTest(unittest.TestCase):
             self.assertIsNotNone(size, value)
             return size
 
+        def sizes(args, prefix):
+            return [bytes_for(arg[len(prefix):]) for arg in args if arg.startswith(prefix)]
+
         templates = {path.name: read_env(path) for path in sorted((DEPLOY / "env-templates").glob("env.*.template"))}
         self.assertTrue(templates)
         for service in SERVICES:
@@ -46,18 +49,29 @@ class ProdImageMemoryTest(unittest.TestCase):
             options = re.search(r'^ENV JAVA_OPTS="([^"]+)"', dockerfile.read_text(), re.MULTILINE)
             self.assertIsNotNone(options, dockerfile)
             args = shlex.split(options[1].replace("\\\n", " "))
-            heap_sizes = {arg[:4]: bytes_for(arg[4:]) for arg in args if arg.startswith(("-Xms", "-Xmx"))}
-            if "-Xmx" not in heap_sizes:
-                with self.subTest(service=service, flag="MaxRAMPercentage"):
+            initial_heap = sizes(args, "-Xms")
+            fixed_heap = sizes(args, "-Xmx")
+            metaspace = sizes(args, "-XX:MaxMetaspaceSize=")
+            direct_memory = sizes(args, "-XX:MaxDirectMemorySize=")
+            with self.subTest(service=service):
+                self.assertEqual(initial_heap, [bytes_for("128m")])
+                self.assertEqual(len(metaspace), 1)
+                self.assertLessEqual(len(direct_memory), 1)
+                if service in ("bff", "security"):
+                    self.assertEqual(fixed_heap, [bytes_for("512m")])
+                else:
+                    self.assertFalse(fixed_heap)
+                    self.assertIn("-XX:+UseContainerSupport", args)
                     self.assertNotIn("-XX:-UseContainerSupport", args)
-                    for arg in args:
-                        if arg.startswith("-XX:MaxRAMPercentage="):
-                            self.assertTrue(0 < float(arg.split("=", 1)[1]) < 100, arg)
+                    self.assertEqual([arg for arg in args if arg.startswith("-XX:MaxRAMPercentage=")],
+                                     ["-XX:MaxRAMPercentage=50"])
             for template, inputs in templates.items():
-                size = inputs[f"{service.upper()}_MEMORY"]
-                for flag, heap in heap_sizes.items():
-                    with self.subTest(service=service, template=template, flag=flag):
-                        self.assertLess(heap, bytes_for(size), f"{flag} leaves no room outside the heap under {size}")
+                with self.subTest(service=service, template=template):
+                    limit = bytes_for(inputs[f"{service.upper()}_MEMORY"])
+                    maximum_heap = fixed_heap[0] if fixed_heap else limit // 2
+                    self.assertLessEqual(max(initial_heap, default=0), maximum_heap)
+                    budget = maximum_heap + sum(metaspace) + sum(direct_memory)
+                    self.assertLess(budget, limit, "No room for JVM overhead outside the configured memory pools")
 
 
 class SetupTest(unittest.TestCase):
