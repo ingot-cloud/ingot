@@ -1,0 +1,30 @@
+// 复制为项目根的 local.gradle。只声明本机使用的环境，允许分别位于不同磁盘。
+// 相对路径以项目根目录解析。Windows 可用 D:/Ingot Config/test。
+ingotRelease {
+    environments {
+        // test {
+        //     directory = '../ingot-env/test'
+        //     platform = 'linux/amd64'
+        //     platforms { gateway = 'linux/arm64' }
+        //     registry = 'registry.example.com'
+        //     immutableTags = true  // 仅在该仓库已保护标签时填写
+        //     delivery {
+        //         mode = 'OFFLINE'
+        //         customer = 'customer-a'
+        //         // platformDist = '../ingot-admin/apps/admin-platform/dist'
+        //         // tenantDist = '../ingot-admin/apps/admin/dist'
+        //         // proxyDir = '../ingot-admin/deploy/same-origin'
+        //         // middleware = ['redis']
+        //         // middlewareDir = '../verified-components'
+        //         // includeEnvironment = true
+        //         // encryptionMode = 'PUBLIC_KEY'
+        //         // recipientFile = '/data/recipients/customer-a.pub'
+        //     }
+        //     // REUSE 时将 delivery.mode 改为 'REUSE'，并成对提供以下字段。
+        //     // basePackage = '/data/releases/standard.tar.gz'
+        //     // basePackageSha256 = '<从独立发布记录取得的 SHA-256>'
+        // }
+        // prod { directory = '/mnt/secure/customer-a' }
+    }
+    output { directory = 'output/releases' }
+}

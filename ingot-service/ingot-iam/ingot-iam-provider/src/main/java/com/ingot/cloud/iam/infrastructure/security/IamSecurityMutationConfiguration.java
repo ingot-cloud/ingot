@@ -1,5 +1,9 @@
 package com.ingot.cloud.iam.infrastructure.security;
 
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfiguration;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
+
 import com.ingot.framework.security.oauth2.server.authorization.*;
 import com.ingot.framework.security.account.domain.port.outbound.SessionRevocationPort;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -12,6 +16,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @since 1.0.0
  */
 @Configuration(proxyBeanMethods = false) @EnableScheduling
+@org.springframework.context.annotation.Import(SecurityLedgerStorageConfiguration.class)
 @EnableConfigurationProperties(SecurityMutationPeerProperties.class)
 public class IamSecurityMutationConfiguration {
     /** IAM不能意外装配仅本地事务的回退端口，否则启动失败。 */
@@ -22,12 +27,15 @@ public class IamSecurityMutationConfiguration {
                 throw new IllegalStateException("IAM requires its durable account mutation boundary");
         };
     }
-    /** IAM结果也必须来自持久主节点和一致性屏障，不能读取异步副本。 */
+    /** 显式拓扑决定GR专属检查；所有模式保留持久性与UTC，不读取异步副本兜底。 */
     @Bean public IamMutationStorageGuard iamMutationStorageGuard(org.springframework.jdbc.core.JdbcTemplate jdbc,
-            SecurityMutationPeerProperties properties, org.springframework.core.env.Environment environment) {
+            SecurityMutationPeerProperties properties, SecurityLedgerStorageProperties storage, org.springframework.core.env.Environment environment) {
         if (properties.isIsolatedStandaloneTest() && !environment.acceptsProfiles(org.springframework.core.env.Profiles.of("ledger-isolated-test")))
             throw new IllegalStateException("Isolated mutation storage requires an isolated test profile");
-        var guard = new IamMutationStorageGuard(jdbc, properties.isIsolatedStandaloneTest());
+        LedgerStorageMode mode = storage.requiredMode();
+        if (properties.isIsolatedStandaloneTest() && mode != LedgerStorageMode.STANDALONE)
+            throw new IllegalStateException("Isolated standalone testing requires explicit standalone storage mode");
+        var guard = new IamMutationStorageGuard(jdbc, mode);
         guard.verify();
         jdbc.queryForObject("SELECT COUNT(*) FROM iam_security_mutation WHERE 1=0", Long.class);
         return guard;

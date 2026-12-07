@@ -1,3 +1,6 @@
+# AUTH 服务自身配置：仅 auth 加载；覆盖已导入的公共默认。
+# 职责与必填环境变量见 nacos/README.md；公共日志/Swagger/投递运行默认在 in-common.yml。
+# 秘密由本进程环境注入；客户端/目录/条件开关修改后重启。策略刷新能力按使用手册逐项确认。
 spring:
   mvc:
     static-path-pattern: /static/**
@@ -8,15 +11,19 @@ spring:
     encoding: UTF-8
     servlet:
       content-type: text/html
+  # 本服务目标 JDBC URL；共用连接池/凭据在 in-database.yml。UTC 参数不可移除；目标库必须核对。
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ingot_auth}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
+    url: jdbc:mysql://${MYSQL_HOST:mysql-db}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ingot_auth}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
 
 ingot:
   security:
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     ledger:
-      incarnation: ${AUTH_LEDGER_INCARNATION}
-      current-key-id: ${AUTH_LEDGER_CURRENT_KEY_ID}
+      # 部署必填：改为已初始化控制记录中的原 incarnation；示例占位不可运行，不按启动生成。
+      # 首次部署须先按账本手册独立初始化；本配置不自动执行 DDL 或启用测试绕过。
+      incarnation: REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION
+      # 必须在 encryption-keys 中存在；已有历史版本全部保留。仅迁载体，不换密钥。
+      current-key-id: v1
       encryption-keys:
         v1: ${AUTH_LEDGER_ENCRYPTION_KEY_V1}
       index-key: ${AUTH_LEDGER_INDEX_KEY}
@@ -48,8 +55,9 @@ ingot:
         security:
           secret: ${SECURITY_AUTHORITY_HMAC_KEY}
           role: RESOURCE
+    # Auth → IAM 安全变更通道，目标是 IAM；两把双向密钥与会话权威密钥隔离。TEST/PROD 核对内部加密通道。
     mutation-peer:
-      base-url: ${IAM_MUTATION_BASE_URL}
+      base-url: http://ingot-iam:5200
       client-id: auth-mutation
       client-secret: ${AUTH_MUTATION_HMAC_KEY}
       callers:
@@ -63,11 +71,10 @@ ingot:
           - /static/**,GET
           - /logout,*
           - /error,*
+    # 当前签名密钥由持久账本管理；这里只配置仍被消费的生命周期/验签宽限，不使用 Redis JWK 主密钥。
     jwk:
       key-lifetime: 90d
       key-grace-period: 2h
-      max-active-keys: 3
-      cache-refresh-interval: 5m
     access:
       mode: local
       loginFailure:
@@ -102,6 +109,8 @@ ingot:
         overflow: KICK_OLDEST
         # 管理用户（UserTypeEnum.ADMIN）是否强制单会话
         admin-forbid-concurrent: false
+    # 本服务事件开关、来源/目标/类别/保留策略；通用 delivery/mysql 在 common。
+    # Recording 与 Auth 身份 outbox 不同；不通过关记录绕过身份提交。
     event:
       # 安全事件总开关；false 时不做任何上报
       enabled: true
@@ -123,39 +132,9 @@ ingot:
   mybatis:
     show-sql-log: ${MYBATIS_SHOW_SQL:true}  # 生产环境关闭
 
-# SpringDoc/Swagger配置（开发环境开启）
-springdoc:
-  api-docs:
-    enabled: true
-    path: /v3/api-docs
-  swagger-ui:
-    enabled: true
-    path: /swagger-ui.html
-    display-request-duration: true
-    operations-sorter: alpha
-    tags-sorter: alpha
-
-# ==================== 日志配置 ====================
 logs:
-  path: ${LOG_PATH:/ingot-data/logs}
   mybatisMapper: com.ingot.cloud.auth.mapper
 
-# 日志级别配置
-logging:
-  level:
-    root: INFO
-    org.springframework.web: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2: DEBUG
-    org.springframework.cloud: DEBUG
-    com.alibaba.nacos.client: INFO
-    com.alibaba.cloud: INFO
-    com.ingot: DEBUG
-  logback:
-    rollingpolicy:
-      max-file-size: ${LOG_FILE_MAX_SIZE:100MB}
-      max-history: ${LOG_FILE_MAX_HISTORY:30}
-      total-size-cap: ${LOG_FILE_TOTAL_SIZE:20GB}
 management:
   endpoint:
     health:

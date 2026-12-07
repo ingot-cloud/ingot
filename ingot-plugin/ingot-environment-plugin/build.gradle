@@ -1,0 +1,12 @@
+plugins { id 'java-gradle-plugin' }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+gradlePlugin {
+    plugins {
+        environment {
+            id = 'com.ingot.plugin.environment'
+            implementationClass = 'com.ingot.plugin.environment.EnvironmentPlugin'
+        }
+    }
+}

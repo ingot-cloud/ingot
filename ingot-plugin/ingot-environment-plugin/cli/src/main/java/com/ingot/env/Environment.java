@@ -1,0 +1,216 @@
+package com.ingot.env;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.Pattern;
+
+import static com.ingot.env.Contract.*;
+import static com.ingot.env.Formats.*;
+
+/**
+ * <p>合并普通接入值和服务覆盖，检查实际消费条件与部署插值。</p>
+ *
+ * @author jy
+ * @since 1.0.0
+ */
+final class Environment {
+    static final String COMMON = "common", INPUT = "inputs.env", RUNTIME = "runtime";
+    private static final String DRUID = "DRUID_STAT_VIEW_ENABLED", DIRECTORY = "INGOT_SERVICE_ENV_DIR";
+    private static final Pattern JVM = Pattern.compile("-D([\\w.-]+)=([^\\s]+)");
+    private final Contract c;
+
+    Environment(Contract contract) {
+        c = contract;
+    }
+
+    Map<String, Map<String, String>> assign(Map<String, String> inputs) {
+        var rows = new TreeMap<String, Map<String, String>>();
+        SERVICES.forEach(s -> rows.put(s, new TreeMap<>()));
+        for (boolean scoped : List.of(false, true))
+            for (var entry : inputs.entrySet()) {
+                String key = entry.getKey(), value = entry.getValue();
+                int cut = key.lastIndexOf("__");
+                if ((cut >= 0) != scoped) continue;
+                String name = scoped ? key.substring(cut + 2) : key;
+                var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)
+                        && (!scoped || key.substring(0, cut).equals(s.toUpperCase(Locale.ROOT)))).toList();
+                require(!targets.isEmpty() && !c.keys.contains(name) && !(scoped && Set.of(GROUP, NAMESPACE).contains(name)),
+                        INPUT + " " + key + " 未登记或不允许覆盖");
+                require(!PLACEHOLDER.matcher(value).find() && (!scoped || !value.isEmpty()), key + " 请填写或删除占位");
+                if (!value.isEmpty()) targets.forEach(s -> rows.get(s).put(name, value));
+            }
+        return rows;
+    }
+
+    private Map<String, Boolean> conditions(String s, Map<String, String> row) {
+        String enabled = c.effective(s, "spring.datasource.druid.stat-view-servlet.enabled", "false");
+        if (enabled.matches("(?i)[$][{]DRUID_STAT_VIEW_ENABLED:(true|false)[}]"))
+            enabled = row.getOrDefault(DRUID, enabled.substring(enabled.indexOf(':') + 1, enabled.length() - 1));
+        else require(!row.containsKey(DRUID), DRUID + " 未被实际开关引用");
+        require(enabled.matches("(?i)true|false"), DRUID + " 只能为 true 或 false");
+        boolean druid = Boolean.parseBoolean(enabled);
+        String policy = c.effective(s, "ingot.security.credential.policy.initialPassword.generation", "RANDOM");
+        require(policy.matches("(?i)RANDOM|FIXED"), "请核对 initialPassword.generation");
+        return Map.of("DRUID_USERNAME", druid, "DRUID_PASSWORD", druid, "INITIAL_PASSWORD_FIXED_VALUE", "FIXED".equalsIgnoreCase(policy));
+    }
+
+    Map<String, Map<String, String>> expand(Map<String, String> inputs) {
+        var rows = assign(inputs);
+        rows.forEach((s, row) -> {
+            conditions(s, row).forEach((k, active) -> {
+                if (!active) row.remove(k);
+            });
+            row.putIfAbsent(GROUP, c.group);
+            row.putIfAbsent(NAMESPACE, "ingot");
+            if (DEV.equals(c.env)) row.putIfAbsent(ADDRESS, "localhost:8848,localhost:18848,localhost:28848");
+        });
+        return rows;
+    }
+
+    void validate(String s, Map<String, String> row, boolean beforeGeneration) {
+        var names = new TreeSet<>(c.required.get(s));
+        names.addAll(List.of(ADDRESS, "NACOS_USERNAME", "NACOS_PASSWORD"));
+        conditions(s, row).forEach((k, on) -> {
+            if (on) names.add(k);
+        });
+        if (beforeGeneration) names.removeAll(c.keys);
+        var missing = names.stream().filter(n -> row.getOrDefault(n, "").isBlank()
+                || PLACEHOLDER.matcher(row.get(n)).find()).toList();
+        require(missing.isEmpty(), s + " 请补齐 " + missing);
+        require(c.group.equals(row.getOrDefault(GROUP, c.group)), s + " NACOS_GROUP 冲突");
+        require(c.env.equals(row.getOrDefault("SPRING_PROFILES_ACTIVE", c.env)), s + " profile 冲突");
+        require(row.getOrDefault("SPRING_APPLICATION_JSON", "").isEmpty(), s + " 请移除额外 Spring JSON 覆盖");
+        for (String option : List.of("JAVA_OPTS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS")) {
+            var matcher = JVM.matcher(row.getOrDefault(option, ""));
+            while (matcher.find()) {
+                String prop = matcher.group(1);
+                require("spring.profiles.active".equals(prop) ? c.env.equals(matcher.group(2))
+                        : !(prop.startsWith("spring.") || prop.startsWith("ingot.")), s + " " + option + " 配置覆盖冲突");
+            }
+        }
+        if (IAM.equals(s)) require(row.getOrDefault(DATABASE, "").matches("[A-Za-z0-9_-]+"), "请核实 IAM_DATABASE");
+        if (Set.of(AUTH, IAM).contains(s)) {
+            String mode = row.getOrDefault(MODE, c.effective(s, LEDGER + ".storage-mode", ""));
+            require(Set.of("standalone", "group-replication").contains(mode), "请核对 storage-mode");
+        }
+    }
+
+    void process(String s, Map<String, String> row) {
+        var allowed = c.allowed.get(s);
+        var expected = new TreeSet<>(c.keys);
+        expected.retainAll(allowed);
+        var all = new HashSet<String>();
+        c.allowed.values().forEach(all::addAll);
+        for (String name : row.keySet()) {
+            if (c.keys.contains(name) || all.contains(name) && name.matches(".*(PASSWORD|SECRET|ACCESS_KEY).*")
+                    || name.matches("(SPRING_CLOUD_NACOS_|SPRING_DATASOURCE_|SPRING_CONFIG_|INGOT_SECURITY_).*"))
+                require(allowed.contains(name), s + " 进程含越权变量或直接覆盖 " + name);
+        }
+        validate(s, row, false);
+        if (AUTH.equals(s)) Materials.checkId((String) c.ledger.get(INCARNATION));
+        Materials.checkProcessPairs(c, row, expected);
+    }
+
+    /**
+     * <p>已核对的接入文件、稳定材料和绑定来源内容的确认摘要。</p>
+     *
+     * @author jy
+     * @since 1.0.0
+     */
+    record Imported(Map<String, String> inputs, Map<String, Object> material, String sourceDigest) {
+    }
+
+    Imported merge(Path folder, Map<String, String> inputs, boolean requireComplete) throws IOException {
+        var filled = new TreeMap<>(inputs);
+        filled.values().removeIf(v -> v.isEmpty() || PLACEHOLDER.matcher(v).find());
+        var rows = assign(filled);
+        var keys = new TreeMap<String, String>();
+        var files = new TreeMap<String, String>();
+        var origins = new ArrayList<>(SERVICES);
+        origins.addFirst(COMMON);
+        for (String origin : origins) {
+            Path path = folder.resolve(origin + ".env");
+            if (Files.notExists(path)) {
+                require(!requireComplete, "成套 IMPORT 缺少 " + path.getFileName());
+                continue;
+            }
+            String raw = file(path);
+            files.put(origin, hash(raw));
+            var values = parse(raw, path.getFileName().toString());
+            if (requireComplete && !COMMON.equals(origin)) {
+                var expected = new TreeSet<>(c.keys);
+                expected.retainAll(c.allowed.get(origin));
+                expected.removeIf(k -> !values.getOrDefault(k, "").isBlank() && !PLACEHOLDER.matcher(values.get(k)).find());
+                require(expected.isEmpty(), path.getFileName() + " 缺少配套材料 " + expected);
+            }
+            System.out.println(path.getFileName() + " " + values.keySet());
+            for (var entry : values.entrySet()) {
+                String name = entry.getKey(), value = entry.getValue();
+                var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)
+                        && (COMMON.equals(origin) || origin.equals(s))).toList();
+                require(!targets.isEmpty(), origin + ".env " + name + " 未登记或超出服务范围");
+                if (value.isEmpty() || PLACEHOLDER.matcher(value).find()) continue;
+                if (c.keys.contains(name)) {
+                    require(!COMMON.equals(origin), name + " 请按服务提供");
+                    put(keys, name, value);
+                } else targets.forEach(s -> put(rows.get(s), name, value));
+            }
+        }
+        require(!files.isEmpty(), "未找到运行文件，请核对来源目录");
+        var merged = new TreeMap<String, String>();
+        var names = new TreeSet<String>();
+        rows.values().forEach(row -> names.addAll(row.keySet()));
+        for (String name : names) {
+            var owners = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)).toList();
+            var values = owners.stream().map(s -> rows.get(s).get(name)).distinct().toList();
+            if (values.size() == 1) merged.put(name, values.getFirst());
+            else for (String s : owners)
+                if (rows.get(s).containsKey(name))
+                    merged.put(s.toUpperCase(Locale.ROOT) + "__" + name, rows.get(s).get(name));
+        }
+        var material = Materials.of(c, (String) c.ledger.get(INCARNATION), keys);
+        return new Imported(merged, material, fingerprint(files));
+    }
+
+    private static void put(Map<String, String> row, String name, String value) {
+        String previous = row.putIfAbsent(name, value);
+        require(previous == null || previous.equals(value), name + " 来源或配对冲突");
+    }
+
+    void compose(Path base, Path compose, Map<String, Map<String, String>> rows) throws IOException {
+        var values = parse(file(compose), ".env");
+        for (String name : List.of(DIRECTORY, DATABASE)) {
+            String fromShell = System.getenv(name);
+            if (fromShell != null) {
+                require(values.getOrDefault(name, "").isEmpty() || fromShell.equals(values.get(name)),
+                        name + " 在 Shell 与编排文件中冲突");
+                values.put(name, fromShell);
+            }
+        }
+        Path selected = Path.of(values.getOrDefault(DIRECTORY, compose.getParent().resolve("services-env").toString()));
+        require(selected.isAbsolute() && selected.toRealPath().equals(base.resolve(RUNTIME).toRealPath()), DIRECTORY + " 与运行目录冲突");
+        require(rows.get(IAM).get(DATABASE).equals(values.get(DATABASE)), DATABASE + " 与编排冲突");
+        for (String name : List.of("docker-compose.yml", "docker-compose.standalone.yml")) {
+            String text = file(c.root.resolve("deploy/services").resolve(name));
+            for (String key : refs(text, REQUIRED))
+                require(!System.getenv().getOrDefault(key, values.getOrDefault(key, "")).isBlank(), name + " 缺少 " + key);
+            var services = map(yaml(text, name).get("services"));
+            for (String s : SERVICES) {
+                var entries = (List<?>) map(services.get("ingot-" + s)).get("environment");
+                for (Object entry : entries) {
+                    String[] pair = entry.toString().split("=", 2);
+                    if (!DATABASE.equals(pair[0]) && rows.get(s).containsKey(pair[0]))
+                        require(pair.length == 2 && pair[1].equals(rows.get(s).get(pair[0])), s + " 编排覆盖冲突 " + pair[0]);
+                }
+            }
+        }
+        for (String s : SERVICES) {
+            String docker = file(c.root.resolve(module(s)).resolve("src/main/docker").resolve(c.env).resolve("Dockerfile"));
+            var profiles = Pattern.compile("-Dspring[.]profiles[.]active=([\\w-]+)").matcher(docker)
+                    .results().map(m -> m.group(1)).toList();
+            require(profiles.equals(List.of(c.env)), s + " 镜像 profile 冲突");
+        }
+        System.out.println("已核对运行目录、IAM 插值、仓库镜像 profile 和编排覆盖。");
+    }
+}

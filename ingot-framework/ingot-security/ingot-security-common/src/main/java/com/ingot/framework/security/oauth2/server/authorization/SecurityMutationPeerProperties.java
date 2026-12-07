@@ -30,7 +30,7 @@ public class SecurityMutationPeerProperties {
     private Duration readTimeout = Duration.ofSeconds(3);
     /** 本地安全变更端口允许的独立Base64 HMAC密钥。 */
     private java.util.Map<String, String> callers = java.util.Map.of();
-    /** 仅ledger-isolated-test profile允许显式使用单节点持久化测试。 */
+    /** 兼容隔离验收开关；仅测试profile可启用，仍须显式storage-mode=standalone，不能覆盖拓扑。 */
     private boolean isolatedStandaloneTest;
     /** 配置缺失属于部署错误，不能以旧缓存兜底。 */
     public void validate() {

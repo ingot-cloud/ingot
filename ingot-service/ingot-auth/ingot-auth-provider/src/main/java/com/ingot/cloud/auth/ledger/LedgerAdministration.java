@@ -1,6 +1,8 @@
 package com.ingot.cloud.auth.ledger;
 
 import java.util.Map;
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +27,7 @@ public final class LedgerAdministration {
         try {
             if (arguments.length != 1) throw new IllegalArgumentException("One maintenance operation is required");
             var environment = System.getenv();
+            LedgerStorageMode mode = storageMode(environment);
             String url = required(environment, "LEDGER_JDBC_URL");
             if (!url.contains("connectionTimeZone=UTC") || !url.contains("forceConnectionTimeZoneToSession=true"))
                 throw new IllegalArgumentException("Explicit UTC JDBC configuration is required");
@@ -32,7 +35,7 @@ public final class LedgerAdministration {
             var jdbc = new JdbcTemplate(source);
             Map<String, String> keys = new ObjectMapper().readValue(required(environment, "LEDGER_ENCRYPTION_KEYS"), new TypeReference<>() { });
             var crypto = new LedgerCryptography(required(environment, "LEDGER_CURRENT_KEY_ID"), keys, required(environment, "LEDGER_INDEX_KEY"));
-            var ledger = new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(source), new LedgerStorageGuard(jdbc, false), crypto, required(environment, "LEDGER_INCARNATION"));
+            var ledger = new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(source), new LedgerStorageGuard(jdbc, mode), crypto, required(environment, "LEDGER_INCARNATION"));
             switch (arguments[0]) {
                 case INITIALIZE -> ledger.initializeEmpty();
                 case PROMOTE -> ledger.promotePrepared();
@@ -44,10 +47,14 @@ public final class LedgerAdministration {
             System.out.println("Ledger maintenance completed: " + arguments[0]);
         } catch (Exception exception) {
             // JDBC异常可能带连接或参数；禁止把底层异常打印到维护日志。
-            System.err.println("Ledger maintenance failed; authority remains unavailable. Check isolated storage and configuration.");
+            System.err.println("Ledger maintenance failed; authority remains unavailable. Check storage mode, durability and configuration.");
             System.exit(1);
         }
     }
+    static LedgerStorageMode storageMode(Map<String, String> environment) {
+        return LedgerStorageMode.getEnum(required(environment, SecurityLedgerStorageProperties.STORAGE_MODE_ENV));
+    }
+
     private static String required(Map<String, String> environment, String name) {
         String value = environment.get(name); if (value == null || value.isBlank()) throw new IllegalArgumentException("Required ledger configuration missing"); return value;
     }

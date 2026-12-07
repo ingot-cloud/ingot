@@ -1,5 +1,7 @@
 # JWK 密钥管理配置说明
 
+> 当前 Auth 已改为持久账本签名，运行密钥与配置见 [账本手册](../../../databases/auth/README.md) 和 [Nacos 使用手册](../../../nacos/README.md)。下文为旧 Redis JWK 框架用法，不能作为当前 Auth 启动清单；AUTH_JWK_MASTER_KEY 不替代账本密钥。
+
 ## 概述
 
 本项目使用 Redis 存储 JWK（JSON Web Key）密钥，支持集群部署和密钥轮换。

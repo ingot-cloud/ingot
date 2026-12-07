@@ -5,6 +5,8 @@
 # ====================================
 
 set -e
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+DEFAULT_COMPOSE="$SCRIPT_DIR/docker-compose.standalone.yml"
 
 # 颜色输出
 RED='\033[0;31m'
@@ -59,6 +61,7 @@ Docker Compose 单机部署脚本
     ingot-bff       # 同源登录 BFF
     ingot-member    # Member 服务
     ingot-iam       # IAM 服务
+    ingot-security  # 安全中心
 
 示例：
     # ========== 网络管理 ==========
@@ -116,7 +119,7 @@ EOF
 
 # 检查环境变量文件
 check_env_file() {
-    if [ ! -f ".env" ]; then
+    if [ ! -f "$(dirname "$1")/.env" ]; then
         log_warning ".env 文件不存在"
         log_info "建议从模板复制：cp env-templates/env.8c16g.template .env"
         echo ""
@@ -137,11 +140,6 @@ check_required_files() {
 
     if [ ! -f "$compose_file" ]; then
         log_error "配置文件 $compose_file 不存在"
-        exit 1
-    fi
-
-    if [ ! -d "services-env" ]; then
-        log_error "services-env 目录不存在"
         exit 1
     fi
 
@@ -175,35 +173,21 @@ remove_network() {
 
 # 部署服务
 deploy_services() {
-    local compose_file="${1:-docker-compose.standalone.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
     log_info "开始部署 Ingot Cloud 服务..."
     log_info "使用配置文件: $compose_file"
 
-    check_env_file
+    check_env_file "$compose_file"
     check_required_files "$compose_file"
+    python3 "$SCRIPT_DIR/runtime_env.py" check "$compose_file"
     create_network
 
-    # 显示当前配置
-    if [ -f ".env" ]; then
-        source .env
-        echo ""
-        log_info "当前配置："
-        echo "  - 镜像仓库: ${REGISTRY_URL:-docker-registry.ingotcloud.top}"
-        echo "  - 数据卷: ${DOCKER_VOLUME:-/ingot-data}"
-        echo "  - Gateway版本: ${GATEWAY_VERSION:-0.1.0}"
-        echo "  - Gateway端口: ${GATEWAY_PORT:-7980}"
-        echo "  - Auth版本: ${AUTH_VERSION:-0.1.0}"
-        echo "  - IAM版本: ${IAM_VERSION:-0.1.0}"
-        echo "  - Member版本: ${MEMBER_VERSION:-0.1.0}"
-        echo ""
-    fi
-
     log_info "拉取最新镜像..."
-    docker compose -f "$compose_file" pull
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" pull
 
     log_info "启动服务..."
-    docker compose -f "$compose_file" up -d
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" up -d
 
     echo ""
     log_success "服务部署完成！"
@@ -218,7 +202,7 @@ deploy_services() {
 # 启动服务
 start_services() {
     local service=""
-    local compose_file="docker-compose.standalone.yml"
+    local compose_file="$DEFAULT_COMPOSE"
 
     # 解析参数：第一个参数可能是服务名或配置文件
     if [ -n "$1" ]; then
@@ -239,11 +223,11 @@ start_services() {
 
     if [ -n "$service" ]; then
         log_info "启动服务: $service"
-        docker compose -f "$compose_file" up "$service" -d
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" up "$service" -d
         log_success "服务 $service 已启动"
     else
         log_info "启动所有服务..."
-        docker compose -f "$compose_file" up -d
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" up -d
         log_success "所有服务已启动"
     fi
 }
@@ -251,7 +235,7 @@ start_services() {
 # 停止服务
 stop_services() {
     local service=""
-    local compose_file="docker-compose.standalone.yml"
+    local compose_file="$DEFAULT_COMPOSE"
 
     # 解析参数：第一个参数可能是服务名或配置文件
     if [ -n "$1" ]; then
@@ -272,11 +256,11 @@ stop_services() {
 
     if [ -n "$service" ]; then
         log_info "停止服务: $service"
-        docker compose -f "$compose_file" stop "$service"
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" stop "$service"
         log_success "服务 $service 已停止"
     else
         log_info "停止所有服务..."
-        docker compose -f "$compose_file" stop
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" stop
         log_success "所有服务已停止"
     fi
 }
@@ -284,7 +268,7 @@ stop_services() {
 # 重启服务
 restart_services() {
     local service=""
-    local compose_file="docker-compose.standalone.yml"
+    local compose_file="$DEFAULT_COMPOSE"
 
     # 解析参数：第一个参数可能是服务名或配置文件
     if [ -n "$1" ]; then
@@ -305,24 +289,24 @@ restart_services() {
 
     if [ -n "$service" ]; then
         log_info "重启服务: $service"
-        docker compose -f "$compose_file" restart "$service"
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" restart "$service"
         log_success "服务 $service 已重启"
     else
         log_info "重启所有服务..."
-        docker compose -f "$compose_file" restart
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" restart
         log_success "所有服务已重启"
     fi
 }
 
 # 查看服务状态
 show_status() {
-    local compose_file="${1:-docker-compose.standalone.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
     log_info "服务状态："
     echo ""
 
     if [ -f "$compose_file" ]; then
-        docker compose -f "$compose_file" ps
+        python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" ps
     else
         docker ps --filter "name=ingot-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
     fi
@@ -331,7 +315,7 @@ show_status() {
 # 查看服务日志
 show_logs() {
     local service=$1
-    local compose_file="${2:-docker-compose.standalone.yml}"
+    local compose_file="${2:-$DEFAULT_COMPOSE}"
 
     if [ -z "$service" ]; then
         log_error "请指定服务名称"
@@ -349,34 +333,34 @@ show_logs() {
     log_info "查看服务日志: $service"
     check_required_files "$compose_file"
 
-    docker compose -f "$compose_file" logs -f "$service"
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" logs -f "$service"
 }
 
 # 查看运行的容器
 show_ps() {
-    local compose_file="${1:-docker-compose.standalone.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
     log_info "运行中的容器："
     echo ""
     check_required_files "$compose_file"
 
-    docker compose -f "$compose_file" ps -a
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" ps -a
 }
 
 # 停止并移除服务
 down_services() {
-    local compose_file="${1:-docker-compose.standalone.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
     log_info "停止并移除服务..."
     check_required_files "$compose_file"
 
-    docker compose -f "$compose_file" down
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" down
     log_success "服务已移除"
 }
 
 # 清理服务（包括数据卷）
 clean_services() {
-    local compose_file="${1:-docker-compose.standalone.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
     log_warning "⚠️  此操作将删除所有服务和数据卷！"
     read -p "确认继续？(yes/no) " -r
@@ -390,7 +374,7 @@ clean_services() {
     log_info "清理服务和数据..."
     check_required_files "$compose_file"
 
-    docker compose -f "$compose_file" down -v
+    python3 "$SCRIPT_DIR/runtime_env.py" compose -f "$compose_file" down -v
     log_success "服务和数据已清理"
 }
 

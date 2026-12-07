@@ -1,7 +1,9 @@
 # Docker 多环境构建配置指南
 
-> 📚 **插件完整文档**: [ingot-assemble-plugin README](../ingot-plugin/ingot-assemble-plugin/README.md)  
-> 📁 **配置示例**: [examples 目录](../ingot-plugin/ingot-assemble-plugin/examples/)
+> 📚 **插件完整文档**: [ingot-assemble-plugin README](../../../ingot-plugin/ingot-assemble-plugin/README.md)
+> 📁 **配置示例**: [examples 目录](../../../ingot-plugin/ingot-assemble-plugin/examples/)
+
+仓库内六个服务采用 2.0.0 的公共装配配置和按批次生成的镜像标签。根与模块入口、平台覆盖及推送流程见[服务部署手册](../../../deploy/services/README.md#构建镜像)。下文为独立插件的历史配置示例。
 
 ## 📋 概述
 

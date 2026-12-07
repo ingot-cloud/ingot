@@ -15,3 +15,23 @@
 /**/bin/
 
 .idea
+
+# Runtime deployment values and secrets; keep only *.example templates in Git.
+/deploy/services/.env
+/deploy/services/services-env/*.env
+
+# Local Python tooling caches.
+__pycache__/
+*.py[cod]
+
+# Only source, tests and the blank template belong in the environment toolkit.
+/services-env/*
+!/services-env/*.py
+!/services-env/setup.sh
+!/services-env/setup.bat
+!/services-env/README.md
+!/services-env/inputs.env.example
+!/services-env/env.gradle.example
+/deploy/services/services-env/*
+!/deploy/services/services-env/README.md
+/local.gradle

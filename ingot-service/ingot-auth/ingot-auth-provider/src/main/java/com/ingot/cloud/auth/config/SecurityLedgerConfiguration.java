@@ -6,11 +6,15 @@ import com.ingot.cloud.auth.service.biz.OrganizationTokenIssuer;
 import com.ingot.cloud.auth.service.biz.StrictOrganizationTokenVerifier;
 import com.ingot.cloud.iam.api.rpc.RemoteIamOrganizationService;
 import com.ingot.framework.security.core.InSecurityProperties;
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfiguration;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
 import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
 import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyPolicyResolver;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,6 +27,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * @since 1.0.0
  */
 @Configuration(proxyBeanMethods = false)
+@Import(SecurityLedgerStorageConfiguration.class)
 @org.springframework.scheduling.annotation.EnableScheduling
 @EnableConfigurationProperties({LedgerProperties.class, AuthorityServiceProperties.class, com.ingot.framework.security.oauth2.server.authorization.SecurityMutationPeerProperties.class})
 public class SecurityLedgerConfiguration {
@@ -30,13 +35,16 @@ public class SecurityLedgerConfiguration {
     @Bean public LedgerCryptography ledgerCryptography(LedgerProperties properties) {
         return new LedgerCryptography(properties.getCurrentKeyId(), properties.getEncryptionKeys(), properties.getIndexKey());
     }
-    /** 隔离单节点测试开关在生产profile不能开启。 */
+    /** 所有profile显式选择拓扑；自动空库初始化仍仅限隔离测试，普通部署不执行。 */
     @Bean public JdbcSecurityLedger securityLedger(JdbcTemplate jdbc, PlatformTransactionManager manager,
-            LedgerCryptography crypto, LedgerProperties properties, Environment environment) {
+            LedgerCryptography crypto, LedgerProperties properties, SecurityLedgerStorageProperties storage, Environment environment) {
         boolean isolated = environment.acceptsProfiles(Profiles.of("ledger-isolated-test"));
         if (!isolated && (properties.isIsolatedStandaloneTest() || properties.isInitializeEmptyTestLedger()))
             throw new IllegalStateException("Isolated ledger options require the isolated test profile");
-        var store = new JdbcSecurityLedger(jdbc, manager, new LedgerStorageGuard(jdbc, isolated && properties.isIsolatedStandaloneTest()), crypto, properties.getIncarnation());
+        LedgerStorageMode mode = storage.requiredMode();
+        if (properties.isIsolatedStandaloneTest() && mode != LedgerStorageMode.STANDALONE)
+            throw new IllegalStateException("Isolated standalone testing requires explicit standalone storage mode");
+        var store = new JdbcSecurityLedger(jdbc, manager, new LedgerStorageGuard(jdbc, mode), crypto, properties.getIncarnation());
         if (isolated && properties.isInitializeEmptyTestLedger()) { store.initializeEmpty(); store.promotePrepared(); }
         store.transaction(tx -> null);
         return store;

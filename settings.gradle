@@ -1,3 +1,7 @@
+pluginManagement {
+    includeBuild('ingot-plugin/ingot-environment-plugin')
+}
+
 rootProject.name = 'ingot'
 
 // Framework

@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
@@ -54,6 +55,6 @@ abstract class LedgerMysqlFixture {
         byte[] first = new byte[32]; java.util.Arrays.fill(first, (byte) 1);
         byte[] second = new byte[32]; java.util.Arrays.fill(second, (byte) 2);
         var crypto = new LedgerCryptography("test", Map.of("test", Base64.getEncoder().encodeToString(first)), Base64.getEncoder().encodeToString(second));
-        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone), crypto, incarnation);
+        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone ? LedgerStorageMode.STANDALONE : LedgerStorageMode.GROUP_REPLICATION), crypto, incarnation);
     }
 }

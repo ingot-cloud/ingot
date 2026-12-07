@@ -1,368 +1,101 @@
-# Ingot Cloud Docker 部署方案
+# 六服务部署入口
 
-基于 Docker Compose 和 Docker Swarm 的微服务部署解决方案，支持单机和多机集群部署。
+先按[首次使用和迁移手册](../../services-env/README.md)准备运行文件。编排 .env 或 Shell 用 INGOT_SERVICE_ENV_DIR 指定绝对目录，未设置时仅使用本目录旁的 services-env。两处选择和 IAM_DATABASE 须一致。
 
-## 目录结构
+完整的配置归属、IDE 操作、三套环境变量及迁移清单统一维护在 [Nacos 配置使用手册](../../nacos/README.md)。本页只说明部署文件和命令，不再维护另一份密码/密钥清单。
 
-```
-docker/
-├── docker-compose.yml          # Swarm 集群部署配置
-├── docker-compose.standalone.yml # 单机部署配置
-├── .env                        # Docker Compose 环境变量（从模板复制）
-│
-├── env-templates/              # Docker Compose 配置模板
-│   ├── README.md              # 配置说明
-│   ├── env.4c8g.template      # 4核8G配置
-│   ├── env.8c16g.template     # 8核16G配置 ⭐推荐
-│   └── env.16c32g.template    # 16核32G配置
-│
-├── services-env/               # 服务环境变量配置
-│   ├── common.env             # 公共配置 ⭐必须修改
-│   ├── auth.env               # Auth服务配置
-│   ├── gateway.env            # Gateway服务配置
-│   ├── member.env             # Member服务配置
-│   └── iam.env                # IAM服务配置
-│
-├── swarm-deploy.sh             # Swarm一键部署脚本
-├── standalone-deploy.sh        # 单机一键部署脚本
-│
-└── run-*.sh                    # 单个服务部署脚本
-```
+## 文件职责
 
-## 配置分层说明
+| 文件 | 用途 |
+|---|---|
+| docker-compose.standalone.yml | 单机六服务，每服务默认一个实例 |
+| docker-compose.yml | Swarm 六服务，包含每任务独立的 spool 路径模板 |
+| env-templates/*.template → .env | Compose 插值：镜像版本、CPU/内存、副本、卷、公开端口、显式 IAM_DATABASE |
+| 选定目录的 common.env 和六个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
+| runtime_env.py | 部署脚本共用的 Python 3 目录解析与插值工具。Swarm 通过该入口将 Compose 引号转换为临时字面量文件 |
+| preflight.py | 只读环境/配置预检，不发布配置、不输出秘密 |
 
-### 1. Docker Compose 配置（.env）
+实际 .env 和 services-env/*.env 不提交；已有本地文件保留，不能复制示例覆盖在用秘密。模板中的 CHANGE_ME 值必须替换。环境文件的后项覆盖前项，Compose 的 environment 也会覆盖 env_file；请按手册查看实际来源。
 
-控制容器运行参数：
-- 镜像版本
-- 资源限制（CPU、内存）
-- 副本数量
-- 网络配置
-- 运行环境（dev/test/prod）
+## 单独交付
 
-**文件位置：** `env-templates/*.template`
+在仓库根目录运行 `./deploy/services/package.sh /path/to/new-services.tar.gz`。目标父目录须已存在，脚本拒绝覆盖同名文件。压缩包只包含列明的部署脚本、两份编排、三份资源模板、Python 工具和部署说明。解压到独立目录。实际 .env、运行目录和目标快照通过受控渠道另行提供。包内指向上级目录的手册链接在完整仓库中查看。
 
-### 2. 服务环境变量（services-env/）
+部署机需要 Bash、Python 3 和对应 Docker CLI。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML 和 OpenSSL。不要将展开后的编排内容写入日志。
 
-控制服务业务逻辑：
-- 数据库连接（MySQL）
-- 缓存连接（Redis）
-- 配置中心（Nacos）
-- 业务参数（加密密钥等）
-
-**文件位置：** `services-env/*.env`
-
-## 快速开始
-
-### 方式一：单机部署
-
-使用 `standalone-deploy.sh` 一键部署：
+IAM 库名可沿用编排 .env 的显式值。若已在统一入口核实过，只需在同一个部署 Shell 中执行下面的命令，再运行预检和部署。仅从工具生成并检查过的 iam.env 提取库名，不执行文件。切换或回退时同步更新或取消两个导出值。
 
 ```bash
-# 1. 复制 Docker Compose 配置（8核16G推荐）
-cp env-templates/env.8c16g.template .env
+export INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime
+IAM_DATABASE=$(sed -n 's/^IAM_DATABASE=//p' "$INGOT_SERVICE_ENV_DIR/iam.env")
+export IAM_DATABASE
+```
 
-# 2. 修改服务环境变量（必须修改）
-vim services-env/common.env
-# 修改以下配置：
-# - MYSQL_HOST, MYSQL_USERNAME, MYSQL_PASSWORD
-# - REDIS_HOST, REDIS_PASSWORD
-# - NACOS_SERVER_ADDR, NACOS_USERNAME, NACOS_PASSWORD
-# - JASYPT_PASSWORD, CRYPTO_AES_KEY
+## TEST 和 PROD 从准备到启动
 
-# 3. 创建网络
-./standalone-deploy.sh network-create
+在有 JDK 21 和完整仓库的准备机上生成运行文件并预检，再在部署机使用本目录的脚本。容器部署和独立 Python 预检继续沿用原工具。每个环境使用独立部署目录、编排 `.env`、运行目录和 Nacos 分组。以下以 TEST 为例。PROD 将 `test`、`TEST_GROUP` 和镜像分别切换为 `prod`、`PROD_GROUP` 和对应构建。单机与 Swarm 均可用于任一环境。
 
-# 4. 一键部署所有服务
+| 阶段 | 入口或产物 |
+|---|---|
+| 准备运行材料 | 按[首次使用手册](../../services-env/README.md#test--prod)执行 `init`，接入已有环境时导入原材料，全新环境由负责人独立制备，再执行 `prepare` |
+| 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和六份服务文件，受控交付 |
+| Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 13 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
+| Docker 编排 | 首次从本目录 `env-templates/` 选择一份复制为 `.env`，填入镜像、资源等，并设置 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 和实际 `IAM_DATABASE`。已有文件先核对，避免覆盖 |
+
+仓库模板和本地演示分组可能仍有账本实例占位及示例公钥。部署前核对实际实例、历史版本、公私钥、入口域名、回调和数据库拓扑。不要将 DEV 材料复制到其他环境。若在同一主机或集群规划多套部署，还要隔离端口、网络、卷和项目或堆栈名称。当前 Swarm 脚本使用固定堆栈名 `ingot`。
+
+## 构建镜像
+
+在仓库根使用 Wrapper、JDK 21 和支持所选平台的 Docker buildx。根任务默认覆盖六个服务，`-PingotServices` 接受逗号分隔的服务名。模块任务固定当前服务。两种入口都会装配所需 JAR，使用相同的镜像名和构建记录。
+
+```bash
+# 单服务构建并导出 TAR
+./gradlew ingotSaveTest -PingotServices=gateway -PingotPlatform.gateway=linux/arm64
+# 模块入口，构建本机镜像
+./gradlew :ingot-service:ingot-gateway:dockerBuildTest
+# 在干净的检出中向已开启标签不可变保护的仓库发布
+./gradlew ingotPushProd -PingotBuildId=ci7822 -PingotImmutableTags=true
+```
+
+省略构建编号会生成新的 UTC 时间加随机短码。服务标签采用 `<服务版本>-<环境>-<架构>-<编号>`。构建会输出批次记录路径，默认在 `output/releases/.work/<环境>/<编号>/`。从各服务的 `image.json` 读取 `plan.tag` 填入编排的 `*_VERSION`，`REGISTRY_URL` 取同一次构建的仓库。离线记录含 TAR 的 SHA-256，在线记录含核实后的 `repoDigest`。使用同一编号和参数重试时会核对已有制品。
+
+仓库可在 `local.gradle` 对应环境设置 `registry`、`immutableTags`，也可按次使用 `-PingotRegistry`。推送前为目标仓库开启不可变标签或提供等效的独占写入控制，再声明 `immutableTags = true`。使用 Docker 凭据存储登录目标仓库。团队默认仓库也支持执行推送时读取 Gradle 的 `JY_DOCKER_REGISTRY_USERNAME` 和 `JY_DOCKER_REGISTRY_PASSWORD`。
+
+Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保存旧编排与 `ingot/credential` 的实际版本、摘要或离线 TAR；新版编排与新镜像同步切换。退回旧部署时使用其历史编排和镜像记录。
+
+## 准备和部署
+
+1. 构建并选择匹配 test/prod profile 的六服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。
+2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。六服务资源总量需重新核算，模板不能作为性能达标证明。BFF/Security 的 test/prod 默认堆为 128m/512m，避免与 1g 容器默认上限直接冲突；实际并发容量另行验证。
+3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 13 文件中核对。
+4. 在本Group的in-database.yml显式设置ingot.security.ledger.storage-mode=standalone或group-replication，DEV/TEST/PROD均支持两者；编排的standalone/Swarm不决定数据库拓扑。核对Auth/IAM的表、控制实例、落盘/UTC/时钟与秘密；GR模式另核对集群条件。配置整理不执行迁移/初始化，既有增量脚本及独立维护步骤见Nacos总入口。
+5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3/PyYAML；不会证明远端服务已就绪。
+
+```bash
+# 在完整仓库根目录，使用与部署机一致的编排输入和运行目录
+./services-env/setup.sh check --env test --env-dir /srv/ingot/env/test \
+  --compose-env deploy/services/.env
+python3 deploy/services/preflight.py --group TEST_GROUP \
+  --config-dir /srv/ingot/env/test/nacos/TEST_GROUP --compose-env deploy/services/.env
+
+# 下列操作会启动服务，应在运行条件已核对后由部署者执行。
+cd deploy/services
 ./standalone-deploy.sh deploy
-
-# 5. 查看服务状态
 ./standalone-deploy.sh status
-
-# 6. 查看服务日志
-./standalone-deploy.sh logs ingot-gateway
+# 或使用已有 Swarm 集群：
+# ./swarm-deploy.sh deploy
 ```
 
-**单机部署脚本命令：**
-```bash
-# 服务部署
-./standalone-deploy.sh deploy                      # 部署所有服务
+单服务脚本可启动 auth/bff/gateway/iam/member/security；也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
 
-# 服务启动/停止/重启
-./standalone-deploy.sh start                       # 启动所有服务
-./standalone-deploy.sh start ingot-gateway         # 启动单个服务
-./standalone-deploy.sh stop                        # 停止所有服务
-./standalone-deploy.sh stop ingot-auth             # 停止单个服务
-./standalone-deploy.sh restart                     # 重启所有服务
-./standalone-deploy.sh restart ingot-member        # 重启单个服务
+## 端口与目录
 
-# 状态查看
-./standalone-deploy.sh status                      # 查看服务状态
-./standalone-deploy.sh logs <service>              # 查看服务日志
+Auth 5100/6100、IAM 5200/6200、Member 5300/6300、BFF 5400/6400、Gateway 7980/8798、Security 5050/6050，分别为业务/管理默认端口。管理服务继续绑定容器回环；Auth/IAM 探针使用 readiness 检查账本/安全变更门禁。
 
-# 清理
-./standalone-deploy.sh down                        # 停止并移除服务
-```
+单机同服务多实例必须分配独立 spool 父目录/卷。Swarm 新部署使用 service/task-slot 路径；已有部署应用新模板前，先保留原目录/可靠状态并协调迁移，不得直接换空目录。任务重调度还需能访问相应持久卷。BFF 自定义目录优先，亦须检查多实例隔离。
 
-### 方式二：多机集群部署
+TEST/PROD 的内部认证通道使用 TLS 或等效加密，浏览器入口 HTTPS；证书信任、实际目标地址和两端秘密匹配由环境验收确认。
 
-使用 `swarm-deploy.sh` 进行集群部署：
+## 发布与恢复
 
-**Manager 节点：**
-```bash
-# 1. 准备配置
-cp env-templates/env.8c16g.template .env
-vim services-env/common.env
-
-# 2. 初始化 Swarm
-./swarm-deploy.sh init-manager
-
-# 3. 部署服务（默认使用 docker-compose.yml）
-./swarm-deploy.sh deploy
-
-# 4. 或使用自定义配置文件部署
-./swarm-deploy.sh deploy docker-compose.custom.yml
-```
-
-**Worker 节点：**
-```bash
-# 使用 Manager 输出的 token 加入
-./swarm-deploy.sh init-worker "docker swarm join --token SWMTKN-xxx..."
-```
-
-**Swarm 集群管理命令：**
-```bash
-./swarm-deploy.sh deploy [compose-file]    # 部署服务（可指定配置文件）
-./swarm-deploy.sh update                   # 滚动更新服务
-./swarm-deploy.sh scale <service> <n>      # 扩缩容服务
-./swarm-deploy.sh status                   # 查看服务状态
-./swarm-deploy.sh logs <service>           # 查看服务日志
-./swarm-deploy.sh stop                     # 停止并移除服务栈
-```
-
-## 配置说明
-
-### 必须修改的配置
-
-在 `services-env/common.env` 中：
-
-```bash
-# 数据库
-MYSQL_HOST=your-mysql-host
-MYSQL_USERNAME=ingot_user
-MYSQL_PASSWORD=YourStrongPassword123!
-
-# Redis
-REDIS_HOST=your-redis-host  
-REDIS_PASSWORD=YourRedisPassword123!
-
-# Nacos（支持单节点或集群）
-NACOS_SERVER_ADDR=nacos1:8848,nacos2:8848,nacos3:8848
-NACOS_USERNAME=nacos
-NACOS_PASSWORD=YourNacosPassword123!
-
-# 加密密钥
-JASYPT_PASSWORD=YourJasyptPassword123!
-CRYPTO_AES_KEY=your32charactersecretkey123456
-CRYPTO_AES_GCM_KEY=your32charactersecretkey123456
-
-# MinIO
-MINIO_URL=http://minio-server:9000
-MINIO_SECRET_KEY=YourMinioSecretKey123!
-
-# Druid监控
-DRUID_PASSWORD=DruidAdmin@2024
-```
-
-### 服务端口分配
-
-| 服务 | 服务端口 | 管理端口 | 说明 |
-|------|------|------|------|
-| Gateway | 7980 | 8980 | 对外网关 |
-| Auth | 5100 | 6100 | 认证服务 |
-| Member | 5300 | 6300 | 会员服务 |
-| IAM | 5200 | 6200 | 权限服务 |
-
-## 资源配置（8核16G 推荐）
-
-### 服务配置
-
-| 服务 | 副本数 | CPU | 内存 | 说明 |
-|------|-------|-----|------|------|
-| Gateway | 2 | 1.5核 | 2.5G | 对外服务，双副本高可用 |
-| Auth | 1 | 2核 | 3G | 认证服务 |
-| Member | 1 | 2核 | 3G | 业务服务 |
-| IAM | 1 | 2核 | 3G | 业务服务 |
-
-### 资源分配
-
-- **CPU总计：** 9核（允许超分配）
-- **内存总计：** 15GB（预留1GB给系统）
-
-## 常用操作
-
-### 服务管理
-
-```bash
-# 查看状态
-docker-compose ps
-
-# 查看日志
-docker-compose logs -f ingot-gateway
-
-# 重启服务
-docker-compose restart ingot-gateway
-
-# 停止服务
-docker-compose down
-```
-
-### Swarm 集群管理
-
-```bash
-# 查看状态
-./swarm-deploy.sh status
-
-# 扩容 Gateway 到 3 个副本
-./swarm-deploy.sh scale ingot-gateway 3
-
-# 查看日志
-./swarm-deploy.sh logs ingot-gateway
-
-# 滚动更新
-./swarm-deploy.sh update
-
-# 停止服务
-./swarm-deploy.sh stop
-```
-
-### 访问服务
-
-| 服务 | 访问地址                  | 说明 |
-|------|-----------------------|------|
-| Nginx | http://localhost      | 负载均衡（推荐） |
-| Gateway | http://localhost:7980 | 直接访问 |
-| Auth | http://localhost:5100 | 认证服务 |
-| Member | http://localhost:5300 | 会员服务 |
-| IAM | http://localhost:5200 | 权限服务 |
-
-### 健康检查
-
-```bash
-# 直接访问服务
-curl http://localhost:7980/actuator/health  # Gateway
-curl http://localhost:19000/actuator/health # Auth管理端口
-curl http://localhost:15300/actuator/health # Member管理端口
-curl http://localhost:15200/actuator/health # IAM管理端口
-```
-
-## 性能优化
-
-### 数据库连接池（单服务）
-
-```bash
-# services-env/common.env
-DB_POOL_MAX_ACTIVE=80          # 最大连接数
-DB_POOL_MIN_IDLE=5             # 最小空闲连接
-DB_SLOW_SQL_MILLIS=2000        # 慢SQL阈值（毫秒）
-```
-
-### Redis 连接池（单服务）
-
-```bash
-# services-env/common.env
-REDIS_POOL_MAX_ACTIVE=50       # 最大连接数
-REDIS_POOL_MIN_IDLE=5          # 最小空闲连接
-```
-
-### Tomcat 配置（单服务）
-
-```bash
-# services-env/auth.env (或其他服务)
-TOMCAT_THREADS_MAX=400         # 最大线程数
-TOMCAT_MAX_CONNECTIONS=8000    # 最大连接数
-```
-
-## 安全配置
-
-### 强烈建议修改的密码（8项）
-
-在 `services-env/common.env` 中：
-
-```bash
-1. MYSQL_PASSWORD         # MySQL密码
-2. REDIS_PASSWORD         # Redis密码
-3. NACOS_PASSWORD         # Nacos密码
-4. JASYPT_PASSWORD        # Jasypt加密密钥
-5. CRYPTO_AES_KEY         # AES密钥（32位）
-6. CRYPTO_AES_GCM_KEY     # AES-GCM密钥（32位）
-7. MINIO_SECRET_KEY       # MinIO密钥
-8. DRUID_PASSWORD         # Druid监控密码
-```
-
-### 生成随机密码
-
-```bash
-# 生成随机密码
-openssl rand -base64 32
-
-# 生成32位密钥
-openssl rand -hex 16
-```
-
-## 🔍 故障排查
-
-### 服务无法启动
-
-```bash
-# 查看日志
-docker-compose logs <service-name>
-
-# 查看详细错误
-docker service ps ingot_<service> --no-trunc
-```
-
-### 网络连接问题
-
-```bash
-# 测试连通性
-docker exec ingot-gateway ping ingot-auth
-
-# 检查网络
-docker network inspect ingot-overlay
-```
-
-## 注意事项
-
-1. ✅ **配置文件分离**
-    - `.env` → Docker Compose 配置
-    - `services-env/*.env` → 服务业务配置
-
-2. ✅ **环境变量优先级**
-   ```
-   Docker environment > env_file > 默认值
-   ```
-
-3. ✅ **Nacos 配置组**
-    - DEV_GROUP → 开发环境
-    - TEST_GROUP → 测试环境
-    - PROD_GROUP → 生产环境
-
-4. ✅ **端口不冲突**
-    - 确保 80、443、7980 端口未被占用
-
-5. ✅ **数据卷挂载**
-    - `/ingot-data` → 数据目录
-
----
-
-**版本：** v1.0.0  
-**更新日期：** 2026-01-02  
-**维护者：** Ingot Cloud Team
-
-
-### IAM 首次部署
-
-首次部署在目标新库实例执行 [ingot_iam.sql](../../databases/ingot_iam.sql)。脚本会重建 `ingot_iam`，并写入正式目录和强制改密的默认平台账号。Compose 通过 `IAM_DATABASE=ingot_iam` 明确选择数据库，缺失时拒绝继续。三环境 Nacos 数据源统一使用 UTC。旧库迁移按[发布范围处置记录](../../specs/changes/archive/2026/20261106-iam-tenant-live-authorization-release/README.md)退出本次首次部署。
-
-IAM 镜像由 Provider 的 `dockerBuildDev`、`dockerBuildTest` 或 `dockerBuildProd` 构建，Compose 用 `IAM_VERSION` 选择 `ingot/iam` 的版本。构建和发布入口见[组装插件](../../ingot-plugin/ingot-assemble-plugin/README.md)，双入口配置见[同源登录部署](./SAME-ORIGIN-LOGIN.md)。
+同源入口见 [当前发布检查](./SAME-ORIGIN-LOGIN.md)，持久账本见 [Auth 运行手册](../../databases/auth/README.md)。应用/Nacos/环境/前端使用匹配版本；回退只使用已验收的账本兼容版本，不恢复已撤销身份或旧 Redis 权威。现有性能与目标发布专项的门禁独立保留。

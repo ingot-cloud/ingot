@@ -36,7 +36,7 @@ public class LedgerProperties {
     private long recoverySeconds = 60;
     /** 原始BFF登录绝对期限秒数。 */
     private long sessionSeconds = 7200;
-    /** 仅隔离验收profile允许单节点MySQL；生产一律要求GR主节点。 */
+    /** 兼容隔离验收开关；仅测试profile可启用，仍须显式storage-mode=standalone，不能覆盖拓扑。 */
     private boolean isolatedStandaloneTest;
     /** 仅隔离验收profile允许初始化全空、已迁移的账本。 */
     private boolean initializeEmptyTestLedger;

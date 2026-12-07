@@ -1,3 +1,6 @@
+# BFF 服务自身配置：仅 bff 加载；覆盖已导入的公共默认。
+# 职责与必填环境变量见 nacos/README.md；公共日志/Swagger/投递运行默认在 in-common.yml。
+# 秘密由本进程环境注入；客户端/目录/条件开关修改后重启。策略刷新能力按使用手册逐项确认。
 ingot:
   security:
     oauth2:
@@ -5,6 +8,7 @@ ingot:
         public-urls:
           - /crypto/public-keys,GET
     # 账号锁定 BFF 登录短路：解密后查 Redis name key；默认拦截不调 Auth
+    # 仅本进程执行配置；IAM/Member 的锁定规则可不同。remote 时安全中心为主，本地是既有地板。
     account:
       bff:
         # 是否在登录解密后检查 Redis name key，默认开启。
@@ -12,6 +16,8 @@ ingot:
         # BFF 拦截时是否仍调 Auth 以产生 LOGIN_FAILURE；默认关闭。
         emit-login-failure-on-bff-block: false
     # 组织切换按独立 AUTH 事件投递安全中心，不计为密码登录。
+    # 本服务事件开关、来源/目标/类别/保留策略；通用 delivery/mysql 在 common。
+    # Recording 与 Auth 身份 outbox 不同；不通过关记录绕过身份提交。
     event:
       enabled: true
       target: center
@@ -26,7 +32,13 @@ ingot:
         enabled: false
       delivery:
         spool:
-          directory: ${BFF_SECURITY_SPOOL_DIRECTORY:/ingot-data/security-recording/bff/spool}
+          # BFF 可选目录特例，未设置时使用公共覆盖或本环境默认。实际还会追加 application.name。
+          directory: ${BFF_SECURITY_SPOOL_DIRECTORY:${SECURITY_EVENT_SPOOL_DIRECTORY:/ingot-data/security-recording/bff/spool}}
+    # 固定内部服务 ID，匹配 Auth callers.bff；与 OAuth 客户端无关。
+    # 独立 Base64 HMAC 密钥至少 32 字节，两端同值。修改进程秘密后重建/重启。
+    session-authority:
+      client-id: bff
+      client-secret: ${BFF_AUTHORITY_HMAC_KEY}
   bff:
     # 管理用户:0, C端用户:1
     user-type: "0"
@@ -41,43 +53,9 @@ ingot:
       fingerprint-enabled: ${BFF_FINGERPRINT_ENABLED:true}
       # 指纹模式: device（前端设备指纹，推荐）/ ip_ua（服务端 IP+UA，降级方案）
       fingerprint-mode: ${BFF_FINGERPRINT_MODE:device}
-
-
-# SpringDoc/Swagger配置（开发环境开启）
-springdoc:
-  api-docs:
-    enabled: true
-    path: /v3/api-docs
-  swagger-ui:
-    enabled: true
-    path: /swagger-ui.html
-    display-request-duration: true
-    operations-sorter: alpha
-    tags-sorter: alpha
-
-# ==================== 日志配置 ====================
-logs:
-  path: ${LOG_PATH:/ingot-data/logs}
-
-# 开发环境日志级别配置
-logging:
-  level:
-    root: INFO
-    org.springframework.web: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2: DEBUG
-    org.springframework.cloud: DEBUG
-    com.alibaba.nacos.client: INFO
-    com.alibaba.cloud: INFO
-    com.ingot: DEBUG
-  logback:
-    rollingpolicy:
-      max-file-size: ${LOG_FILE_MAX_SIZE:100MB}
-      max-history: ${LOG_FILE_MAX_HISTORY:30}
-      total-size-cap: ${LOG_FILE_TOTAL_SIZE:20GB}
-# 认证RPC含内部Cookie、PKCE或sid；覆盖全局Feign日志策略，禁止记录URL/Headers/Body。
 spring:
   cloud:
+    # 敏感认证 RPC 在本消费者固定 NONE；全局 FEIGN_LOGGER_LEVEL 不得泄漏 token/sid/Cookie/PKCE。
     openfeign:
       client:
         config:
@@ -86,4 +64,6 @@ spring:
           RemoteAuthSessionService:
             loggerLevel: NONE
           organizationSessionService:
+            loggerLevel: NONE
+          bffSessionLedger:
             loggerLevel: NONE

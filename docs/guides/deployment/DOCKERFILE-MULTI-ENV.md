@@ -186,6 +186,8 @@ USER spring:spring
 
 ### 2. 运行容器
 
+以下命令中的 `GATEWAY_DEV_IMAGE`、`GATEWAY_TEST_IMAGE`、`GATEWAY_PROD_IMAGE` 分别取对应批次服务记录的 `plan.reference`。离线和在线制品的定位见[服务部署手册](../../../deploy/services/README.md#构建镜像)。
+
 ```bash
 # 开发环境
 docker run -d \
@@ -193,21 +195,21 @@ docker run -d \
   -p 7980:7980 \
   -p 5005:5005 \
   -v /data/ingot:/ingot-data \
-  ingot/gateway-dev
+  "$GATEWAY_DEV_IMAGE"
 
 # 测试环境
 docker run -d \
   --name ingot-gateway-test \
   -p 7980:7980 \
   -v /data/ingot:/ingot-data \
-  ingot/gateway-test
+  "$GATEWAY_TEST_IMAGE"
 
 # 生产环境
 docker run -d \
   --name ingot-gateway-prod \
   -p 7980:7980 \
   -v /data/ingot:/ingot-data \
-  ingot/gateway
+  "$GATEWAY_PROD_IMAGE"
 ```
 
 ### 3. 使用 Docker Compose
@@ -218,7 +220,7 @@ version: '3.8'
 services:
   # Gateway - 开发环境
   gateway-dev:
-    image: ingot/gateway-dev
+    image: ${GATEWAY_DEV_IMAGE}
     container_name: ingot-gateway-dev
     ports:
       - "7980:7980"
@@ -276,7 +278,7 @@ docker run -d \
   -p 5005:5005 \
   -v $(pwd)/logs:/app/logs \
   -v /data/ingot:/ingot-data \
-  ingot/gateway-dev
+  "$GATEWAY_DEV_IMAGE"
 
 # 在 IDEA 中配置远程调试
 # Run -> Edit Configurations -> Add New Configuration -> Remote JVM Debug
@@ -319,7 +321,7 @@ docker cp ingot-gateway-prod:/app/logs/heapdump.hprof ./
 docker run -d \
   -v /data/ingot:/ingot-data:rw \
   --user spring:spring \
-  ingot/gateway
+  "$GATEWAY_PROD_IMAGE"
 
 # 或者在宿主机上设置权限
 sudo chown -R 1000:1000 /data/ingot
@@ -351,7 +353,7 @@ docker logs ingot-gateway-prod
 docker run -d \
   -m 3g \
   -e JAVA_OPTS="-Xmx2.5g -Xms2g" \
-  ingot/gateway-prod
+  "$GATEWAY_PROD_IMAGE"
 
 # 2. 分析堆转储
 docker cp ingot-gateway-prod:/app/logs/heapdump.hprof ./

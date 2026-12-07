@@ -14,11 +14,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * <p>安全事件唯一运行时配置，前缀 {@code ingot.security.event}。</p>
  *
- * <p>{@code delivery} / {@code mysql} 由 IAM、Member、Security 从共享
- * {@code in-security-policy.yml} 读取；{@code enabled}、{@code target}、
+ * <p>{@code delivery} / {@code mysql} 的通用运行默认由六服务从共享
+ * {@code in-common.yml} 读取；MySQL 参数仅由启用本地 MySQL Store 的服务消费。
+ * {@code enabled}、{@code target}、
  * {@code source-module}、{@code categories}、{@code retention} 仍配在各服务
- * {@code in-service-*.yml}。Auth / Gateway 不 import 该共享文件，继续用服务 yml
- * 短配置加代码默认值。完整样例见模块根目录 {@code example.yml}。</p>
+ * {@code in-service-*.yml}，目录等必要特例也在服务文件覆盖。
+ * 不将 Recording 队列与 Auth 身份账本 outbox 混用。完整配置入口见仓库 {@code nacos/README.md}。</p>
  *
  * <p>经 {@link RecordingConfigResolver} 解析 {@code target}、{@code shadow-targets} 与
  * {@code delivery.memory}，供 dispatcher、Store、Transport 与 retention 消费。</p>

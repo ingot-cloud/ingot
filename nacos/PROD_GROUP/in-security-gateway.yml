@@ -1,7 +1,6 @@
-# 网关安全策略地板（仅 Gateway import）。
-# 只放各域 policy 数值（groups / rules / items），不要写 enabled / policy.mode，
-# 以免与 in-service-gateway.yml 同前缀覆盖。
-# 开关与 mode 仍在 in-service-gateway.yml。
+# 网关安全规则地板：仅 Gateway 加载。
+# 这里只放规则/分组/阈值；域级 enabled 与 policy.mode 在 in-service-gateway.yml。
+# remote 模式要在实际策略源配置同样规则，不能只改地板；支持的刷新/失效见使用手册。
 ingot:
   security:
     # 限流域：编译为 Sentinel GatewayFlowRule；未配置的路径默认不限流（白名单式）

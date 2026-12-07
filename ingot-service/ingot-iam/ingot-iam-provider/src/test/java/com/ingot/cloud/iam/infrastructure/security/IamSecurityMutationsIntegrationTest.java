@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.infrastructure.security;
 
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
@@ -48,7 +49,7 @@ class IamSecurityMutationsIntegrationTest {
         peer = mock(SecurityMutationTransport.class); accounts = mock(AccountCredentialRepository.class);
         when(accounts.findById(1L)).thenReturn(Optional.of(new AccountCredentialRepository.AccountCredentials(1L,
                 "account", "not-a-real-credential", null, null, true, false, null, null, 0L, null, null)));
-        mutations = new IamSecurityMutations(jdbc, new DataSourceTransactionManager(source), peer, accounts, new IamMutationStorageGuard(jdbc, true));
+        mutations = new IamSecurityMutations(jdbc, new DataSourceTransactionManager(source), peer, accounts, new IamMutationStorageGuard(jdbc, LedgerStorageMode.STANDALONE));
         TenantContextHolder.set(2L);
     }
     @AfterEach void cleanup() { TenantContextHolder.clear(); if (admin != null && database != null) admin.execute("DROP DATABASE " + database); }

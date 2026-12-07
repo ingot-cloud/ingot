@@ -21,7 +21,7 @@ Ingot 是一个面向 SaaS 与多租户应用的企业级微服务平台。项�
 | --- | --- | --- |
 | 云服务 | `ingot-service` | 网关、认证、BFF、权限、会员、安全中心及测试服务 |
 | 基础框架 | `ingot-framework` | 安全、数据、缓存、租户、对象存储、OpenAPI、任务调度和集成组件 |
-| Gradle 插件 | `ingot-plugin` | MyBatis-Plus 与服务装配相关的构建约定 |
+| Gradle 插件 | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus 代码生成、服务装配与本地环境初始化 |
 | 配置 | `nacos` | 按环境维护的服务配置与公共配置 |
 | 数据库 | `databases` | 基础结构、初始化数据、迁移和回滚脚本 |
 | 部署 | `deploy` | 中间件与应用服务部署资源 |
@@ -86,16 +86,25 @@ cd ingot
 - 数据库结构与迁移：[`databases`](./databases/)
 - Nacos 配置集：[`nacos`](./nacos/)
 
-依赖准备完成后，可以通过 Gradle 运行单个服务。例如：
+从仓库根目录运行以下命令，按[首次准备六服务环境](./services-env/README.md)接入团队环境或初始化独立 DEV，核对 Nacos 和数据库后在 IDEA 启动。
 
 ```bash
-./gradlew :ingot-service:ingot-gateway:bootRun
+./services-env/setup.sh
+```
+
+IDEA、Shell 和 Windows 的 `.\services-env\setup.bat` 共用 [env.gradle 模板](./services-env/env.gradle.example)。填好本机 `services-env/env.gradle` 后运行一次脚本或根项目的 **Tasks → ingot → ingotSetupDev**。未创建配置时按提示填写并重跑。准备成功已包含检查，`ingotCheckDev` 可单独只读复查。默认在 IDEA Services 的 Spring Boot 下按需启动六个独立运行项。
+
+直接使用 Gradle 时，在启动进程中加载 common 和对应服务的环境变量，并选择 dev。
+
+```bash
+./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
 如需使用容器部署应用服务，请查看[部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
 
 ## 文档导航
 
+- [首次准备六服务环境](./services-env/README.md)
 - [文档中心](./docs/README.md)：产品方向、模块文档、部署、性能和故障排查
 - [产品愿景](./docs/requirements/VISION.md)：项目目标、用户、核心能力和非目标
 - [模块文档](./docs/modules/README.md)：按模块组织的实现与使用说明

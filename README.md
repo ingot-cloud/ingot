@@ -21,7 +21,7 @@ The project is designed for teams building business systems on the Spring ecosys
 | --- | --- | --- |
 | Cloud services | `ingot-service` | Gateway, authorization, BFF, permission, member, security, and test services |
 | Framework | `ingot-framework` | Shared security, data, cache, tenant, OSS, OpenAPI, scheduling, and integration components |
-| Gradle plugins | `ingot-plugin` | Build conventions for MyBatis-Plus and service assembly |
+| Gradle plugins | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus code generation, service assembly and local environment setup |
 | Configuration | `nacos` | Environment-specific service and shared configuration |
 | Database | `databases` | Base schemas, seed data, migrations, and rollback scripts |
 | Deployment | `deploy` | Middleware and application deployment assets |
@@ -86,16 +86,25 @@ Running a service requires MySQL, Redis, and Nacos, together with the correspond
 - Database schemas and migrations: [`databases`](./databases/)
 - Nacos configuration sets: [`nacos`](./nacos/)
 
-After preparing those dependencies, run an individual service through Gradle. For example:
+Run the following command at the repository root. Follow the [First-time service setup](./services-env/README.md) guide to join an existing environment or prepare an independent DEV environment. Verify Nacos and database readiness before starting services in IDEA.
 
 ```bash
-./gradlew :ingot-service:ingot-gateway:bootRun
+./services-env/setup.sh
+```
+
+IDEA, the shell script and Windows `.\services-env\setup.bat` share [one local configuration](./services-env/env.gradle.example). Fill in `services-env/env.gradle` and run the script or **Tasks → ingot → ingotSetupDev** once. If the file is missing, follow the template prompt and rerun. Setup includes validation. Use `ingotCheckDev` for a read-only check. Start individual configurations under Spring Boot in IDEA Services.
+
+For a direct Gradle launch, load the common and service-specific variables into the process environment and select the dev profile.
+
+```bash
+./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
 For container-based application deployment, see the [deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
 
 ## Documentation
 
+- [First-time service setup](./services-env/README.md)
 - [Documentation center](./docs/README.md) — product direction, module documentation, deployment, performance, and troubleshooting
 - [Product vision](./docs/requirements/VISION.md) — goals, users, core capabilities, and non-goals
 - [Module documentation](./docs/modules/README.md) — implementation and usage guides by module

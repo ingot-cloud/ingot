@@ -1,0 +1,876 @@
+"""Offline acceptance fixtures. No live environment directory, IDE workspace or database is used."""
+import base64
+import fcntl
+import json
+import os
+import re
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zipfile
+
+from contract import DEPLOY, GROUPS, ROOT, SERVICES, Contract, module, yaml
+from runtime_env import Problem, encode_env, parse_env, read_env
+import storage
+
+PLUGIN = Path("ingot-plugin/ingot-environment-plugin")
+INTEGRATION_TESTS = ROOT / PLUGIN / "integration-tests"
+SPECIAL = "fixture ' $dollar # path\\dir & <xml> \"ok\""
+INPUT = dict(NACOS_USERNAME="fixture", NACOS_PASSWORD=SPECIAL, REDIS_PASSWORD="only-in-fixture",
+             MYSQL_USERNAME="db", MYSQL_PASSWORD="sample", IAM_DATABASE="fixture_iam",
+             MINIO_ACCESS_KEY="fixture", MINIO_SECRET_KEY="sample", IAM__MYSQL_USERNAME="iam")
+
+
+def fixture_compose(path, env, database="fixture_iam"):
+    content = path.read_text().replace("\nIAM_DATABASE=\n", f"\nIAM_DATABASE={database}\n")
+    return re.sub(r"(?m)^([A-Z]+_VERSION)=$", rf"\1=2.0.0-{env}-amd64-fixture", content)
+
+
+class SetupTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="ingot env ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve() / "checkout"
+        self.tool = self.root / "services-env"
+        self.tool.mkdir(parents=True)
+        for name in ["setup.sh", "env.gradle.example", "inputs.env.example", "contract.py", "storage.py", "manage.py"]:
+            shutil.copy2(ROOT / "services-env" / name, self.tool)
+        # Reuse the compiled CLI across the many isolated checkouts. The separate
+        # Gradle integration suite runs the real wrapper and included build.
+        libs = PLUGIN / "cli/build/install/cli/lib"
+        self.assertTrue((ROOT / libs).is_dir(), f"Run ./gradlew -p {PLUGIN} :cli:installDist first")
+        # A fresh Git checkout omits build outputs, so link the CLI on first use in each checkout.
+        wrapper = self.root / "gradlew"
+        wrapper.write_text(
+            '#!/bin/sh\nset -eu\n'
+            f'd="$(dirname "$0")/{libs.parent}"\n'
+            'mkdir -p "$d"\n'
+            f'[ -d "$d/lib" ] || ln -s {shlex.quote(str(ROOT / libs))} "$d/lib"\n'
+        )
+        wrapper.chmod(0o755)
+        for group in GROUPS.values():
+            target = self.root / "nacos" / group
+            target.mkdir(parents=True)
+            for path in (ROOT / "nacos" / group).glob("in-*.yml"):
+                shutil.copy2(path, target)
+        self.deploy = self.root / "deploy/services"
+        self.deploy.mkdir(parents=True)
+        for name in ["preflight.py", "runtime_env.py", "docker-compose.yml", "docker-compose.standalone.yml",
+                     "run-iam.sh", "standalone-deploy.sh", "swarm-deploy.sh"]:
+            shutil.copy2(DEPLOY / name, self.deploy)
+        shutil.copytree(DEPLOY / "env-templates", self.deploy / "env-templates")
+        for s in SERVICES:
+            src = module(s) / "src/main"
+            for path in [*(ROOT / src / "resources").glob("application*.yml"), *(ROOT / src / "docker").glob("*/Dockerfile")]:
+                target = self.root / path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, target)
+        self.config = self.tool / "env.gradle"
+        self.dev = self.tool / "dev"
+        self.idea = self.root / ".idea/runConfigurations"
+        self.env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "VIRTUAL_ENV") if k in os.environ}
+        self.env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+    def cmd(self, *args, ok=True, cwd=None, env=None, program=None):
+        result = subprocess.run([*(program or [self.tool / "setup.sh"]), *args], cwd=cwd or self.root,
+                                env=env or self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=45)
+        message = result.stdout + result.stderr
+        if not program:
+            self.assertNotIn("only-in-fixture", message)
+            self.assertNotIn(SPECIAL, message)
+        if (result.returncode == 0) != ok:
+            self.fail(message[-900:] if not program else "deployment command failed: " + result.stderr[:350])
+        return result.stdout if program else message
+
+    def init(self):
+        self.cmd("init", "--env", "dev", cwd=self.tool)
+        (self.dev / "inputs.env").write_text(encode_env(INPUT))
+
+    def declare_new_from_inputs(self):
+        values = read_env(self.dev / "inputs.env")
+        def literal(value):
+            return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+        fields = "\n".join(f"{name} = {literal(value)}" for name, value in values.items())
+        self.config.write_text("ingotEnvironment { mode = 'NEW'; overrides {\n" + fields + "\n} }")
+        self.config.chmod(0o600)
+
+    def fresh(self):
+        self.init()
+        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
+        return self.dev / "nacos/DEV_GROUP"
+
+    def test_shell_and_literal(self):
+        self.assertTrue(os.access(self.tool / "setup.sh", os.X_OK))
+        self.assertIn("README.md", self.cmd("--help"))
+        self.cmd("prepare", ok=False)
+        self.cmd("init", "--env", "prod", ok=False)
+        self.assertEqual(INPUT, parse_env(encode_env(INPUT), "test"))
+        with self.assertRaises(Problem):
+            parse_env("A=x\nA=y", "test")
+        with self.assertRaises(Problem):
+            encode_env({"A": "tail\\"})
+        self.assertEqual("$(echo literal)", parse_env("A=$(echo literal)", "test")["A"])
+        self.init()
+        self.cmd("prepare", "--env", "dev", ok=False)
+        with (self.dev / "inputs.env").open("a") as f:
+            f.write("GATEWAY__MYSQL_PASSWORD=only-in-fixture\n")
+        self.assertIn("mode = 'NEW'", self.cmd("prepare", "--env", "dev", "--new-dev", ok=False))
+        self.declare_new_from_inputs()
+        self.assertIn("GATEWAY__MYSQL_PASSWORD", self.cmd(ok=False))
+        self.assertFalse((self.dev / "secrets.json").exists())
+
+    def test_missing_dependency_and_fixed_policy(self):
+        tools = self.root / "minimal"
+        tools.mkdir()
+        for name in ("bash", "dirname", "uname", "python3"):
+            (tools / name).symlink_to(shutil.which(name))
+        env = dict(self.env, PATH=str(tools))
+        self.assertIn("README.md", self.cmd("--help", env=env))
+        self.assertIn("JDK 21", self.cmd("init", "--env", "dev", env=env, ok=False))
+        self.assertFalse(self.dev.exists())
+        policy = self.root / "nacos/DEV_GROUP/in-security-policy.yml"
+        policy.write_text(policy.read_text().replace("generation: RANDOM", "generation: FIXED"))
+        self.init()
+        self.declare_new_from_inputs()
+        self.assertIn("INITIAL_PASSWORD_FIXED_VALUE", self.cmd(ok=False))
+        self.assertFalse((self.dev / "secrets.json").exists())
+
+    def test_dev_distribution_idea_and_readonly(self):
+        self.idea.mkdir(parents=True, mode=0o700)
+        custom = self.idea / "custom.xml"
+        custom.write_text('<configuration name="My debug"/>')
+        snapshot = self.fresh()
+        self.assertEqual(13, len(list(snapshot.glob("*.yml"))))
+        for path in snapshot.glob("*.yml"):
+            self.assertEqual([l.split("#", 1)[1] for l in path.read_text().splitlines() if "#" in l],
+                             [l.split("#", 1)[1] for l in (ROOT / "nacos/DEV_GROUP" / path.name).read_text().splitlines() if "#" in l])
+        common = read_env(self.dev / "runtime/common.env")
+        self.assertNotIn("MYSQL_PASSWORD", common)
+        self.assertEqual(SPECIAL, common["NACOS_PASSWORD"])
+        for s in SERVICES:
+            row = {**common, **read_env(self.dev / f"runtime/{s}.env")}
+            xml = ET.parse(self.idea / f"Ingot_DEV_{s}.xml")
+            self.assertEqual(row, {n.get("name"): n.get("value") for n in xml.iter("env")})
+            self.assertEqual("ingot." + ".".join(module(s).parts) + ".main", xml.find(".//module").get("name"))
+            opts = {n.get("name"): n.get("value") for n in xml.iter("option")}
+            self.assertEqual("false", opts["PASS_PARENT_ENVS"])
+            self.assertEqual("-Dspring.profiles.active=dev", opts["VM_PARAMETERS"])
+            self.assertTrue((ROOT / module(s) / "src/main/java" / (opts["MAIN_CLASS_NAME"].replace(".", "/") + ".java")).exists())
+            self.assertEqual(s in ("auth", "iam", "member", "security"), "MYSQL_PASSWORD" in row)
+            self.assertEqual(s in ("member", "iam"), "MINIO_SECRET_KEY" in row)
+            self.assertEqual(s == "auth", "AUTH_LEDGER_INDEX_KEY" in row)
+            self.assertEqual(s in ("bff", "iam", "member"), "CRYPTO_HYBRID_PRIVATE_KEY_K202607" in row)
+        files = [p for tree in (self.dev, self.idea) for p in tree.rglob("*") if p.is_file() and p != custom]
+        before = {p: p.stat().st_mtime_ns for p in files}
+        self.assertTrue(all(p.stat().st_mode & 0o077 == 0 for p in files))
+        self.cmd("check", "--env", "dev")
+        self.cmd("prepare", "--env", "dev")
+        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in files})
+        self.assertEqual('<configuration name="My debug"/>', custom.read_text())
+        self.cmd("prepare", "--env", "dev", "--new-dev", ok=False)
+        path = self.idea / "Ingot_DEV_auth.xml"
+        path.write_text("hand-edited")
+        self.assertIn("手改", self.cmd("prepare", "--env", "dev", ok=False))
+        self.assertEqual("hand-edited", path.read_text())
+
+    def test_import_conflict_missing_and_stale(self):
+        snapshot = self.fresh()
+        # A second checkout would have its own IDEA directory.
+        self.idea.rename(self.root / "first-idea")
+        exported = self.dev.rename(self.root.parent / "team")
+        snapshot = exported / snapshot.relative_to(self.dev)
+        self.cmd("init", "--env", "dev")
+        args = ["import", "--env", "dev", "--config-dir", snapshot, "--from-dir", exported / "runtime"]
+        security = exported / "runtime/security.env"
+        security.unlink()
+        self.assertIn("MYSQL_", self.cmd(*args, "--dry-run", ok=False))
+        with (self.dev / "inputs.env").open("a") as f:
+            f.write("SECURITY__MYSQL_USERNAME=db\nSECURITY__MYSQL_PASSWORD=sample\n")
+        self.cmd(*args, "--dry-run")
+        saved = self.dev / "secrets.json"
+        self.assertFalse(saved.exists())
+        self.cmd(*args)
+        self.cmd(*args)
+        self.cmd("check", "--env", "dev", ok=False)
+        self.cmd("prepare", "--env", "dev")
+        self.cmd("check", "--env", "dev")
+        self.assertEqual(json.loads(saved.read_text())["keys"], json.loads((exported / "secrets.json").read_text())["keys"])
+        security.write_text("SECURITY_AUTHORITY_HMAC_KEY=only-in-fixture\n")
+        self.assertIn("冲突", self.cmd(*args, ok=False))
+        source = snapshot / "in-common.yml"
+        source.write_text(source.read_text() + "\n# update\n")
+        self.assertIn("--config-dir", self.cmd("prepare", "--env", "dev", ok=False))
+        self.cmd("prepare", "--env", "dev", "--config-dir", snapshot)
+        saved.unlink()
+        self.cmd("prepare", "--env", "dev", ok=False)
+        self.cmd("prepare", "--env", "dev", "--new-dev", ok=False)
+
+    def test_existing_python_environment_round_trip(self):
+        self.init()
+        legacy = ["python3", self.tool / "manage.py"]
+        self.cmd("prepare", "--env", "dev", "--new-dev", program=legacy)
+
+        def snapshot():
+            return {p: (p.stat().st_mtime_ns, p.read_bytes())
+                    for folder in (self.dev, self.idea) for p in folder.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        self.cmd("check", "--env", "dev")
+        self.cmd("prepare", "--env", "dev")
+        self.assertTrue(before == snapshot(), "migration rewrote the old environment")
+        self.cmd("check", "--env", "dev", program=legacy)
+        with (self.dev / "inputs.env").open("a") as stream:
+            stream.write("IAM__LOG_PATH=/tmp/fixture logs\n")
+        self.cmd("prepare", "--env", "dev")
+        self.cmd("check", "--env", "dev", program=legacy)
+        self.assertTrue(before[self.dev / "secrets.json"][1] == (self.dev / "secrets.json").read_bytes())
+
+    def test_java_rejects_mismatch_missing_history_and_unknown_override(self):
+        self.init()
+        source = self.root / "nacos/DEV_GROUP"
+        auth = source / "in-service-auth.yml"
+        auth.write_text(auth.read_text().replace("      encryption-keys:\n",
+                        "      encryption-keys:\n        old: ${AUTH_LEDGER_ENCRYPTION_KEY_OLD}\n"))
+        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
+        self.cmd("check", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        saved = self.dev / "secrets.json"
+        material = json.loads(saved.read_text())
+        self.assertIn("old", material["ledger_versions"])
+        crypto = source / "in-security-crypto.yml"
+        original = crypto.read_text()
+        crypto.write_text(re.sub(r"public-key: \S+", "public-key: unrelated", original, count=1))
+        self.assertIn("公钥", self.cmd("prepare", "--env", "dev", "--config-dir", source, ok=False))
+        crypto.write_text(original)
+        with (self.dev / "inputs.env").open("a") as stream:
+            stream.write("GATEWAY__MYSQL_PASSWORD=only-in-fixture\n")
+        self.assertIn("GATEWAY__MYSQL_PASSWORD", self.cmd("check", "--env", "dev", ok=False))
+        (self.dev / "inputs.env").write_text(encode_env(INPUT))
+        self.cmd("check", "--env", "dev")
+        self.assertTrue(material == json.loads(saved.read_text()))
+        del material["keys"]["AUTH_LEDGER_ENCRYPTION_KEY_OLD"]
+        saved.write_text(json.dumps(material))
+        self.cmd("prepare", "--env", "dev", ok=False)
+
+    def test_file_driven_split_source_and_legacy_overwrite_guard(self):
+        snapshot = self.fresh()
+        self.idea.rename(self.root / "first-idea")
+        original = self.root.parent / "team source"
+        self.dev.rename(original)
+        self.assertIn("待填写", self.cmd(ok=False))
+        source = original / snapshot.relative_to(self.dev)
+        body = (f"mode = 'IMPORT'; runtimeDir = '{original / 'runtime'}'; configDir = '{source}'")
+        self.config.write_text("ingotEnvironment { " + body + " }")
+        self.assertIn("已完成", self.cmd())
+        self.cmd("check", "--env", "dev")
+        before = (self.dev / "secrets.json").read_bytes()
+        self.config.write_text("ingotEnvironment { mode = 'NEW' }")
+        self.assertIn("拒绝切换", self.cmd(ok=False))
+        common = original / "runtime/common.env"
+        self.config.write_text("ingotEnvironment { " + body + " }")
+        with common.open("a") as stream:
+            stream.write("# updated\n")
+        prompt = self.cmd(ok=False)
+        token = re.search(r"confirmSource = '[a-f0-9]{64}'", prompt)[0]
+        self.config.write_text("ingotEnvironment { " + body + "; " + token + " }")
+        self.cmd()
+        with common.open("a") as stream:
+            stream.write("# changed again\n")
+        self.assertIn("待确认", self.cmd(ok=False))
+        self.assertTrue(before == (self.dev / "secrets.json").read_bytes())
+        moved = original.rename(self.root.parent / "relocated source")
+        body = body.replace(str(original), str(moved))
+        self.config.write_text("ingotEnvironment { " + body + " }")
+        token = re.search(r"confirmSource = '[a-f0-9]{64}'", self.cmd(ok=False))[0]
+        self.config.write_text("ingotEnvironment { " + body + "; " + token + " }")
+        self.cmd()
+        self.assertEqual(json.loads(before)["keys"], json.loads((self.dev / "secrets.json").read_bytes())["keys"])
+
+    def test_lock_interruption_and_recovery(self):
+        self.init()
+        fd = os.open(self.root, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            self.assertIn("进行中", self.cmd("prepare", "--env", "dev", ok=False))
+        finally:
+            os.close(fd)
+        store = storage.Store(self.dev, "dev")
+        store.idea = self.idea
+        real = storage.atomic
+
+        def interrupted(path, value, exclusive=False, stage=None):
+            if path.name == "Ingot_DEV_bff.xml":
+                raise InterruptedError()
+            real(path, value, exclusive, stage)
+
+        with patch.object(storage, "atomic", interrupted), self.assertRaises(InterruptedError):
+            store.save({"secrets.json": "stable", "idea/Ingot_DEV_auth.xml": "one", "idea/Ingot_DEV_bff.xml": "two"})
+        self.assertTrue(store.pending.exists())
+        self.assertEqual("stable", (self.dev / "secrets.json").read_text())
+        self.cmd("check", "--env", "dev", ok=False)
+        self.assertIn("旧版", self.cmd("init", "--env", "dev", ok=False))
+        self.cmd("init", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        self.assertFalse(store.pending.exists())
+        self.assertEqual("two", (self.idea / "Ingot_DEV_bff.xml").read_text())
+
+    def test_abrupt_exit_between_link_and_cleanup(self):
+        self.init()
+        script = """
+import os, storage
+from contract import ROOT
+store = storage.Store(ROOT / 'services-env/dev', 'dev')
+link = os.link
+def stop(src, dst):
+    link(src, dst)
+    os._exit(73)
+os.link = stop
+with store.session(False):
+    store.save({'secrets.json': 'stable', 'runtime/common.env': 'A=B'})
+"""
+        result = subprocess.run(["python3", "-B", "-c", script], cwd=self.tool, env=self.env)
+        self.assertEqual(73, result.returncode)
+        journal = json.loads((self.dev / ".pending.json").read_text())
+        runtime = self.dev / "runtime"
+        runtime.mkdir(mode=0o700)
+        partial = runtime / (".ingot-" + journal["transaction"] + "-common.env")
+        partial.write_text("A=")
+        partial.chmod(0o600)
+        self.cmd("check", "--env", "dev", ok=False)
+        self.assertIn("旧版", self.cmd("init", "--env", "dev", ok=False))
+        self.cmd("init", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        self.assertFalse(partial.exists())
+        self.assertEqual("stable", (self.dev / "secrets.json").read_text())
+        self.assertEqual("A=B", (runtime / "common.env").read_text())
+
+    def test_conditional_credentials_and_import_overrides(self):
+        self.init()
+        path = self.dev / "inputs.env"
+        path.write_text(encode_env(dict(INPUT, DRUID_USERNAME="console", DRUID_PASSWORD="fixture",
+                                        IAM__DRUID_STAT_VIEW_ENABLED="true", INITIAL_PASSWORD_FIXED_VALUE="unused")))
+        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
+        runtime = self.dev / "runtime"
+        for s in SERVICES:
+            row = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
+            self.assertEqual(s == "iam", "DRUID_PASSWORD" in row)
+            self.assertNotIn("INITIAL_PASSWORD_FIXED_VALUE", row)
+        self.idea.rename(self.root / "original-idea")
+        exported = self.dev.rename(self.root.parent / "imported")
+        options = ["--env", "dev"]
+        self.cmd("init", *options)
+        (self.dev / "inputs.env").write_text(encode_env(INPUT))
+        self.cmd("import", *options, "--from-dir", exported / "runtime", "--config-dir", exported / "nacos/DEV_GROUP")
+        self.cmd("prepare", *options)
+        self.assertEqual("iam", read_env(self.dev / "runtime/iam.env")["MYSQL_USERNAME"])
+
+    @unittest.skipUnless(os.environ.get("IDEA_HOME"), "Set IDEA_HOME to verify with IntelliJ serializers")
+    def test_intellij_reads_all_configurations_twice(self):
+        home = Path(os.environ["IDEA_HOME"])
+        java = next(p for p in (home / "jbr/Contents/Home/bin/java", home / "jbr/bin/java") if p.exists())
+        cp = os.pathsep.join(str(home / d / "*") for d in ("lib", "plugins/java/lib", "plugins/java/lib/modules",
+                                                            "plugins/spring-boot-plugin/lib/modules"))
+        command = [java, "-Djava.awt.headless=true", f"-Didea.home.path={home}",
+                   f"-Didea.system.path={self.root}/system", f"-Didea.config.path={self.root}/config",
+                   "-cp", cp, INTEGRATION_TESTS / "IdeaConfigCheck.java", self.idea]
+        self.fresh()
+        self.cmd(program=command)
+        self.cmd()
+        self.assertIn("SpringBootApplicationConfigurationType", (self.idea / "Ingot_DEV_auth.xml").read_text())
+        self.cmd(program=command)
+
+    def test_catalog_matches_documentation(self):
+        catalog = self.cmd("--catalog", program=["python3", ROOT / "deploy/services/preflight.py"])
+        doc = (ROOT / "nacos/README.md").read_text()
+        self.assertEqual(catalog.strip(), doc.split("<!-- VARIABLE_CATALOG_START -->")[1].split(
+            "<!-- VARIABLE_CATALOG_END -->")[0].strip())
+
+    @unittest.skipUnless(os.environ.get("INGOT_TEST_BOOT_JARS") == "1", "Build six bootJar artifacts to test Spring binding")
+    def test_packaged_spring_binding(self):
+        classes = self.root / "probe"
+        classes.mkdir()
+        material = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
+        cases = {}
+        for env, group in GROUPS.items():
+            source = self.root / "nacos" / group
+            crypto = source / "in-security-crypto.yml"
+            crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
+            c = Contract(env, source)
+            supplied = c.material(material["incarnation"], material["keys"])
+            supplied["provision"] = True
+            snapshot = self.root / "snapshot" / group
+            snapshot.mkdir(parents=True)
+            text = c.render(supplied)
+            for name, content in text.items():
+                (snapshot / name).write_text(content)
+            rows = c.expand(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
+            for s, row in rows.items():
+                row.update({k: v for k, v in material["keys"].items() if k in c.allowed[s]})
+            c.validate(text, rows)
+            cases[env] = snapshot, rows
+        probe = self.root / "boot-archives.gradle"
+        probe.write_text("""gradle.projectsEvaluated {
+            gradle.rootProject.tasks.register('listFixtureBootArchives') {
+                doLast {
+                    gradle.rootProject.allprojects.each { p ->
+                        def service = p.extensions.findByName('ingotAssemble')?.serviceName
+                        if (service) println("INGOT_BOOT_JAR " + service + " " + p.tasks.named('bootJar').get().archiveFile.get().asFile)
+                    }
+                }
+            }
+        }""")
+        report = subprocess.check_output([str(ROOT / "gradlew"), "--offline", "-q", "--console=plain", "-I",
+                                          str(probe), "listFixtureBootArchives"], cwd=ROOT, text=True)
+        archives = dict(line.removeprefix("INGOT_BOOT_JAR ").split(" ", 1) for line in report.splitlines()
+                        if line.startswith("INGOT_BOOT_JAR "))
+        self.assertEqual(set(SERVICES), set(archives))
+        for s in SERVICES:
+            resources = classes / s
+            resources.mkdir()
+            with zipfile.ZipFile(archives[s]) as jar:
+                for entry in jar.namelist():
+                    if re.fullmatch(r"BOOT-INF/classes/application(?:-dev|-test|-prod)?\.yml", entry):
+                        name = Path(entry).name
+                        data = jar.read(entry)
+                        self.assertEqual(data, (ROOT / module(s) / "src/main/resources" / name).read_bytes(), name)
+                        (resources / name).write_bytes(data)
+                    if re.fullmatch(r"BOOT-INF/lib/(?:spring-(?:boot|core|beans|context|jcl|expression)|snakeyaml)-[0-9.]+\.jar", entry):
+                        (resources / Path(entry).name).write_bytes(jar.read(entry))
+            cp = os.pathsep.join((str(classes), str(resources / "*")))
+            self.cmd("-proc:none", "-cp", cp, "-d", classes, INTEGRATION_TESTS / "SpringConfigCheck.java",
+                     program=["javac"])
+            for env, (snapshot, rows) in cases.items():
+                modes = ("standalone", "group-replication") if s in ("auth", "iam") else (None,)
+                for mode in modes:
+                    process = {**self.env, **rows[s]}
+                    if mode:
+                        process["INGOT_SECURITY_LEDGER_STORAGE_MODE"] = mode
+                    with self.subTest(service=s, profile=env, mode=mode):
+                        self.cmd("-cp", cp, "SpringConfigCheck", resources, snapshot, s, env,
+                                 env=process, program=["java"])
+
+    def test_process_and_snapshot_guards(self):
+        snapshot = self.fresh()
+        args = ["check", "--env", "dev", "--service", "gateway", "--process-env", "--config-dir", snapshot]
+        env = {**self.env, **read_env(self.dev / "runtime/common.env"), **read_env(self.dev / "runtime/gateway.env")}
+        self.cmd(*args, env=env)
+        self.cmd(*args, env=dict(env, JAVA_OPTS="-Dspring.profiles.active=prod"), ok=False)
+        self.cmd(*args, env=dict(env, NACOS_GROUP="TEST_GROUP"), ok=False)
+        path = snapshot / "in-service-auth.yml"
+        path.write_text(path.read_text() + "\ningot: {}\n")
+        self.assertIn("重复", self.cmd(*args, env=env, ok=False))
+
+    def test_all_profiles_modes_and_history(self):
+        fixture = Contract("dev", ROOT / "nacos/DEV_GROUP")
+        material = fixture.generate()
+        for env, group in GROUPS.items():
+            source = self.root / "nacos" / group
+            c = Contract(env, source)
+            managed = c.material(material["incarnation"], dict(material["keys"]))
+            managed["provision"] = True
+            crypto = source / "in-security-crypto.yml"
+            crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
+            auth = source / "in-service-auth.yml"
+            auth.write_text(auth.read_text().replace("      encryption-keys:\n", "      encryption-keys:\n        old: $" + "{AUTH_LEDGER_ENCRYPTION_KEY_OLD}\n"))
+            c = Contract(env, source)
+            managed["ledger_versions"] = c.ring
+            managed["keys"]["AUTH_LEDGER_ENCRYPTION_KEY_OLD"] = base64.b64encode(os.urandom(32)).decode()
+            text = c.render(managed)
+            rows = c.expand(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
+            for s, row in rows.items():
+                row.update({k: v for k, v in managed["keys"].items() if k in c.allowed[s]})
+            for mode in ("standalone", "group-replication"):
+                for s in ("auth", "iam"):
+                    rows[s]["INGOT_SECURITY_LEDGER_STORAGE_MODE"] = mode
+                c.validate(text, rows)
+            rows["iam"]["DRUID_STAT_VIEW_ENABLED"] = "true"
+            with self.assertRaisesRegex(Problem, "DRUID_USERNAME"):
+                c.validate(text, rows)
+            del managed["keys"]["AUTH_LEDGER_ENCRYPTION_KEY_OLD"]
+            with self.assertRaisesRegex(Problem, "OLD"):
+                c.render(managed)
+
+    def test_test_and_prod_file_delivery(self):
+        external = self.root.parent / "external"
+        fixture = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
+        for env in ("test", "prod"):
+            options = ["--env", env, "--env-dir", external / env]
+            self.cmd("init", *options)
+            base = external / env
+            source = self.root / "nacos" / GROUPS[env]
+            crypto = source / "in-security-crypto.yml"
+            crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
+            c = Contract(env, source)
+            data = c.material(fixture["incarnation"], fixture["keys"])
+            data["provision"] = True
+            (base / "inputs.env").write_text(encode_env(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848")))
+            (base / "secrets.json").write_text(json.dumps(data))
+            (base / "secrets.json").chmod(0o600)
+            self.cmd("prepare", *options, "--config-dir", source)
+            self.assertFalse(self.idea.exists())
+            compose = external / "compose.env"
+            template = fixture_compose(DEPLOY / "env-templates/env.4c8g.template", env)
+            compose.write_text(template + "\nINGOT_SERVICE_ENV_DIR=" + str(base / "runtime") + "\n")
+            args = ["check", *options, "--compose-env", compose]
+            self.cmd(*args)
+            self.cmd(*args, env=dict(self.env, IAM_DATABASE="other"), ok=False)
+            self.cmd(*args, env=dict(self.env, INGOT_SERVICE_ENV_DIR="/other"), ok=False)
+            self.cmd("prepare", *options, "--new-dev", ok=False)
+            self.cmd("--group", GROUPS[env], "--config-dir", base / "nacos" / GROUPS[env],
+                     "--env-dir", base / "runtime", "--compose-env", compose,
+                     program=["python3", self.deploy / "preflight.py"])
+
+            # Adopt the completed legacy tree at the same location. Check its original identity.
+            self.cmd("setup", *options)
+            self.assertIn("mode = 'EXISTING'", (base / "env.gradle").read_text())
+            self.assertEqual(fixture["keys"], json.loads((base / "secrets.json").read_text())["keys"])
+            self.assertEqual("fixture_iam", read_env(base / "compose.env")["IAM_DATABASE"])
+            self.cmd("check", *options)
+
+    def test_external_provision_and_recovery(self):
+        # Use an existing matched identity and independently supplied initial snapshot.
+        fixture = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
+        group = GROUPS["test"]
+        source = self.root.parent / "source" / group
+        shutil.copytree(self.root / "nacos" / group, source)
+        crypto = source / "in-security-crypto.yml"
+        crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
+        data = Contract("test", source).material(fixture["incarnation"], fixture["keys"])
+        data["provision"] = True
+        data.pop("config_dir")
+        data.pop("digest")
+        base = self.root.parent / "private"
+        options = ["--env", "test", "--env-dir", base]
+        self.cmd("setup", *options, ok=False)
+        config = base / "env.gradle"
+        config.write_text("""ingotEnvironment {
+            mode = 'NEW'; configDir = '../source/TEST_GROUP'
+            nacos { serverAddr = 'fixture:8848'; username = 'fixture'; password = 'only-in-fixture' }
+            mysql { username = 'db'; password = 'example'; iamDatabase = 'fixture_iam' }
+            redis { password = 'example' }
+            minio { accessKey = 'fixture'; secretKey = 'example' }
+        }""")
+        saved = base / "secrets.json"
+        saved.write_text(json.dumps(data))
+        saved.chmod(0o600)
+        self.cmd("setup", *options)
+        self.assertEqual(data["keys"], json.loads(saved.read_text())["keys"])
+        compose = base / "compose.env"
+        initial = compose.read_bytes()
+        cfg = config.read_text()
+        for invalid in ["REGISTRY_URL = 'private'", "GATEWAY_PORT = 65536", "IAM_MEMORY = 'invalid'"]:
+            config.write_text(cfg.replace("mode = ", "compose { " + invalid + " }; mode = "))
+            self.cmd("setup", *options, ok=False)
+            self.assertEqual(initial, compose.read_bytes())
+        config.write_text(cfg)
+        compose.unlink()
+        self.cmd("check", *options, ok=False)
+        self.assertFalse(compose.exists())
+        self.cmd("setup", *options)
+        self.assertEqual(initial, compose.read_bytes())
+        backup = saved.read_bytes()
+        saved.unlink()
+        self.cmd("setup", *options, ok=False)
+        self.assertFalse(saved.exists())
+        saved.write_bytes(backup)
+        saved.chmod(0o600)
+        self.cmd("check", *options)
+        self.cmd("setup", *options)
+        self.assertEqual(backup, saved.read_bytes())
+
+    def test_configured_migration_and_idea_selection(self):
+        self.fresh()
+        material = (self.dev / "secrets.json").read_bytes()
+        custom = self.idea / "mine.xml"
+        custom.write_text("<configuration name='Mine'/>")
+        self.assertIn("已完成", self.cmd())
+        self.assertEqual(0o600, self.config.stat().st_mode & 0o777)
+        self.assertTrue(material == (self.dev / "secrets.json").read_bytes())
+        self.assertEqual(INPUT, read_env(self.dev / "inputs.env"))
+        path = self.idea / "Ingot_DEV_auth.xml"
+        self.assertIn("SpringBootApplicationConfigurationType", path.read_text())
+        original = self.config.read_text()
+        self.config.write_text(original.replace("SPRING_BOOT", "APPLICATION"))
+        self.cmd("check", "--env", "dev", ok=False)
+        self.assertIn("SpringBootApplicationConfigurationType", path.read_text())
+        self.cmd()
+        self.assertIn('type="Application"', path.read_text())
+        self.config.write_text(original.replace("enabled = true", "enabled = false"))
+        self.cmd()
+        self.assertFalse(path.exists())
+        self.assertTrue(custom.exists())
+        self.cmd("check", "--env", "dev")
+        self.config.write_text(original)
+        self.cmd()
+        self.assertTrue(path.exists())
+        with (self.dev / "inputs.env").open("a") as stream:
+            stream.write("# user edit\n")
+        self.assertIn("手改", self.cmd(ok=False))
+        self.assertTrue(material == (self.dev / "secrets.json").read_bytes())
+
+    def test_declarative_input_and_readonly(self):
+        self.assertIn("待填写", self.cmd(ok=False))
+        self.assertFalse((self.dev / "inputs.env").exists())
+        for value in ["println 'only-in-fixture'", "mode = 'NEW'; mode = 'IMPORT'",
+                      "mode = 'only-in-fixture", "mode = 'NEW'; idea { enabled = 'maybe' }",
+                      "mode = 'NEW'; mysql { password = System.getenv('HOME') }"]:
+            self.config.write_text("ingotEnvironment { " + value + " }")
+            self.cmd(ok=False)
+            self.assertFalse((self.dev / "secrets.json").exists())
+        self.config.write_text("""ingotEnvironment {
+            mode = 'NEW'
+            nacos { username = 'fixture'; password = 'only-in-fixture' }
+            redis { password = 'example' }
+            mysql { username = 'db'; password = 'example'; iamDatabase = 'fixture_iam' }
+            minio { accessKey = 'fixture'; secretKey = 'example' }
+            overrides { IAM__SERVER_PORT = 5200 }
+        }""")
+        self.cmd()
+        self.config.write_text(self.config.read_text().replace("5200", "5210"))
+        self.cmd("check", "--env", "dev", ok=False)
+        self.assertEqual("5200", read_env(self.dev / "inputs.env")["IAM__SERVER_PORT"])
+        self.cmd()
+        self.assertEqual("5210", read_env(self.dev / "inputs.env")["IAM__SERVER_PORT"])
+        self.cmd("check", "--env", "dev")
+        self.config.unlink()
+        self.assertIn("恢复", self.cmd(ok=False))
+
+    @unittest.skipUnless(shutil.which("git"), "Git needed for checkout assertions")
+    def test_git_executable_and_ignore(self):
+        shutil.copy2(ROOT / ".gitignore", self.root)
+        self.cmd("init", "-q", program=["git"])
+        self.cmd("add", ".", program=["git"])
+        self.assertTrue(self.cmd("ls-files", "-s", "services-env/setup.sh", program=["git"]).startswith("100755 "))
+        checkout = self.root.parent / "clean checkout"
+        self.cmd("checkout-index", "-a", "--prefix=" + str(checkout) + "/", program=["git"])
+        self.cmd("--help", cwd=checkout, program=[checkout / "services-env/setup.sh"])
+        self.fresh()
+        self.cmd("init", "-q", cwd=checkout, program=["git"])
+        for name in ("README.md", "README.zh-CN.md"):
+            guide = (ROOT / name).read_text()
+            self.assertGreaterEqual(guide.count("](./services-env/README.md)"), 2)
+            self.assertIn("\n./services-env/setup.sh\n", guide)
+        script = checkout / "services-env/setup.sh"
+        self.cmd(cwd=checkout, program=[script], ok=False)
+        config = checkout / "services-env/env.gradle"
+        config.write_text("ingotEnvironment { mode = 'IMPORT'; importDir = '" + str(self.dev) + "' }")
+        self.cmd(cwd=checkout, program=[script])
+        self.cmd(cwd=checkout, program=[script])
+        self.cmd("check", "--env", "dev", cwd=checkout, program=[checkout / "services-env/setup.sh"])
+        for path in (self.dev / "runtime").glob("*.env"):
+            self.assertTrue(path.read_bytes() == (checkout / "services-env/dev/runtime" / path.name).read_bytes())
+        self.assertEqual("", self.cmd(
+            "status", "--short", "-uall", "--", "services-env/dev", "services-env/env.gradle",
+            ".idea", program=["git"]))
+
+    def test_standalone_wrapper_from_another_directory(self):
+        # A separate delivery contains only deploy files. The stub never starts Docker.
+        self.fresh()
+        runtime = self.dev / "runtime"
+        marker = self.root / "called"
+        stub = self.root / "docker"
+        stub.write_text('#!/bin/sh\n[ "$1" = compose ] && [ "$4" = up ] && [ "$5" = ingot-iam ] || exit 2\n'
+                        'printf "%s" "$INGOT_SERVICE_ENV_DIR" > "$MARKER"\n')
+        stub.chmod(0o700)
+        env = dict(self.env, PATH=str(self.root) + ":" + self.env["PATH"], MARKER=str(marker))
+        (self.deploy / ".env").write_text("IAM_DATABASE=fixture_iam\nINGOT_SERVICE_ENV_DIR=" + str(runtime) + "\n")
+        self.cmd(env=env, program=[self.deploy / "run-iam.sh"])
+        self.assertEqual(str(runtime), marker.read_text())
+        self.cmd(env=dict(env, INGOT_SERVICE_ENV_DIR="/wrong"), program=[self.deploy / "run-iam.sh"], ok=False)
+        custom = self.root / "custom compose"
+        custom.mkdir()
+        shutil.copy2(self.deploy / "docker-compose.standalone.yml", custom / "custom.yml")
+        shutil.copytree(runtime, custom / "services-env")
+        (custom / ".env").write_text("IAM_DATABASE=fixture_iam\n")
+        self.cmd("start", "ingot-iam", "custom compose/custom.yml", env=env,
+                 program=[self.deploy / "standalone-deploy.sh"])
+        self.assertEqual(str(custom / "services-env"), marker.read_text())
+
+    def test_swarm_wrapper_passes_interpolation_without_deploying(self):
+        self.fresh()
+        folder = self.root / "stack project"
+        folder.mkdir()
+        shutil.copy2(self.deploy / "docker-compose.yml", folder / "stack.yml")
+        (folder / ".env").write_text("IAM_DATABASE=fixture_iam\nAUTH_VERSION=fixture\nINGOT_SERVICE_ENV_DIR="
+                                     + str(self.dev / "runtime") + "\n")
+        marker = self.root / "stack-called"
+        stub = self.root / "docker"
+        stub.write_text("""#!/bin/sh
+case "$1 $2" in
+    'info ') echo 'Swarm: active' ;;
+    'network ls') echo ingot-overlay ;;
+    'stack deploy')
+        test "$AUTH_VERSION" = shell-override && test "$IAM_DATABASE" = fixture_iam &&
+        test "$PWD" = "$EXPECTED_DIR" && test -r "$INGOT_SERVICE_ENV_DIR/iam.env" || exit 2
+        printf '%s' "$INGOT_SERVICE_ENV_DIR" > "$MARKER" ;;
+    *) exit 3 ;;
+esac
+""")
+        stub.chmod(0o700)
+        env = dict(self.env, PATH=str(self.root) + ":" + self.env["PATH"], MARKER=str(marker),
+                   EXPECTED_DIR=str(folder), AUTH_VERSION="shell-override")
+        self.cmd("deploy", "stack project/stack.yml", env=env, program=[self.deploy / "swarm-deploy.sh"])
+        self.assertFalse(Path(marker.read_text()).exists())
+
+    def test_reject_conflicts_permissions_and_mismatch(self):
+        self.init()
+        self.declare_new_from_inputs()
+        self.idea.mkdir(parents=True, mode=0o700)
+        other = self.idea / "custom.xml"
+        other.write_text('<configuration name="Ingot DEV gateway"/>')
+        self.assertIn("同名", self.cmd(ok=False))
+        other.unlink()
+        workspace = self.idea.parent / "workspace.xml"
+        workspace.write_text('<project><configuration name="Ingot DEV auth"/></project>')
+        self.assertIn("同名", self.cmd(ok=False))
+        workspace.write_text('<project><configuration name="My debugging"/></project>')
+        shared = self.root / ".run"
+        shared.mkdir()
+        (shared / "mine.run.xml").write_text('<configuration name="Ingot DEV iam"/>')
+        self.assertIn("同名", self.cmd(ok=False))
+        (shared / "mine.run.xml").unlink()
+        (self.dev / "runtime").symlink_to(self.root)
+        self.cmd(ok=False)
+        (self.dev / "runtime").unlink()
+        (self.dev / "inputs.env").chmod(0o644)
+        self.assertIn("权限", self.cmd(ok=False))
+        (self.dev / "inputs.env").chmod(0o600)
+        self.cmd()
+        snapshot = self.dev / "nacos/DEV_GROUP"
+        self.assertEqual('<project><configuration name="My debugging"/></project>', workspace.read_text())
+        c = Contract("dev", snapshot)
+        material = json.loads((self.dev / "secrets.json").read_text())
+        left, right = c.pairs.values()
+        keys = material["keys"]
+        keys[left], keys[right] = keys[right], keys[left]
+        with self.assertRaisesRegex(Problem, "公钥"):
+            c.render(material)
+        keys[left] = keys[right]
+        with self.assertRaisesRegex(Problem, "复用"):
+            c.render(material)
+
+    def unpack_delivery(self):
+        archive = self.root.parent / "services delivery.tar.gz"
+        delivery = self.root.parent / "standalone delivery"
+        self.cmd(archive, program=[DEPLOY / "package.sh"])
+        self.cmd(archive, program=[DEPLOY / "package.sh"], ok=False)
+        with tarfile.open(archive) as package:
+            members = package.getmembers()
+            for item in members:
+                name = Path(item.name)
+                self.assertTrue(item.isfile() and not name.is_absolute() and ".." not in name.parts)
+                self.assertTrue(name.suffix in (".md", ".py", ".sh", ".yml", ".template"))
+                self.assertNotIn(".env", name.parts)
+            package.extractall(delivery, members=members, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        self.assertTrue(os.access(delivery / "run-iam.sh", os.X_OK))
+        self.assertFalse((delivery / ".env").exists())
+        self.assertFalse(list((delivery / "services-env").glob("*.env")))
+        return delivery
+
+    def test_delivery_excludes_local_state(self):
+        delivery = self.unpack_delivery()
+        self.assertTrue((delivery / "runtime_env.py").is_file())
+        self.assertEqual(3, len(list((delivery / "env-templates").glob("*.template"))))
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker CLI needed for isolated deployment migration")
+    def test_release_directory_migration_and_rollback(self):
+        delivery = self.unpack_delivery()
+        self.fresh()
+        old = delivery / "services-env"
+        compose = delivery / ".env"
+        templates = sorted((delivery / "env-templates").glob("*.template"))
+        parsers = (["compose", "-f", "docker-compose.standalone.yml", "config", "--format", "json"],
+                   ["stack", "config", "-c", "docker-compose.yml"])
+
+        def model(args):
+            raw = self.cmd(*args, cwd=delivery, program=["python3", "runtime_env.py"])
+            services = yaml.safe_load(raw)["services"]
+            self.assertEqual({"ingot-" + s for s in SERVICES}, set(services))
+            return {s: (v["image"], v["environment"], v["healthcheck"]) for s, v in services.items()}
+
+        for env in ("test", "prod"):
+            group = GROUPS[env]
+            external = self.root.parent / "managed"
+            options = ["--env", env, "--env-dir", external / env]
+            runtime = external / env / "runtime"
+            source = self.root.parent / "exports" / group
+            source.mkdir(parents=True)
+            # Synthetic exports retain the original versions and the selected group's business settings.
+            c = Contract(env, ROOT / "nacos" / group)
+            material = json.loads((self.dev / "secrets.json").read_text())
+            dev = self.dev / "nacos/DEV_GROUP"
+            for name, text in c.text.items():
+                if name == "in-service-auth.yml":
+                    text = text.replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", material["incarnation"])
+                if name == "in-security-crypto.yml":
+                    public = re.findall(r"public-key: (\S+)", (dev / name).read_text())
+                    for key in public:
+                        text = re.sub(r"public-key: [A-Za-z0-9+/=]+", "public-key: " + key, text, count=1)
+                (source / name).write_text(text)
+            for path in (self.dev / "runtime").glob("*.env"):
+                row = read_env(path)
+                if path.name == "common.env":
+                    row.update(NACOS_GROUP=group, NACOS_SERVER_ADDR="fixture:8848")
+                row.pop("IAM_DATABASE", None)  # Legacy deployments provide it through Compose.
+                (old / path.name).write_text(encode_env(row))
+            template = fixture_compose(templates[0], env)
+            compose.write_text(template)
+            original = [model(args) for args in parsers]
+            self.cmd("init", *options)
+            (external / env / "inputs.env").write_text("IAM_DATABASE=fixture_iam\n")
+            self.cmd("import", *options, "--from-dir", old, "--config-dir", source)
+            self.cmd("prepare", *options)
+            snapshot = external / env / "nacos" / group
+            for path in source.glob("*.yml"):
+                self.assertTrue(path.read_bytes() == (snapshot / path.name).read_bytes(), path.name)
+            for s in SERVICES:
+                row = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
+                self.cmd("check", "--env", env, "--process-env", "--service", s, "--config-dir", snapshot,
+                         env={**self.env, **row, "JAVA_OPTS": "-Dspring.profiles.active=" + env})
+            for resource in templates:
+                selected = fixture_compose(resource, env)
+                compose.write_text(selected + "\nINGOT_SERVICE_ENV_DIR=" + str(runtime) + "\n")
+                self.cmd("check", *options, "--compose-env", compose)
+                self.assertTrue(original == [model(args) for args in parsers], "deployment inputs changed")
+            # Run the packaged compatibility CLI outside the repository with only the selected snapshot.
+            compose.write_text(fixture_compose(templates[0], env, database=""))
+            shell = dict(self.env, INGOT_SERVICE_ENV_DIR=str(runtime),
+                         IAM_DATABASE=read_env(runtime / "iam.env")["IAM_DATABASE"])
+            self.cmd("check", *options, "--compose-env", compose, env=shell)
+            self.cmd("--group", group, "--config-dir", snapshot, "--env-dir", runtime, cwd=delivery,
+                     env=shell, program=["python3", delivery / "preflight.py"])
+            compose.write_text(template)
+            self.assertTrue(original == [model(args) for args in parsers], "rollback differs")
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker CLI needed for offline Compose and stack rendering")
+    def test_both_deployment_parsers_and_legacy(self):
+        self.fresh()
+        runtime = self.dev / "runtime"
+        compose = self.deploy / ".env"
+        template = fixture_compose(DEPLOY / "env-templates/env.4c8g.template", "dev")
+        compose.write_text(template + "\nINGOT_SERVICE_ENV_DIR=" + str(runtime) + "\n")
+        for legacy in (False, True):
+            if legacy:
+                shutil.copytree(runtime, self.deploy / "services-env")
+                compose.write_text(template)
+            for args in (["compose", "-f", "docker-compose.standalone.yml", "config", "--format", "json"],
+                         ["stack", "config", "-c", "docker-compose.yml"]):
+                body = self.cmd(*args, cwd=self.deploy, program=["python3", "runtime_env.py"])
+                config = yaml.safe_load(body)
+                for s in SERVICES:
+                    actual = config["services"]["ingot-" + s]["environment"]
+                    expected = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
+                    for key, value in expected.items():
+                        parsed = actual[key].replace("$$", "$") if args[0] == "compose" else actual[key]
+                        self.assertTrue(value == parsed, f"{s} {key} changed in {args[0]}")
+                self.assertEqual("fixture_iam", config["services"]["ingot-iam"]["environment"]["IAM_DATABASE"])
+        compose.write_text(template + "\nINGOT_SERVICE_ENV_DIR=/missing-fixture\n")
+        self.cmd("compose", "-f", "docker-compose.standalone.yml", "config", ok=False,
+                 cwd=self.deploy, program=["python3", "runtime_env.py"])
+
+
+if __name__ == "__main__":
+    unittest.main()

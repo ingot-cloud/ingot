@@ -1,21 +1,18 @@
+# 本文件只配置本 profile 的 Nacos 接入与功能导入；功能参数和变量清单见 nacos/README.md。
 spring:
-  datasource:
-    username: ${MYSQL_USERNAME:dev}
-    password: ${MYSQL_PASSWORD:123456}
-  data:
-    redis:
-      password: ${REDIS_PASSWORD:ingotredis}
+  # 启动入口必须在拉取 Nacos 前可用；账号密码由 IDE/部署环境提供。数据库/Redis 凭据引用归各自 Nacos 文件。
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:localhost:8848,localhost:18848,localhost:28848}
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
+      username: ${NACOS_USERNAME}
+      password: ${NACOS_PASSWORD}
       discovery:
         namespace: ${NACOS_NAMESPACE:ingot}
         group: ${NACOS_GROUP:DEV_GROUP}
       config:
         namespace: ${NACOS_NAMESPACE:ingot}
         group: ${NACOS_GROUP:DEV_GROUP}
+  # 按需导入，服务配置最后覆盖公共默认；Auth 文案保持末尾。optional 不代表账本/秘密等必需配置可缺省。
   config:
     import:
       - optional:nacos:in-common.yml

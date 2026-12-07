@@ -1,3 +1,6 @@
+# GATEWAY 服务自身配置：仅 gateway 加载；覆盖已导入的公共默认。
+# 职责与必填环境变量见 nacos/README.md；公共日志/Swagger/投递运行默认在 in-common.yml。
+# 秘密由本进程环境注入；客户端/目录/条件开关修改后重启。策略刷新能力按使用手册逐项确认。
 spring:
   cloud:
     gateway:
@@ -55,7 +58,7 @@ spring:
             - id: in-service-auth
               uri: lb://in-service-auth
               predicates:
-                - Path=/auth/client/**,/auth/token/**
+                - Path=/auth/client/**
               filters:
                 - StripPrefix=1
 
@@ -66,6 +69,7 @@ ingot:
       opsLimitGetPerMinute: 20
       opsLimitCheckPerMinute: 40
   security:
+    # 仅本进程执行配置；IAM/Member 的锁定规则可不同。remote 时安全中心为主，本地是既有地板。
     account:
       gateway:
         # 是否启用账号锁定 AccountLockFilter，默认开启
@@ -110,6 +114,8 @@ ingot:
       policy:
         mode: local
     # 事件配置
+    # 本服务事件开关、来源/目标/类别/保留策略；通用 delivery/mysql 在 common。
+    # Recording 与 Auth 身份 outbox 不同；不通过关记录绕过身份提交。
     event:
       # 总开关；Gateway 仅在上报 ACCESS 类事件时依赖此项。
       enabled: true
@@ -126,47 +132,11 @@ ingot:
         credential: false
         access: true
       # target=center 时 BEST_EFFORT 仍走 memory 缓冲后再 Feign 批量上报。
-      delivery:
-        memory:
-          queue-capacity: 2048
-          batch-size: 32
-          poll-timeout-ms: 100
-          shutdown-timeout-ms: 5000
-        # DURABLE 事件（如 BLACKLIST_BLOCK）仍需要 spool；未显式配置时使用下方 Java 默认值：
-        # spool.directory 为父目录，运行时再拼 spring.application.name。
-      # Gateway 不写本地 canonical 表，通常不需要 retention；中心库由 in-service-security 清理。
       retention:
         enabled: false
 
-# SpringDoc/Swagger配置（开发环境开启）
-springdoc:
-  api-docs:
-    enabled: true
-    path: /v3/api-docs
-  swagger-ui:
-    enabled: true
-    path: /swagger-ui.html
-    display-request-duration: true
-    operations-sorter: alpha
-    tags-sorter: alpha
-
-# ==================== 日志配置 ====================
-logs:
-  path: ${LOG_PATH:/ingot-data/logs}
-
-# 开发环境日志级别配置
-logging:
-  level:
-    root: INFO
-    org.springframework.web: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2: DEBUG
-    org.springframework.cloud: DEBUG
-    com.alibaba.nacos.client: INFO
-    com.alibaba.cloud: INFO
-    com.ingot: DEBUG
-  logback:
-    rollingpolicy:
-      max-file-size: ${LOG_FILE_MAX_SIZE:100MB}
-      max-history: ${LOG_FILE_MAX_HISTORY:30}
-      total-size-cap: ${LOG_FILE_TOTAL_SIZE:20GB}
+    # 固定内部服务 ID，匹配 Auth callers.gateway；与 OAuth 客户端无关。
+    # 独立 Base64 HMAC 密钥至少 32 字节，两端同值。修改进程秘密后重建/重启。
+    session-authority:
+      client-id: gateway
+      client-secret: ${GATEWAY_AUTHORITY_HMAC_KEY}

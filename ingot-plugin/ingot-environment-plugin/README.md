@@ -1,0 +1,44 @@
+# Ingot 开发环境插件
+
+根项目通过 `pluginManagement.includeBuild` 从本目录加载 `com.ingot.plugin.environment`。插件随仓库源码构建，无需发布到 Maven，也无需安装 IDEA 扩展。开发机需要 JDK 21 和 Git，首次构建需能获取 Gradle Wrapper 和工具依赖。
+
+## 在 IDEA 中使用
+
+同步根项目的 Gradle 工程，打开 **Tasks → ingot**。
+
+| 任务 | 使用时机 |
+|---|---|
+| `ingotSetupDev` | 读取 services-env/env.gradle，生成并核对运行文件。默认生成六个独立 Spring Boot 配置 |
+| `ingotCheckDev` | 已有 DEV 时只读核对本机输入和生成文件 |
+| `ingotSetupTest`、`ingotSetupProd` | 从所选仓库外目录读取 env.gradle，生成运行文件、编排输入、分组快照并自检 |
+| `ingotCheckTest`、`ingotCheckProd` | 只读核对已选环境，缺件或发现中断时提示恢复 |
+
+
+Shell 和 BAT 无参调用与 Setup 共用同一文件。首次缺配置时会创建私有模板并以待填写状态退出。已有托管 DEV 自动迁移。普通 Gradle 同步不会读取配置。准备完成后，在 IDEA 中按需选择单个服务 Run 或 Debug。接入团队环境、新建独立环境和命令行用法见[开发者手册](../../services-env/README.md)。
+
+## 维护与验证
+
+- [插件入口](./src/main/java/com/ingot/plugin/environment/EnvironmentPlugin.java)注册任务，执行时启动独立 JVM。声明解析器使用 Wrapper 附带的 Groovy 读取语法树，只接受定义的分组和字面量。不要在根工程用 apply from 加载本机配置。
+- [CLI 子项目](./cli/)负责读取、生成和校验环境文件。[Shell](../../services-env/setup.sh) 和 [BAT](../../services-env/setup.bat) 也通过 Wrapper 单独构建并调用同一个 CLI。
+- [跨平台演练](./integration-tests/SetupSmoke.java)在临时工程中验证真实脚本和 Gradle 任务，使用合成输入。
+
+从仓库根目录执行以下命令。Windows 将 `./gradlew` 换成 `.\gradlew.bat`。
+
+```bash
+./gradlew -p ingot-plugin/ingot-environment-plugin validatePlugins :cli:test
+java ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java
+```
+
+需要单独调用组合构建中的维护任务时，使用 `:ingot-environment-plugin:` 前缀，例如 `./gradlew :ingot-environment-plugin:validatePlugins`。
+
+### 完整回归
+
+[verify.sh](./integration-tests/verify.sh) 由维护者显式运行。普通插件构建和 IDEA 同步不会触发它。脚本根据自身位置找到仓库根目录，也可从其他目录用绝对路径调用。
+
+```bash
+./ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh
+```
+
+脚本会构建六个后端制品并运行定向测试。[环境测试](../../services-env/test_setup.py)调用 [Spring 绑定检查](./integration-tests/SpringConfigCheck.java)验证打包后的配置。使用带 Java 和 Spring Boot 支持的 IDEA 并设置 `IDEA_HOME` 后，还会调用 [IDEA 配置检查](./integration-tests/IdeaConfigCheck.java)读取六个运行项。macOS 可将该变量设为 IDEA 应用包的 `Contents` 目录。
+
+完整覆盖需要 Bash、已缓存的 Gradle 依赖、Python 3.9+、PyYAML、OpenSSL、Docker CLI 和 Compose 插件。核对测试输出中的跳过项。原生 Windows 使用上面的跨平台演练和插件单测。

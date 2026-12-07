@@ -1,0 +1,7 @@
+/services-env/setup.sh text eol=lf
+/services-env/setup.bat text eol=crlf
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+/nacos/*/*.yml text eol=lf
+/deploy/services/package.sh text eol=lf
+/ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh text eol=lf

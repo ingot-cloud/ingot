@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Read-only configuration/environment checks; never prints credentials or publishes Nacos data."""
+
+import argparse
+import base64
+import binascii
+import hmac
+import json
+from functools import lru_cache
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from runtime_env import SERVICES, Problem, interpolation, read_env, require, runtime_dir, verify_iam
+
+try:
+    import yaml
+except ImportError:
+    raise SystemExit("PyYAML is required; use the repository Python environment with PyYAML installed.")
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+IMPORTS = {
+    "auth": ("common", "database", "service-auth", "security-messages"),
+    "bff": ("common", "bff-apps", "security-crypto", "security-policy", "service-bff"),
+    "gateway": ("common", "bff-apps", "security-gateway", "service-gateway"),
+    "iam": ("common", "database", "security-crypto", "security-policy", "service-iam"),
+    "member": ("common", "database", "security-crypto", "security-policy", "service-member"),
+    "security": ("common", "database", "security-policy", "service-security"),
+}
+REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
+REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?=[:}])")
+PLACEHOLDER = re.compile(r"CHANGE_ME|REPLACE_WITH|^<[^>]+>$", re.IGNORECASE)
+STORAGE_MODE_ENV = "INGOT_SECURITY_LEDGER_STORAGE_MODE"
+STORAGE_MODES = {"standalone", "group-replication"}
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """Reject duplicate YAML fields instead of silently discarding the first definition."""
+
+    def construct_mapping(self, node, deep=False):
+        keys = [self.construct_object(key, deep=False) for key, _ in node.value]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate YAML key")
+        return super().construct_mapping(node, deep=deep)
+
+
+def module(service):
+    path = Path("ingot-service", "ingot-" + service)
+    if service not in ("gateway", "bff"):
+        path /= "ingot-" + service + "-provider"
+    return path
+
+
+def load_yaml(text, name):
+    try:
+        return yaml.load(text, Loader=UniqueKeyLoader)
+    except (ValueError, TypeError, yaml.YAMLError) as exc:
+        raise Problem(f"{name} YAML 格式错误或键重复，请核对") from exc
+
+
+def profile(service, env):
+    resources = ROOT / module(service) / "src/main/resources"
+    app = load_yaml((resources / "application.yml").read_text(), service)
+    name = app["spring"]["application"]["name"]
+    profile = load_yaml((resources / f"application-{env}.yml").read_text(), service)
+    imports = [item.split("nacos:", 1)[1].replace("$" + "{spring.application.name}", name)
+               for item in profile["spring"]["config"]["import"]]
+    require(imports == [f"in-{n}.yml" for n in IMPORTS[service]], f"{service} 导入顺序变化，请更新预检")
+    nacos = profile["spring"]["cloud"]["nacos"]
+    for channel in ("config", "discovery"):
+        require(nacos[channel]["group"] == "${NACOS_GROUP:" + env.upper() + "_GROUP}"
+                and nacos[channel]["namespace"] == "${NACOS_NAMESPACE:ingot}",
+                f"{service} {env} 配置与发现入口不一致")
+    return imports, json.dumps([app, profile])
+
+
+def configuration(config_dir, service):
+    """Return source text plus parsed documents for this service's actual import contract."""
+    documents = []
+    for name in IMPORTS[service]:
+        path = config_dir / f"in-{name}.yml"
+        text = path.read_text()
+        documents.append(load_yaml(text, path.name))
+    return json.dumps(documents), documents
+
+
+def storage_mode_issue(documents, values):
+    """Check the effective Auth/IAM topology, including service and direct environment overrides."""
+    mode = None
+    for document in documents:
+        ledger = document.get("ingot", {}).get("security", {}).get("ledger", {})
+        if "storage-mode" in ledger:
+            mode = ledger["storage-mode"]
+    if STORAGE_MODE_ENV in values:
+        mode = values[STORAGE_MODE_ENV]
+    if not isinstance(mode, str) or mode not in STORAGE_MODES:
+        return "ingot.security.ledger.storage-mode: explicitly select standalone or group-replication"
+    return None
+
+
+def effective_field(documents, path, default=None):
+    """Spring applies later imports to individual fields, including optional feature switches."""
+    result = default
+    for document in documents:
+        node = document
+        for key in path:
+            if not isinstance(node, dict) or key not in node:
+                break
+            node = node[key]
+        else:
+            result = node
+    return result
+
+
+def conditional_credentials(documents, values):
+    """Return whether each optional credential is needed by this service."""
+    login = effective_field(documents, ("spring", "datasource", "druid", "stat-view-servlet", "enabled"), False)
+    match = re.fullmatch(r"\$\{DRUID_STAT_VIEW_ENABLED:(true|false)\}", str(login), re.IGNORECASE)
+    if match:
+        login = values.get("DRUID_STAT_VIEW_ENABLED", match[1])
+    elif "DRUID_STAT_VIEW_ENABLED" in values:
+        raise Problem("DRUID_STAT_VIEW_ENABLED 未被实际控制台开关引用，请核对快照")
+    if str(login).lower() not in ("true", "false"):
+        raise Problem("DRUID_STAT_VIEW_ENABLED 必须为 true 或 false")
+    generation = effective_field(documents, ("ingot", "security", "credential", "policy", "initialPassword", "generation"), "RANDOM")
+    if str(generation).upper() not in ("RANDOM", "FIXED"):
+        raise Problem("请核对 initialPassword.generation")
+    enabled = str(login).lower() == "true"
+    return {"DRUID_USERNAME": enabled, "DRUID_PASSWORD": enabled,
+            "INITIAL_PASSWORD_FIXED_VALUE": str(generation).upper() == "FIXED"}
+
+
+def required_names(text, values, service, documents=None):
+    """Identify mandatory references, including explicitly enabled conditional capabilities."""
+    names = set(REQUIRED.findall(text)) | {"NACOS_SERVER_ADDR", "NACOS_USERNAME", "NACOS_PASSWORD"}
+    if documents is not None:
+        names.update(k for k, enabled in conditional_credentials(documents, values).items() if enabled)
+    elif service in {"auth", "iam", "member", "security"} and values.get("DRUID_STAT_VIEW_ENABLED", "false").lower() == "true":
+        names.update(("DRUID_USERNAME", "DRUID_PASSWORD"))
+    return names
+
+
+def openssl(*args, data=b""):
+    binary = shutil.which("openssl")
+    if not binary:
+        raise Problem("HYBRID 配对需要 OpenSSL，请安装后重试")
+    result = subprocess.run([binary, *args], input=data, capture_output=True, timeout=30)
+    if result.returncode:
+        raise Problem("请核对 OpenSSL 与 RSA PKCS8 材料")
+    return result.stdout
+
+
+def rsa_public(raw):
+    """Use the PKCS8 and RSA commands supported by both OpenSSL and macOS LibreSSL."""
+    pem = openssl("pkcs8", "-nocrypt", "-inform", "DER", data=raw)
+    canonical = openssl("pkcs8", "-topk8", "-nocrypt", "-outform", "DER", data=pem)
+    if not hmac.compare_digest(raw, canonical):
+        raise Problem("HYBRID 需要未加密 PKCS8 DER")
+    openssl("rsa", "-check", "-noout", data=pem)
+    return openssl("rsa", "-pubout", "-outform", "DER", data=pem)
+
+
+def validate_value(name, value):
+    """Validate secret formats by purpose; diagnostics return reasons and never include input values."""
+    if not value or PLACEHOLDER.search(value):
+        return "missing or example placeholder"
+    if "HMAC_KEY" in name or name == "AUTH_LEDGER_INDEX_KEY" or name.startswith("AUTH_LEDGER_ENCRYPTION_KEY_"):
+        try:
+            key = base64.b64decode(value, validate=True)
+        except (ValueError, binascii.Error):
+            return "expected Base64"
+        expected_exact = name == "AUTH_LEDGER_INDEX_KEY" or name.startswith("AUTH_LEDGER_ENCRYPTION_KEY_")
+        if (expected_exact and len(key) != 32) or (not expected_exact and len(key) < 32):
+            return "expected 32 bytes" if expected_exact else "expected at least 32 bytes"
+    if name.startswith("CRYPTO_HYBRID_PRIVATE_KEY_"):
+        try:
+            key = base64.b64decode(value, validate=True)
+        except (ValueError, binascii.Error):
+            return "expected PKCS8 Base64"
+        if not key.startswith(b"\x30"):
+            return "expected DER private key"
+    return None
+
+
+def check(config_dir, env_dir, compose_env, services, process_env=False, group=None):
+    """Check selected runtime inputs, return redacted issues, and perform no network or database operations."""
+    common = {} if process_env else read_env(env_dir / "common.env")
+    compose = {} if process_env else interpolation(compose_env)
+    environments, configs = {}, {}
+    for service in services:
+        values = dict(os.environ) if process_env else {**common, **read_env(env_dir / f"{service}.env")}
+        if service == "iam" and not process_env:
+            values["IAM_DATABASE"] = verify_iam(compose, values)
+        environments[service] = values
+        configs[service] = configuration(config_dir, service)
+    return validate(configs, environments, group or config_dir.name)
+
+
+def validate(configs, environments, group):
+    """Same checks for staged, file and process inputs."""
+    issues = []
+    checked = lru_cache(maxsize=128)(validate_value)
+    pairs = set()
+    services = environments.keys()
+    for service, values in environments.items():
+        text, documents = configs[service]
+        if service in {"auth", "iam"}:
+            issue = storage_mode_issue(documents, values)
+            if issue:
+                issues.append(f"{service}: {issue}")
+        for name in sorted(required_names(text, values, service, documents)):
+            reason = checked(name, values.get(name, ""))
+            if reason:
+                issues.append(f"{service}: {name}: {reason}")
+        actual_group = values.get("NACOS_GROUP")
+        if actual_group and actual_group != group and group in {"DEV_GROUP", "TEST_GROUP", "PROD_GROUP"}:
+            issues.append(f"{service}: NACOS_GROUP: differs from selected configuration directory")
+        if service == "auth":
+            ledger = documents[-2].get("ingot", {}).get("security", {}).get("ledger", {})
+            incarnation = str(ledger.get("incarnation", ""))
+            if not incarnation or PLACEHOLDER.search(incarnation):
+                issues.append("auth: ledger.incarnation: replace with the initialized control record value in Nacos")
+            if ledger.get("current-key-id") not in ledger.get("encryption-keys", {}):
+                issues.append("auth: ledger.current-key-id: absent from encryption-keys")
+        for document in documents:
+            hybrid = document.get("ingot", {}).get("security", {}).get("crypto", {}).get("hybrid", {})
+            for kid, pair in hybrid.get("key-pairs", {}).items():
+                reference = REQUIRED.fullmatch(str(pair.get("private-key", "")))
+                if reference is None:
+                    issues.append(f"{service}: HYBRID {kid}: private key must reference a process variable")
+                    continue
+                name = reference[1]
+                if not shutil.which("openssl"):
+                    issues.append(f"{service}: OpenSSL required for HYBRID pairing")
+                    continue
+                if checked(name, values.get(name, "")):
+                    continue
+                identity = (values[name], str(pair.get("public-key", "")))
+                if identity in pairs:
+                    continue
+                private = base64.b64decode(values[name], validate=True)
+                try:
+                    public = base64.b64decode(pair.get("public-key", ""), validate=True)
+                    matches = hmac.compare_digest(rsa_public(private), public)
+                except (ValueError, TypeError, binascii.Error):
+                    matches = False
+                if not matches:
+                    issues.append(f"{service}: HYBRID {kid}: public/private key pair does not match")
+                else:
+                    pairs.add(identity)
+    if "auth" in environments:
+        for service in services:
+            if service == "auth":
+                continue
+            name = service.upper() + "_AUTHORITY_HMAC_KEY"
+            left, right = environments["auth"].get(name, ""), environments[service].get(name, "")
+            if left and right and not hmac.compare_digest(left, right):
+                issues.append(f"{service}: {name}: differs from Auth registration environment")
+        if "iam" in environments:
+            for name in ("AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY"):
+                left, right = environments["auth"].get(name, ""), environments["iam"].get(name, "")
+                if left and right and not hmac.compare_digest(left, right):
+                    issues.append(f"iam: {name}: differs from peer environment")
+    return issues
+
+
+def catalog():
+    """Emit the complete variable-name/source/consumer catalog without evaluating or printing secret values."""
+    rows = {STORAGE_MODE_ENV: {"services": {"auth", "iam"}, "required": set()}}
+    for env in ("dev", "test", "prod"):
+        group = env.upper() + "_GROUP"
+        for service in SERVICES:
+            _, app = profile(service, env)
+            text, _ = configuration(ROOT / "nacos" / group, service)
+            required = set(REQUIRED.findall(app + text))
+            for name in REFERENCE.findall(app + text):
+                row = rows.setdefault(name, {"services": set(), "required": set()})
+                row["services"].add(service)
+                if name in required:
+                    row["required"].add(env)
+    conditions = {
+        "NACOS_SERVER_ADDR": "DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写",
+        "DRUID_USERNAME": "启用控制台时必填",
+        "DRUID_PASSWORD": "启用控制台时必填",
+        "INITIAL_PASSWORD_FIXED_VALUE": "FIXED 时必填",
+        "CRYPTO_AES_KEY": "使用传统 AES 时提供",
+        "CRYPTO_AES_GCM_KEY": "使用传统 AES_GCM 时提供",
+        STORAGE_MODE_ENV: "可选实例覆盖，默认读对应 Group 的显式拓扑",
+    }
+    print("| 变量 | 消费服务 | 条件 |")
+    print("|---|---|---|")
+    for name, row in sorted(rows.items()):
+        required = row["required"]
+        rule = "可选覆盖"
+        if required:
+            rule = "必填" if len(required) == 3 else "/".join(sorted(required)) + " 必填"
+        print(f"| `{name}` | {', '.join(sorted(row['services']))} | {conditions.get(name, rule)} |")
+    print("\n版本化变量按所选快照的全部现役及历史映射准备。控制台与固定初始密码凭据只分发给启用该功能的进程。")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", choices=("DEV_GROUP", "TEST_GROUP", "PROD_GROUP"), default="DEV_GROUP")
+    parser.add_argument("--config-dir", type=Path, help="matching YAML snapshot to publish or exported from Nacos")
+    parser.add_argument("--env-dir", type=Path)
+    parser.add_argument("--compose-env", type=Path, default=Path(__file__).parent / ".env")
+    parser.add_argument("--service", choices=SERVICES, action="append", help="repeat to select services; default all six")
+    parser.add_argument("--process-env", action="store_true", help="check this process environment, e.g. terminal/IDE launcher")
+    parser.add_argument("--catalog", action="store_true", help="print complete variable-name catalog only")
+    args = parser.parse_args(argv)
+    try:
+        if args.catalog:
+            catalog()
+            return 0
+        if args.config_dir and args.config_dir.name in ("DEV_GROUP", "TEST_GROUP", "PROD_GROUP") and args.config_dir.name != args.group:
+            raise Problem("--group 与 --config-dir 不匹配")
+        folder = None if args.process_env else runtime_dir(interpolation(args.compose_env), args.env_dir)
+        issues = check(args.config_dir or ROOT / "nacos" / args.group, folder,
+                       args.compose_env, args.service or SERVICES, args.process_env, args.group)
+    except Problem as failure:
+        print(failure, file=sys.stderr)
+        return 1
+    except (OSError, ValueError, yaml.YAMLError, subprocess.SubprocessError, TypeError, AttributeError) as failure:
+        # Exception text from a YAML parser may contain secret content; expose only its type.
+        print(f"Configuration input unavailable or invalid: {type(failure).__name__}", file=sys.stderr)
+        return 2
+    if issues:
+        print("Environment preflight failed (names/reasons only):", file=sys.stderr)
+        for issue in issues:
+            print(f"- {issue}", file=sys.stderr)
+        return 1
+    print("Environment references/formats and available local pairing checks: PASS. Live Nacos values, database readiness and service health still require actual verification.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

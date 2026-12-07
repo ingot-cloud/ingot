@@ -1,0 +1,176 @@
+# 第一次运行 Ingot
+
+**IDEA、macOS/Linux 和 Windows 共用一份 `services-env/env.gradle`。** 填好后任选一个入口运行一次。看到「已完成」即可按需启动服务。后续修改接入信息也只编辑这份文件。
+
+| 入口 | 准备并校验 | 可选的只读检查 |
+|---|---|---|
+| IDEA 根项目 → Gradle → Tasks → ingot | `ingotSetupDev` | `ingotCheckDev` |
+| macOS / Linux | `./services-env/setup.sh` | `./services-env/setup.sh check --env dev` |
+| Windows CMD / PowerShell | `.\services-env\setup.bat` | `.\services-env\setup.bat check --env dev` |
+
+上表命令从仓库根目录执行。脚本可通过绝对路径从其他目录调用。准备 JDK 21 和 Git，Unix 还需要 Bash，Windows 使用本地 NTFS。首次运行需可获取 Wrapper 和工具依赖或已具备缓存。开发机无需安装独立 IDEA 插件、Python、PyYAML 或 OpenSSL。构建和维护者回归见[插件说明](../ingot-plugin/ingot-environment-plugin/README.md)。
+
+## 1. 准备本机配置
+
+- **旧版 DEV 已可用**。直接运行上表的准备入口。缺少 `env.gradle` 时，工具从已有输入生成 `EXISTING` 配置，沿用原实例、密钥和基础快照，更新托管运行项。不要改成 NEW。旧事务未完成时先看[迁移和回退](#迁移和回退)。
+- **首次使用**。可先将[模板](./env.gradle.example)复制为同目录下的 `env.gradle`，在填写前确保仅本人可读写。macOS/Linux 确认目标不存在后可执行 `install -m 600 services-env/env.gradle.example services-env/env.gradle`。Windows 建议由工具创建私有文件。
+- **没有手动复制**。直接执行准备入口。工具创建私有模板，打印「待填写」及路径，以非零状态停止。此时 Gradle 可能显示 BUILD FAILED。填好后再运行即可。
+
+本文件已被 Git 忽略，切勿提交或分享含实际值的内容。若 IDEA 隐藏忽略文件，可以通过 Finder 或资源管理器打开。插件与脚本只在执行时解析本机文件，普通 Gradle 同步不会读取它。
+
+### 接入团队环境或共用数据库
+
+在 `ingotEnvironment` 内选择 IMPORT，指定受控导出目录。示例为一份最小配置。
+
+```groovy
+ingotEnvironment {
+    mode = 'IMPORT'
+    importDir = '/path/to/team-dev'
+}
+```
+
+目录内要有 `runtime/` 下的 common 和服务文件，以及 `nacos/DEV_GROUP/` 下的 13 份 YAML。两套材料分开时改填 `runtimeDir` 和 `configDir`，后者直接指向 DEV_GROUP。相对路径从 `env.gradle` 所在目录解析。Windows 可写 `C:/Ingot/team-dev`。
+
+首次明确指定来源即可导入，只补来源缺少的接入值。请保留来源供后续核对。后续来源内容变化时，工具会暂停并提示核实目录。确认后把提示的 `confirmSource = '…'` 放进同一配置块，重新运行。内容再次改变需重新确认。实例、密钥或目录冲突时恢复匹配材料，不能靠确认跳过。需要换环境时使用独立检出。
+
+### 全新独立 DEV
+
+仅在确认数据库全新、与团队环境隔离时选择 `mode = 'NEW'`。按模板填写以下分组。初次生成独立材料，后续重复执行沿用，务必备份。
+
+| 分组 | 需要填写 | 可选项 |
+|---|---|---|
+| `nacos` | `username`、`password` | `serverAddr`、`namespace`。默认 ingot 和本机 8848、18848、28848，单节点可填 `localhost:8848` |
+| `mysql` | `username`、`password`、`iamDatabase` | `host`、`port`。核对 IAM 实际库名，以及 Auth、Member、Security 各自的库 |
+| `redis` | `password` | `host`、`port` |
+| `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://localhost:9090` |
+
+文件使用声明式 Groovy 语法，支持分组、字符串、整数、布尔字面量和注释。建议用单引号，反斜杠写成 `\\`，单引号写成 `\'`。不执行函数、表达式或变量插值。额外变量放在 `overrides { ... }`，如 `IAM__SERVER_PORT = 5200`。同一变量只填一次。允许项、可选功能及对应服务见 [Nacos 配置地图](../nacos/README.md)。
+
+## 2. 运行一次并查看结果
+
+运行上表任一准备入口。工具生成文件后自动执行本地一致性检查。看到「已完成」后不用再单独运行 Check。看到「待填写」「待确认」或其他错误时，按提示处理并重跑。只读检查可用于判断编辑后的配置是否已应用。两者都不会发布 Nacos、改数据库或启动服务。
+
+默认生成六个独立 **Spring Boot** 运行项。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
+
+需要调整时，在 `ingotEnvironment` 内修改以下分组并重新准备。
+
+```groovy
+idea {
+    enabled = true
+    configurationType = 'SPRING_BOOT'
+}
+```
+
+没有 Spring 支持时改为 `APPLICATION`，在 Services 添加 Application 类型。设置 `enabled = false` 会移除未手改的托管运行项，保留自建配置和命令行运行文件。修改接入值后重新准备、刷新并重启受影响服务。
+
+| 本地文件 | 维护方式 |
+|---|---|
+| env.gradle | 唯一需要手动维护的本机 DEV 配置，受控备份 |
+| dev/inputs.env | 自动生成，勿手改 |
+| dev/secrets.json、原始配套导出 | 稳定实例、历史版本和来源，必须成套受控备份 |
+| dev/runtime/ | 自动分发的 common.env 与六份服务文件，可重建 |
+| dev/nacos/DEV_GROUP/ | 13 份待比对的配置，保留注释和环境引用 |
+| .idea/runConfigurations/Ingot_DEV_*.xml | 本地运行配置，含明文环境值，只在 DEV 生成 |
+| dev/.manifest.json、.pending.json、.previous.json | 托管校验、未完成写入和上次变更前内容。后两者可能含秘密，不能用作长期备份 |
+
+Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS 权限，只允许本人以及系统或管理员，拒绝重解析点和共享写入。使用仓库默认忽略位置或仓库外受控目录。不要打包整个工作树、IDE 配置、临时文件或备份。准备时先校验全套结果，持久化恢复记录后逐文件替换。**写入过程中不要启动或拷贝服务配置**。发生中断先重跑准备，恢复完成且检查通过后再使用。只读检查遇未完成写入会停止。
+
+## 3. 核对发布与首次启动
+
+1. 对照真实 namespace 和 Group，逐项比较生成的 13 个 Data ID。重点核对地址、issuer、回调、拓扑、Auth 实例、版本与 HYBRID 公钥。保留目标的其他条目。由有权限的负责人按发布流程更新并确认生效，已一致则跳过。不要直接发布仓库占位模板。
+2. 按 [Nacos 数据库准备说明](../nacos/README.md)和 [Auth 账本手册](../databases/auth/README.md)核对实际库、迁移、持久性、UTC、时钟和控制状态。新库首次启用由独立维护流程完成，须使用与快照匹配的实例和材料。已有就绪库跳过初始化。三个环境均可显式选择 standalone 或 group-replication，主配置在 in-database.yml，Auth/IAM 可分别覆盖。
+3. 如需重新核对本地文件，可运行 `./services-env/setup.sh check --env dev`。**本地通过不能证明远端已发布、账本就绪或服务已启动**。
+4. IDEA 刷新 Gradle 项目，选择以下运行项 Run。需要断点时选 Debug。每项使用对应模块目录、dev profile和显式进程环境，关闭继承父环境。自建调试参数请另存到自建配置。核对 IDE 本身附加的 VM 参数和实际进程 profile，避免覆盖。
+
+| 运行项 | 主类 | 业务端口 / 管理端口 |
+|---|---|---|
+| Ingot DEV auth | InAuthApplication | 5100 / 6100 |
+| Ingot DEV iam | InIamApplication | 5200 / 6200 |
+| Ingot DEV member | InMemberApplication | 5300 / 6300 |
+| Ingot DEV security | InSecurityApplication | 5050 / 6050 |
+| Ingot DEV bff | InBffApplication | 5400 / 6400 |
+| Ingot DEV gateway | InGatewayApplication | 7980 / 8798 |
+
+检查 Auth 和 IAM 管理端口的 `/actuator/health/readiness`，其余服务检查 `/actuator/health`，确认 UP 后再进行实际业务验收。直接用 Gradle 时需在启动进程中加载 common 和该服务的最终变量，并选择 dev。不要用 Shell 执行 dotenv 文件。
+
+## 迁移和回退
+
+升级前成套备份原运行材料、稳定材料、基础快照、托管清单及 IDEA 文件。已完成的旧版准备可以直接检查。新工具保持原文件路径、摘要和运行契约，重复准备时跳过相同文件。不要同时使用两个版本写入。
+
+- 新版中断后重跑原准备命令。只读检查发现未完成记录会停止，禁止手工删除恢复文件。
+- 若明确提示**旧版写入未完成**，回到原 Unix 机器和原路径，在私有备份后使用旧版 Python 3.9+、PyYAML 和 OpenSSL 环境执行 `python3 -B services-env/manage.py init --env dev` 恢复旧事务。其他环境带上原 `--env` 和 `--root`。确认恢复完成后再运行 Java 检查。保留的 Python 实现只用于这一步和兼容性测试。
+- 回退时先停止准备，恢复原工具与同一次备份，核对实例、材料、目标和清单后再启动。不要用旧版工具继续新版未完成的事务。
+
+正常本机 DEV 只维护 `env.gradle`。旧的 `init/import/prepare` 文件命令保留给外部目录、历史材料迁移及 TEST/PROD。已接管的目录统一按 env.gradle 准备。旧的 `--new-dev` 首次制备参数已移除，脚本会提示填写 NEW。已有其他部署的导出可参照[旧项迁移表](../nacos/README.md)补齐后按 IMPORT 接入。回退时整套恢复匹配的输入、清单、配置、IDE 文件及版本。
+
+## TEST 和 PROD
+
+在项目根将 `local.gradle.example` 复制为 `local.gradle`，按需填写 TEST 或 PROD 的仓库外目录。每个目录直接包含该环境的 `env.gradle`，可位于不同磁盘。路径优先级为单次 `-PingotEnvDir` 或脚本 `--env-dir`、环境变量 `INGOT_TEST_ENV_DIR` 或 `INGOT_PROD_ENV_DIR`、最后是 `local.gradle`。相对环境路径以项目根为基准，导入来源相对于环境文件。切换客户时只覆盖本次调用。
+
+```bash
+./gradlew ingotSetupTest
+./gradlew ingotCheckProd "-PingotEnvDir=/srv/ingot/env/customer A"
+./services-env/setup.sh setup --env test --env-dir /srv/ingot/env/test
+./services-env/setup.sh check --env test --env-dir /srv/ingot/env/test
+```
+
+Windows 可运行 `services-env\setup.bat setup --env test --env-dir "D:\Ingot Config\test"`。原 `--root /srv/ingot/env` 对 TEST 等价于 `--env-dir /srv/ingot/env/test`。DEV 的声明文件固定为 `services-env/env.gradle`。
+
+Setup 首次在私有目录创建模式留空的模板，填写后重跑。TEST、PROD 需要显式填写可达的 Nacos 地址。确认全新独立实例和数据库后选 NEW。接入已有环境选 IMPORT，填写含 `runtime/` 和对应 `nacos/<GROUP>/` 的 `importDir`，或分别填写两个来源。接管完整旧目录时直接在原目录运行 Setup，工具将已有输入迁入 EXISTING 并校验材料、清单和历史版本。已由 NEW 或 IMPORT 托管的目录继续原模式。若提示关键材料缺失，恢复该实例成套备份后重试。
+
+环境负责人也可以预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 显式选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。
+
+Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。在 `env.gradle` 的 `compose` 分组中用 `resourceProfile` 选择规格，并按需覆盖 `GATEWAY_PORT` 或六个服务的 `*_CPUS`、`*_MEMORY`、`*_REPLICAS`。镜像由发布清单指定，目标主机另外配置安装路径和网络。只读 Check 会报告缺件、手改或输入过期。
+
+预制材料的字段结构如下。空串仅表示填写位置，版本映射取自对应环境的基础快照。
+
+```json
+{
+  "env": "test",
+  "incarnation": "",
+  "provision": true,
+  "ledger_versions": {"v1": "AUTH_LEDGER_ENCRYPTION_KEY_V1"},
+  "hybrid_versions": {"k-2026-07": "CRYPTO_HYBRID_PRIVATE_KEY_K202607", "k-2026-08": "CRYPTO_HYBRID_PRIVATE_KEY_K202608"},
+  "keys": {
+    "BFF_AUTHORITY_HMAC_KEY": "", "GATEWAY_AUTHORITY_HMAC_KEY": "",
+    "IAM_AUTHORITY_HMAC_KEY": "", "MEMBER_AUTHORITY_HMAC_KEY": "", "SECURITY_AUTHORITY_HMAC_KEY": "",
+    "AUTH_MUTATION_HMAC_KEY": "", "IAM_MUTATION_HMAC_KEY": "",
+    "AUTH_LEDGER_ENCRYPTION_KEY_V1": "", "AUTH_LEDGER_INDEX_KEY": "",
+    "CRYPTO_HYBRID_PRIVATE_KEY_K202607": "", "CRYPTO_HYBRID_PRIVATE_KEY_K202608": ""
+  }
+}
+```
+
+实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。每个 HYBRID 版本提供匹配的 RSA PKCS8 DER Base64 私钥。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
+
+在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
+
+单独交付时用 `./deploy/services/package.sh /path/to/new-services.tar.gz` 打包脚本和模板，另行受控传递运行目录。Swarm 必须使用包装脚本转换引号并显式传递插值。环境变更后重建容器。PROD 改用 prod、PROD_GROUP、独立目录和材料。两者均须核对实际镜像内 profile、网络地址、证书、各实例持久目录和备份恢复能力。
+
+平台直接注入时，在有 JDK 21、完整仓库和目标服务相同进程输入的受控环境执行以下只读检查，无需本地保存生产秘密。单进程无法核对另一端，另行核对双方配对。
+
+```bash
+./services-env/setup.sh check --env prod --process-env --service gateway --config-dir /srv/controlled/PROD_GROUP
+```
+
+仅交付部署包的机器可在包内运行独立预检。准备 Python 3、PyYAML 和 OpenSSL，按实际环境指定 Group、快照目录和服务。
+
+```bash
+python3 preflight.py --process-env --service gateway --group PROD_GROUP --config-dir /srv/controlled/PROD_GROUP
+```
+
+## 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| IDEA 找不到 Gradle 任务 | 用 JDK 21 同步根项目，在 Execute Gradle Task 输入任务名。若业务工程依赖暂不可用，可先运行本平台脚本独立准备 |
+| Permission denied 或依赖缺失 | 确认检出保留执行位，必要时 `chmod +x services-env/setup.sh`。检查 JDK 21、Git、Wrapper 和依赖下载。Unix 另检查 Bash |
+| 缺项、未知变量或空值 | 按文件名和变量名检查 env.gradle、源副本及对应 Group，确认服务前缀和 IAM 目标库 |
+| 配对、版本或来源冲突 | 暂停切换，向环境负责人核对原材料和快照。移动配套来源后核对本次确认摘要；实例或历史密钥冲突时恢复成套备份 |
+| 重新准备独立 DEV 后无法登录 | 先刷新页面加载新版管理端，再主动登录。新版每次提交都会重新获取当前公钥。旧版可能在原标签页保留同名旧公钥，可用独立新标签页核对。若仍失败，核对实际下发公钥、Nacos 快照和各实例加载的配套材料。不要重新初始化账本 |
+| IDEA 看不到运行项 | 确认以仓库根为项目、Gradle 同步完成，刷新项目文件。遇同名或手改时先备份并另存自建配置，再重新准备 |
+| Windows 权限或占用错误 | 使用本地 NTFS，关闭占用目标的编辑器，核对托管文件及所在私有目录的所有者和访问权限。勿递归改整个项目权限 |
+| Unix 已有 IDEA 目录权限过宽 | 核对所有者，确认是自己的本地私有目录后，将 `.idea/runConfigurations` 权限设为 700。生成文件应为 600。不要递归修改整个项目 |
+| 预检通过却没有新配置 | 核对 Nacos 实际 namespace、Group、发布内容和镜像 profile，按需重建进程 |
+| 账本未就绪 | 核对迁移、控制状态、拓扑、持久性和实例配对，按维护手册处理。准备工具不会执行 SQL |
+| 目录冲突或上次中断 | 停止并发准备，检查权限和恢复记录，重跑原入口。检查通过前不要使用混合文件 |

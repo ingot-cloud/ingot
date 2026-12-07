@@ -5,6 +5,8 @@
 # ====================================
 
 set -e
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+DEFAULT_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
 
 # 颜色输出
 RED='\033[0;31m'
@@ -28,21 +30,6 @@ log_warning() {
 
 log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
-}
-
-# 加载 .env 文件并导出环境变量
-load_env_file() {
-    if [ -f ".env" ]; then
-        log_info "加载 .env 配置文件..."
-        # 读取 .env 文件，过滤注释和空行，导出为环境变量
-        set -a  # 自动导出所有变量
-        source <(grep -v '^#' .env | grep -v '^$' | sed 's/\r$//')
-        set +a  # 关闭自动导出
-        log_success ".env 文件加载成功"
-    else
-        log_warning ".env 文件不存在，将使用默认配置"
-        log_info "请从模板复制：cp env-templates/env.8c16g.template .env"
-    fi
 }
 
 # 显示帮助信息
@@ -160,12 +147,10 @@ init_worker() {
 
 # 部署服务栈
 deploy_stack() {
-    local compose_file="${1:-docker-compose.yml}"
+    local compose_file="${1:-$DEFAULT_COMPOSE}"
 
+    python3 "$SCRIPT_DIR/runtime_env.py" check "$compose_file"
     check_swarm_initialized
-
-    # 加载 .env 文件
-    load_env_file
 
     log_info "开始部署Ingot Cloud服务栈..."
 
@@ -183,18 +168,9 @@ deploy_stack() {
         docker network create --driver overlay --attachable ingot-overlay || true
     fi
 
-    # 显示当前配置
-    log_info "当前配置："
-    echo "  - 镜像仓库: ${REGISTRY_URL:-docker-registry.ingotcloud.top}"
-    echo "  - 版本: ${VERSION:-0.1.0}"
-    echo "  - Gateway副本: ${GATEWAY_REPLICAS:-1}"
-    echo "  - Auth副本: ${AUTH_REPLICAS:-1}"
-    echo "  - Member副本: ${MEMBER_REPLICAS:-1}"
-    echo "  - IAM副本: ${IAM_REPLICAS:-1}"
-
     # 使用 docker stack deploy 部署
     log_info "部署服务栈: ingot"
-    docker stack deploy -c "$compose_file" ingot
+    python3 "$SCRIPT_DIR/runtime_env.py" stack deploy -c "$compose_file" ingot
 
     log_success "服务栈部署完成"
     echo ""

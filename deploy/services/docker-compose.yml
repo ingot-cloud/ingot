@@ -1,8 +1,7 @@
-# ====================================
-# Ingot Cloud 微服务 Docker Compose
-# Docker Swarm部署
-# ====================================
-
+version: "3.8"
+# 六服务 Swarm部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
+# common.env 在前、服务专属在后；.env 只负责 Compose 插值，不自动注入全部进程变量。
+# 升级必须保留旧 spool 状态：新部署使用 service/task-slot 独立目录；旧部署先核对并保留原挂载/路径，再协调迁移。
 services:
   # ========== Auth 服务 ==========
   ingot-auth:
@@ -10,11 +9,12 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/auth.env      # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/auth.env
     environment:
       - SERVER_PORT=5100
       - MANAGEMENT_PORT=6100
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
     volumes:
       - ${DOCKER_VOLUME}:/ingot-data
     deploy:
@@ -40,7 +40,9 @@ services:
         failure_action: rollback
         monitor: 60s
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6100/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6100/actuator/health/readiness || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -52,11 +54,12 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/bff.env      # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/bff.env
     environment:
       - SERVER_PORT=5400
       - MANAGEMENT_PORT=6400
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
     volumes:
       - ${DOCKER_VOLUME}:/ingot-data
     deploy:
@@ -82,7 +85,9 @@ services:
         failure_action: rollback
         monitor: 60s
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6400/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6400/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -99,14 +104,15 @@ services:
         protocol: tcp
         mode: ingress
     env_file:
-      - services-env/gateway.env   # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/gateway.env
     environment:
       - SERVER_PORT=7980
-      - MANAGEMENT_PORT=8980
+      - MANAGEMENT_PORT=8798
       - VIRTUAL_HOST=${VIRTUAL_HOST}
       - VIRTUAL_PORT=7980
       - LETSENCRYPT_HOST=${VIRTUAL_HOST}
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
     volumes:
       - ${DOCKER_VOLUME}:/ingot-data
     deploy:
@@ -135,7 +141,9 @@ services:
         - "traefik.enable=true"
         - "traefik.http.routers.gateway.rule=Host(`${VIRTUAL_HOST}`)"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8980/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:8798/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -147,11 +155,12 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/member.env    # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/member.env
     environment:
       - SERVER_PORT=5300
       - MANAGEMENT_PORT=6300
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
     volumes:
       - ${DOCKER_VOLUME}:/ingot-data
     deploy:
@@ -177,7 +186,9 @@ services:
         failure_action: rollback
         monitor: 60s
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6300/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6300/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -189,12 +200,13 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/iam.env       # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/iam.env
     environment:
       - IAM_DATABASE=${IAM_DATABASE:?Set IAM_DATABASE to the verified IAM target database}
       - SERVER_PORT=5200
       - MANAGEMENT_PORT=6200
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
     volumes:
       - ${DOCKER_VOLUME}:/ingot-data
     deploy:
@@ -220,7 +232,54 @@ services:
         failure_action: rollback
         monitor: 60s
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6200/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6200/actuator/health/readiness || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+# ========== 网络配置 ==========
+  ingot-security:
+    image: ${REGISTRY_URL}/ingot/security:${SECURITY_VERSION}
+    networks:
+      - extnet
+    env_file:
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/security.env
+    environment:
+      - SERVER_PORT=5050
+      - MANAGEMENT_PORT=6050
+      - SECURITY_EVENT_SPOOL_DIRECTORY=/ingot-data/security-recording/spool/{{.Service.Name}}/{{.Task.Slot}}
+    volumes:
+      - ${DOCKER_VOLUME}:/ingot-data
+    deploy:
+      mode: replicated
+      replicas: ${SECURITY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: '${SECURITY_CPUS:-1}'
+          memory: ${SECURITY_MEMORY:-1g}
+        reservations:
+          cpus: '0.25'
+          memory: 512m
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+      placement:
+        constraints:
+          - node.role == worker
+      update_config:
+        parallelism: 1
+        delay: 30s
+        failure_action: rollback
+        monitor: 60s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6050/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3

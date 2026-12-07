@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -33,7 +34,7 @@ class JdbcSecurityLedgerIntegrationTest extends LedgerMysqlFixture {
         byte[] encryption = new byte[32]; java.util.Arrays.fill(encryption, (byte) 1);
         byte[] differentIndex = new byte[32]; java.util.Arrays.fill(differentIndex, (byte) 3);
         var crypto = new LedgerCryptography("test", Map.of("test", java.util.Base64.getEncoder().encodeToString(encryption)), java.util.Base64.getEncoder().encodeToString(differentIndex));
-        var inconsistent = new JdbcSecurityLedger(jdbc, new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, true), crypto, INCARNATION);
+        var inconsistent = new JdbcSecurityLedger(jdbc, new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, LedgerStorageMode.STANDALONE), crypto, INCARNATION);
         assertThrows(DataAccessException.class, () -> inconsistent.transaction(tx -> null));
         assertDoesNotThrow(() -> ledger.transaction(tx -> null));
     }

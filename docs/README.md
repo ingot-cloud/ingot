@@ -2,6 +2,10 @@
 
 > 产品需求、模块说明、运维指南与工程规范
 
+## 快速开始
+
+[首次准备六服务环境](../services-env/README.md)涵盖 IDEA 的 `ingotSetupDev` 和 `ingotCheckDev`、Windows 批处理、macOS/Linux 脚本、旧环境迁移与 TEST/PROD 部署。
+
 ## 文档分类
 
 | 分类 | 目录 | 说明 |
@@ -36,7 +40,7 @@
 
 | 模块 | 说明 |
 |------|------|
-| [PMS / 权限与租户](./modules/pms/) | 功能说明、数据权限、租户隔离 |
+| [IAM / 权限与租户](./modules/iam/) | 功能说明、数据权限、租户隔离 |
 | [认证授权](./modules/authorization-server/) | OAuth2、JWK、Token、BFF 流程 |
 | [凭证安全](./modules/credential-security/) | 密码策略、策略加载器 |
 | [字典](./modules/dict/) | 三级缓存、跨节点失效 |

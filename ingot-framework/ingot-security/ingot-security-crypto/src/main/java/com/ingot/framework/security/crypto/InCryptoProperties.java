@@ -15,8 +15,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @Getter
 @Setter
-@ConfigurationProperties(prefix = "ingot.security.crypto")
+@ConfigurationProperties(prefix = InCryptoProperties.PREFIX)
 public class InCryptoProperties {
+    /** 加密协议配置唯一前缀，供属性绑定与条件装配共同使用。 */
+    public static final String PREFIX = "ingot.security.crypto";
     /**
      * url参数加解密key
      */
@@ -60,6 +62,12 @@ public class InCryptoProperties {
     @Getter
     @Setter
     public static class Hybrid {
+        /** HYBRID 配置前缀；不得与旧 ingot.crypto 前缀混用。 */
+        public static final String PREFIX = InCryptoProperties.PREFIX + ".hybrid";
+        /** 是否装配公钥端点的配置键；修改后重启消费服务。 */
+        public static final String PUBLIC_KEY_ENDPOINT_ENABLED = "public-key-endpoint-enabled";
+        /** 条件注解使用的启用字面量。 */
+        public static final String VALUE_ENABLED = "true";
         /**
          * 响应包装方式
          */
@@ -73,7 +81,8 @@ public class InCryptoProperties {
          */
         private Map<String, KeyPair> keyPairs = new LinkedHashMap<>();
         /**
-         * 是否暴露公钥下发端点
+         * 是否暴露公钥下发端点，默认 true；只控制控制器装配，不关闭 HYBRID 解密。
+         * <p>对应 {@code ingot.security.crypto.hybrid.public-key-endpoint-enabled}，修改后重启。</p>
          */
         private boolean publicKeyEndpointEnabled = true;
         /**

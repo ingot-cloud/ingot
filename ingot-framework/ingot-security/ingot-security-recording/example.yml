@@ -2,11 +2,11 @@
 #
 # 绑定类（唯一）：com.ingot.framework.security.recording.config.SecurityEventProperties
 # L3（enabled / target / source-module / categories / retention）配在各 in-service-*.yml。
-# IAM / Member / Security 的 delivery / mysql 配在共享 in-security-policy.yml。
-# Auth / Gateway 不 import 该共享文件，短配置 + Java 默认值即可。
+# 六服务 delivery / mysql 通用运行默认在共享 in-common.yml；mysql 仅由本地 MySQL Store 消费。
+# 各服务保留自己的执行/来源/保留配置和必要目录特例；完整入口见 nacos/README.md。
 # 落点地图：specs/current/security/config-governance/SPEC.md
 #
-# 须显式配置 enabled=true 才会装配 recording；未配置时 Auth 等无 event 需求的服务不会加载本模块。
+# 须显式配置 enabled=true 才会装配 recording；配置中出现通用默认不会自动开启上报。
 # Gradle 前置依赖（target=local 时必需）：
 #   implementation project(ingot.framework_security_event_store_mysql)
 # account-adapter 已 transitively 引入 recording，但业务服务须显式依赖 store-mysql 以确保

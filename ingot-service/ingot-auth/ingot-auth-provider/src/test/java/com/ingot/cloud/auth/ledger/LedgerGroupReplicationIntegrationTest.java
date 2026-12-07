@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -34,7 +35,7 @@ class LedgerGroupReplicationIntegrationTest {
         var source = new DriverManagerDataSource(url.replace("/ingot_gr_test", "/" + database), user, password);
         jdbc = new JdbcTemplate(source); manager = new DataSourceTransactionManager(source);
         new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/schema.sql")).execute(source);
-        guard = spy(new LedgerStorageGuard(jdbc, false));
+        guard = spy(new LedgerStorageGuard(jdbc, LedgerStorageMode.GROUP_REPLICATION));
         byte[] encryption = new byte[32], index = new byte[32]; Arrays.fill(encryption, (byte) 1); Arrays.fill(index, (byte) 2);
         ledger = new JdbcSecurityLedger(jdbc, manager, guard, new LedgerCryptography("fixture", Map.of("fixture", Base64.getEncoder().encodeToString(encryption)),
                 Base64.getEncoder().encodeToString(index)), "gr-ledger-fixture-0001");

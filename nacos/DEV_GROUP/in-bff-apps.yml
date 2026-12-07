@@ -1,8 +1,6 @@
-# 仅 Gateway 与 BFF 加载。不要放入 in-common.yml。
-# 本机 DEV 仅两个同源宿主，各自 /login/ 与管理页共用端口。
-# *.localhost 由浏览器直接回环，不必写 /etc/hosts，也没有 .local 的 mDNS 延迟。
-# 改完后把本文件同步到 Nacos DEV_GROUP，并重启/刷新 Gateway 与 BFF。
-# oauth-redirect-uri 是 Auth 协议回调（网关地址），浏览器不会跳转过去。
+# 浏览器应用注册：仅 Gateway / BFF 加载同一份配置。
+# 配置 Origin、HTTPS、OAuth client ID/scope/回调；它们与内部 session-authority 的 ID/密钥是不同契约。
+# Origin/回调须匹配目标入口与 Auth OAuth 注册，已有环境不可因内部地址变更而重写。修改后协调重启两服务。
 ingot:
   bff:
     require-https: false

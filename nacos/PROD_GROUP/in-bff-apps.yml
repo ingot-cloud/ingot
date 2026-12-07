@@ -1,5 +1,6 @@
-# 仅 Gateway 与 BFF 加载。不要放入 in-common.yml。
-# 内网生产不要复用公网域名，应覆盖为本环境两个 HTTPS origin（支持同一 IP 的 8443/9443 双端口）。
+# 浏览器应用注册：仅 Gateway / BFF 加载同一份配置。
+# 配置 Origin、HTTPS、OAuth client ID/scope/回调；它们与内部 session-authority 的 ID/密钥是不同契约。
+# Origin/回调须匹配目标入口与 Auth OAuth 注册，已有环境不可因内部地址变更而重写。修改后协调重启两服务。
 ingot:
   bff:
     require-https: true

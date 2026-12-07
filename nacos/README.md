@@ -1,0 +1,319 @@
+# Nacos 配置使用手册
+
+首次使用请从[六服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
+
+这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 13 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/ingot_nacos_config.sql` 不用于覆盖现有环境。
+
+密钥和密码由 **Java 服务进程的环境变量**提供。Nacos 服务端的环境变量不会自动传给消费服务。ID、角色、规则、地址和普通调优主要在 Nacos 中维护，环境文件不预先激活全部可选调优。
+
+## 按功能找配置
+
+| 要改的功能 | 主要文件 | 关联说明 |
+|---|---|---|
+| Redis、通用 HTTP、日志、Swagger、健康与事件投递运行默认 | [in-common.yml](./DEV_GROUP/in-common.yml) | 服务文件最后覆盖；Tomcat 不控制 Gateway 的 Netty |
+| Druid、数据库账号引用、连接池、MyBatis-Plus、账本存储拓扑 | [in-database.yml](./DEV_GROUP/in-database.yml) | URL/目标库在服务文件，只有四个数据库服务加载 |
+| 平台/租户 origin、HTTPS、OAuth client ID/回调 | [in-bff-apps.yml](./DEV_GROUP/in-bff-apps.yml) | BFF/Gateway 同份，回调与 Auth OAuth 注册精确一致 |
+| 请求/响应加密、HYBRID kid、公钥、私钥引用 | [in-security-crypto.yml](./DEV_GROUP/in-security-crypto.yml) | BFF/IAM/Member 消费；私钥按 kid 外置，传统 AES 是条件配置 |
+| 密码强度/历史/过期/初始密码、防重放、账号信号 | [in-security-policy.yml](./DEV_GROUP/in-security-policy.yml) | local 读本地，remote 以安全中心为主、本地为既有地板 |
+| 网关限流、名单、违规升级、挑战规则 | [in-security-gateway.yml](./DEV_GROUP/in-security-gateway.yml) | 只放规则；域开关和来源在 Gateway 服务文件 |
+| 用户安全提示 | [in-security-messages.yml](./DEV_GROUP/in-security-messages.yml) | Auth 消费，纯文本，缺省/空白回退默认 |
+| 账本、调用者登记、issuer、会话/登录保护 | [in-service-auth.yml](./DEV_GROUP/in-service-auth.yml) | Auth 自己的数据库 URL、callers、mutation-peer 和 readiness |
+| BFF 会话/事务预算、指纹、服务身份、认证 RPC 日志 | [in-service-bff.yml](./DEV_GROUP/in-service-bff.yml) | 四个敏感 Feign context 固定 NONE |
+| 路由、验证码、网关服务身份、安全域执行/策略缓存 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 不保留已删除的 `/auth/token/**` 路由 |
+| IAM 数据库/服务身份、双向安全变更、锁定、MinIO/下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，MinIO 是当前 provider |
+| Member 数据库/服务身份、锁定、MinIO/微信 | [in-service-member.yml](./DEV_GROUP/in-service-member.yml) | 锁定规则可以与 IAM 不同 |
+| 安全中心数据库/服务身份、事件接收/存储/保留 | [in-service-security.yml](./DEV_GROUP/in-service-security.yml) | 当前不消费 Crypto；会话管理 RPC 固定 NONE |
+
+表格链接展示 DEV 文件；TEST/PROD 的对应同名文件在各自 Group 下。安全事件的 delivery/mysql 在 common；各服务自己的 enabled/target/source/categories/retention/priority-overrides 在服务文件。Recording 不等于 Auth 身份账本 outbox。
+
+## 服务加载关系和覆盖
+
+| 服务 | 按顺序加载的文件（均省略 in- 与 .yml） |
+|---|---|
+| Auth | common → database → service-auth → security-messages |
+| BFF | common → bff-apps → security-crypto → security-policy → service-bff |
+| Gateway | common → bff-apps → security-gateway → service-gateway |
+| IAM | common → database → security-crypto → security-policy → service-iam |
+| Member | common → database → security-crypto → security-policy → service-member |
+| Security | common → database → security-policy → service-security |
+
+服务文件覆盖已导入的公共字段；列表配置按完整列表替换看待，不假设追加。BFF 为 replay/account.signal 加载 policy，会看到其中不由它执行的 credential 段，不为此继续拆文件。
+
+`optional:nacos:` 保留现有导入方式，**不表示秘密、账本或注册配置可以缺省**。`${NAME:默认值}` 会被同名进程环境替换；因此改 Nacos 前要检查 IDE/容器是否仍启用旧覆盖。直接属性形式的 JVM/环境覆盖同样需要核对。Compose env_file 后项覆盖前项，本模板统一 common 在前、服务专属在后，environment 仅保留明确的部署接线。
+
+## 服务身份、OAuth 与账本密钥
+
+`session-authority.client-id/client-secret` 用于后端调用 Auth 的 HMAC 服务认证，Auth 在 `session-authority.callers` 登记；**不会查询 OAuth 客户端表**。例如 IAM 的 ID 为 `iam`，对应 Auth 的 `callers.iam`，两端分别从各自进程读取同一份 IAM_AUTHORITY_HMAC_KEY。
+
+| 消费服务 | client-id / Auth callers 名称 | Auth 角色 | 同一秘密的持有者 |
+|---|---|---|---|
+| BFF | bff | BFF | BFF、Auth：BFF_AUTHORITY_HMAC_KEY |
+| Gateway | gateway | GATEWAY | Gateway、Auth：GATEWAY_AUTHORITY_HMAC_KEY |
+| IAM | iam | RESOURCE | IAM、Auth：IAM_AUTHORITY_HMAC_KEY |
+| Member | member | RESOURCE | Member、Auth：MEMBER_AUTHORITY_HMAC_KEY |
+| Security | security | RESOURCE | Security、Auth：SECURITY_AUTHORITY_HMAC_KEY |
+
+这些 HMAC 密钥为 Base64，解码后至少 32 字节；不同服务、不同环境分别管理。同名变量不会在两个进程之间自动同步。Auth 还会检查实际 Cookie/AT；服务认证成功不能代替用户身份。权威故障仍为 503，不回退 Redis 或 JWT-only。
+
+其他秘密保持独立用途：
+
+| 秘密 | 谁需要 | 格式/条件 |
+|---|---|---|
+| AUTH_MUTATION_HMAC_KEY、IAM_MUTATION_HMAC_KEY | Auth、IAM | 两个方向分别认证，Base64 至少 32 字节；不与资源查询密钥复用 |
+| AUTH_LEDGER_ENCRYPTION_KEY_V1、AUTH_LEDGER_INDEX_KEY | Auth | 各自独立 Base64 32 字节；所有 Auth 节点同版本同值 |
+| CRYPTO_HYBRID_PRIVATE_KEY_K202607 / K202608 | BFF、IAM、Member | 分别匹配 k-2026-07 / k-2026-08 的 PKCS8 Base64 私钥；目标保留其他 kid 时同步增加稳定映射 |
+| CRYPTO_AES_KEY、CRYPTO_AES_GCM_KEY | 仅传统模式消费者 | 保留原算法密钥格式；仅 HYBRID 时无需设置，不套用 HMAC Base64 格式 |
+| MINIO_ACCESS_KEY、MINIO_SECRET_KEY | IAM、Member | 当前 MinIO 的实际凭据，不向其他服务下发 |
+| DRUID_USERNAME、DRUID_PASSWORD | 主动开启控制台的数据库服务 | 默认关闭；启用时必填并限制访问范围 |
+| INITIAL_PASSWORD_FIXED_VALUE | 主动采用 FIXED 初始密码模式的消费者 | RANDOM 默认不消费；FIXED 时必须明确注入，不使用历史默认密码 |
+
+`ledger.incarnation` 必须在 Auth Nacos 中替换为已初始化控制记录的原值；仓库的 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION` 是不可运行的部署占位。`current-key-id` 必须存在于 encryption-keys，当前模板 v1。已有环境保留完整历史密钥/公钥/kid、实例和期限，不能为了填齐模板重新生成或清库。详见[账本运行手册](../databases/auth/README.md)。
+
+## MySQL 拓扑：所有环境显式选择
+
+主要入口是每个Group现有 `in-database.yml` 的 `ingot.security.ledger.storage-mode`，只由Auth/IAM消费。**DEV、TEST、PROD都支持下面两种值**，不随profile限制：
+
+| 值 | 实际含义 | 保留的检查 |
+|---|---|---|
+| `standalone` | 单个可写MySQL实例 | 落盘、UTC/时钟、账本控制状态及实例/密钥；不执行GR专属SQL |
+| `group-replication` | MySQL GR主节点 | 上述全部检查，加ONLINE/PRIMARY、BEFORE_AND_AFTER和ABORT_SERVER |
+
+仓库DEV明确选standalone，TEST/PROD明确选group-replication；后两者可以根据真实部署改为standalone。配置值不是环境限制，也与Docker Compose单宿主/Swarm的服务编排方式无关。Auth/IAM实际使用不同数据库拓扑时，在各自 `in-service-*.yml` 覆盖同一字段；同一数据源的所有节点与离线工具必须一致。
+
+模式缺失、空值、未知值或非约定拼写均拒绝；GR故障不自动降为单机。模式在启动时绑定，修改后受控重建进程，不热切换。普通IDE/容器无需增加必填模式环境变量；如确需实例覆盖，可记录直接属性环境覆盖 `INGOT_SECURITY_LEDGER_STORAGE_MODE`，同样只能填上述两值。
+
+### 配置整理与数据库迁移的边界
+
+这些表由此前账本版本引入，本次配置整理不执行建表或初始化。已存在本机库需由操作者核对后补以下增量，不重新导入全量初始化/种子文件：
+
+| 顺序 | 目标库 | 脚本 |
+|---|---|---|
+| 1 | ingot_auth | [001：九表](../databases/auth/migrations/001_security_ledger.sql) |
+| 2 | ingot_auth | [002：七个保留索引](../databases/auth/migrations/002_security_ledger_retention_indexes.sql)，仅执行一次；部分执行过先逐项核对 |
+| 3 | ingot_iam | [039：安全变更结果](../databases/iam/migrations/039_security_mutation_result.sql) |
+
+建表后，持久实例/密钥准备、离线initialize（PREPARE）、promote（REQUIRED）仍是独立维护步骤。普通服务启动和Nacos推送都不执行这些动作；allow-switch是后续独立启用组织切换。表结构、保留期和归档回收留待后续专题，现有30/365天及清理批次不是Nacos可调参数。本轮不变更它们。完整登录验证须等待匹配数据库及控制状态准备，配置/绑定检查可以先完成。
+
+## DEV：IDE 配置
+
+先准备 DEV_GROUP 中匹配版本的配置、Redis、MinIO 和相应数据库；在 in-database.yml 显式选择实际存储模式，本机单库使用 standalone。Auth 仍需要已迁移并初始化的持久账本，IAM需要安全变更结果表；两模式均检查落盘、UTC与时钟。普通 dev 不自动建表或初始化；只连通数据库或添加模式字段不代表账本已就绪。
+
+在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成六个独立 dev 运行项。下表供核对每个进程的实际输入。
+
+| IDE 入口 | 在通用项之外添加 |
+|---|---|
+| InAuthApplication | MYSQL 凭据；五个 AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；账本 AEAD/索引及实际历史版本秘密 |
+| InBffApplication | BFF_AUTHORITY_HMAC_KEY；实际保留 kid 的 HYBRID 私钥 |
+| InGatewayApplication | GATEWAY_AUTHORITY_HMAC_KEY |
+| InIamApplication | MYSQL 凭据、IAM_DATABASE；IAM_AUTHORITY_HMAC_KEY、两把 MUTATION_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
+| InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
+| InSecurityApplication | MYSQL 凭据；SECURITY_AUTHORITY_HMAC_KEY |
+
+DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sentinel`，事件父目录 `${user.home}/.ingot/security-recording/spool`；BFF 有自己的可写目录特例。可用 LOG_PATH、SENTINEL_LOG_DIR、SECURITY_EVENT_SPOOL_DIRECTORY 或 BFF_SECURITY_SPOOL_DIRECTORY 覆盖。spool 运行时追加 application.name；同服务多实例必须用独立父目录/卷，迁移不能删除旧状态。
+
+`ledger-isolated-test` 只供显式隔离验收，不是让普通 DEV 启动成功的默认补丁。
+
+## TEST / PROD：容器和环境文件
+
+[部署目录](../deploy/services/README.md)中的两个 Compose 模板均包含六服务。目录 `.env` 是 Compose 插值输入；`services-env/common.env` 和各服务 `.env` 是注入 Java 进程的输入，二者不同。
+
+按[部署与迁移手册](../services-env/README.md)准备运行目录。用 INGOT_SERVICE_ENV_DIR 显式选择绝对路径。省略时只读编排旁旧目录。实际环境文件保留本地，按受控来源迁移。
+
+填入本环境接入值和秘密；CHANGE_ME_* 不能作为运行值。common 只放六服务确需的接入项，MYSQL/OSS/Crypto/HMAC 等专属秘密留给实际消费服务。环境文件可能被 Docker dotenv 解析，包含 `$` 等特殊字符的值按 dotenv 引号规则填写；不能将其当 Shell 脚本执行。
+
+| 项目 | TEST | PROD |
+|---|---|---|
+| 镜像 profile / Nacos Group | test / TEST_GROUP | prod / PROD_GROUP |
+| 接入、账号和秘密 | 独立测试值 | 独立生产值 |
+| BFF HTTPS | 开启 | 开启 |
+| Swagger/SQL 日志 | 按测试需要 | 默认关闭 |
+| Druid 控制台 | 默认关闭，主动开启需凭据 | 默认关闭，主动开启需凭据和受限范围 |
+| 内部 Auth/IAM 通道 | 核对地址及加密通道 | TLS 或等效加密、CA/信任明确 |
+
+镜像 JAVA_OPTS 中已有 `-Dspring.profiles.active=test/prod`，不能只改 NACOS_GROUP 或 SPRING_PROFILES_ACTIVE 就认为完整切换了 profile。Nacos 接入的 namespace ID、配置 Group 和服务发现 Group 必须一致。
+
+各 Group 的内部 URL/Redis/MySQL/MinIO 地址是环境配置入口；TEST/PROD 的 Docker DNS 地址仅为接线示例，实际部署前必须核对。issuer、Origin 和 OAuth 回调各有自身契约，不能从内部 base-url 推导或自动重写。既有环境的值保持原样；首次部署准备匹配本环境的公私钥。
+
+复制资源模板为部署 `.env` 后，填写六服务镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
+
+单机模板默认每服务一实例。Swarm 新部署的 spool 父目录按 `{{.Service.Name}}/{{.Task.Slot}}` 隔离；升级已有部署前必须先对照原有目录和挂载，保留/有界迁移旧状态，不能直接切空目录。任务重调度还需可访问相应持久卷。已有 BFF_SECURITY_SPOOL_DIRECTORY 会优先于公共路径，多副本时也必须单独核对。
+
+## 预检、启动与验证
+
+预检是本地只读工具，需要 Python 3 和 PyYAML；不调用 Nacos、不执行 SQL、不启动容器，不打印秘密。它检查实际必填变量、占位、用途格式、可用的本地两端 HMAC 和 RSA 公私钥配对、重复 YAML。它不能证明远端账本已准备或服务已就绪。
+
+```bash
+# 在仓库根目录：选择与你要发布/已导出的 YAML 快照一致的路径。
+python3 deploy/services/preflight.py --group DEV_GROUP --config-dir /absolute/matching/nacos-snapshot
+
+# 只检查 Gateway，不要求数据库或 Crypto 秘密。
+python3 deploy/services/preflight.py --group DEV_GROUP --service gateway
+
+# 检查当前终端/IDE 启动器的进程环境；不会自动读取 IDE 另一个进程的环境。
+python3 deploy/services/preflight.py --group DEV_GROUP --service gateway --process-env
+
+# 查看完整变量名字与消费服务目录，不读取真实秘密。
+python3 deploy/services/preflight.py --catalog
+```
+
+默认配置目录是仓库的所选 Group，环境目录由 INGOT_SERVICE_ENV_DIR 指定，省略时为 deploy/services/services-env；可用 --env-dir、--compose-env 指向本机实际文件。默认 Auth incarnation 占位必须在匹配的部署快照和 Nacos 中替换。只在 Nacos 控制台改值而仍拿旧仓库模板预检，会正确提示快照不匹配，不能把结果当远端验证。
+
+PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检查已选择服务；单选不能验证另一进程的真实值。涉及 HYBRID 的检查缺少 OpenSSL 时会失败。
+
+按现有部署脚本启动匹配的实例后，检查管理端口及实际认证链：
+
+| 服务 | 业务/管理端口 | 探针 |
+|---|---|---|
+| Auth | 5100 / 6100 | /actuator/health/readiness，包含 securityLedger |
+| IAM | 5200 / 6200 | /actuator/health/readiness，包含 securityMutation |
+| Member | 5300 / 6300 | /actuator/health |
+| BFF | 5400 / 6400 | /actuator/health |
+| Gateway | 7980 / 8798 | /actuator/health |
+| Security | 5050 / 6050 | /actuator/health |
+
+端口可通过实例环境覆盖，覆盖后探针也要匹配；管理地址继续绑定回环。环境文件改动要重建容器/更新任务，`docker restart` 不会重新读取 env_file。真实验证还要覆盖登录/退出、资源鉴权、依赖失败 503、敏感日志、上传/下载与事件投递。
+
+账本初始化/灾备命令须先显式设置 `LEDGER_STORAGE_MODE=standalone` 或 `group-replication`，与所维护Auth数据源一致。LEDGER_JDBC_*、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY、LEDGER_INCARNATION（恢复另有 LEDGER_RESTORED_INCARNATION）仅给维护进程，详见[运行手册](../databases/auth/README.md)。不能把它们与普通应用启动变量混用。性能/目标发布门禁仍由对应 Spec 独立验收。
+
+## 修改何时生效
+
+| 修改 | 使用方式 |
+|---|---|
+| profile、Nacos 接入、进程秘密、客户端/池、端口、目录、条件 Bean 开关、账本storage-mode | 重建或重启相应进程；只发布 Nacos 不会改变 OS 环境 |
+| 安全提示文案 | 已有 Environment 重绑定，Nacos 刷新后后续登录读取 |
+| Crypto 的配置源 | 现有 Nacos 事件重载；私钥环境值改变仍要重建进程，不能删仍需历史 kid |
+| 其他策略、缓存、路由、事件参数 | 按其已有重建/刷新机制；未验证支持的项按重启生效操作 |
+
+## 旧配置迁移
+
+| 旧项 | 本次处理 |
+|---|---|
+| SESSION_AUTHORITY_CLIENT_ID/CLIENT_SECRET | 改为服务 Nacos 固定 ID 与各服务 AUTHORITY_HMAC_KEY |
+| SESSION_AUTHORITY_BASE_URL、IAM_MUTATION_BASE_URL | 地址进入 common/Auth 服务配置，IAM 引用公共 Auth 地址 |
+| AUTH_LEDGER_INCARNATION/CURRENT_KEY_ID | 原值移入 Auth Nacos，AEAD/索引秘密仍环境注入 |
+| AUTH_JWK_MASTER_KEY | 当前账本路径不消费；不能替代新的两类账本秘密 |
+| JASYPT_PASSWORD、ENC(...) | 当前运行链未接入解密组件，不作为本方案功能宣传 |
+| RUSTFS_* | 当前 provider 为 MinIO，清除无消费段，不切换存储实现 |
+| 旧 feign.*、MYBATIS_PLUS_PERFORMANCE 等 | 有效 Feign 前缀修正；零消费者项删除；不凭旧值开启额外传输/算法 |
+
+普通 Feign 明确采用 5s/10s（可按需覆盖），默认日志 NONE；BFF 四个敏感 context 和 Security 会话管理 context 在各服务固定 NONE。保持 JDK transport，不新启用 OkHttp/HC5、压缩、第二套熔断或业务写重试。MyBatis 配置只保留实际 Plus 入口，原本未生效的 REUSE、延迟加载、30s 超时不会因搬配置被打开。
+
+现有实际环境文件需要按新清单逐项迁移，但保留本地原内容作为核对依据；不要为补齐新变量随机替换在用密钥。三组升级应协调应用、Nacos、环境和部署模板，不先给旧实例推送尚缺变量的新配置。回退使用成套且兼容持久账本的已验收版本，不恢复已撤销身份或回退 Redis 权威。
+
+## 完整变量目录
+
+下面按当前仓库所有配置引用生成，不包含变量值；必填是“所选消费服务加载该功能时”的要求。目录 `.env` 中镜像/资源/卷/域名插值变量另见 deploy/services/env-templates，不能把它们全当 Java 服务变量。
+
+<!-- VARIABLE_CATALOG_START -->
+| 变量 | 消费服务 | 条件 |
+|---|---|---|
+| `ACCOUNT_LOCKOUT_ENABLED` | iam, member | 可选覆盖 |
+| `AUTH_LEDGER_ENCRYPTION_KEY_V1` | auth | 必填 |
+| `AUTH_LEDGER_INDEX_KEY` | auth | 必填 |
+| `AUTH_MUTATION_HMAC_KEY` | auth, iam | 必填 |
+| `BFF_AUTHORITY_HMAC_KEY` | auth, bff | 必填 |
+| `BFF_FINGERPRINT_ENABLED` | bff | 可选覆盖 |
+| `BFF_FINGERPRINT_MODE` | bff | 可选覆盖 |
+| `BFF_SECURITY_SPOOL_DIRECTORY` | bff | 可选覆盖 |
+| `BFF_SESSION_TTL` | auth, bff | 可选覆盖 |
+| `CREDENTIAL_MODE` | bff, iam, member, security | 可选覆盖 |
+| `CRYPTO_AES_GCM_KEY` | bff, iam, member | 使用传统 AES_GCM 时提供 |
+| `CRYPTO_AES_KEY` | bff, iam, member | 使用传统 AES 时提供 |
+| `CRYPTO_HYBRID_PRIVATE_KEY_K202607` | bff, iam, member | 必填 |
+| `CRYPTO_HYBRID_PRIVATE_KEY_K202608` | bff, iam, member | 必填 |
+| `DB_FILTERS` | auth, iam, member, security | 可选覆盖 |
+| `DB_KEEP_ALIVE` | auth, iam, member, security | 可选覆盖 |
+| `DB_LOG_ABANDONED` | auth, iam, member, security | 可选覆盖 |
+| `DB_POOL_INITIAL_SIZE` | auth, iam, member, security | 可选覆盖 |
+| `DB_POOL_MAX_ACTIVE` | auth, iam, member, security | 可选覆盖 |
+| `DB_POOL_MAX_WAIT` | auth, iam, member, security | 可选覆盖 |
+| `DB_POOL_MIN_IDLE` | auth, iam, member, security | 可选覆盖 |
+| `DB_QUERY_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
+| `DB_REMOVE_ABANDONED` | auth, iam, member, security | 可选覆盖 |
+| `DB_REMOVE_ABANDONED_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
+| `DB_SLOW_SQL_MILLIS` | auth, iam, member, security | 可选覆盖 |
+| `DB_TX_QUERY_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
+| `DB_WALL_ALTER_TABLE` | auth, iam, member, security | 可选覆盖 |
+| `DB_WALL_CREATE_TABLE` | auth, iam, member, security | 可选覆盖 |
+| `DB_WALL_DROP_TABLE` | auth, iam, member, security | 可选覆盖 |
+| `DB_WALL_TRUNCATE` | auth, iam, member, security | 可选覆盖 |
+| `DOWNLOAD_BUCKET` | iam | 可选覆盖 |
+| `DRUID_ALLOW` | auth, iam, member, security | 可选覆盖 |
+| `DRUID_DENY` | auth, iam, member, security | 可选覆盖 |
+| `DRUID_PASSWORD` | auth, iam, member, security | 启用控制台时必填 |
+| `DRUID_STAT_VIEW_ENABLED` | auth, iam, member, security | 可选覆盖 |
+| `DRUID_USERNAME` | auth, iam, member, security | 启用控制台时必填 |
+| `DRUID_WEB_STAT_ENABLED` | auth, iam, member, security | 可选覆盖 |
+| `FEIGN_CONNECT_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_LOGGER_LEVEL` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_READ_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_SENTINEL_ENABLED` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `GATEWAY_AUTHORITY_HMAC_KEY` | auth, gateway | 必填 |
+| `HEALTH_DISK_THRESHOLD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `HEALTH_SHOW_DETAILS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `IAM_AUTHORITY_HMAC_KEY` | auth, iam | 必填 |
+| `IAM_DATABASE` | iam | 必填 |
+| `IAM_MUTATION_HMAC_KEY` | auth, iam | 必填 |
+| `INGOT_SECURITY_LEDGER_STORAGE_MODE` | auth, iam | 可选实例覆盖，默认读对应 Group 的显式拓扑 |
+| `INITIAL_PASSWORD_FIXED_VALUE` | bff, iam, member, security | FIXED 时必填 |
+| `LOG_FILE_MAX_HISTORY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_MAX_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_TOTAL_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ALIBABA_CLOUD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_APP` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_CLOUD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_NACOS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ROOT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_SECURITY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_WEB` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `LOG_PATH` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_ENDPOINTS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MAX_FILE_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MAX_REQUEST_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MEMBER_AUTHORITY_HMAC_KEY` | auth, member | 必填 |
+| `MINIO_ACCESS_KEY` | iam, member | 必填 |
+| `MINIO_SECRET_KEY` | iam, member | 必填 |
+| `MINIO_URL` | iam, member | 可选覆盖 |
+| `MYBATIS_PLUS_ID_TYPE` | auth, iam, member, security | 可选覆盖 |
+| `MYBATIS_SHOW_SQL` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_CONNECT_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_DATABASE` | auth, member, security | 可选覆盖 |
+| `MYSQL_HOST` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_PASSWORD` | auth, iam, member, security | 必填 |
+| `MYSQL_PORT` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_PREP_STMT_CACHE_SIZE` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_PREP_STMT_SQL_LIMIT` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_SOCKET_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_SSL` | auth, iam, member, security | 可选覆盖 |
+| `MYSQL_USERNAME` | auth, iam, member, security | 必填 |
+| `NACOS_GROUP` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_NAMESPACE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_PASSWORD` | auth, bff, gateway, iam, member, security | 必填 |
+| `NACOS_SERVER_ADDR` | auth, bff, gateway, iam, member, security | DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写 |
+| `NACOS_USERNAME` | auth, bff, gateway, iam, member, security | 必填 |
+| `REDIS_DATABASE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_HOST` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PASSWORD` | auth, bff, gateway, iam, member, security | 必填 |
+| `REDIS_POOL_MAX_ACTIVE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_IDLE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_WAIT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MIN_IDLE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_SSL_ENABLED` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SECURITY_AUTHORITY_HMAC_KEY` | auth, security | 必填 |
+| `SECURITY_EVENT_SPOOL_DIRECTORY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SENTINEL_LOG_DIR` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SERVER_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SERVICE_AUTH_HOST` | auth | 可选覆盖 |
+| `SHUTDOWN_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_ACCEPT_COUNT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_CONNECTION_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_CONNECTIONS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_POST_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MAX` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MIN` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+
+版本化变量按所选快照的全部现役及历史映射准备。控制台与固定初始密码凭据只分发给启用该功能的进程。
+<!-- VARIABLE_CATALOG_END -->

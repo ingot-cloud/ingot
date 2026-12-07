@@ -13,6 +13,8 @@ dependencies {
 
     testImplementation(deps.junit.jupiter)
     testImplementation project(ingot.framework_feign)
+    testImplementation(deps.spring.spring_boot.test)
+    testImplementation(deps.jakarta_servlet_api)
     testRuntimeOnly(deps.junit.platform_launcher)
 }
 

@@ -39,66 +39,61 @@ dependencies {
 
 ## 2. 配置说明
 
+配置归属与进程秘密清单见 [Nacos 使用手册](../../../nacos/README.md)。
+
 配置前缀：`ingot.security.crypto`（`@ConfigurationProperties`，Nacos `in-security-crypto.yml` 变更经 rebinder 刷新后由 `HybridKeyManager` 重建密钥快照）。
 
 ### 2.1 完整配置示例
 
 ```yaml
 ingot:
-  crypto:
-    # 请求/响应体中密文载荷的 JSON 键名（整体加解密时使用）
-    body-key: data
-    # URL 查询参数中密文载荷的键名（GET 场景）
-    param-key: data
-
-    # 传统 AES/RSA 模式的静态密钥（HYBRID 不使用此项）
-    secret-keys:
-      default: "<Base64 对称密钥或 RSA 私钥>"
-
-    hybrid:
-      # 响应包装：DATA_ONLY=仅加密 R.data；FULL=整个响应体加密
-      response-wrap: DATA_ONLY
-      # 当前活跃密钥版本，回写在响应头 In-Crypto-Kv
-      active-kid: k-2026-07
-      # 是否暴露 GET /crypto/public-keys 端点
-      public-key-endpoint-enabled: true
-      # 防重放命名空间（传给 ReplayGuard）
-      replay-namespace: crypto
-
-      # 多版本 RSA 密钥对，key 为 kid；轮换时新旧 kid 并存
-      key-pairs:
-        k-2026-07:
-          public-key: "<X509 DER Base64>"
-          private-key: "<PKCS8 DER Base64>"
-        k-2026-01:
-          public-key: "<历史公钥，轮换过渡期保留>"
-          private-key: "<历史私钥>"
-
-  # 防重放（ingot-security-replay，crypto 模块自动依赖）
-  replay:
-    enabled: true
-    window: 5m          # nonce 去重窗口
-    clock-skew: 5m      # 时间戳允许偏移
-    key-prefix: "replay:"
-    fail-open: false    # Redis 不可用时：false=拒绝，true=放行并告警
+  security:
+    crypto:
+      # 整体密文的 JSON 字段名与 URL 参数名，默认都为 data。
+      body-key: data
+      param-key: data
+      # 仅传统算法消费，HYBRID 不需要；秘密来自进程环境。
+      secret-keys:
+        aes: ${CRYPTO_AES_KEY:}
+        aes_gcm: ${CRYPTO_AES_GCM_KEY:}
+      hybrid:
+        response-wrap: DATA_ONLY # DATA_ONLY 仅加密 R.data；FULL 加密整个响应体。
+        active-kid: k-2026-08
+        public-key-endpoint-enabled: true # 条件装配，修改后重启。
+        replay-namespace: crypto
+        # 保留目标环境实际需要的当前与历史版本，各私钥匹配同 kid 的公钥。
+        key-pairs:
+          k-2026-08:
+            public-key: "<X509 DER Base64>"
+            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_K202608}
+          k-2026-07:
+            public-key: "<历史 X509 DER Base64>"
+            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_K202607}
+    # 防重放规则在 in-security-policy.yml，Crypto 自动依赖 replay 模块。
+    replay:
+      enabled: true
+      window: 5m
+      clock-skew: 5m
+      key-prefix: "replay:"
+      fail-open: false
 ```
 
 ### 2.2 配置项速查
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
-| `ingot.crypto.body-key` | `data` | 整体加解密时，从请求/响应 JSON 中取密文的键名 |
-| `ingot.crypto.param-key` | `data` | GET 请求 URL 参数中取密文的键名 |
-| `ingot.crypto.secret-keys` | — | 传统 AES/RSA 静态密钥映射，`secretKey` 注解值作 key |
-| `ingot.crypto.hybrid.response-wrap` | `DATA_ONLY` | `DATA_ONLY` / `FULL` |
-| `ingot.crypto.hybrid.active-kid` | — | 活跃 kid，须存在于 `key-pairs` |
-| `ingot.crypto.hybrid.key-pairs` | `{}` | kid → `{publicKey, privateKey}` |
-| `ingot.crypto.hybrid.public-key-endpoint-enabled` | `true` | 是否注册公钥端点 |
-| `ingot.crypto.hybrid.replay-namespace` | `crypto` | 防重放隔离命名空间 |
-| `ingot.replay.enabled` | `true` | 是否启用防重放 |
-| `ingot.replay.window` | `5m` | nonce TTL / 去重窗口 |
-| `ingot.replay.clock-skew` | `5m` | 时间戳校验偏移 |
-| `ingot.replay.fail-open` | `false` | 存储不可用降级策略 |
+| `ingot.security.crypto.body-key` | `data` | 整体加解密时，从请求/响应 JSON 中取密文的键名 |
+| `ingot.security.crypto.param-key` | `data` | GET 请求 URL 参数中取密文的键名 |
+| `ingot.security.crypto.secret-keys` | — | 传统模式按 `aes` / `aes_gcm` / `rsa` 查找；显式注解 secretKey 是直接密钥值 |
+| `ingot.security.crypto.hybrid.response-wrap` | `DATA_ONLY` | `DATA_ONLY` / `FULL` |
+| `ingot.security.crypto.hybrid.active-kid` | — | 活跃 kid，须存在于 `key-pairs` |
+| `ingot.security.crypto.hybrid.key-pairs` | `{}` | kid → `{publicKey, privateKey}` |
+| `ingot.security.crypto.hybrid.public-key-endpoint-enabled` | `true` | 是否注册公钥端点，修改后重启 |
+| `ingot.security.crypto.hybrid.replay-namespace` | `crypto` | 防重放隔离命名空间 |
+| `ingot.security.replay.enabled` | `true` | 是否启用防重放 |
+| `ingot.security.replay.window` | `5m` | nonce TTL / 去重窗口 |
+| `ingot.security.replay.clock-skew` | `5m` | 时间戳校验偏移 |
+| `ingot.security.replay.fail-open` | `false` | 存储不可用降级策略 |
 
 ### 2.3 协议头（固定常量）
 
@@ -398,9 +393,10 @@ public R<OrderVO> create(@RequestBody OrderDTO dto) { ... }
 
 ```yaml
 ingot:
-  crypto:
-    hybrid:
-      response-wrap: DATA_ONLY
+  security:
+    crypto:
+      hybrid:
+        response-wrap: DATA_ONLY
 ```
 
 - 请求：`{"data":"<密文>"}`  
@@ -498,7 +494,7 @@ public R<?> legacy(@RequestBody Map<String, Object> body) { ... }
 
 | 类型 | 说明 | 密钥来源 |
 |---|---|---|
-| `AES` | AES-CBC | `ingot.crypto.secret-keys` 或注解 `secretKey` |
+| `AES` | AES-CBC | `ingot.security.crypto.secret-keys` 或注解 `secretKey` |
 | `AES_GCM` | AES-GCM | 同上 |
 | `RSA` | RSA 非对称 | 同上（私钥解密 / 公钥加密） |
 
@@ -526,7 +522,7 @@ public R<?> legacy(@RequestBody Map<String, Object> body) { ... }
 
 ## 11. 开发与联调检查清单
 
-- [ ] `ingot.crypto.hybrid.key-pairs` 与 `active-kid` 已配置
+- [ ] `ingot.security.crypto.hybrid.key-pairs` 与 `active-kid` 已配置
 - [ ] Redis 可用（或明确接受 `fail-open` 风险）
 - [ ] 网关放行 `GET /crypto/public-keys`
 - [ ] 端点注解组合正确（整体 vs 字段级不混用）

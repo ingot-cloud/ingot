@@ -1,3 +1,4 @@
+# 历史 Redis JWK 框架示例，不是当前 Auth 应用的运行配置；当前请使用 nacos/README.md 与 databases/auth/README.md。
 # JWK 密钥管理配置示例
 # 将此配置添加到您的 application.yml 或 application-dev.yml 中
 

@@ -1,8 +1,6 @@
-# ====================================
-# Ingot Cloud 微服务 Docker Compose
-# 单机部署
-# ====================================
-
+# 六服务 单机部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
+# common.env 在前、服务专属在后；.env 只负责 Compose 插值，不自动注入全部进程变量。
+# 升级必须保留旧 spool 状态：本模板默认每服务一个实例；同服务多实例必须独立父目录/卷。
 services:
   # ========== Auth 服务 ==========
   ingot-auth:
@@ -11,8 +9,8 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/auth.env      # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/auth.env
     environment:
       - SERVER_PORT=5100
       - MANAGEMENT_PORT=6100
@@ -21,7 +19,9 @@ services:
     mem_limit: ${AUTH_MEMORY:-2g}
     cpus: ${AUTH_CPUS:-1}
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6100/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6100/actuator/health/readiness || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -34,8 +34,8 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/bff.env      # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/bff.env
     environment:
       - SERVER_PORT=5400
       - MANAGEMENT_PORT=6400
@@ -44,7 +44,9 @@ services:
     mem_limit: ${BFF_MEMORY:-1g}
     cpus: ${BFF_CPUS:-1}
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6400/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6400/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -60,11 +62,11 @@ services:
       - target: 7980
         published: ${GATEWAY_PORT}
     env_file:
-      - services-env/gateway.env   # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/gateway.env
     environment:
       - SERVER_PORT=7980
-      - MANAGEMENT_PORT=8980
+      - MANAGEMENT_PORT=8798
       - VIRTUAL_HOST=${VIRTUAL_HOST}
       - VIRTUAL_PORT=7980
       - LETSENCRYPT_HOST=${VIRTUAL_HOST}
@@ -73,7 +75,9 @@ services:
     mem_limit: ${GATEWAY_MEMORY:-2g}
     cpus: ${GATEWAY_CPUS:-1}
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8980/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:8798/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -86,8 +90,8 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/member.env    # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/member.env
     environment:
       - SERVER_PORT=5300
       - MANAGEMENT_PORT=6300
@@ -96,7 +100,9 @@ services:
     mem_limit: ${MEMBER_MEMORY:-2g}
     cpus: ${MEMBER_CPUS:-2}
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6300/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6300/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -109,8 +115,8 @@ services:
     networks:
       - extnet
     env_file:
-      - services-env/iam.env       # 服务专用环境变量
-      - services-env/common.env    # 公共环境变量
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/iam.env
     environment:
       - IAM_DATABASE=${IAM_DATABASE:?Set IAM_DATABASE to the verified IAM target database}
       - SERVER_PORT=5200
@@ -120,7 +126,34 @@ services:
     mem_limit: ${IAM_MEMORY:-2g}
     cpus: ${IAM_CPUS:-2}
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6200/actuator/health || exit 1"]
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6200/actuator/health/readiness || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+# ========== 网络配置 ==========
+  ingot-security:
+    image: ${REGISTRY_URL}/ingot/security:${SECURITY_VERSION}
+    restart: always
+    networks:
+      - extnet
+    env_file:
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/security.env
+    environment:
+      - SERVER_PORT=5050
+      - MANAGEMENT_PORT=6050
+    volumes:
+      - ${DOCKER_VOLUME}:/ingot-data
+    mem_limit: ${SECURITY_MEMORY:-1g}
+    cpus: ${SECURITY_CPUS:-1}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6050/actuator/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
