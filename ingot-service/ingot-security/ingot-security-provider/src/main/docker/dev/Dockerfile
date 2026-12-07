@@ -20,7 +20,7 @@ RUN mkdir -p /ingot-data
 COPY *.jar app.jar
 
 # 暴露端口
-EXPOSE 5200
+EXPOSE 5050
 
 # 环境变量
 ENV TZ=Asia/Shanghai

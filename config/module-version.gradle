@@ -1,0 +1,16 @@
+allprojects {
+    version = rootProject.MODULE_VERSION
+    if (project != rootProject) {
+        def moduleProperties = project.file('gradle.properties')
+        if (moduleProperties.isFile()) {
+            def declared = new Properties()
+            moduleProperties.withInputStream { declared.load(it) }
+            if (declared.containsKey('MODULE_VERSION')) version = declared.getProperty('MODULE_VERSION')
+        }
+    }
+
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}

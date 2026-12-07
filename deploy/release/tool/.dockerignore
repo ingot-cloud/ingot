@@ -1,0 +1,14 @@
+*
+!Dockerfile
+!verify.py
+!nacos_client.py
+!age/
+!age/main.go
+!age/go.mod
+!age/go.sum
+!instance.py
+!materials.py
+!components.py
+!database.py
+!change_plan.py
+!maintenance.py

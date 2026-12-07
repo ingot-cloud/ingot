@@ -32,7 +32,6 @@ versions.logstash_logback_encoder = "9.0"
 versions.caffeine = "3.2.3"
 
 versions.ingot_plugin_mybatis = "0.2.4"
-versions.ingot_plugin_assemble = "0.7.1.0"
 
 def spring = [:]
 def spring_boot = [:]
@@ -220,7 +219,6 @@ deps.caffeine = "com.github.ben-manes.caffeine:caffeine:${versions.caffeine}"
 
 def plugins = [:]
 plugins.ingot_mybatis = "com.ingot:ingot-mybatisplus-plugin:${versions.ingot_plugin_mybatis}"
-plugins.ingot_assemble = "com.ingot:ingot-assemble-plugin:${versions.ingot_plugin_assemble}"
 deps.plugins = plugins
 
 ext.deps = deps

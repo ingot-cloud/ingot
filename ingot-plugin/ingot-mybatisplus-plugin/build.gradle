@@ -20,12 +20,13 @@ publishing {
             from components.java
         }
     }
-    repositories {
-        maven {
-            url = INGOT_NEXUS_URL
+    def nexusUrl = providers.gradleProperty('INGOT_NEXUS_URL')
+    if (nexusUrl.present) {
+        repositories.maven {
+            url = uri(nexusUrl.get())
             credentials {
-                username = INGOT_NEXUS_USERNAME
-                password = INGOT_NEXUS_PASSWORD
+                username = providers.gradleProperty('INGOT_NEXUS_USERNAME').orNull
+                password = providers.gradleProperty('INGOT_NEXUS_PASSWORD').orNull
             }
         }
     }

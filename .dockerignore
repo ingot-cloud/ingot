@@ -1,0 +1,6 @@
+.git
+.idea
+services-env
+deploy/services/.env
+deploy/services/services-env
+local.gradle

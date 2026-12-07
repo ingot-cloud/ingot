@@ -1,0 +1,19 @@
+plugins {
+    id 'groovy'
+    id 'java-gradle-plugin'
+}
+repositories { mavenCentral() }
+sourceSets.main.java.srcDir('../shared/src/main/java')
+dependencies {
+    implementation localGroovy()
+    implementation 'org.yaml:snakeyaml:2.4'
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+}
+gradlePlugin {
+    plugins {
+        release {
+            id = 'com.ingot.plugin.release'
+            implementationClass = 'com.ingot.release.ReleasePlugin'
+        }
+    }
+}

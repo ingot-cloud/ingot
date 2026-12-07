@@ -1,0 +1,21 @@
+{
+  "base": {
+    "fw_id_leaf_alloc": "54ebdd951a0cea46b764f8be1f889f413460ab907f5f959e00ff349b3fe27903",
+    "fw_oss_asset_upload": "2d8693a7021083cb0ac7e5974848932a0be8f3670f8c6456c8320a8a134c9f1d",
+    "fw_security_account_lock_state": "da6346455a5547e6a8f7159775851f11e97d3e04a8cbe37d9fc2b88ed0bb0012",
+    "fw_security_event": "eae19bf1427d34399b0c5ece7ee6c8e7e9de032f53337055b13bb864999f8e28",
+    "member_permission": "0d42eeb7e4eb1d83926bd75f5ff83eaf8d378850836b5ea65d08596212783331",
+    "member_role": "90c918da3449b63a6eda56b0a30db345b711cc435993edb2dcd3392937021507",
+    "member_role_permission": "745f26962edf1863702ea01b10b1ca3006fec8da5a6686d01e219b6f5ff7123c",
+    "member_role_user": "623f0054320dab5769dbf63ad30c400d6c0f28d52277935fa4a8e3e0039b2d11",
+    "member_social_details": "398383494a3281d4a2bdc84761dbef0f6f4d28ba9e0a297e11a49931baa5cb7a",
+    "member_user": "a3bd8cb4d5a7e026f13fe42c5bdc858796cb11c644cee353c2bd0b9f6484a6a0",
+    "member_user_social": "a77bcdfa4958d716657057ff42cf69b2ef104766a5813d318ba21067a0b6b861",
+    "member_user_tenant": "c4a3338822ca33b764bf9329a485ea9342f01aa0b304cd2b5a8f179eaba2f5ae"
+  },
+  "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
+  "migrations": {},
+  "sources": {
+    "databases/ingot_member.sql": "cc781e61978db73444df733425e855ca40b793f884b2a891dcb2d4c702ac9ba7"
+  }
+}

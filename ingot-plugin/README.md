@@ -1,6 +1,12 @@
 # ingot-plugin
 
-Ingot 项目的 Gradle 插件集合，用于简化项目构建、Docker 镜像管理、代码生成等任务。
+Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载装配和环境插件。装配与代码生成插件可独立发布到 Maven。
+
+| 插件 | Plugin ID | 接入方式 |
+|---|---|---|
+| [服务装配](./ingot-assemble-plugin/README.md) | `com.ingot.plugin.assemble` | 仓库内组合构建，也可独立发布至 Maven |
+| [MyBatis-Plus 代码生成](./ingot-mybatisplus-plugin/) | `com.ingot.plugin.mybatis` | Maven |
+| [开发环境初始化](./ingot-environment-plugin/README.md) | `com.ingot.plugin.environment` | 独立构建，随仓库分发 |
 
 ## 📦 插件列表
 
@@ -59,15 +65,19 @@ ingotMybatis {
 }
 ```
 
-## 🚀 安装和使用
+### 3. ingot-environment-plugin
+
+在 IDEA 同步根项目后，从 **Tasks → ingot** 选择对应环境的 `ingotSetupDev/Test/Prod` 或 `ingotCheckDev/Test/Prod`。TEST、PROD 各用独立的仓库外目录。详见[首次使用手册](../services-env/README.md)。
+
+## 🚀 装配和代码生成插件的安装与使用
 
 ### 本地安装
 
-在插件目录下执行：
+如需本地发布这两个插件，在仓库根目录执行以下命令。
 
 ```bash
-cd ingot-plugin
-./gradlew publishToMavenLocal
+./gradlew :ingot-assemble-plugin:publishToMavenLocal \
+          :ingot-plugin:ingot-mybatisplus-plugin:publishToMavenLocal
 ```
 
 ### 在项目中使用
@@ -76,14 +86,6 @@ cd ingot-plugin
 
 ```groovy
 apply plugin: 'com.ingot.plugin.assemble'
-```
-
-或使用新的 plugins DSL：
-
-```groovy
-plugins {
-    id 'com.ingot.plugin.assemble' version '0.1.0'
-}
 ```
 
 ## 📚 文档
@@ -99,36 +101,26 @@ plugins {
 ```
 ingot-plugin/
 ├── ingot-assemble-plugin/          # Docker 构建插件
-│   ├── README.md                   # 插件文档
-│   ├── examples/                   # 配置示例
-│   │   ├── README.md
-│   │   ├── basic-single-env.gradle
-│   │   ├── multi-env-map.gradle
-│   │   ├── multi-env-dsl.gradle
-│   │   └── advanced-multi-registry.gradle
+│   ├── examples/
 │   └── src/
-│       └── main/
-│           └── groovy/
-│               └── com/ingot/plugin/assemble/
 ├── ingot-mybatisplus-plugin/       # MyBatis Plus 插件
 │   └── src/
-│       └── main/
-│           └── groovy/
-│               └── com/ingot/plugin/mybatis/
+├── ingot-environment-plugin/       # 独立 Gradle 构建
+│   ├── settings.gradle
+│   ├── src/                        # 插件入口
+│   ├── cli/                        # 脚本和 Gradle 共用的环境工具
+│   └── integration-tests/          # 按需运行的跨模块验证
 └── README.md                        # 本文件
 ```
 
 ### 构建插件
 
 ```bash
-# 构建所有插件
-./gradlew build
+# 从仓库根目录构建装配和代码生成插件
+./gradlew :ingot-assemble-plugin:build :ingot-plugin:ingot-mybatisplus-plugin:build
 
-# 发布到本地 Maven 仓库
-./gradlew publishToMavenLocal
-
-# 清理构建
-./gradlew clean
+# 独立构建和验证开发环境插件及 CLI
+./gradlew -p ingot-plugin/ingot-environment-plugin build :cli:test
 ```
 
 ### 测试插件

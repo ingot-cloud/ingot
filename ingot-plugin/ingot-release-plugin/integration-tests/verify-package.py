@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""按独立 SHA-256 检查实际交付归档；可用合成凭据验证受保护交付。"""
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import subprocess
+import tarfile
+
+
+def checksum(stream):
+    h = hashlib.sha256()
+    while chunk := stream.read(1024 * 1024):
+        h.update(chunk)
+    return h.hexdigest()
+
+
+def verify(args):
+    with args.archive.open("rb") as stream:
+        assert checksum(stream) == args.sha256
+    index, data = {}, {}
+    stem = args.archive.name.removesuffix(".tar.gz")
+    with tarfile.open(args.archive, "r|gz") as archive:
+        for entry in archive:
+            path = PurePosixPath(entry.name)
+            assert path.parts[0] == stem and entry.isfile() and ".." not in path.parts
+            name = "/".join(path.parts[1:])
+            assert name not in index
+            stream = archive.extractfile(entry)
+            if name.startswith("references/") or name in {"manifest.json", "tools.tsv", "release.tsv", "SHA256SUMS", "provenance/application-manifest.json",
+                        "provenance/application-SHA256SUMS", "protected/environment.tar.age", "nacos/requirements.json"}:
+                data[name] = stream.read()
+                digest = hashlib.sha256(data[name]).hexdigest()
+            else:
+                digest = checksum(stream)
+            index[name] = dict(size=entry.size, sha256=digest)
+    assert json.loads(args.archive.with_name("result.json").read_text())["files"] == index
+    del index["SHA256SUMS"]
+    assert data["SHA256SUMS"].decode() == "".join(f"{item['sha256']}  {n}\n" for n, item in sorted(index.items()))
+    del index["manifest.json"]
+    m = json.loads(data["manifest.json"])
+    assert index == m["files"]
+    services = [row["service"] for row in m["services"]]
+    assert services == sorted(set(services))
+    assert bool([n for n in index if n.startswith("databases/init/")]) == (m["scope"] == "full")
+    if m["scope"] == "full":
+        assert set(services) == {"auth","bff","gateway","iam","member","security"}
+    image_rows = m["services"] + m["tools"]
+    assert {t["platform"] for t in m["tools"]} == {s["platform"] for s in m["services"]}
+    tsv = ["\t".join([t["platform"],t["imageId"],t.get("repoDigest") or t["reference"],
+                      t.get("file","-"),t.get("sha256","-")]) for t in m["tools"]]
+    assert data["tools.tsv"].decode().splitlines() == tsv
+    def release_tsv(manifest):
+        mode = manifest["environmentMaterial"].get("mode", "external")
+        return f"{manifest['environment']}\t{mode}\t{manifest['scope']}\n".encode()
+    if "release.tsv" in index:
+        assert data["release.tsv"] == release_tsv(m)
+    if m["transport"] == "offline":
+        assert all(index[r["file"]]["sha256"] == r["sha256"] for r in image_rows)
+    else:
+        assert all("@sha256:" in r["repoDigest"] and "file" not in r for r in image_rows)
+        assert not any(n.endswith(".tar") for n in index)
+        for row in image_rows:
+            raw = data[row["manifest"]]
+            assert row["repoDigest"].endswith("@sha256:" + hashlib.sha256(raw).hexdigest())
+            assert json.loads(raw)["config"]["digest"] == row["imageId"]
+    if m["kind"] == "delivery":
+        assert args.application_sha256 and m["applicationSha256"] == args.application_sha256
+        original = json.loads(data["provenance/application-manifest.json"])
+        assert original["services"] == m["services"] and original["tools"] == m["tools"]
+        assert original["commit"] == m["commit"] and original["buildId"] == m["buildId"]
+        assert index["provenance/application-manifest.json"]["sha256"] == m["applicationManifestSha256"]
+        for name, item in original["files"].items():
+            if name == "release.tsv":
+                assert hashlib.sha256(release_tsv(original)).hexdigest() == item["sha256"]
+            elif name != "README.md":
+                assert index[name] == item
+    if args.credential:
+        info = m["environmentMaterial"]
+        cipher = data[info["file"]]
+        assert hashlib.sha256(cipher).hexdigest() == info["sha256"]
+        assert ("recipientFingerprint" in info) == (info["mode"] == "PUBLIC_KEY")
+        decrypted = subprocess.run([args.helper, "decrypt", info["mode"], args.credential],
+                                   input=cipher, stdout=subprocess.PIPE, check=True)
+        if args.tool_decrypt:
+            image = next(t["imageId"] for t in m["tools"] if t["platform"] == args.tool_decrypt)
+            container = subprocess.run(["docker","run","--rm","--pull=never","--read-only","--network","none","-i",
+                "--entrypoint","ingot-age","-v",str(args.credential.resolve())+":/credential:ro",image,
+                "decrypt",info["mode"],"/credential"], input=cipher, capture_output=True, check=True)
+            assert container.stdout == decrypted.stdout
+        imports = json.loads(data["nacos/requirements.json"])
+        if m["scope"] == "full":
+            assert len({n for names in imports["imports"].values() for n in names}) == 13
+        required = {"compose.env", "runtime/common.env"}
+        for service in services:
+            required.add(f"runtime/{service}.env")
+            required.update(f"nacos/{imports['group']}/{item}" for item in imports["imports"][service])
+        with tarfile.open(fileobj=io.BytesIO(decrypted.stdout)) as private:
+            assert set(private.getnames()) == required | {"manifest.json"}
+            record = json.load(private.extractfile("manifest.json"))
+            assert record["applicationSha256"] == args.application_sha256 and record["services"] == services
+            assert record["environment"] == m["environment"] and record["configVersion"] == info["configVersion"]
+            assert record["customer"] == m["customer"] and record["batch"] == m["batch"]
+            assert record["buildId"] == m["buildId"] and record["applicationVersion"] == m["version"] and record["instance"]
+            assert record["files"] == {n: checksum(private.extractfile(n)) for n in required}
+    print(f"PASS {m['kind']} {m['mode']} {m['scope']} {m['platformId']} {args.sha256}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("sha256")
+    parser.add_argument("--application-sha256")
+    parser.add_argument("--helper", default="ingot-age")
+    parser.add_argument("--credential", type=Path)
+    parser.add_argument("--tool-decrypt", choices=["linux/amd64","linux/arm64"])
+    verify(parser.parse_args())

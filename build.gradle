@@ -6,20 +6,21 @@ buildscript {
     dependencies {
         classpath(deps.spring.spring_boot.plugin)
         classpath(deps.plugins.ingot_mybatis)
-        classpath(deps.plugins.ingot_assemble)
     }
 }
 
 plugins {
     id 'com.ingot.plugin.environment'
+    id 'com.ingot.plugin.release'
+    id 'com.ingot.plugin.assemble' apply false
 }
+
+apply from: 'config/module-version.gradle'
 
 allprojects  {
     apply plugin: 'maven-publish'
 
     group = MODULE_GROUP
-    version = MODULE_VERSION
-
     addRepos(repositories)
 
     tasks.withType(JavaCompile) {

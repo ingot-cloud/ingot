@@ -1,6 +1,8 @@
 ingotAssemble {
+    defaultPlatform = 'linux/amd64'
     docker {
-        def cmd = project.findProperty('ingot.dockerCmd') ?: 'docker'
-        dockerCmd cmd
+        dockerCmd = project.findProperty('ingot.dockerCmd') ?: 'docker'
+        registry = 'docker-registry.ingotcloud.top'
+        ['dev', 'test', 'prod'].each { env(it) {} }
     }
 }

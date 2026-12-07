@@ -20,19 +20,20 @@ RUN mkdir -p /ingot-data /app/logs
 COPY *.jar app.jar
 
 # 暴露端口
-EXPOSE 5200
+EXPOSE 5050
 
 # 环境变量 - 生产环境完整的 JVM 调优
 ENV TZ=Asia/Shanghai
+# 默认面向1g容器预留本地内存；实际负载与资源需按部署规格核算。
 ENV JAVA_OPTS="-server \
-               -Xms2g \
-               -Xmx2g \
+               -Xms128m \
+               -Xmx512m \
                -XX:+UseG1GC \
                -XX:MaxGCPauseMillis=200 \
                -XX:InitiatingHeapOccupancyPercent=45 \
-               -XX:MetaspaceSize=256m \
-               -XX:MaxMetaspaceSize=384m \
-               -XX:MaxDirectMemorySize=256m \
+               -XX:MetaspaceSize=128m \
+               -XX:MaxMetaspaceSize=256m \
+               -XX:MaxDirectMemorySize=64m \
                -XX:+UseContainerSupport \
                -XX:MaxRAMPercentage=75 \
                -XX:+AlwaysPreTouch \
@@ -46,7 +47,7 @@ ENV JAVA_OPTS="-server \
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=90s \
-    CMD curl -f http://localhost:6200/actuator/health || exit 1
+    CMD curl -f http://localhost:6050/actuator/health || exit 1
 
 # 启动命令
 CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

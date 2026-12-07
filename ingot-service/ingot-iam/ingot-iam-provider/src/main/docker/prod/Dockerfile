@@ -46,7 +46,7 @@ ENV JAVA_OPTS="-server \
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=90s \
-    CMD curl -f http://localhost:6200/actuator/health || exit 1
+    CMD curl -f http://localhost:6200/actuator/health/readiness || exit 1
 
 # 启动命令
 CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

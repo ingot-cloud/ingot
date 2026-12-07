@@ -1,6 +1,10 @@
 apply from: "${project.getRootDir().path}/config/service-base.gradle"
 apply from: "${project.getRootDir().path}/config/database.gradle"
-apply from: 'ingot-assemble.gradle'
+apply from: rootProject.file('config/docker-assemble.gradle')
+
+ingotAssemble {
+    serviceName = 'auth'
+}
 
 dependencies {
     implementation(deps.spring.spring_boot.web_starter)

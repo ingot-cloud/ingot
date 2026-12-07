@@ -1,5 +1,7 @@
 pluginManagement {
     includeBuild('ingot-plugin/ingot-environment-plugin')
+    includeBuild('ingot-plugin/ingot-assemble-plugin')
+    includeBuild('ingot-plugin/ingot-release-plugin')
 }
 
 rootProject.name = 'ingot'
@@ -119,7 +121,5 @@ findProject(':ingot-service:ingot-security:ingot-security-provider')?.name = 'in
 // Plugin
 include 'ingot-plugin:ingot-mybatisplus-plugin'
 findProject(':ingot-plugin:ingot-mybatisplus-plugin')?.name = 'ingot-mybatisplus-plugin'
-include 'ingot-plugin:ingot-assemble-plugin'
-findProject(':ingot-plugin:ingot-assemble-plugin')?.name = 'ingot-assemble-plugin'
 
 include ':examples:iam-ops'

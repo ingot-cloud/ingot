@@ -20,12 +20,13 @@ RUN mkdir -p /ingot-data /app/logs
 COPY *.jar app.jar
 
 # 暴露端口
-EXPOSE 5200
+EXPOSE 5050
 
 # 环境变量
 ENV TZ=Asia/Shanghai
-ENV JAVA_OPTS="-Xmx1g \
-               -Xms512m \
+# 默认面向1g容器预留本地内存；实际负载与资源需按部署规格核算。
+ENV JAVA_OPTS="-Xmx512m \
+               -Xms128m \
                -XX:+UseG1GC \
                -XX:MaxGCPauseMillis=200 \
                -XX:+HeapDumpOnOutOfMemoryError \
@@ -35,7 +36,7 @@ ENV JAVA_OPTS="-Xmx1g \
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=60s \
-    CMD curl -f http://localhost:6200/actuator/health || exit 1
+    CMD curl -f http://localhost:6050/actuator/health || exit 1
 
 # 启动命令
 CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

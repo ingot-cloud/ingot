@@ -1,0 +1,20 @@
+{
+  "base": {
+    "account_lockout_policy_config": "ce992a50d5300667426c911b44d91050c95324ebcc8874a815437ce3f48ff388",
+    "credential_policy_config": "8e62ecaa46ad721376cd5302f0438ad71227eac53dc561f61124177b13e96a46",
+    "fw_security_event": "eae19bf1427d34399b0c5ece7ee6c8e7e9de032f53337055b13bb864999f8e28",
+    "gateway_blacklist_event": "20b0646ecc5b1287dd8766a8b41c1c5bfd9b5f2df16a419fee26ba3fcfc7b0a3",
+    "gateway_endpoint_group": "b188e93a37d658e62ec0c6a03453ccf466978ca2b88b1fc02b6a086daece2463",
+    "gateway_ip_list": "ee63f5b7edef3dfee0a0e5e9d28a40623facf5c024a2ecea8e5d2258cb4c1fb9",
+    "gateway_rate_limit_rule": "1c83737d2f79ca5df761d56b7d7d52f2645a7da567e78d347f42587f52a7af63",
+    "gateway_violation_escalation": "47b1addfe8488c36155df774122e99143b1a1cf37b5c8b7a90a7848a4c3e6529",
+    "login_failure_protection_policy": "4667ff17686ba9fff38a28aab05e800ee6a369e004e624354c46acfd9b940b35",
+    "security_challenge_policy": "8b365a4b031abf5fb749d4cca04703fc02a99bcc05b7d4171d82d116baa70d86",
+    "session_concurrency_policy": "09e81f15f486ca639112aacd3aa51bd450f817faf16411d54e49866cea4f1a57"
+  },
+  "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
+  "migrations": {},
+  "sources": {
+    "databases/ingot_security.sql": "8650baca8446770cac0e794520e1d4d447d72a883a77238897ab9c5ac1481063"
+  }
+}
