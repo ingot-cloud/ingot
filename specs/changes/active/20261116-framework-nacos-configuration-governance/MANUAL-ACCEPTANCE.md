@@ -101,6 +101,14 @@ Swarm 包装脚本现会在预留高于实际 `*_MEMORY` 时按限额收敛预�
 
 收尾时从干净提交 `a03b97e99` 重建 Linux arm64 全量离线包 `v05-prod-heapfix-closeout-20261207`，独立接收端校验归档 SHA-256、清单和镜像后，通过 `deploy.sh` 初装四库、发布并读回 13 个 `PROD_GROUP` 配置。在专用内部网络和合成材料下，账本以 `standalone` 进入 REQUIRED。六个实际容器与包内镜像 ID 一致，按 `4c8g` 限额全部健康，两个合成域名的 HTTPS 公钥、匿名及同源拒绝检查通过。部署停在 `pending-acceptance`，等待业务验收。记录见 `output/nacos-governance-closeout-20261207/` 下的 `package-evidence.json`、`isolated-package-install.json` 和 `isolated-https-probes.json`。
 
+### 2026-12-07 局域网 amd64 PROD 演练
+
+从提交 `66dd4687d` 构建全量离线包 `v05-prod-lan-20261207-amd64-r2`，归档 SHA-256 为 `68250fdca26e55be555b4beaf43631e028e669bac58eb23986ac5feb2923b692`。初次打包发现三个模块沿用 arm64 默认值，重打包时逐服务指定 amd64，目标机接收校验通过。演练使用 Docker Compose、专用网络和合成材料。首次预检因临时 Redis 无法读取挂载的只读配置失败，修正该文件所有者并重建临时 Redis 后通过。
+
+通过 `deploy.sh` 初装四库，发布并回读 13 个 `PROD_GROUP` Data ID，账本以 `standalone` 进入 REQUIRED。六服务均与包内镜像 ID 一致，按 `4c8g` 限额全部健康。平台端和租户端的 HTTPS 首页及公钥返回 200，匿名会话返回 401，缺少同源证明返回 403。
+
+用户选择在 `pending-acceptance` 阶段清理演练，带账号的双端登录、受保护业务与注销留待实际 PROD 验收。本轮创建的容器、卷、网络和导入镜像，以及上传包、测试数据和凭据目录均已清理。对照演练前清单，已有容器 ID 均保留，原 TEST 的六个服务仍健康。本机脱敏证据见 `output/nacos-governance-v05-lan-20261207/` 下的 `report-v05-lan-42faebac495d.json` 和 `cleanup.json`。
+
 ## 4. 拓扑和回退 · V07、V06
 
 - [x] **真实单机账本。** 本机 DEV 和独立 amd64 TEST 的 Auth/IAM 使用 `standalone`。真实单机守卫、账本启用和 REQUIRED 状态已有证据；双端登录、业务访问和注销后复核了实际会话及撤销记录。[单机守卫](./STORAGE-MODE-VALIDATION.md) · [双端业务与账本](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
@@ -119,7 +127,7 @@ V12 核对了中英文主 README 的统一入口，干净检出、私有文件�
 |---|---|---|
 | 跨平台初始化 | A21–A27 | 单文件配置在 macOS、Linux 演练通过。已迁移本机六个 Spring Boot 项。已有项目、新人流程及接入项修改恢复通过。原生 Windows 由用户后续验收 |
 | DEV、IDEA、业务及手册 | A03、A09、A11、A17、A20 | 后端就绪、双端登录页、匿名与公钥链路通过。已有项目的 Run、Debug 和直接重启通过。[本机双端](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#本机-dev-双端业务验收)登录、受保护业务读取及两端注销通过。[平台退出后租户会话隔离](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#平台注销修复复验)已实测。全新项目、接入项修改恢复及[业务页面文件上传下载](#租户业务页面文件上传与下载)均通过 |
-| TEST / PROD | A06、A09、A11 | 独立 amd64 TEST 单机部署、配置读回及双端业务通过。实际 PROD 由用户后续验收，另设的正式 TEST 按环境登记 |
+| TEST / PROD | A06、A09、A11 | 独立 amd64 TEST 部署、配置读回及双端业务通过。局域网 amd64 PROD 演练通过离线部署和双端 HTTPS 冒烟，演练资源已清理。实际 PROD 由用户后续验收，另设的正式 TEST 按环境登记 |
 | 账本拓扑及回退 | A09、A11、A13、A20 | DEV 与独立 TEST 的单机事务通过，独立 TEST 单服务及整套回退通过。真实三节点 GR 的事务、计划切主、故障拒绝与自动选主、重新加入和数据复核通过 |
 | 用户验收和归档 | A12、C01、C02 | 已整理证据与基线更新位置。待用户确认实际 PROD 与原生 Windows 后更新 current、记录完成并归档 |
 
