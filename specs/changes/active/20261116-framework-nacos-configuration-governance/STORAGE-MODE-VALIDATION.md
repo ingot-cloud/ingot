@@ -2,6 +2,21 @@
 
 日期：2026-11-16。用户授权实施Nacos与模式接线并验证；禁止数据库迁移/初始化、表结构与归档回收，不提交。本记录追加到原验证之后，不回写 [原证据](./VALIDATION.md)。机器可读结果见 [STORAGE-MODE-VERIFICATION.json](./STORAGE-MODE-VERIFICATION.json)。
 
+## 2026-12-07 真实三节点 GR 验收
+
+在本机 Docker 独立桥接网络新建三个 MySQL 8.4.13 节点，使用独立临时数据卷、回环端口和合成账号。三节点为单主模式，实测 `BEFORE_AND_AFTER`、`ABORT_SERVER`、`innodb_flush_log_at_trx_commit=1` 和 `sync_binlog=1`。Auth、IAM 均显式使用 `GROUP_REPLICATION`，实际事务使用按库授权的账号。初始化和停启仅针对本次夹具。
+
+| 场景 | 实测结果 |
+|---|---|
+| 初始主节点 | 三节点 ONLINE。Auth 使用正式 `JdbcSecurityLedger` 初始化并提升空夹具账本，验证就绪探针与事务提交；IAM 的 `IamSecurityMutations` 同一事务提交业务数据与 `COMMITTED` 结果。 |
+| 计划内切主 | 主节点由 1 切到 2，三个成员均 ONLINE。仍能执行 `SELECT 1` 的旧主使两个应用的实际就绪组件返回 DOWN，事务被拒绝。新主返回 UP，能够读到首次提交并完成新事务。 |
+| 主节点不可用 | 暂停节点 2 的容器，另两节点形成多数派并自动选出节点 1。连接原主的 Auth/IAM 就绪组件返回 DOWN，事务被拒绝。解除暂停后，原主被驱逐并按 `ABORT_SERVER` 真实退出。 |
+| 恢复 | 重启节点 2 并通过 GR 分布式恢复重新加入。三个成员 ONLINE，Auth/IAM 在当前主节点返回 UP，保留切主前后的提交，接续新事务。三个节点均读回 `REQUIRED`、3 条 Auth 操作、3 条 IAM 已提交结果及一致的业务计数，拒绝阶段未增加记录。 |
+
+Gradle/JUnit 共 19 次执行，0 失败、0 跳过。既有 `LedgerGroupReplicationIntegrationTest` 的 3 项用例在初始、计划切主后和故障恢复后各执行一次；另有 Auth/IAM 的事务与就绪各 5 次。演练使用应用实际的事务实现、存储守卫、就绪组件和真实 MySQL，IAM 对 Auth 的 RPC 使用夹具，测试层级为事务及就绪组件。浏览器业务场景与目标环境结果分别见[人工验收清单](./MANUAL-ACCEPTANCE.md)。
+
+本机脱敏证据位于 `output/nacos-governance-20261207-gr/`，含 JUnit XML、`cluster-before.json`、`switch-summary.log`、`failure-summary.log` 和 `final-readback.jsonl`。验收后移除本次三个容器、数据卷、网络及合成凭据文件。
+
 ## 实施结果
 
 - 新增共享LedgerStorageMode枚举，JSON/数据库/YAML字面量一致；Auth/IAM显式导入必填存储配置。配置工厂先校验原始有效值，避免Spring Binder在严格转换失败后回退到宽松枚举别名。

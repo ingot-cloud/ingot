@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from contract import DEPLOY, GROUPS, ROOT, SERVICES, Contract, module, yaml
-from runtime_env import Problem, encode_env, parse_env, read_env
+from runtime_env import Problem, encode_env, memory_bytes, parse_env, read_env
 import storage
 
 PLUGIN = Path("ingot-plugin/ingot-environment-plugin")
@@ -30,6 +30,34 @@ INPUT = dict(NACOS_USERNAME="fixture", NACOS_PASSWORD=SPECIAL, REDIS_PASSWORD="o
 def fixture_compose(path, env, database="fixture_iam"):
     content = path.read_text().replace("\nIAM_DATABASE=\n", f"\nIAM_DATABASE={database}\n")
     return re.sub(r"(?m)^([A-Z]+_VERSION)=$", rf"\1=2.0.0-{env}-amd64-fixture", content)
+
+
+class ProdImageMemoryTest(unittest.TestCase):
+    def test_default_heap_fits_each_deployment_template(self):
+        def bytes_for(value):
+            size = memory_bytes(value)
+            self.assertIsNotNone(size, value)
+            return size
+
+        templates = {path.name: read_env(path) for path in sorted((DEPLOY / "env-templates").glob("env.*.template"))}
+        self.assertTrue(templates)
+        for service in SERVICES:
+            dockerfile = ROOT / module(service) / "src/main/docker/prod/Dockerfile"
+            options = re.search(r'^ENV JAVA_OPTS="([^"]+)"', dockerfile.read_text(), re.MULTILINE)
+            self.assertIsNotNone(options, dockerfile)
+            args = shlex.split(options[1].replace("\\\n", " "))
+            heap_sizes = {arg[:4]: bytes_for(arg[4:]) for arg in args if arg.startswith(("-Xms", "-Xmx"))}
+            if "-Xmx" not in heap_sizes:
+                with self.subTest(service=service, flag="MaxRAMPercentage"):
+                    self.assertNotIn("-XX:-UseContainerSupport", args)
+                    for arg in args:
+                        if arg.startswith("-XX:MaxRAMPercentage="):
+                            self.assertTrue(0 < float(arg.split("=", 1)[1]) < 100, arg)
+            for template, inputs in templates.items():
+                size = inputs[f"{service.upper()}_MEMORY"]
+                for flag, heap in heap_sizes.items():
+                    with self.subTest(service=service, template=template, flag=flag):
+                        self.assertLess(heap, bytes_for(size), f"{flag} leaves no room outside the heap under {size}")
 
 
 class SetupTest(unittest.TestCase):
@@ -714,6 +742,33 @@ esac
                    EXPECTED_DIR=str(folder), AUTH_VERSION="shell-override")
         self.cmd("deploy", "stack project/stack.yml", env=env, program=[self.deploy / "swarm-deploy.sh"])
         self.assertFalse(Path(marker.read_text()).exists())
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker CLI needed for offline stack rendering")
+    def test_swarm_reservations_do_not_exceed_effective_memory_limits(self):
+        runtime = self.deploy / "services-env"
+        runtime.mkdir()
+        for name in ("common", *SERVICES):
+            (runtime / f"{name}.env").touch()
+        compose = self.deploy / ".env"
+        defaults = {s: "2g" for s in SERVICES}
+        defaults.update(bff="1g", security="512m")
+        for template in sorted((self.deploy / "env-templates").glob("env.*.template")):
+            compose.write_text(fixture_compose(template, "prod"))
+            limits = read_env(compose)
+            for overrides in ({}, {"AUTH_MEMORY": "768m", "SECURITY_MEMORY": "384m"},
+                              {"AUTH_MEMORY": "0", "GATEWAY_MEMORY": ".5g"}):
+                output = self.cmd("stack", "config", "-c", "docker-compose.yml", cwd=self.deploy,
+                                  env={**self.env, **overrides}, program=["python3", "runtime_env.py"])
+                services = yaml.safe_load(output)["services"]
+                for service in SERVICES:
+                    with self.subTest(template=template.name, overrides=overrides, service=service):
+                        name = f"{service.upper()}_MEMORY"
+                        limit = memory_bytes(overrides.get(name, limits[name]))
+                        resources = services[f"ingot-{service}"]["deploy"]["resources"]
+                        expected_reservation = min(limit, memory_bytes(defaults[service])) if limit else memory_bytes(defaults[service])
+                        self.assertEqual(limit, memory_bytes(str(resources["limits"].get("memory", 0))))
+                        self.assertEqual(expected_reservation,
+                                         memory_bytes(str(resources["reservations"]["memory"])))
 
     def test_reject_conflicts_permissions_and_mismatch(self):
         self.init()

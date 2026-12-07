@@ -122,6 +122,8 @@ Setup 首次在私有目录创建模式留空的模板，填写后重跑。TEST�
 
 Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。在 `env.gradle` 的 `compose` 分组中用 `resourceProfile` 选择规格，并按需覆盖 `GATEWAY_PORT` 或六个服务的 `*_CPUS`、`*_MEMORY`、`*_REPLICAS`。镜像由发布清单指定，目标主机另外配置安装路径和网络。只读 Check 会报告缺件、手改或输入过期。
 
+Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动，最大堆按容器内存上限的 50% 计算。平台向容器直接注入 `JAVA_OPTS` 时，整项会覆盖镜像默认值。请保留 `-Dspring.profiles.active=prod`，并核对堆大小与对应的 `*_MEMORY` 限额。
+
 预制材料的字段结构如下。空串仅表示填写位置，版本映射取自对应环境的基础快照。
 
 ```json

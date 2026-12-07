@@ -1,6 +1,6 @@
 # Nacos 配置治理统一人工验收
 
-2026-12-07 · 验收进行中。已登记本机 DEV、IDEA 和独立 amd64 TEST 单机实例的通过结果。原生 Windows、实际 PROD、真实 Group Replication 和最终验收待办见下表。[本机准备及首次运行](./DEV-RUN-20261204.md)
+2026-12-07 · 验收进行中。已登记本机 DEV、IDEA、独立 amd64 TEST 单机实例和真实三节点 Group Replication 的通过结果。原生 Windows、实际 PROD 和最终验收待办见下表。[本机准备及首次运行](./DEV-RUN-20261204.md)
 
 每项记录「通过 / 失败 / 缺条件」、日期、环境、构建版本、脱敏证据位置。缺条件时保留对应任务，写明缺什么。不要粘贴环境文件、展开后的编排、IDE XML、登录材料或含实际值的日志。本文中的命令从仓库根目录运行。实际发布、数据库维护、切主和成套回退由对应环境负责人按已批准流程安排，可直接引用匹配版本已有的演练记录。
 
@@ -75,7 +75,7 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 本机两个同名分组已同步配置基线。目标机验收按实例登记。
 
 - [x] **独立 amd64 TEST 单机实例。** 2026-12-07 使用 `v06-lan-amd64-01` 通过全量离线安装核验，回读 `TEST_GROUP` 的 13 个 Data ID，六服务健康，Auth/IAM 就绪。公钥重新登录问题修复后，候选 `v06-lan-amd64-02` 完成 HTTPS 双端登录、业务访问、公钥读取、退出和撤销状态复验。后续 IAM 修复及完整回退也在同一测试实例验收。[离线安装](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立-amd64-目标机离线包安装) · [双端业务复验](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
-- [ ] **实际 PROD。** 待环境和发布窗口，登记版本、配置与发现 Group、独立材料、六服务就绪、HTTPS 与双端业务结果。若团队另设正式 TEST 环境，按下方检查表另行登记。
+- [ ] **实际 PROD。** 配置和交付预检已复跑。待明确目标实例、可用的验收时间和授权范围，登记版本、配置与发现 Group、独立材料、六服务就绪、HTTPS 与双端业务结果。可以引用同一实例和版本的既有运行证据。若团队另设正式 TEST 环境，按下方检查表另行登记。
 
 按[部署说明](../../../../deploy/services/README.md)逐环境检查。文件模式可使用下面的只读命令，路径替换为对应的受控目录。PROD 改用 prod 和独立材料。平台直注按手册对每个服务的实际进程输入单独检查，并核对两端配对。
 
@@ -85,20 +85,34 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 
 核对实际镜像和 JVM profile、配置与发现 Group、IAM 插值、六个服务的网络可达性及探针、目录与卷、HTTPS、内部通道保护、CA 信任、issuer、origin 与回调。记录实际使用的编排或直注方式、重建后的就绪与业务结果。没有发布窗口时保持待验。性能和目标发布另有专项。
 
+2026-12-07 Cursor 在当前提交上独立复跑 8 项预检与 TEST/PROD 交付用例，并核对仓库中两组的 13 个 Data ID。仓库两组 `in-bff-apps.yml` 的 origin 与回调目前相同，V05 要按目标机使用的实际解析结果核对。脱敏记录见 `output/nacos-governance-v05-v12-check-20261207-143147/REPORT.md`。
+
+同日从干净提交 `a0738624b` 构建 Linux arm64 全量 PROD 离线包 `v05-prod-isolated-20261207`。独立接收端核对整包摘要、六镜像的 `prod` profile、`PROD_GROUP` 的 13 个导入，以及使用合成凭据的专用网络、四库与六服务 Nacos 输入预检。离线归档记录的是修改前的基线镜像。
+
+基线的 Auth、Gateway、IAM 和 Member JVM 在 `4c8g` 的 1.5 GiB 限额下均以 `OOMKilled` 退出。四个 PROD Dockerfile 调整后，用同一批 JAR 重建本机镜像复验。六个镜像在各自 `4c8g` 限额下均能启动 JVM，四个调整服务的实际最大堆为 768 MiB。`8c16g` 的四个调整服务及显式 `JAVA_OPTS` 覆盖也通过。
+
+`services-env/test_setup.py` 增加了镜像默认堆与部署模板的回归检查，随原有环境测试执行。它对照六个 PROD Dockerfile 中固定的 `-Xms`、`-Xmx` 与各模板的容器限额。用 `a0738624b` 的文件运行该检查，能够复现 `4c8g` 中四个服务各两项不相容的默认值。当前修复和全套 27 项环境测试均通过，覆盖 IDEA 解析及六个 `bootJar` 的 Spring 配置绑定。按容器额度计算的实际堆大小由上述容器实测证明。日志见 `output/nacos-governance-v05-prod-isolated-20261207/` 下的 `env-oom-baseline.log` 和 `env-oom-regression.log`。
+
+Swarm 包装脚本现会在预留高于实际 `*_MEMORY` 时按限额收敛预留。以 Docker 的 `stack config` 只读渲染三套模板及单次覆盖，旧脚本复现 18 处超额预留，修复后全部符合预期。`4c8g` 的四个服务各预留 1.5 GiB，`8c16g` 和 `16c32g` 仍各预留 2 GiB。支持旧 `.env` 和自定义限额，未限制内存时保留原预留。含 JVM 预算和 Swarm 渲染回归在内的 28 项环境测试全部通过。基线和测试输出见同目录 `swarm-memory-baseline.log` 与 `env-swarm-regression.log`。
+
+隔离实例通过交付工具初装四库、发布并回读 13 项 `PROD_GROUP` 配置。测试账本以显式 `standalone` 启用并进入 REQUIRED。六服务使用本地候选镜像在 `4c8g` 对应限额下就绪。两个合成域名通过 HTTPS 验证证书与同源请求，公钥返回 200，匿名会话返回 401，缺少同源证明返回 403。证据位于 `output/nacos-governance-v05-prod-isolated-20261207/`，包含 `package-evidence.json`、`prod-jvm-budget-fixed.json`、`isolated-initial-plans.json`、`isolated-candidate-health.json` 和 `isolated-https-probes.json`。实际 PROD 的版本、认证材料及双端登录和业务仍待核对。
+
 ## 4. 拓扑和回退 · V07、V06
 
 - [x] **真实单机账本。** 本机 DEV 和独立 amd64 TEST 的 Auth/IAM 使用 `standalone`。真实单机守卫、账本启用和 REQUIRED 状态已有证据；双端登录、业务访问和注销后复核了实际会话及撤销记录。[单机守卫](./STORAGE-MODE-VALIDATION.md) · [双端业务与账本](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
-- [ ] **真实 Group Replication。** 待可用的真实 GR 账本环境。记录 Auth/IAM 各自生效模式，演练正常业务事务、切主、失去可写主库或分区时拒绝请求、恢复后就绪及业务复验。
+- [x] **真实 Group Replication。** 2026-12-07 在独立的 MySQL 8.4.13 三成员单主集群中，Auth/IAM 均显式使用 `group-replication`。两服务的真实事务在计划切主前后及故障恢复后通过。旧主仍能响应 SQL 时两服务拒绝事务，主节点暂停后多数派自动重新选主；被驱逐的节点按 `ABORT_SERVER` 退出，恢复后重新加入。实际就绪组件及三节点数据读回通过。[三节点实测](./STORAGE-MODE-VALIDATION.md#2026-12-07-真实三节点-gr-验收)
 - [x] **独立 amd64 TEST 单机回退。** 2026-12-07 实测升级触发健康失败后按同一计划续办、IAM 单服务回退及整套回退。整套回退恢复六服务原运行组合与历史材料，双端登录、业务读取和注销通过。重启后六服务健康，账本保持 REQUIRED，13 个 Nacos Data ID、四个数据卷和七条既有撤销记录复核一致。跨客户使用原实例目录的请求被账本身份检查拒绝。[升级、回退与留存](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)
 
 ## 5. 一次汇总结论
+
+2026-12-07 非 Windows 回归从 `a0738624b` 的代码重跑。环境插件与相关模块共 123 项 Java 通过，3 项原生 Windows 测试跳过；预检、IAM 命名与环境工具 40 项 Python 通过，包含 IDEA 解析及六个 `bootJar` 的 Spring 配置绑定。Linux 隔离环境另通过 12 项交付、部署计划、归档接收和 Nacos 恢复测试。日志见 `output/nacos-governance-20261207-gr/` 下 `non-windows-regression.log`、`junit-counts.txt`、`release-config-regression.log` 和 `receive-regression-linux.log`。
 
 | 验收范围 | 对应标准 | 结果或缺少条件 |
 |---|---|---|
 | 跨平台初始化 | A21–A27 | 单文件配置在 macOS、Linux 演练通过。已迁移本机六个 Spring Boot 项。已有项目、新人流程及接入项修改恢复通过。原生 Windows 按用户安排暂缓 |
 | DEV、IDEA、业务及手册 | A03、A09、A11、A17、A20 | 后端就绪、双端登录页、匿名与公钥链路通过。已有项目的 Run、Debug 和直接重启通过。[本机双端](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#本机-dev-双端业务验收)登录、受保护业务读取及两端注销通过。[平台退出后租户会话隔离](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#平台注销修复复验)已实测。全新项目、接入项修改恢复及[业务页面文件上传下载](#租户业务页面文件上传与下载)均通过 |
 | TEST / PROD | A06、A09、A11 | 独立 amd64 TEST 单机部署、配置读回及双端业务通过。实际 PROD 待验，另设的正式 TEST 按环境登记 |
-| 账本拓扑及回退 | A09、A11、A13、A20 | DEV 与独立 TEST 的单机事务通过，独立 TEST 单服务及整套回退通过。真实 GR 正常事务、切主、异常拒绝及恢复待验 |
+| 账本拓扑及回退 | A09、A11、A13、A20 | DEV 与独立 TEST 的单机事务通过，独立 TEST 单服务及整套回退通过。真实三节点 GR 的事务、计划切主、故障拒绝与自动选主、重新加入和数据复核通过 |
 | 最终审查和用户验收 | A12、C01、C02 | 待剩余项目验收后汇总结论、更新 current 和归档 |
 
 已将本轮结果回填到[任务清单](./TASKS.md)及[验收标准](./REQUIREMENTS.md)。本专项保持 `validating`。验收完成后更新配置治理、传输加密、事件记录、会话账本基线，核对同源登录引用，再归档和更新索引。账本 L01–L06 单独跟进。性能和目标发布仍遵循各自门禁。

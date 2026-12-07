@@ -25,15 +25,14 @@ EXPOSE 7980
 # 环境变量 - 生产环境完整的 JVM 调优
 ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-server \
-               -Xms2g \
-               -Xmx2g \
+               -Xms128m \
                -XX:+UseG1GC \
                -XX:MaxGCPauseMillis=200 \
                -XX:InitiatingHeapOccupancyPercent=45 \
                -XX:MetaspaceSize=256m \
                -XX:MaxMetaspaceSize=256m \
                -XX:+UseContainerSupport \
-               -XX:MaxRAMPercentage=75 \
+               -XX:MaxRAMPercentage=50 \
                -XX:+AlwaysPreTouch \
                -XX:+HeapDumpOnOutOfMemoryError \
                -XX:HeapDumpPath=/app/logs/heapdump.hprof \

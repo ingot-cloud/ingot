@@ -9,6 +9,7 @@ import tempfile
 SERVICES = ("auth", "bff", "gateway", "iam", "member", "security")
 DIRECTORY = "INGOT_SERVICE_ENV_DIR"
 HERE = Path(__file__).resolve().parent
+MEMORY_RESERVATION = re.compile(r"\$\{(([A-Z][A-Z_0-9]*_MEMORY)_RESERVATION):-([^{}]+)\}")
 
 
 class Problem(ValueError):
@@ -84,6 +85,24 @@ def verify_iam(interpolated, runtime):
     return db
 
 
+def memory_bytes(value):
+    match = re.fullmatch(r"(\+?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([kmgtp]?)(?:i?b)?", value, re.IGNORECASE)
+    if match is None:
+        return None
+    amount, unit = match.groups()
+    power = " kmgtp".index(unit.lower() or " ")
+    size = float(amount) * 1024 ** power
+    return int(size) if size < (1 << 63) else None
+
+
+def bound_stack_reservations(env, template):
+    for reservation, limit, default in MEMORY_RESERVATION.findall(template):
+        reservation_bytes = memory_bytes(env.get(reservation) or default)
+        limit_bytes = memory_bytes(env.get(limit, ""))
+        if limit_bytes and reservation_bytes is not None and reservation_bytes > limit_bytes:
+            env[reservation] = env[limit]
+
+
 def docker(args):
     """Stack reads raw env_file lines. Decode Compose quoting privately for this invocation."""
     if args[0] == "check":
@@ -100,13 +119,16 @@ def docker(args):
     if args[0] == "check":
         return 0
     env = dict(os.environ)
+    text = template.read_text()
     # Export only actual interpolation names. Never execute .env or let it select executables.
-    for name in re.findall(r"\$\{([A-Z][A-Z0-9_]*)", template.read_text()):
+    for name in re.findall(r"\$\{([A-Z][A-Z0-9_]*)", text):
         if name in values:
             env.setdefault(name, values[name])
     env[DIRECTORY] = str(folder)
     if args[0] == "compose":
         return subprocess.call(["docker", *args], env=env, cwd=template.parent)
+    if args[0] == "stack":
+        bound_stack_reservations(env, text)
     with tempfile.TemporaryDirectory(prefix="ingot-stack-") as scratch:
         for name, data in files.items():
             path = Path(scratch) / (name + ".env")
