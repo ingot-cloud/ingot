@@ -1,0 +1,85 @@
+# 从项目 CI 配置 include 本文件。沿用 GitLab 默认的 build、test、deploy 阶段。
+ingot:check:
+  stage: build
+  tags: [ingot-check]
+  needs: []
+  script:
+    - bash -n deploy/release/ci/target.sh
+    - python3 -B -m unittest discover -s deploy/release/tests -p test_ci_delivery.py
+
+.ingot-build:
+  stage: build
+  needs: ["ingot:check"]
+  script:
+    - python3 -B deploy/release/ci/build.py
+  artifacts:
+    name: "ingot-$CI_PROJECT_ID-$CI_PIPELINE_ID-$CI_JOB_ID"
+    when: always
+    paths: [output/ci-build.json, output/ci-transfer/]
+    expire_in: 7 days
+
+ingot:package:
+  extends: .ingot-build
+  tags: [ingot-build, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/build/$INGOT_ENV", action: prepare}
+  rules:
+    - if: &package '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true")) && ($INGOT_ACTION == null || $INGOT_ACTION == "package")'
+
+ingot:publish:
+  extends: .ingot-build
+  tags: [ingot-publish, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/publish/$INGOT_ENV", action: prepare}
+  rules:
+    - if: &publish '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true")) && $INGOT_ACTION == "publish"'
+
+ingot:deliver:
+  extends: .ingot-build
+  tags: [ingot-assemble, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/assemble/$INGOT_ENV", action: prepare}
+  rules:
+    - if: &assemble '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true")) && $INGOT_ACTION == "deliver" && ($INGOT_MODE == null || $INGOT_MODE == "OFFLINE" || $INGOT_MODE == "REUSE")'
+
+ingot:deliver-online:
+  extends: .ingot-build
+  tags: [ingot-publish-assemble, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/publish-assemble/$INGOT_ENV", action: prepare}
+  rules:
+    - if: &online '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true")) && $INGOT_ACTION == "deliver" && $INGOT_MODE == "ONLINE"'
+
+ingot:archive:
+  stage: test
+  tags: [ingot-archive, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/archive/$INGOT_ENV", action: prepare}
+  needs:
+    - {job: "ingot:package", optional: true}
+    - {job: "ingot:publish", optional: true}
+    - {job: "ingot:deliver", optional: true}
+    - {job: "ingot:deliver-online", optional: true}
+  rules:
+    - if: *package
+    - if: *publish
+    - if: *assemble
+    - if: *online
+  script:
+    - python3 -B deploy/release/ci/handoff.py output/ci-transfer "$INGOT_PROOF_DIR" "$INGOT_STORE_DIR" "$INGOT_ENV" "ci-$CI_PROJECT_ID-$CI_PIPELINE_ID" > output/ci-archived.json
+    - cat output/ci-archived.json
+  artifacts:
+    paths: [output/ci-archived.json]
+    expire_in: 7 days
+
+ingot:ssh:
+  stage: deploy
+  tags: [ingot-deploy, "ingot-$INGOT_ENV"]
+  environment: {name: "ingot/deploy/$INGOT_ENV/$INGOT_TARGET"}
+  resource_group: "ingot-$INGOT_ENV-$INGOT_TARGET"
+  needs: ["ingot:archive"]
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $INGOT_ENABLE_SSH == "true" && $INGOT_TARGET =~ /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/ && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true")) && ($INGOT_ACTION == null || $INGOT_ACTION == "package" || $INGOT_ACTION == "publish" || ($INGOT_ACTION == "deliver" && ($INGOT_MODE == null || $INGOT_MODE == "OFFLINE" || $INGOT_MODE == "ONLINE" || $INGOT_MODE == "REUSE")))'
+      when: manual
+      allow_failure: false
+  script:
+    - python3 -B deploy/release/ci/ssh_job.py
+  artifacts:
+    when: always
+    paths: [output/ci-deployment.json]
+    expire_in: 7 days
