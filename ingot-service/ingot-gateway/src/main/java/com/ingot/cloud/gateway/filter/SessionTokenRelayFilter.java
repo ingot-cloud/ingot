@@ -30,6 +30,7 @@ import org.springframework.core.Ordered;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -61,7 +62,7 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        if (anonymous(request.getURI().getPath())) {
+        if (anonymous(request)) {
             return chain.filter(exchange.mutate()
                 .request(request.mutate().headers(h -> h.remove(HttpHeaders.AUTHORIZATION)).build())
                 .build());
@@ -148,7 +149,12 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
         return s.getFingerprint().equals(current);
     }
 
-    private boolean anonymous(String path) {
+    private boolean anonymous(ServerHttpRequest request) {
+        if (request.getMethod() == HttpMethod.GET
+                && SecurityConstants.HYBRID_PUBLIC_KEYS_PATH.equals(request.getURI().getRawPath())) {
+            return true;
+        }
+        String path = request.getURI().getPath();
         return (path.equals(BffConstants.PLATFORM_TRANSACTIONS)
                 || path.startsWith(BffConstants.PLATFORM_TRANSACTIONS + "/"))
                 || (path.equals(BffConstants.TENANT_TRANSACTIONS)

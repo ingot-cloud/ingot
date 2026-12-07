@@ -28,6 +28,9 @@ public interface SecurityConstants {
      */
     String AUTHORIZE_URI = "/oauth2/authorize";
 
+    /** 登录前读取信封加密公钥的匿名 GET 端点。 */
+    String HYBRID_PUBLIC_KEYS_PATH = "/crypto/public-keys";
+
     /**
      * Renew token
      */

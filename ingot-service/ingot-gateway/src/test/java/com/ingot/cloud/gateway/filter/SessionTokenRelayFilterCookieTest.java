@@ -34,6 +34,45 @@ class SessionTokenRelayFilterCookieTest {
     private static final String ID = "abcdefghijklmnopqrstuv1234";
 
     @Test
+    void publicKeyReadAfterLogoutDoesNotUseSessionOrBearer() {
+        var authority = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
+        var filter = new SessionTokenRelayFilter(authority, new ObjectMapper(), BffAppContextFilterTest.properties());
+        for (boolean hasBearer : List.of(false, true)) {
+            var request = MockServerHttpRequest.get(SecurityConstants.HYBRID_PUBLIC_KEYS_PATH)
+                .header(HttpHeaders.HOST, "127.0.0.1:8443")
+                .cookie(new HttpCookie("__Host-IN_PLATFORM_SESSION", ID));
+            if (hasBearer) {
+                request.header(HttpHeaders.AUTHORIZATION, "Bearer previous");
+            }
+            var exchange = MockServerWebExchange.from(request);
+            var forwarded = new AtomicReference<org.springframework.http.server.reactive.ServerHttpRequest>();
+            filter.filter(exchange, next -> {
+                forwarded.set(next.getRequest());
+                return Mono.empty();
+            }).block();
+            assertNotNull(forwarded.get());
+            assertNull(forwarded.get().getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
+        }
+        verifyNoInteractions(authority);
+    }
+
+    @Test
+    void otherRequestsStillCheckSessionAuthority() {
+        var authority = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
+        when(authority.bff(any())).thenReturn(Mono.empty());
+        var filter = new SessionTokenRelayFilter(authority, new ObjectMapper(), BffAppContextFilterTest.properties());
+        for (var request : List.of(MockServerHttpRequest.post(SecurityConstants.HYBRID_PUBLIC_KEYS_PATH),
+                MockServerHttpRequest.get(SecurityConstants.HYBRID_PUBLIC_KEYS_PATH + "/details"))) {
+            var exchange = MockServerWebExchange.from(request.header(HttpHeaders.HOST, "127.0.0.1:8443")
+                .header(HttpHeaders.ORIGIN, "https://127.0.0.1:8443")
+                .cookie(new HttpCookie("__Host-IN_PLATFORM_SESSION", ID)));
+            filter.filter(exchange, ignored -> Mono.error(new AssertionError("revoked session forwarded"))).block();
+            assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        }
+        verify(authority, times(2)).bff(any());
+    }
+
+    @Test
     void ignoresOtherApplicationAndLegacyCookies() {
         var redis = mock(com.ingot.cloud.gateway.filter.auth.internal.ReactiveSessionAuthority.class);
         var x = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
