@@ -188,7 +188,7 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，12 月新增[跨平台初始化](./changes/active/20261116-framework-nacos-configuration-governance/CROSS-PLATFORM-SETUP.md)。Windows、IDE 实机、完整运行及真实 GR 见[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
+- [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA 和独立 amd64 TEST 单机已验收，原生 Windows、实际 PROD 和真实 GR 待验。[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
 - [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（draft；L07-P独立承接，目标规格/QPS待确认，性能未通过、发布仍阻断）。
 
