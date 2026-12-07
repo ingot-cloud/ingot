@@ -12,6 +12,12 @@ import org.gradle.api.model.ObjectFactory
  */
 class AssembleExtension {
 
+    /** 注册为可发布服务时使用的稳定标识。 */
+    String serviceName
+
+    /** 团队默认平台，服务级覆盖优先。 */
+    String defaultPlatform
+
     /**
      * 输出目录路径
      */

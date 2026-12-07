@@ -13,7 +13,9 @@ Gradle 插件，用于简化 Spring Boot 应用的 Docker 镜像构建、推送�
 
 ## 📦 安装
 
-### 方式一：通过插件仓库（推荐）
+仓库内由根 settings.gradle 的组合构建加载当前源码，根与服务模块共用相同实现。外部消费者可以按以下方式使用独立发布的插件。
+
+### 方式一：通过插件仓库
 
 在项目根目录的 `settings.gradle` 中添加：
 
@@ -30,16 +32,18 @@ pluginManagement {
 
 ```groovy
 plugins {
-    id 'com.ingot.plugin.assemble' version '0.1.0'
+    id 'com.ingot.plugin.assemble' version '0.7.1.0'
 }
 ```
 
 ### 方式二：本地安装
 
 ```bash
-cd ingot-plugin/ingot-assemble-plugin
-./gradlew publishToMavenLocal
+# 从仓库根运行
+./gradlew -p ingot-plugin/ingot-assemble-plugin publishToMavenLocal
 ```
+
+已有脚本使用的 `:ingot-plugin:ingot-assemble-plugin:publishToMavenLocal` 迁移为 `:ingot-assemble-plugin:publishToMavenLocal`。外部 Maven 坐标为 `com.ingot:ingot-assemble-plugin`，版本取本插件的 `MODULE_VERSION`。向已配置的 Nexus 发布时沿用 `INGOT_NEXUS_URL`、`INGOT_NEXUS_USERNAME` 和 `INGOT_NEXUS_PASSWORD`。用[本地发布演练](./integration-tests/verify-source.sh)可验证 Gateway 装配及外部项目加载。
 
 然后在项目中应用：
 

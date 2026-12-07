@@ -31,6 +31,11 @@ class AssemblePlugin implements Plugin<Project> {
                 outputDirPath = ext.getOutputDirPath()
             }
 
+            if (ext.serviceName != null) {
+                ServiceImages.register(project, ext)
+                return
+            }
+
             DockerExtension dockerExtension = ext.docker
             
             // docker task - 环境配置
@@ -70,7 +75,7 @@ class AssemblePlugin implements Plugin<Project> {
         String imageName = env.name  // 环境必须配置自己的镜像名称
         String dockerfileDir = getConfig(env.dockerfileDir, dockerExtension.dockerfileDir)
         String registry = getConfig(env.registry, dockerExtension.registry)
-        String platform = getConfig(env.platform, dockerExtension.platform)
+        String platform = getConfig(env.platform, dockerExtension.platform ?: "linux/amd64")
         String dockerCmd = getConfig(env.dockerCmd, dockerExtension.dockerCmd)
         String username = getConfig(env.username, dockerExtension.username)
         String password = getConfig(env.password, dockerExtension.password)

@@ -19,7 +19,7 @@ class DockerExtension {
      * 默认编译平台 linux/amd64
      * linux/amd64,linux/arm64
      */
-    String platform = DockerPlatformEnums.LINUX_AMD64.value
+    String platform
 
     /**
      * 注册中心地址
@@ -56,8 +56,12 @@ class DockerExtension {
         this.dockerCmd = dockerCmd
     }
 
-    String getPlatform() {
+    String getConfiguredPlatform() {
         return platform
+    }
+
+    String getPlatform() {
+        return platform ?: DockerPlatformEnums.LINUX_AMD64.value
     }
 
     void setPlatform(String platform) {
@@ -110,7 +114,7 @@ class DockerExtension {
      * @param action 环境配置闭包
      */
     void env(String envName, Closure action) {
-        Env env = new Env()
+        Env env = envs.getOrDefault(envName, new Env())
         action.delegate = env
         action.resolveStrategy = Closure.DELEGATE_FIRST
         action.call()

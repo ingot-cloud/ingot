@@ -1,32 +1,38 @@
-apply plugin: 'groovy'
+plugins {
+    id 'groovy'
+    id 'java-gradle-plugin'
+    id 'maven-publish'
+}
+
+group = 'com.ingot'
+version = providers.gradleProperty('MODULE_VERSION').get()
+
+sourceSets.main.java.srcDir('../shared/src/main/java')
+
+repositories { mavenCentral() }
 
 dependencies {
-    testImplementation group: 'junit', name: 'junit', version: '4.12'
-
     implementation localGroovy()
-    implementation gradleApi()
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    testImplementation 'junit:junit:4.12'
 }
 
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-        }
-    }
-    repositories {
-        maven {
-            url = INGOT_NEXUS_URL
-            credentials {
-                username = INGOT_NEXUS_USERNAME
-                password = INGOT_NEXUS_PASSWORD
-            }
+gradlePlugin {
+    plugins {
+        assemble {
+            id = 'com.ingot.plugin.assemble'
+            implementationClass = 'com.ingot.plugin.assemble.AssemblePlugin'
         }
     }
 }
 
-//assemble.doLast {
-//    copy {
-//        from 'build/libs'
-//        into "${project.getRootDir()}/plugin"
-//    }
-//}
+def nexusUrl = providers.gradleProperty('INGOT_NEXUS_URL')
+if (nexusUrl.present) {
+    publishing.repositories.maven {
+        url = uri(nexusUrl.get())
+        credentials {
+            username = providers.gradleProperty('INGOT_NEXUS_USERNAME').orNull
+            password = providers.gradleProperty('INGOT_NEXUS_PASSWORD').orNull
+        }
+    }
+}

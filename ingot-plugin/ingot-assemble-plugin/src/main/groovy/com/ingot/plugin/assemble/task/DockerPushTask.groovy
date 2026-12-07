@@ -68,7 +68,8 @@ class DockerPushTask extends DefaultTask {
         if (!Utils.isEmpty(username) && !Utils.isEmpty(password)) {
             project.logger.lifecycle("ShiftDockerfileTask - docker login")
             Utils.execDocker(execOperations, project, dockerCmd) {
-                commandLine dockerCmd, "login", "-u", username, "-p", password, registry
+                commandLine dockerCmd, "login", "--username", username, "--password-stdin", registry
+                standardInput = new ByteArrayInputStream((password + "\n").getBytes("UTF-8"))
                 logging.captureStandardOutput LogLevel.INFO
                 logging.captureStandardError LogLevel.ERROR
             }
