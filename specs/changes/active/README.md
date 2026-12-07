@@ -19,6 +19,8 @@
 
 本轮已验收归档：
 
+- [Ingot 2.0.0 构建、交付与 Docker 部署](../archive/2026/20261205-framework-release-delivery/README.md)（completed，2026-12-07）
+
 - [IAM 多租户身份与访问管理重构](../archive/2026/20260912-iam-identity-access-management/README.md)（completed，2026-11-11 用户确认通过）
 
 - [IAM 共享目录版本校验与长缓存](../archive/2026/20261109-iam-versioned-shared-catalog-cache/README.md)（completed，2026-11-10）

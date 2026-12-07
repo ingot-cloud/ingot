@@ -1,0 +1,10 @@
+# 构建、交付与 Docker 部署
+
+本能力覆盖 Ingot 六个业务服务的环境准备、镜像构建、标准包与客户包组装，以及目标机的安装、升级、续办和回退。发布人员交接原始归档与独立可信摘要，运维人员使用归档中的工具和实例自己的配置操作目标机。
+
+- [当前契约与验收边界](./SPEC.md)
+- [环境准备和 IDEA 使用说明](../../../../services-env/README.md)
+- [交付包组装](../../../../deploy/release/README.md)
+- [目标机操作](../../../../deploy/release/TARGET.md)及[数据库、配置与账本维护](../../../../deploy/release/MAINTENANCE.md)
+- [CI 与运维交接](../../../../deploy/release/ci/README.md)
+- [归档变更与验收记录](../../../changes/archive/2026/20261205-framework-release-delivery/README.md)

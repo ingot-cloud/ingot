@@ -194,6 +194,10 @@ current/<domain>/<capability>/
 
 已归档（2026）：
 
+### 2026-12-07 归档
+
+- [Ingot 2.0.0 构建、交付与 Docker 部署](./changes/archive/2026/20261205-framework-release-delivery/README.md) · [当前能力](./current/framework/release-delivery/README.md)
+
 ### 2026-11-11 归档
 
 - [DataScope SQL 谓词规模升级](./changes/archive/2026/20260912-mybatis-data-scope-predicate-scale/README.md)（cancelled；旧 PMS 授权模型已被 IAM 替代，原规模策略未实施，按用户决定取消）
