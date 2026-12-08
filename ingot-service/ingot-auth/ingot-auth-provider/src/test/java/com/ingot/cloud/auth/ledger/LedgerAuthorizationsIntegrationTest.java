@@ -18,13 +18,25 @@ import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
 import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyRule;
 import com.ingot.framework.security.oauth2.server.authorization.token.AbsoluteTokenExpiry;
+import com.ingot.framework.security.oauth2.server.authorization.authentication.InOAuth2AuthorizationCodeAuthenticationProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.*;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.*;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AccessTokenAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.client.*;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContext;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContextHolder;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
@@ -45,7 +57,8 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
         client = RegisteredClient.withId("registered").clientId("client")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN).redirectUri("https://example.test/callback").scope("system").build();
+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN).redirectUri("https://example.test/callback").scope("system")
+                .tokenSettings(TokenSettings.builder().reuseRefreshTokens(false).build()).build();
         clients = new InMemoryRegisteredClientRepository(client);
         authorizations = service(Set.of());
         issued = Instant.now().truncatedTo(ChronoUnit.SECONDS);
@@ -204,6 +217,87 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void reconciliationPreservesPendingConfidentialCodeForSingleExchangeAndRefresh() {
+        String sid = "code-session";
+        String redirect = client.getRedirectUris().iterator().next();
+        Instant codeExpiry = cutoff.minusSeconds(30);
+        var request = OAuth2AuthorizationRequest.authorizationCode().authorizationUri("https://example.test/oauth2/authorize")
+                .clientId(client.getClientId()).redirectUri(redirect).scopes(Set.of("system")).state("fixture-state").build();
+        authorizations.save(OAuth2Authorization.from(authorization(sid, 2L, null, null))
+                .attribute(OAuth2AuthorizationRequest.class.getName(), request)
+                .token(new OAuth2AuthorizationCode("confidential-code", issued, codeExpiry)).build());
+        var codeType = new OAuth2TokenType(OAuth2ParameterNames.CODE);
+        var pending = authorizations.findByToken("confidential-code", codeType);
+        assertNotNull(pending);
+        long pendingVersion = pending.getAttribute(LedgerAuthorizations.VERSION);
+
+        reconciler().reconcile();
+
+        var kept = authorizations.findByToken("confidential-code", codeType);
+        assertNotNull(kept);
+        long keptVersion = kept.getAttribute(LedgerAuthorizations.VERSION);
+        assertEquals(pendingVersion, keptVersion);
+        assertTrue(authorizations.session(sid).isEmpty());
+        var scheduled = ledger.transaction(tx -> tx.findAfter(LedgerTable.OUTBOX,
+                Map.of(LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue()), null, 10, false));
+        assertEquals(1, scheduled.size());
+        assertEquals(codeExpiry, Instant.parse(scheduled.getFirst().fields().get(LedgerField.AVAILABLE_AT)));
+
+        OAuth2TokenGenerator<OAuth2Token> tokens = context -> {
+            if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType()))
+                return new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, UUID.randomUUID().toString(), issued, cutoff, Set.of("system"));
+            if (OAuth2TokenType.REFRESH_TOKEN.equals(context.getTokenType()))
+                return new OAuth2RefreshToken(UUID.randomUUID().toString(), issued, cutoff);
+            return null;
+        };
+        var settings = AuthorizationServerSettings.builder().issuer("https://example.test").build();
+        AuthorizationServerContextHolder.setContext(new AuthorizationServerContext() {
+            @Override public String getIssuer() { return settings.getIssuer(); }
+            @Override public AuthorizationServerSettings getAuthorizationServerSettings() { return settings; }
+        });
+        try {
+            var registered = new OAuth2ClientAuthenticationToken(client, ClientAuthenticationMethod.CLIENT_SECRET_BASIC, null);
+            var exchange = new InOAuth2AuthorizationCodeAuthenticationProvider(authorizations, tokens);
+            var codeRequest = new OAuth2AuthorizationCodeAuthenticationToken("confidential-code", registered, redirect, Map.of());
+            var issuedTokens = (OAuth2AccessTokenAuthenticationToken) exchange.authenticate(codeRequest);
+            assertNotNull(issuedTokens.getRefreshToken());
+            authorizations.revokeObserved(sid, pendingVersion);
+            assertTrue(authorizations.resolveAccessToken(issuedTokens.getAccessToken().getTokenValue(), sid).isPresent());
+            assertThrows(OAuth2AuthenticationException.class, () -> exchange.authenticate(codeRequest));
+
+            var refresh = new OAuth2RefreshTokenAuthenticationProvider(authorizations, tokens);
+            var oldRefresh = new OAuth2RefreshTokenAuthenticationToken(issuedTokens.getRefreshToken().getTokenValue(), registered, Set.of(), Map.of());
+            var rotated = (OAuth2AccessTokenAuthenticationToken) refresh.authenticate(oldRefresh);
+            assertNotEquals(issuedTokens.getRefreshToken().getTokenValue(), rotated.getRefreshToken().getTokenValue());
+            assertThrows(OAuth2AuthenticationException.class, () -> refresh.authenticate(oldRefresh));
+            assertTrue(authorizations.resolveAccessToken(rotated.getAccessToken().getTokenValue(), sid).isPresent());
+            assertEquals(cutoff, authorizations.session(sid).orElseThrow().getExpiresAt());
+            assertNull(authorizations.findByToken("confidential-code", codeType));
+        } finally {
+            AuthorizationServerContextHolder.resetContext();
+        }
+    }
+
+    @Test
+    void reconciliationRevokesPendingCodeWhenItsRootDeadlinePasses() {
+        String sid = "expired-root";
+        authorizations.save(OAuth2Authorization.from(authorization(sid, 2L, null, null))
+                .token(new OAuth2AuthorizationCode("root-bound-code", issued, cutoff)).build());
+        ledger.transaction(tx -> {
+            var session = tx.read(LedgerTable.SESSION, sid, false).orElseThrow();
+            var root = tx.read(LedgerTable.CONTEXT, session.fields().get(LedgerField.ROOT_ID), true).orElseThrow();
+            assertTrue(tx.compareAndSet(LedgerTable.CONTEXT, root.version(), new LedgerEntry(root.id(),
+                    root.version() + 1, tx.now().minusSeconds(1), root.payload(), root.fields())));
+            return null;
+        });
+
+        reconciler().reconcile();
+
+        assertNull(authorizations.findById(sid));
+        assertNull(authorizations.findByToken("root-bound-code", new OAuth2TokenType(OAuth2ParameterNames.CODE)));
+    }
+
+    @Test
     void scopedUserRevocationBlocksStaleRefreshWithoutCrossingTenant() {
         authorizations.save(authorization("tenant-2", 2L, "access-2", "refresh-2"));
         authorizations.save(authorization("tenant-3", 3L, "access-3", "refresh-3"));
@@ -249,6 +343,11 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
     private LedgerAuthorizations service(Set<String> bff) {
         return new LedgerAuthorizations(ledger, new LedgerAuthorizationCodec(clients), clients,
                 mock(AuthenticatedMemberBinder.class), user -> SessionConcurrencyRule.unlimited(), bff);
+    }
+    private LedgerReconciler reconciler() {
+        return new LedgerReconciler(ledger, authorizations, mock(LedgerBffTransactions.class),
+                new LedgerAuthorizationCodec(clients), mock(LedgerMutationFences.class),
+                mock(LedgerAuditOutbox.class), mock(LedgerProjections.class));
     }
     private OAuth2Authorization authorization(String sid, Long tenant, String access, String refresh) {
         var identity = new AuthorizationContext(AuthorizationDomain.TENANT, tenant.toString(), "1", "100" + tenant);

@@ -179,13 +179,23 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     public boolean revoke(String sid) { return revoke(sid, com.ingot.framework.commons.model.security.SessionRevokeReason.ADMIN_REVOKE, null); }
     /** 显式撤销原因与审计事实在同一持久事务。 */
     public boolean revoke(String sid, com.ingot.framework.commons.model.security.SessionRevokeReason reason, Long actorId) {
+        return revoke(sid, reason, actorId, null);
+    }
+
+    void revokeObserved(String sid, long version) {
+        revoke(sid, com.ingot.framework.commons.model.security.SessionRevokeReason.ADMIN_REVOKE, null, version);
+    }
+
+    private boolean revoke(String sid, com.ingot.framework.commons.model.security.SessionRevokeReason reason,
+            Long actorId, Long expectedVersion) {
         return ledger.transaction(tx -> {
             LedgerEntry observed = tx.read(LedgerTable.SESSION, sid, false).orElse(null);
-            if (observed == null) return false;
+            if (observed == null || (expectedVersion != null && observed.version() != expectedVersion)) return false;
             for (String key : new TreeSet<>(scopes(codec.decode(observed.payload()).authorization()).keySet()))
                 tx.read(LedgerTable.SCOPE, key, true).orElseThrow(this::invalid);
             LedgerEntry root = tx.read(LedgerTable.CONTEXT, observed.fields().get(LedgerField.ROOT_ID), true).orElseThrow(this::invalid);
             LedgerEntry row = tx.read(LedgerTable.SESSION, sid, true).orElseThrow(this::invalid);
+            if (expectedVersion != null && row.version() != expectedVersion) return false;
             boolean wasActive = LedgerLifecycle.ACTIVE.getValue().equals(row.fields().get(LedgerField.STATUS));
             retire(tx, row, LedgerLifecycle.REVOKED, reason, actorId);
             if (sid.equals(root.fields().get(LedgerField.CURRENT_SID))) updateStatus(tx, LedgerTable.CONTEXT, root, LedgerLifecycle.REVOKED.getValue());

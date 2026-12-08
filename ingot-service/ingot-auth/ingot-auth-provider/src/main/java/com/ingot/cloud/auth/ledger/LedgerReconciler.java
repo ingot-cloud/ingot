@@ -5,6 +5,9 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 
 /**
  * <p>持久任务租约：完成原授权候选或回收未交付身份，任何分支都不重新签名。</p>
@@ -99,6 +102,17 @@ public final class LedgerReconciler {
             if (operations.decode(operation.payload()).getIssued() != null) bff.completeCandidate(operationId);
             return Instant.now().plusSeconds(RETRY_SECONDS);
         }
+        if (state == LedgerLifecycle.PENDING && authorization.getAccessToken() == null
+                && AuthorizationGrantType.AUTHORIZATION_CODE.equals(authorization.getAuthorizationGrantType())) {
+            var code = authorization.getToken(OAuth2AuthorizationCode.class);
+            if (code != null) {
+                Instant deadline = pendingCodeDeadline(row, code);
+                if (deadline != null) return deadline;
+                // 换码会推进会话版本并登记新任务，旧清理记录只能撤销原版本。
+                authorizations.revokeObserved(sid, row.version());
+                return null;
+            }
+        }
         if (row.expiresAt() != null && !row.expiresAt().isAfter(Instant.now())) { authorizations.revoke(sid); return null; }
         var root = ledger.transaction(tx -> tx.read(LedgerTable.CONTEXT, row.fields().get(LedgerField.ROOT_ID), false).orElse(null));
         if (root == null || !LedgerLifecycle.ACTIVE.getValue().equals(root.fields().get(LedgerField.STATUS))) { authorizations.revoke(sid); return null; }
@@ -110,6 +124,20 @@ public final class LedgerReconciler {
             }
         }
         return row.expiresAt();
+    }
+    private Instant pendingCodeDeadline(LedgerEntry session, OAuth2Authorization.Token<OAuth2AuthorizationCode> code) {
+        if (code.isInvalidated() || code.getToken().getExpiresAt() == null || session.expiresAt() == null) return null;
+        return ledger.transaction(tx -> {
+            var root = tx.read(LedgerTable.CONTEXT, session.fields().get(LedgerField.ROOT_ID), false).orElse(null);
+            if (root == null || !LedgerLifecycle.PENDING.getValue().equals(root.fields().get(LedgerField.STATUS))
+                    || root.fields().containsKey(LedgerField.APP_ID)
+                    || !session.id().equals(root.fields().get(LedgerField.CURRENT_SID)) || root.expiresAt() == null) return null;
+            // 独立 OAuth 授权码在换码前合法处于 PENDING，清理等待原有最早截止。
+            Instant deadline = code.getToken().getExpiresAt();
+            if (session.expiresAt().isBefore(deadline)) deadline = session.expiresAt();
+            if (root.expiresAt().isBefore(deadline)) deadline = root.expiresAt();
+            return deadline.isAfter(tx.now()) ? deadline : null;
+        });
     }
     private void finish(LedgerEntry claimed, Instant nextAt) {
         ledger.transaction(tx -> {
