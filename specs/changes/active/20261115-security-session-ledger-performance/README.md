@@ -1,9 +1,9 @@
 # 持久会话账本性能专项
 
-> 状态：draft
+> 状态：implementing
 > 创建日期：2026-11-15
 
-从组织切换主变更的L07-P拆出，用户明确要求性能独立保留发布阻断。本变更只承接尚未通过的性能门禁，不将功能/安全通过改写为性能通过。当前缺少目标机器规格与峰值QPS，未启动性能专项；确认输入、完整设计及执行窗口后再进入approved。
+从组织切换主变更的 L07-P 拆出，性能验收是独立的发布门禁。用户已确认 [P01 输入](./DESIGN.md#p01-inputs)，采用 `8c16g`、三节点单主 GR、100 QPS 峰值和 200 QPS 突发，按已选的流量配比和双仓版本测量。用户随后授权实施本专项，[P02 压测方案](./P02-PERFORMANCE-PLAN.md)已作为实施依据。P03 正式压测已挂起，隔离环境和执行时间均待确认。两项确认后恢复正式预检。
 
 - Change ID：20261115-security-session-ledger-performance
 - 关联双仓：ingot / ingot-admin 同名change
@@ -13,7 +13,11 @@
 
 [需求](./REQUIREMENTS.md) · [设计](./DESIGN.md) · [任务](./TASKS.md) · [接口边界](./API.md)
 
-原三台VM的容量受限性能结果原样保留于主变更LEDGER-PERFORMANCE-CONTROLS.json等工件，不作为目标环境达标证据。本轮不改代码、不跑负载、不更新current、不归档、不提交。
+[P03 实施与证据](./P03-EVIDENCE.md)记录已构建制品、发压工具验证和本机回归。正式性能结果随隔离环境压测追加。
+
+## 历史承接
+
+原三台 VM 的容量受限性能结果保留在主变更的历史工件。正式性能验收使用 P01 确认的目标规格和负载。 [历史性能验证](../../archive/2026/20261112-security-tenant-organization-switch/LEDGER-PERFORMANCE-CONTROLS.md)
 
 F12实际补验另发现主变更标准OAuth RT撤销失败（F12-N01）；安全修复与新包复验仍由主变更跟踪。本专项不承接或掩盖该安全失败，解除性能门禁也不能解除安全/目标发布门禁。
 
