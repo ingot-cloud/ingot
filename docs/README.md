@@ -57,6 +57,7 @@
 |------|----------|
 | 性能优化 | [优化总览](./guides/performance/OPTIMIZATION-SUMMARY.md)、[资源规划](./guides/performance/MICROSERVICES-RESOURCE-PLANNING.md)、[配置对比](./guides/performance/CONFIGURATION-COMPARISON.md) |
 | 故障排查 | [排查指南](./guides/troubleshooting/TROUBLESHOOTING-SERVICE-HANG.md)、[快速参考](./guides/troubleshooting/QUICK-REFERENCE-TROUBLESHOOTING.md) |
+| 发布交付 | [构建与交付指南](../deploy/release/README.md)、[目标机部署与回退](../deploy/release/TARGET.md)、[CI 发布与运维交接](../deploy/release/ci/README.md) |
 | 部署 | [Docker 多环境](./guides/deployment/DOCKER-MULTI-ENVIRONMENT.md)、[环境变量说明](./guides/deployment/ENV-INSTRUCTIONS.md) |
 | 升级 | [Spring Framework 6.x](./guides/upgrade/Upgrading-to-Spring-Framework-6.x.md) |
 | 配置示例 | [config-examples/](./guides/config-examples/) |

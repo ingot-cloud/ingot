@@ -1,5 +1,7 @@
 # 六服务部署入口
 
+本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
+
 先按[首次使用和迁移手册](../../services-env/README.md)准备运行文件。编排 .env 或 Shell 用 INGOT_SERVICE_ENV_DIR 指定绝对目录，未设置时仅使用本目录旁的 services-env。两处选择和 IAM_DATABASE 须一致。
 
 完整的配置归属、IDE 操作、三套环境变量及迁移清单统一维护在 [Nacos 配置使用手册](../../nacos/README.md)。本页只说明部署文件和命令，不再维护另一份密码/密钥清单。
@@ -37,7 +39,7 @@ export IAM_DATABASE
 
 | 阶段 | 入口或产物 |
 |---|---|
-| 准备运行材料 | 按[首次使用手册](../../services-env/README.md#test--prod)执行 `init`，接入已有环境时导入原材料，全新环境由负责人独立制备，再执行 `prepare` |
+| 准备运行材料 | 按 [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod)配置目标环境的 `env.gradle`。从仓库根运行 `./services-env/setup.sh setup --env test --env-dir /srv/ingot/env/test`，或在已配置环境目录时运行 `./gradlew ingotSetupTest`。PROD 使用 `--env prod` 和对应目录，或运行 `./gradlew ingotSetupProd`。准备完成时会自动检查生成结果 |
 | 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和六份服务文件，受控交付 |
 | Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 13 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
 | Docker 编排 | 首次从本目录 `env-templates/` 选择一份复制为 `.env`，填入镜像、资源等，并设置 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 和实际 `IAM_DATABASE`。已有文件先核对，避免覆盖 |

@@ -23,6 +23,12 @@
 
 | 文档 | 说明 |
 |------|------|
+| [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod) | 配置目录、运行变量、Nacos 快照和资源规格 |
+| [构建与交付指南](../../deploy/release/README.md) | 在线与离线标准包、客户包组装和受保护配置 |
+| [目标机部署与回退](../../deploy/release/TARGET.md) | 验包、安装、升级、续办和回退 |
+| [首次安装与维护](../../deploy/release/MAINTENANCE.md) | 中间件、数据库、Nacos 和账本操作 |
+| [CI 发布与运维交接](../../deploy/release/ci/README.md) | GitLab Runner、制品归档和可选 SSH 部署 |
+| [六服务部署指南](../../deploy/services/README.md) | 使用 Docker Compose 或 Swarm 直接部署六服务 |
 | [DOCKER-MULTI-ENVIRONMENT.md](./deployment/DOCKER-MULTI-ENVIRONMENT.md) | Docker 多环境构建 |
 | [DOCKERFILE-MULTI-ENV.md](./deployment/DOCKERFILE-MULTI-ENV.md) | Dockerfile 多环境配置 |
 | [DOCKERFILE-MIGRATION-GUIDE.md](./deployment/DOCKERFILE-MIGRATION-GUIDE.md) | Dockerfile 迁移 |
@@ -38,6 +44,8 @@
 
 | 文件 | 说明 |
 |------|------|
+| [local.gradle.example](../../local.gradle.example) | 构建机的环境路径、镜像仓库、目标架构和交付选项 |
+| [deploy.env.example](../../deploy/release/deploy.env.example) | 目标机的实例、材料路径、维护凭据文件和健康检查参数 |
 | [config-examples/README.md](./config-examples/README.md) | 使用说明 |
 | [application-prod-optimized.yml](./config-examples/application-prod-optimized.yml) | 生产优化应用配置 |
 | [gateway-routes-optimized.yml](./config-examples/gateway-routes-optimized.yml) | 网关路由配置 |

@@ -100,11 +100,12 @@ For a direct Gradle launch, load the common and service-specific variables into 
 ./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
-For container-based application deployment, see the [deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
+For direct deployment with Docker Compose or Swarm, see the [six-service deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
 
 ## Documentation
 
 - [First-time service setup](./services-env/README.md)
+- [Release and delivery guide](./deploy/release/README.md) covering online and offline packages, customer configuration, target-host deployment, and CI
 - [Documentation center](./docs/README.md) — product direction, module documentation, deployment, performance, and troubleshooting
 - [Product vision](./docs/requirements/VISION.md) — goals, users, core capabilities, and non-goals
 - [Module documentation](./docs/modules/README.md) — implementation and usage guides by module

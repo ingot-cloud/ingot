@@ -100,11 +100,12 @@ IDEA、Shell 和 Windows 的 `.\services-env\setup.bat` 共用 [env.gradle 模�
 ./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
-如需使用容器部署应用服务，请查看[部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
+使用 Docker Compose 或 Swarm 直接部署时，请查看[六服务部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
 
 ## 文档导航
 
 - [首次准备六服务环境](./services-env/README.md)
+- [构建与交付指南](./deploy/release/README.md)涵盖在线与离线包、客户配置、目标机部署和 CI
 - [文档中心](./docs/README.md)：产品方向、模块文档、部署、性能和故障排查
 - [产品愿景](./docs/requirements/VISION.md)：项目目标、用户、核心能力和非目标
 - [模块文档](./docs/modules/README.md)：按模块组织的实现与使用说明
