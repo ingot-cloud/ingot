@@ -100,6 +100,8 @@
 
 在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成六个独立 dev 运行项。下表供核对每个进程的实际输入。
 
+四个数据库服务的目标库都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
+
 | IDE 入口 | 在通用项之外添加 |
 |---|---|
 | InAuthApplication | MYSQL 凭据；五个 AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；账本 AEAD/索引及实际历史版本秘密 |

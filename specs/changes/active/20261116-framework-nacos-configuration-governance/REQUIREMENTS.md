@@ -1,5 +1,10 @@
 # Requirements
 
+## 四服务库名配置
+
+- A29 DEV、TEST、PROD 均可在 `env.gradle` 的 `mysql` 分组独立填写 IAM、Auth、Member、Security 的库名。NEW 省略时使用各自的 `ingot_*` 默认名。已有环境须保留已核实的实际目标。导入来源无法确定 IAM 库名时给出明确提示。
+- A29 将 IAM 默认值放在 NEW 的配置准备阶段。应用和部署入口仍核对已经解析出的 `IAM_DATABASE`。
+
 ## 环境命令与发版入口收口
 
 - A28 IDE 和终端使用同一份配置完成三环境准备和检查。终端旧文件命令退出，历史未完成写入仍能在原目录恢复。文档能从干净检出指引开发者选择对应的 Setup、Package、Publish、Deliver 和目标机入口。

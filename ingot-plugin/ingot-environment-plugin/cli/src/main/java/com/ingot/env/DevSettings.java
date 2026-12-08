@@ -5,6 +5,8 @@ import com.ingot.declarations.LiteralDeclarations;
 import java.nio.file.Path;
 import java.util.*;
 
+import static com.ingot.env.Contract.*;
+import static com.ingot.env.Environment.scopedInput;
 import static com.ingot.env.Formats.*;
 
 /**
@@ -22,7 +24,10 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             "nacos", Map.of("serverAddr", Contract.ADDRESS, "namespace", Contract.NAMESPACE,
                     "username", "NACOS_USERNAME", "password", "NACOS_PASSWORD"),
             "mysql", Map.of("host", "MYSQL_HOST", "port", "MYSQL_PORT", "username", "MYSQL_USERNAME",
-                    "password", "MYSQL_PASSWORD", "iamDatabase", Contract.DATABASE),
+                    "password", "MYSQL_PASSWORD", "iamDatabase", DATABASE,
+                    "authDatabase", scopedInput(AUTH, MYSQL_DATABASE),
+                    "memberDatabase", scopedInput(MEMBER, MYSQL_DATABASE),
+                    "securityDatabase", scopedInput(SECURITY_SERVICE, MYSQL_DATABASE)),
             "redis", Map.of("host", "REDIS_HOST", "port", "REDIS_PORT", "password", "REDIS_PASSWORD"),
             "minio", Map.of("endpoint", "MINIO_URL", "accessKey", "MINIO_ACCESS_KEY", "secretKey", "MINIO_SECRET_KEY"));
 

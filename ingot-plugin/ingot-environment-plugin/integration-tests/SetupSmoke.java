@@ -23,10 +23,12 @@ public final class SetupSmoke {
                 mode = 'NEW'
                 nacos { username = 'test'; password = '%s' }
                 redis { password = 'redis' }
-                mysql { username = 'db'; password = 'example'; iamDatabase = 'fixture_iam' }
+                mysql { username = 'db'; password = 'example' }
                 minio { accessKey = 'sample'; secretKey = 'sample' }
             }
             """.formatted(VALUE).replace("\n", "\r\n");
+    private static final String CUSTOM_DATABASES = "iamDatabase = 'fixture_iam'; authDatabase = 'fixture_auth'; "
+            + "memberDatabase = 'fixture_member'; securityDatabase = 'fixture_security'";
     private static final String SETUP = "ingotSetupDev", CHECK = "ingotCheckDev";
 
     private static void require(boolean ok, String reason) {
@@ -103,6 +105,22 @@ public final class SetupSmoke {
         run(root.resolve("services-env"), ok, WINDOWS ? "setup.bat" : "./setup.sh", "check", "--env", "dev");
     }
 
+    private static void checkDatabaseDefaults(Path base, String group) throws IOException {
+        for (String service : List.of("auth", "member", "security"))
+            require(Files.readString(base.resolve("nacos/" + group + "/in-service-" + service + ".yml"))
+                    .contains("${MYSQL_DATABASE:ingot_" + service + "}"), "missing JDBC default for " + service);
+        require(Files.readString(base.resolve("runtime/iam.env")).contains("IAM_DATABASE=ingot_iam"),
+                "missing IAM database default");
+    }
+
+    private static void checkCustomDatabases(Path base) throws IOException {
+        for (String service : List.of("auth", "member", "security"))
+            require(Files.readString(base.resolve("runtime/" + service + ".env"))
+                    .contains("MYSQL_DATABASE=fixture_" + service), "incorrect custom database for " + service);
+        require(Files.readString(base.resolve("runtime/iam.env")).contains("IAM_DATABASE=fixture_iam"),
+                "incorrect custom IAM database");
+    }
+
     private static void releaseEnvironments(Path parent, Path root) throws Exception {
         String script = WINDOWS ? "setup.bat" : "./setup.sh";
         String wrapper = WINDOWS ? "gradlew.bat" : "./gradlew";
@@ -120,15 +138,18 @@ public final class SetupSmoke {
         run(from, true, script, "setup", "--env", "test", "--env-dir", "../客户 TEST");
         String stable = Files.readString(base.resolve("secrets.json"));
         require(Files.readString(base.resolve("compose.env")).contains("GATEWAY_PORT=7981"), "compose override");
-        require(Files.readString(base.resolve("compose.env")).contains("IAM_DATABASE=fixture_iam"), "compose IAM database");
+        require(Files.readString(base.resolve("compose.env")).contains("IAM_DATABASE=ingot_iam"), "compose IAM default");
+        checkDatabaseDefaults(base, "TEST_GROUP");
         gradle(root, true, "ingotCheckTest");
         Path prod = parent.resolve("客户 PROD");
         String override = "-PingotEnvDir=../客户 PROD";
         run(root, false, wrapper, "-q", "ingotSetupProd", override);
-        Files.writeString(prod.resolve("env.gradle"), release);
+        Files.writeString(prod.resolve("env.gradle"), release.replace("mysql {", "mysql { " + CUSTOM_DATABASES + ";"));
         run(root, true, wrapper, "-q", "ingotSetupProd", override);
         run(from, true, script, "check", "--env", "prod", "--env-dir", "../客户 PROD");
         require(!stable.equals(Files.readString(prod.resolve("secrets.json"))), "independent materials");
+        require(Files.readString(prod.resolve("compose.env")).contains("IAM_DATABASE=fixture_iam"), "compose custom IAM database");
+        checkCustomDatabases(prod);
         String error = run(root, false, wrapper, "-q", "ingotSetupTest", "ingotSetupProd", override);
         require(error.contains("单一环境"), "ambiguous directory accepted");
         require(run(from, false, script, "check", "--env", "test", "--root", "../legacy").contains("--env-dir"),
@@ -174,10 +195,19 @@ public final class SetupSmoke {
         Files.writeString(first.resolve(CONFIG), "\uFEFF" + DATA);
         gradle(first, true, SETUP);
         String stable = Files.readString(first.resolve(MATERIAL));
+        checkDatabaseDefaults(first.resolve(DEV), "DEV_GROUP");
         checkCli(first, true);
         run(first.resolve("services-env"), true, WINDOWS ? "setup.bat" : "./setup.sh");
         gradle(first, true, SETUP);
         require(stable.equals(Files.readString(first.resolve(MATERIAL))), "material changed on repeat");
+        Files.writeString(first.resolve(CONFIG), DATA.replace("mysql {", "mysql { " + CUSTOM_DATABASES + ";"));
+        gradle(first, true, SETUP);
+        checkCustomDatabases(first.resolve(DEV));
+        Files.writeString(first.resolve(CONFIG), DATA);
+        gradle(first, true, SETUP);
+        checkCli(first, true);
+        checkCustomDatabases(first.resolve(DEV));
+        require(stable.equals(Files.readString(first.resolve(MATERIAL))), "database selection changed instance material");
         Path second = checkout(parent, "团队 DEV");
         String script = WINDOWS ? "services-env\\setup.bat" : "./services-env/setup.sh";
         run(second, false, script);
@@ -187,6 +217,7 @@ public final class SetupSmoke {
         gradle(second, true, CHECK);
         checkCli(second, true);
         require(Files.readString(second.resolve(INPUT)).contains("IAM_DATABASE=fixture_iam"), "missing generated input");
+        checkCustomDatabases(second.resolve(DEV));
         Path idea = Path.of(".idea/runConfigurations");
         try (var files = Files.list(second.resolve(idea))) {
             var configs = files.filter(p -> p.toString().endsWith(".xml")).toList();

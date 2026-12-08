@@ -1,5 +1,20 @@
 # Design
 
+## D31 四服务库名配置（已批准）
+
+DEV、TEST、PROD 的 `env.gradle` 在 `ingotEnvironment.mysql` 中提供四个可选字段。新建独立环境省略库名时按下表取值。
+
+| 服务 | 字段 | 默认库名 | 运行环境变量 |
+|---|---|---|---|
+| IAM | `iamDatabase` | `ingot_iam` | `IAM_DATABASE` |
+| Auth | `authDatabase` | `ingot_auth` | Auth 进程的 `MYSQL_DATABASE` |
+| Member | `memberDatabase` | `ingot_member` | Member 进程的 `MYSQL_DATABASE` |
+| Security | `securityDatabase` | `ingot_security` | Security 进程的 `MYSQL_DATABASE` |
+
+- 复用已有变量和按服务分发规则，兼容存量 `iamDatabase` 以及 `AUTH__MYSQL_DATABASE` 等覆盖。专属字段与同一目标的旧专属覆盖重复时明确提示。
+- IMPORT 和 EXISTING 优先保留原运行材料、快照及已配置的库名。旧导出未提供 IAM 库名且快照也无法确定时，提示在 `env.gradle` 明确填写，避免接到另一个数据库。新建独立环境的默认 IAM 库名由 Setup 解析并写入运行文件和 TEST/PROD 的 `compose.env`，部署及进程直注仍检查真实库名和来源一致性。
+- 保留 Nacos 变量引用和已部署包的运行契约。Setup 只更新本地派生材料。数据库创建、迁移、Nacos 发布、Auth 账本状态及密钥均不属于本次变更。回退时配合原工具恢复同版本环境配置与生成材料。
+
 ## 2026-12-04 单文件准备修订（已批准）
 
 - D27 两个平台的无参脚本与 Gradle Setup 调用同一 JVM。插件通过 CLI 在执行期解析 Groovy 声明块和字面量，拒绝动态计算，不编译执行本机脚本。配置不进 Gradle 属性、日志和任务缓存。仅模板纳入 Git。缺文件时安全建模板并明确待填。Check 复算输出，只读。成功后无需再跑 Check。

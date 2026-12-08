@@ -2,6 +2,11 @@
 
 2026-12-04 · 对应 D21–D29、T18–T26 和 A21–A27。操作步骤见[首次使用手册](../../../../services-env/README.md)。人工结果填写在[统一验收清单](./MANUAL-ACCEPTANCE.md)。
 
+## 四服务库名配置 · D31 / V18
+
+- 2026-12-08 macOS 上的 JDK 21、Gradle Wrapper 和 Shell 隔离演练通过。DEV、TEST 的新环境采用默认库名。DEV、PROD 的自定义库名按服务分发，TEST、PROD 的 IAM 库名同步进入 `compose.env`。已托管 DEV 省略字段后保留原库名，IMPORT 读取配套导出，IAM 库名无法确定时停止并提示。
+- 完整回归 165 项通过，3 项 Windows 专项跳过。六服务 bootJar、Spring 配置绑定和 IDEA 运行项解析通过。本机已有 DEV 使用新版工具执行只读 Check 通过。测试使用隔离目录，无真实数据库或 Nacos 发布操作。
+
 ## 环境命令与发版入口收口 · D30 / V17
 
 - 2026-12-08 macOS JDK 21 完整回归通过。110 项后端、13 项 CLI、8 项部署预检、6 项命名检查和 28 项环境测试，共 165 项通过，另有 3 项 Windows 专项跳过。六项 bootJar 构建和 Spring 配置绑定通过。IDEA 配置解析器和真实 Wrapper 的三环境演练通过。

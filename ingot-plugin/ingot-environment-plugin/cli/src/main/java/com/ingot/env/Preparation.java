@@ -136,12 +136,16 @@ final class Preparation {
             require(c.digest.equals(saved.get(DIGEST)) && source.toString().equals(saved.get(SOURCE)),
                     "基础快照变化，请运行 Setup 接管并核对来源");
         Environment.Imported imported = null;
-        Map<String, Object> material;
         if (importing) {
             folder = folder.toRealPath();
             require(!folder.startsWith(store.base) && !store.base.startsWith(folder), "运行来源必须与托管目录隔离");
             imported = environment.merge(folder, inputs);
             inputs = imported.inputs();
+        }
+        if (configured)
+            inputs = environment.databaseInputs(inputs, original, settings.mode() == Mode.NEW && previous.isEmpty());
+        Map<String, Object> material;
+        if (imported != null) {
             material = imported.material();
             require(!ready || identity(saved).equals(identity(material)), "导入与已保存实例、版本或材料冲突");
         } else if (fresh) {

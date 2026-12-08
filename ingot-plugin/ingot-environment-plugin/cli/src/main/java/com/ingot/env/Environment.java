@@ -15,6 +15,7 @@ import static com.ingot.env.Formats.*;
  * @since 1.0.0
  */
 final class Environment {
+    private static final String DEFAULT_IAM_DATABASE = "ingot_iam";
     static final String COMMON = "common", INPUT = "inputs.env", RUNTIME = "runtime";
     private static final String DRUID = "DRUID_STAT_VIEW_ENABLED", DIRECTORY = "INGOT_SERVICE_ENV_DIR";
     private static final Pattern JVM = Pattern.compile("-D([\\w.-]+)=([^\\s]+)");
@@ -22,6 +23,29 @@ final class Environment {
 
     Environment(Contract contract) {
         c = contract;
+    }
+
+    static String scopedInput(String service, String variable) {
+        return service.toUpperCase(Locale.ROOT) + "__" + variable;
+    }
+
+    Map<String, String> databaseInputs(Map<String, String> requested, String previous, boolean newInstance) {
+        var inputs = new TreeMap<>(requested);
+        var old = previous == null ? Map.<String, String>of() : parse(previous, INPUT);
+        for (String service : List.of(AUTH, IAM, MEMBER, SECURITY_SERVICE)) {
+            boolean iam = IAM.equals(service);
+            String key = iam ? DATABASE : MYSQL_DATABASE;
+            String scoped = scopedInput(service, key);
+            if (!c.allowed.get(service).contains(key) || inputs.containsKey(scoped)
+                    || !inputs.getOrDefault(key, "").isEmpty()) continue;
+            String previousValue = old.getOrDefault(scoped, old.getOrDefault(key, ""));
+            if (!previousValue.isEmpty()) {
+                inputs.put(iam && !old.containsKey(scoped) ? key : scoped, previousValue);
+            } else if (iam && newInstance) {
+                inputs.put(DATABASE, DEFAULT_IAM_DATABASE);
+            }
+        }
+        return inputs;
     }
 
     Map<String, Map<String, String>> assign(Map<String, String> inputs) {
@@ -163,7 +187,7 @@ final class Environment {
             if (values.size() == 1) merged.put(name, values.getFirst());
             else for (String s : owners)
                 if (rows.get(s).containsKey(name))
-                    merged.put(s.toUpperCase(Locale.ROOT) + "__" + name, rows.get(s).get(name));
+                    merged.put(scopedInput(s, name), rows.get(s).get(name));
         }
         var material = Materials.of(c, (String) c.ledger.get(INCARNATION), keys);
         return new Imported(merged, material, fingerprint(files));

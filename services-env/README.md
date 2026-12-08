@@ -41,13 +41,13 @@ ingotEnvironment {
 
 ### 全新独立 DEV
 
-确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值，`iamDatabase` 填实际库名。样例按本机单节点 Nacos，其他地址以你的基础设施为准。
+确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值。示例使用四个默认库名和本机单节点 Nacos，其他地址以你的基础设施为准。
 
 ```groovy
 ingotEnvironment {
     mode = 'NEW'
     nacos { serverAddr = 'localhost:8848'; username = 'CHANGE_ME'; password = 'CHANGE_ME' }
-    mysql { username = 'CHANGE_ME'; password = 'CHANGE_ME'; iamDatabase = 'ingot_iam' }
+    mysql { username = 'CHANGE_ME'; password = 'CHANGE_ME' }
     redis { password = 'CHANGE_ME' }
     minio { accessKey = 'CHANGE_ME'; secretKey = 'CHANGE_ME' }
 }
@@ -56,9 +56,18 @@ ingotEnvironment {
 | 分组 | 需要填写 | 可选项 |
 |---|---|---|
 | `nacos` | `username`、`password` | `serverAddr`、`namespace`。默认 ingot 和本机 8848、18848、28848，单节点可填 `localhost:8848` |
-| `mysql` | `username`、`password`、`iamDatabase` | `host`、`port`。核对 IAM 实际库名，以及 Auth、Member、Security 各自的库 |
+| `mysql` | `username`、`password` | `host`、`port` 和下方库名字段 |
 | `redis` | `password` | `host`、`port` |
 | `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://localhost:9090` |
+
+四个库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已有环境查找对应字段、导入来源或原运行材料里的实际库名。
+
+| 字段 | 新建环境默认库名 |
+|---|---|
+| `iamDatabase` | `ingot_iam` |
+| `authDatabase` | `ingot_auth` |
+| `memberDatabase` | `ingot_member` |
+| `securityDatabase` | `ingot_security` |
 
 例如，仓库单机编排默认把 MinIO API 暴露在 9000，此时在 `minio` 中填 `endpoint = 'http://localhost:9000'`。文件填好后重跑 Setup，再核对远端依赖。
 
@@ -122,9 +131,12 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | `confirmSource` | 保留导入来源供后续核对。来源变更时，先核对新快照和对应实例，再填工具提示的摘要并重跑原 Setup。每次内容变化需重新核对。 |
 | `nacos.serverAddr`、`nacos.namespace` | DEV 地址省略时使用本机 8848、18848、28848。单节点请显式指定地址。目标 namespace 填实际 ID，默认 `ingot`。TEST/PROD 的实际地址须从配置或导入来源取得。 |
 | `mysql.host`、`mysql.port`、`redis.host`、`redis.port`、`minio.endpoint` | 填写实际连接地址或端口，仅在目标与快照默认值不同时覆盖。MinIO 使用 API 地址。 |
+| `mysql.iamDatabase`、`mysql.authDatabase`、`mysql.memberDatabase`、`mysql.securityDatabase` | 分别配置四个服务的库名。接管或导入已有实例时优先沿用已核实的库名。旧导出无法确定 IAM 库名时，用 `mysql.iamDatabase` 填写实际库名。 |
 | `idea.enabled`、`idea.configurationType` | DEV 默认 `true`、`SPRING_BOOT`。可选 `APPLICATION`，也可关闭托管 IDEA 运行项。 |
 | `overrides` | 额外的已登记变量，例如 `IAM__SERVER_PORT = 5200`。其他变量、用途和分发范围见 [Nacos 配置地图](../nacos/README.md)。 |
 | `compose` | TEST/PROD 的编排资源及网关端口。默认规格 `4c8g`，也可选 `8c16g` 或 `16c32g`。字段见 [TEST 和 PROD](#test-和-prod)。 |
+
+此前使用 `overrides { AUTH__MYSQL_DATABASE = '…' }` 等专属覆盖仍可继续使用。要改用 `mysql.authDatabase` 等字段，将旧值移到对应字段后删除旧覆盖。Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose.env`。Auth、Member、Security 的自定义值进入各自的 `MYSQL_DATABASE`。
 
 | 入口或参数 | 用途 |
 |---|---|

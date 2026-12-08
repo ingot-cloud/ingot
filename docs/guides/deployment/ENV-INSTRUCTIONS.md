@@ -24,7 +24,8 @@
 | `importDir` | 同时含 `runtime/` 和 `nacos/DEV_GROUP/` 的导出根。材料分开时改填 `runtimeDir` 与 `configDir`，后者直接指向 `DEV_GROUP`。这些相对路径以 `env.gradle` 所在目录为基准。 |
 | `mode = 'NEW'` | 准备全新、独立的 DEV 和数据库。先确认 MySQL、Redis、Nacos 与 MinIO 的地址和凭据。仓库的 [单机中间件编排](../../../deploy/middleware/standalone/docker-compose.standalone.yml) 可供本地准备时参考。 |
 | `nacos` | `serverAddr` 填实际可达的地址，例如单节点的 `localhost:8848`。`namespace` 使用实际 namespace ID。`username`、`password` 使用获授权的账号。 |
-| `mysql`、`redis`、`minio` | NEW 填 MySQL 用户名、密码及实际 `iamDatabase`，Redis 密码，以及 MinIO 的 `accessKey` 和 `secretKey`。IMPORT 按需补齐来源缺项。连接地址或端口与模板不同时显式填写。比如单机编排的 MinIO API 默认暴露 9000，此时填 `endpoint = 'http://localhost:9000'`。 |
+| `mysql`、`redis`、`minio` | NEW 填 MySQL 用户名和密码、Redis 密码，以及 MinIO 的 `accessKey` 和 `secretKey`。IMPORT 按需补齐来源缺项。连接地址或端口与模板不同时显式填写。比如单机编排的 MinIO API 默认暴露 9000，此时填 `endpoint = 'http://localhost:9000'`。 |
+| `mysql.iamDatabase`、`authDatabase`、`memberDatabase`、`securityDatabase` | 分别设置各服务的库名。NEW 省略字段时使用 `ingot_iam`、`ingot_auth`、`ingot_member`、`ingot_security`。已有环境省略时沿用原库名。 |
 | `idea`、`overrides` | 默认生成 Spring Boot 运行项，可切为 `APPLICATION` 或置 `enabled = false`。允许的额外变量放入 `overrides`，例如 `IAM__SERVER_PORT = 5200`。 |
 | `confirmSource` | 仅在 Setup 提示已导入来源变化时，核对新来源后填入提示的摘要，再运行 Setup。 |
 

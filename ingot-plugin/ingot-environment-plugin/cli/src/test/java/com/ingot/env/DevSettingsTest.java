@@ -33,8 +33,11 @@ class DevSettingsTest {
 
     @Test
     void migrationPreservesLiteralValuesAndOverrides() {
-        var values = Map.of("MYSQL_PASSWORD", "中 文 $x & # 'quoted' \\ path", "IAM__SERVER_PORT", "5210");
-        var migrated = DevSettings.parse(root.resolve(DevSettings.FILE), DevSettings.migrate(values, "EXISTING"), Contract.DEV);
+        var values = Map.of("MYSQL_PASSWORD", "中 文 $x & # 'quoted' \\ path", "IAM__SERVER_PORT", "5210",
+                "IAM_DATABASE", "legacy_iam", "AUTH__MYSQL_DATABASE", "legacy_auth");
+        var declaration = DevSettings.migrate(values, "EXISTING");
+        assertTrue(declaration.contains("authDatabase = 'legacy_auth'"));
+        var migrated = DevSettings.parse(root.resolve(DevSettings.FILE), declaration, Contract.DEV);
         assertEquals(values, migrated.inputs());
         assertEquals(DevSettings.Mode.EXISTING, migrated.mode());
     }
@@ -44,6 +47,7 @@ class DevSettingsTest {
         for (String field : new String[]{
                 "mode = 'IMPORT'", "idea { configurationType = 'other' }",
                 "mysql { user = 'test' }", "mysql { port = 1 }; overrides { MYSQL_PORT = 2 }",
+                "mysql { authDatabase = 'test' }; overrides { AUTH__MYSQL_DATABASE = 'test' }",
                 "mysql { password = \"private-value-$x\" }", "mysql { password = 'private-value' + 'x' }",
                 "println 'private-value'", "mysql { password = 'private-value }"}) {
             var error = assertThrows(Formats.Problem.class, () -> read("mode = 'NEW'\n" + field));

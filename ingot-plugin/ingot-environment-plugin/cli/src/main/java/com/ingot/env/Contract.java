@@ -15,14 +15,16 @@ import static com.ingot.env.Formats.*;
  */
 final class Contract {
     static final String DEV = "dev", AUTH = "auth", IAM = "iam", BFF = "bff", MEMBER = "member", GATEWAY = "gateway";
+    static final String SECURITY_SERVICE = "security";
     static final String AUTH_FILE = "in-service-auth.yml", CRYPTO_FILE = "in-security-crypto.yml";
     static final String SECURITY = "ingot.security", LEDGER = SECURITY + ".ledger", HYBRID = SECURITY + ".crypto.hybrid";
     static final String MODE = "INGOT_SECURITY_LEDGER_STORAGE_MODE", DATABASE = "IAM_DATABASE";
+    static final String MYSQL_DATABASE = "MYSQL_DATABASE";
     static final String GROUP = "NACOS_GROUP", NAMESPACE = "NACOS_NAMESPACE", ADDRESS = "NACOS_SERVER_ADDR";
     static final String INDEX = "AUTH_LEDGER_INDEX_KEY", ENCRYPTION = "AUTH_LEDGER_ENCRYPTION_KEY_";
     static final String PRIVATE = "CRYPTO_HYBRID_PRIVATE_KEY_", PAIRS = "key-pairs", RING = "encryption-keys";
     static final String PUBLIC_KEY = "public-key", INCARNATION = "incarnation";
-    static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, "security");
+    static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, SECURITY_SERVICE);
     static final Set<String> ENVS = Set.of(DEV, "test", "prod");
     static final Pattern REQUIRED = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)[}]");
     static final Pattern REFERENCE = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)(?=[:}])");

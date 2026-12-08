@@ -252,6 +252,14 @@ class SetupTest(unittest.TestCase):
         saved = self.dev / "secrets.json"
         self.assertFalse(saved.exists())
         security.write_text(original)
+        iam = exported / "runtime/iam.env"
+        original_iam = iam.read_bytes()
+        iam_values = read_env(iam)
+        iam_values.pop("IAM_DATABASE")
+        iam.write_text(encode_env(iam_values))
+        self.assertIn("IAM_DATABASE", self.cmd(*args, ok=False))
+        self.assertFalse(saved.exists())
+        iam.write_bytes(original_iam)
         self.cmd("check", "--env", "dev", ok=False)
         self.cmd(*args)
         self.cmd(*args)
