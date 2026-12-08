@@ -227,13 +227,15 @@ def help_text() -> str:
   python3 tools/iam/test-data/iam_test_data.py verify  --config <file> --run-id <id>
   python3 tools/iam/test-data/iam_test_data.py refinement-build  --config <file> --run-id <id>
   python3 tools/iam/test-data/iam_test_data.py refinement-verify --config <file> --run-id <id>
+  python3 tools/iam/test-data/iam_test_data.py performance-build --config <file> --run-id <id>
   python3 tools/iam/test-data/iam_test_data.py reset   --config <file> --run-id <id> --confirm-reset
 
 配置必须指向已登记的独立测试环境。缺失字段立即失败，不猜测开发库。
 同一 runId 的 prepare 复用清单，不覆盖测试人员已写入的 objects。
 build 通过真实 /iam/v1 接口创建账号/组织/部门/成员/组/共享角色/分配，已有清单对象会跳过。
 refinement-build 构建平台治理/纯受限/两类资格及范围重合场景；refinement-verify 执行真实 HTTP 断言。
-一次性口令只写入同目录 .secrets.json，stdout 报告不含密码。
+performance-build 生成 P02 浏览器身份与成员关系，通过真实接口核对上下文后写入私有 .fixture.json。
+口令写入私有 .secrets.json，P02 的最终口令也随私有 .fixture.json 导出。stdout 报告不含密码。
 指纹漂移时拒绝静默改回，需 reset 后重建。
 凭证只通过环境变量名引用，报告不打印密码。
 """

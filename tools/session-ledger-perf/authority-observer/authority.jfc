@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration version="2.0" label="Ingot session ledger performance">
+  <event name="com.ingot.perf.AuthorityCall">
+    <setting name="enabled">true</setting>
+    <setting name="threshold">0 ns</setting>
+    <setting name="stackTrace">false</setting>
+  </event>
+  <event name="com.ingot.perf.ArrivalEvent">
+    <setting name="enabled">true</setting>
+    <setting name="period">1 s</setting>
+    <setting name="threshold">0 ns</setting>
+    <setting name="stackTrace">false</setting>
+  </event>
+  <event name="jdk.DataLoss">
+    <setting name="enabled">true</setting>
+  </event>
+</configuration>

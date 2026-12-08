@@ -1,0 +1,30 @@
+# Apply to the six-service standalone Compose file for either side of the comparison.
+services:
+  ingot-auth:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_AUTH_JAVA_OPTS:?Set the shared Auth JVM options}
+  ingot-bff:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_BFF_JAVA_OPTS:?Set the shared BFF JVM options}
+  ingot-gateway:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_GATEWAY_JAVA_OPTS:?Set the shared Gateway JVM options}
+  ingot-iam:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_IAM_JAVA_OPTS:?Set the shared IAM JVM options}
+  ingot-member:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_MEMBER_JAVA_OPTS:?Set the shared Member JVM options}
+  ingot-security:
+    pull_policy: never
+    environment:
+      JAVA_OPTS: ${PERF_SECURITY_JAVA_OPTS:?Set the shared Security JVM options}
+
+networks:
+  extnet:
+    name: ${PERF_ISOLATED_NETWORK:?Set the dedicated network for this version}

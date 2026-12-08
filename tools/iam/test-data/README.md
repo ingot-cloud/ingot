@@ -31,6 +31,20 @@ python3 tools/iam/test-data/iam_test_data.py reset   --config tools/iam/test-dat
 
 登录名：`iam-test-<身份键>`。租户登录 Auth 表单字段为 `org`（组织 ID，见 inventory）。平台治理账号仍是 bootstrap 登录名，不是 `iam-test-platform-governor`。
 
+## P02 浏览器身份池
+
+在已登记的独立环境准备数据，沿用 IAM 工具的配置及平台治理账号。配置 `oauth.redirectUri` 为机密夹具客户端已登记的 HTTPS 回调，`oauth.scope` 默认为 `system`。夹具客户端使用预授权和带 PKCE 的授权码流程。通过 `credentialEnv` 提供治理账号已改密后的口令。
+
+在固定 A 版 `28beaeb11` 上，历史密码预授权会同时核对客户端的 `password` grant。仅对 A 的独立 IAM 造数客户端按该版本契约登记，A、B 的浏览器登录继续通过各自 Gateway 入口。两版分别初始化自身的 IAM SQL，并让造数工具用对应版本的 `databases/ingot_iam.sql` 记录夹具指纹。
+
+```sh
+python3 -B tools/iam/test-data/iam_test_data.py performance-build --config "$IAM_TEST_CONFIG" --run-id "$PERF_FIXTURE_RUN"
+```
+
+命令用现行 IAM API 创建 20 个租户、20 个平台活跃账号、180 个租户活跃账号和双端备用账号。每个租户分配 9 个初始活跃账号。租户账号各有两个活跃成员关系，独立的组织所有者用于准备数据。同一运行标识复用已登记的对象。导出前完成首次改密，并通过 IAM 引导接口核对每个账号的预期上下文。
+
+输出的私有 `.fixture.json` 可以直接供发压器校验浏览器身份。需要刷新负载时，在本轮使用的独立夹具文件中按 P02 填入正常签发的 RT。测试结束后回收专用环境、清单、口令及导出的夹具。 [会话账本压测工具](../../session-ledger-perf/README.md)
+
 ## 测试
 
 ```bash

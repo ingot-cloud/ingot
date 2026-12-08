@@ -343,12 +343,15 @@ def _ensure_account(
     identity: str,
     secrets: dict[str, str],
     checkpoint,
+    *,
+    phone: str | None = None,
 ) -> str:
     key = f"account:{identity}"
+    phone = phone or FIXTURE_PHONES.get(identity)
     current = objects.get(key)
     if isinstance(current, dict) and current.get("id"):
         _reset_secret(session, token, current, identity, secrets)
-        _ensure_fixture_phone(session, token, current, identity)
+        _ensure_fixture_phone(session, token, current, phone)
         checkpoint()
         return "reused"
     username = username_of(identity)
@@ -356,7 +359,7 @@ def _ensure_account(
     if existing:
         objects[key] = existing
         _reset_secret(session, token, existing, identity, secrets)
-        _ensure_fixture_phone(session, token, existing, identity)
+        _ensure_fixture_phone(session, token, existing, phone)
         checkpoint()
         return "reused"
     try:
@@ -364,7 +367,7 @@ def _ensure_account(
             "POST",
             "/v1/platform/accounts",
             token,
-            json_body={"username": username, "phone": FIXTURE_PHONES.get(identity), "email": None},
+            json_body={"username": username, "phone": phone, "email": None},
         )
     except TransportError as exc:
         raise ConfigError(f"创建账号 {username} 失败：{exc}") from exc
@@ -381,15 +384,14 @@ def _ensure_account(
     return "created"
 
 
-def _ensure_fixture_phone(session, token, account, identity):
-    phone = FIXTURE_PHONES.get(identity)
+def _ensure_fixture_phone(session, token, account, phone):
     if phone and not account.get("phone"):
         session.iam("PATCH", f"/v1/platform/accounts/{account['id']}", token,
                     json_body={"expectedVersion": account["version"], "phone": phone})
         _refresh_account(session, token, account)
 
 
-def _login_fixture(session, identity, secrets, checkpoint, *, domain, tenant=None):
+def _login_fixture(session, identity, secrets, checkpoint, *, domain, tenant=None, relogin=True):
     username = username_of(identity)
     password = _password(session.getenv, session.config, identity, secrets)
     token = session.login(domain, username, password, org=tenant)
@@ -407,7 +409,7 @@ def _login_fixture(session, identity, secrets, checkpoint, *, domain, tenant=Non
         raise ConfigError(f"测试身份 {identity} 首次改密未成功")
     secrets[identity] = password
     checkpoint()
-    return session.login(domain, username, password, org=tenant)
+    return session.login(domain, username, password, org=tenant) if relogin else None
 
 
 def _unwrap_item(item: dict) -> dict | None:

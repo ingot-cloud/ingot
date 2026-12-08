@@ -7,7 +7,9 @@ import json
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -17,6 +19,7 @@ import build
 import client
 import iam_test_data
 import lib
+import performance
 import refinement
 from urllib.parse import parse_qs, urlparse
 
@@ -47,6 +50,32 @@ def sample_config(state_dir: Path, **overrides) -> dict:
 class TestDataToolTest(unittest.TestCase):
     def test_initialization_uses_the_first_deployment_bundle(self):
         self.assertEqual([lib.ROOT / "databases/ingot_iam.sql"], lib.ddl_files())
+
+    def test_performance_pool_covers_all_initial_and_secondary_organizations(self):
+        organizations = tuple(f"org-{index}" for index in range(20))
+        rows = performance.browser_matrix("fixture", organizations)
+        self.assertEqual(222, len({row.identity for row in rows}))
+        self.assertEqual(Counter(platform=20, tenant=180), Counter(row.entry for row in rows if row.active))
+        self.assertEqual(Counter(platform=2, tenant=20), Counter(row.entry for row in rows if not row.active))
+        active_tenant = [row for row in rows if row.entry == "tenant" and row.active]
+        self.assertEqual(Counter(dict.fromkeys(organizations, 9)),
+                         Counter(row.organizations[0] for row in active_tenant))
+        self.assertTrue(all(len(set(row.organizations)) == 2 for row in rows if row.entry == "tenant"))
+
+    def test_performance_password_setup_does_not_try_to_sign_in_while_the_fence_is_settling(self):
+        session = performance.PerformanceSession(self.config, None, {})
+        checkpoint_calls = []
+        passwords = {"fixture": "first-password"}
+        with patch.object(session, "login", return_value="fixture-token") as login, patch.object(
+                session, "iam", side_effect=[{"data": {"mustChangePassword": True}}, {"success": True}]):
+            self.assertIsNone(build._login_fixture(session, "fixture", passwords, lambda: checkpoint_calls.append(True),
+                                                  domain="TENANT", tenant="1", relogin=False))
+            login.assert_called_once_with("TENANT", "iam-test-fixture", "first-password", org="1")
+        self.assertEqual([True], checkpoint_calls)
+        self.assertNotEqual("first-password", passwords["fixture"])
+        with patch("performance.time", return_value=102), patch("performance.sleep") as settle:
+            performance.wait_for_password_commit({"lastPasswordChangeAt": 100})
+            settle.assert_called_once_with(8)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
