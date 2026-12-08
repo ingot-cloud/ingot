@@ -16,6 +16,8 @@
 
 ## 环境准备与发版入口
 
+从 [开发与离线发布操作手册](./docs/guides/deployment/ENV-INSTRUCTIONS.md) 查阅端到端步骤、参数和产物路径。
+
 - 在 IDE 的 Gradle 面板使用 `ingotSetupDev/Test/Prod` 和 `ingotCheckDev/Test/Prod` 对应任务。只用终端时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat`，按目标环境填写私有 `env.gradle`。查看[环境手册](./services-env/README.md)。
 - TEST、PROD 的打包、推送和交付使用 Gradle 的 `ingotPackage*`、`ingotPublish*`、`ingotDeliver*` 任务。终端通过 `./gradlew` 或 `.\gradlew.bat` 执行。配置、制品路径和目标机部署见[发版手册](./deploy/release/README.md)。
 

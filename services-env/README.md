@@ -1,4 +1,4 @@
-# 第一次运行 Ingot
+# Ingot 环境准备与配置
 
 **有 IDEA 时，在右侧 Gradle 面板双击任务。只用终端时，从仓库根目录执行对应脚本。** 两种入口使用相同的环境配置和验证逻辑。DEV 的配置固定为 `services-env/env.gradle`，TEST、PROD 使用各自目录的 `env.gradle`。
 
@@ -12,11 +12,17 @@
 
 ## 1. 准备本机配置
 
-- **旧版 DEV 已可用**。直接运行上表的准备入口。缺少 `env.gradle` 时，工具从已有输入生成 `EXISTING` 配置，沿用原实例、密钥和基础快照，更新托管运行项。不要改成 NEW。旧事务未完成时先看[迁移和回退](#迁移和回退)。
-- **首次使用**。可先将[模板](./env.gradle.example)复制为同目录下的 `env.gradle`，在填写前确保仅本人可读写。macOS/Linux 确认目标不存在后可执行 `install -m 600 services-env/env.gradle.example services-env/env.gradle`。Windows 建议由工具创建私有文件。
-- **没有手动复制**。直接执行准备入口。工具创建私有模板，打印「待填写」及路径，以非零状态停止。此时 Gradle 可能显示 BUILD FAILED。填好后重跑原命令。自动化可预先提供填写完整的私有配置，然后执行一次 Setup。
+1. 运行上表的准备入口。空目录首次运行会创建私有 `env.gradle`，输出「待填写」及文件路径，Gradle 此时可能显示 `BUILD FAILED`。也可预先从[模板](./env.gradle.example)准备文件。macOS/Linux 可在确认目标不存在后用 `install -m 600 services-env/env.gradle.example services-env/env.gradle` 创建。Windows 建议让工具创建私有文件。
+2. 按目标实例的实际情况选择下表的模式，填写同一个 `env.gradle`。已托管的目录沿用原配置中的模式。
+3. 重新运行原准备入口。看到「已完成」即表示生成材料和本地一致性检查通过，接着按[首次启动步骤](#3-核对发布与首次启动)核对真实依赖。
 
-本文件已被 Git 忽略，切勿提交或分享含实际值的内容。若 IDEA 隐藏忽略文件，可以通过 Finder 或资源管理器打开。插件与脚本只在执行时解析本机文件，普通 Gradle 同步不会读取它。
+| 模式 | 适用场景 | Setup 如何取得材料 |
+|---|---|---|
+| `NEW` | 自己准备全新、隔离的 DEV，或为 TEST/PROD 创建新实例 | 首次生成新的实例标识、密钥和快照。后续从同一目录复用材料。 |
+| `IMPORT` | 开发者本机首次配置，但数据库、Nacos 或服务实例已经由团队准备 | 从匹配的团队导出接入，复用已有实例、公私钥和历史版本。可在 `env.gradle` 补齐来源缺少的接入值。 |
+| `EXISTING` | 在原位置接管之前已经准备好的完整旧目录 | 缺少 `env.gradle` 时，工具用旧输入生成 `EXISTING`，沿用原实例、密钥和基础快照。若有旧事务未完成，先按[恢复步骤](#迁移和回退)处理。 |
+
+三种模式都允许编辑 `env.gradle`。模式决定实例和密钥的来源，地址、端口及账号凭据由文件里的分组填写。连接现有团队环境时，即使本机文件是新建的，也应使用 `IMPORT`。实际配置由 Git 忽略，请保持私有权限。若 IDEA 隐藏了文件，可用 Finder 或资源管理器定位。
 
 ### 接入团队环境或共用数据库
 
@@ -29,13 +35,23 @@ ingotEnvironment {
 }
 ```
 
-目录内要有 `runtime/` 下的 common 和服务文件，以及 `nacos/DEV_GROUP/` 下的 13 份 YAML。两套材料分开时改填 `runtimeDir` 和 `configDir`，后者直接指向 DEV_GROUP。相对路径从 `env.gradle` 所在目录解析。Windows 可写 `C:/Ingot/team-dev`。
+目录内要有 `runtime/common.env`、六份服务文件及 `nacos/DEV_GROUP/` 下的 13 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
 
-首次明确指定来源即可导入，只补来源缺少的接入值。请保留来源供后续核对。后续来源内容变化时，工具会暂停并提示核实目录。确认后把提示的 `confirmSource = '…'` 放进同一配置块，重新运行。内容再次改变需重新确认。实例、密钥或目录冲突时恢复匹配材料，不能靠确认跳过。需要换环境时使用独立检出。
+已有导出覆盖的接入值沿用导出内容。要为其他实例准备 DEV 时使用独立检出。
 
 ### 全新独立 DEV
 
-仅在确认数据库全新、与团队环境隔离时选择 `mode = 'NEW'`。按模板填写以下分组。初次生成独立材料，后续重复执行沿用，务必备份。
+确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值，`iamDatabase` 填实际库名。样例按本机单节点 Nacos，其他地址以你的基础设施为准。
+
+```groovy
+ingotEnvironment {
+    mode = 'NEW'
+    nacos { serverAddr = 'localhost:8848'; username = 'CHANGE_ME'; password = 'CHANGE_ME' }
+    mysql { username = 'CHANGE_ME'; password = 'CHANGE_ME'; iamDatabase = 'ingot_iam' }
+    redis { password = 'CHANGE_ME' }
+    minio { accessKey = 'CHANGE_ME'; secretKey = 'CHANGE_ME' }
+}
+```
 
 | 分组 | 需要填写 | 可选项 |
 |---|---|---|
@@ -44,7 +60,7 @@ ingotEnvironment {
 | `redis` | `password` | `host`、`port` |
 | `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://localhost:9090` |
 
-文件使用声明式 Groovy 语法，支持分组、字符串、整数、布尔字面量和注释。建议用单引号，反斜杠写成 `\\`，单引号写成 `\'`。不执行函数、表达式或变量插值。额外变量放在 `overrides { ... }`，如 `IAM__SERVER_PORT = 5200`。同一变量只填一次。允许项、可选功能及对应服务见 [Nacos 配置地图](../nacos/README.md)。
+例如，仓库单机编排默认把 MinIO API 暴露在 9000，此时在 `minio` 中填 `endpoint = 'http://localhost:9000'`。文件填好后重跑 Setup，再核对远端依赖。
 
 ## 2. 运行一次并查看结果
 
@@ -93,6 +109,31 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 
 检查 Auth 和 IAM 管理端口的 `/actuator/health/readiness`，其余服务检查 `/actuator/health`，确认 UP 后再进行实际业务验收。直接用 Gradle 时需在启动进程中加载 common 和该服务的最终变量，并选择 dev。不要用 Shell 执行 dotenv 文件。
 
+纯终端启动的完整示例见[开发与离线发布操作手册](../docs/guides/deployment/ENV-INSTRUCTIONS.md#dev-初始化与首次启动)。
+
+## 高级配置与参数
+
+配置文件使用声明式 Groovy 语法，支持分组、字符串、整数、布尔字面量和注释。建议用单引号，字符串反斜杠写成 `\\`，单引号写成 `\'`。同一变量只填一次，函数、表达式和变量插值会被拒绝。
+
+| `env.gradle` 字段 | 用途与默认规则 |
+|---|---|
+| `mode` | 必填。选择 NEW、IMPORT 或按旧目录迁移为 EXISTING。已托管实例的模式受清单约束。 |
+| `importDir` / `runtimeDir`、`configDir` | IMPORT 使用导出根，或分别使用运行目录与具体的 Group 快照目录。二者择一。相对路径从 `env.gradle` 所在目录解析，Windows 可写 `C:/Ingot/team-dev`。NEW 仅在预制初装时允许单独的 `configDir`。 |
+| `confirmSource` | 保留导入来源供后续核对。来源变更时，先核对新快照和对应实例，再填工具提示的摘要并重跑原 Setup。每次内容变化需重新核对。 |
+| `nacos.serverAddr`、`nacos.namespace` | DEV 地址省略时使用本机 8848、18848、28848。单节点请显式指定地址。目标 namespace 填实际 ID，默认 `ingot`。TEST/PROD 的实际地址须从配置或导入来源取得。 |
+| `mysql.host`、`mysql.port`、`redis.host`、`redis.port`、`minio.endpoint` | 填写实际连接地址或端口，仅在目标与快照默认值不同时覆盖。MinIO 使用 API 地址。 |
+| `idea.enabled`、`idea.configurationType` | DEV 默认 `true`、`SPRING_BOOT`。可选 `APPLICATION`，也可关闭托管 IDEA 运行项。 |
+| `overrides` | 额外的已登记变量，例如 `IAM__SERVER_PORT = 5200`。其他变量、用途和分发范围见 [Nacos 配置地图](../nacos/README.md)。 |
+| `compose` | TEST/PROD 的编排资源及网关端口。默认规格 `4c8g`，也可选 `8c16g` 或 `16c32g`。字段见 [TEST 和 PROD](#test-和-prod)。 |
+
+| 入口或参数 | 用途 |
+|---|---|
+| `setup --env <环境>`、`ingotSetupDev/Test/Prod` | 生成或更新对应环境的材料，并执行本地 Check。环境可选 `dev`、`test`、`prod`，脚本无参等同 `setup --env dev`。 |
+| `check --env <环境>`、`ingotCheckDev/Test/Prod` | 只读核对配置、已生成材料和清单。 |
+| `--env-dir`、`-PingotEnvDir` | 只给 TEST/PROD 指定目标环境目录。DEV 固定使用仓库内位置。 |
+| `check --compose-env <文件>` | 额外检查指定 Compose 插值文件中的 IAM 库名和运行目录。 |
+| `check --process-env --service <服务> --config-dir <Group目录>` | 对照已加载的进程变量和给定快照检查一个服务。需同时传 `--env`，具体示例见 [TEST 和 PROD](#test-和-prod)。 |
+
 ## 迁移和回退
 
 升级前成套备份原运行材料、稳定材料、基础快照、托管清单及 IDEA 文件。已完成的旧版准备可以直接检查。新工具保持原文件路径、摘要和运行契约，重复准备时跳过相同文件。不要同时使用两个版本写入。
@@ -128,15 +169,31 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 
 Windows 直接调用任务时使用 `.\gradlew.bat`。旧脚本的 `--root /srv/ingot/env` 对 TEST 改写为 `--env-dir /srv/ingot/env/test`。
 
-Setup 首次在私有目录创建模式留空的模板，填写后重跑。TEST、PROD 需要显式填写可达的 Nacos 地址。确认全新独立实例和数据库后选 NEW。接入已有环境选 IMPORT，填写含 `runtime/` 和对应 `nacos/<GROUP>/` 的 `importDir`，或分别填写两个来源。接管完整旧目录时直接在原目录运行 Setup，工具将已有输入迁入 EXISTING 并校验材料、清单和历史版本。已由 NEW 或 IMPORT 托管的目录继续原模式。若提示关键材料缺失，恢复该实例成套备份后重试。
+Setup 首次在私有目录创建模式留空的模板，按[模式表](#1-准备本机配置)填写后重跑。TEST、PROD 要提供目标环境可达的 Nacos 地址，可由实际配置或 IMPORT 来源提供。准备成功后，在选定目录找到 `compose.env`、`runtime/` 与对应 Group 的 Nacos 快照。普通交付包将这三类材料另行受控交接，随包交付则使用[受保护配置](../deploy/release/README.md#受保护的客户配置)。
 
-环境负责人也可以预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 显式选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。
+### 编排资源
 
-Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。在 `env.gradle` 的 `compose` 分组中用 `resourceProfile` 选择规格，并按需覆盖 `GATEWAY_PORT` 或六个服务的 `*_CPUS`、`*_MEMORY`、`*_REPLICAS`。镜像由发布清单指定，目标主机另外配置安装路径和网络。只读 Check 会报告缺件、手改或输入过期。
+Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。以下示例放到 `ingotEnvironment` 块中。
+
+```groovy
+compose {
+    resourceProfile = '8c16g'
+    GATEWAY_PORT = 7980
+    IAM_CPUS = '1.5'
+    IAM_MEMORY = '3g'
+    IAM_REPLICAS = 1
+}
+```
+
+同样可覆盖其他服务的 `<服务大写>_CPUS`、`_MEMORY`、`_REPLICAS`。网关端口为 1–65535，CPU 为正数，内存值带 `b/k/m/g` 单位，副本数为正整数。镜像由发布清单指定，目标主机另外配置安装路径和网络。只读 Check 会报告缺件、手改或输入过期。
 
 准备完成后，从[构建与发版手册](../deploy/release/README.md)选择打包、推送或组装客户交付包。随包交付实际环境材料时，用同一目录的校验结果和受保护交付流程。
 
 Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动，最大堆按容器内存上限的 50% 计算。平台向容器直接注入 `JAVA_OPTS` 时，整项会覆盖镜像默认值。请保留 `-Dspring.profiles.active=prod`，并核对堆大小与对应的 `*_MEMORY` 限额。
+
+### 预制初装材料
+
+环境负责人可预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。
 
 预制材料的字段结构如下。空串仅表示填写位置，版本映射取自对应环境的基础快照。
 

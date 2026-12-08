@@ -57,6 +57,8 @@ The authoritative dependency versions are maintained in [`versions.gradle`](./ve
 
 ## Getting started
 
+Follow the [development and offline release runbook (Chinese)](./docs/guides/deployment/ENV-INSTRUCTIONS.md) for DEV setup, first launch, packaging, artifact handoff, and deployment.
+
 ### Prerequisites
 
 - JDK 21

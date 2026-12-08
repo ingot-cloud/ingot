@@ -160,11 +160,13 @@ class ReleaseMaterials {
             put(dir,'databases/init/sequence.json',json([databases:init, initialAccount:'per-instance-private-input',
                       sources:['databases/iam/manifest.json','databases/framework-tables.json'], deploymentReady:true]))
         }
-        put(dir, 'docs/operations.md', '''# 阶段制品操作说明
+        put(dir, 'docs/operations.md', '''# 交付包操作说明
 
-从独立渠道核对整包 SHA-256，再解包并执行 ./deploy.sh check。工具缺失时用 ./deploy.sh prepare-tools。离线包逐项核验 TAR 后导入；在线包按 repoDigest 获取。目标机需 Linux、Bash、sha256sum、Docker 和 Compose v2。
+1. 先从独立渠道取得整包 SHA-256，校验原归档后解包。保留原归档备查。
+2. 按[目标机手册](./target.md)准备实例配置。解包后先运行 `./deploy.sh prepare-tools`，再执行 `check`。离线包从镜像 TAR 载入，在线包按仓库摘要拉取。
+3. 用全量包执行首次 `install`，已有实例用新包执行 `upgrade`。按实际返回的计划和[维护手册](./maintenance.md)完成待办。
 
-目标机安装见 docs/target.md，初装、迁移及授权见 docs/maintenance.md。更新必须取得已有实例的完整版本记录，匹配服务依赖、数据库迁移位点和配置版本。缺少已验证的来源基线时停止切换。保留上一版本镜像及成套配置。数据库写入、覆盖 Nacos、回退都需要独立授权。首次平台账号从目标机私有输入生成。
+目标机需 Linux、Bash、GNU 基础工具、Docker 和 Compose v2。首次平台账号由目标机私有输入生成。更新以当前已验收的实例版本、数据库迁移位点和配置为基线。用安装根的 `deploy.sh status` 查状态，退出码 3 表示待外部核验，4 表示待业务验收，0 表示完成。
 ''')
         put(dir,'docs/target.md',Files.readString(repo.resolve('deploy/release/TARGET.md')).replace('./MAINTENANCE.md','./maintenance.md'))
         copy(repo.resolve('deploy/release/MAINTENANCE.md'),dir.resolve('docs/maintenance.md'))

@@ -186,17 +186,30 @@ class ReleaseJob {
 
     private static String guide(Map m) {
         String services = m.services.collect { "- ${it.service} ${it.version}（${it.platform}）" }.join('\n')
-        return """# Ingot ${m.version} ${m.environment} 阶段交付包
+        String configuration = m.environmentMaterial.mode ?: 'external'
+        String operations = m.phase == 'P5' ? '''
+1. 从发布方独立取得整包 SHA-256，校验原归档后解包。保留原 `.tar.gz` 供安装或升级复验。校验和接收命令见[接收并验证归档](docs/target.md)。
+2. 准备与镜像架构一致的 Linux、Docker Engine 与 Compose v2。按本包配置标记准备相应文件。`external` 需要外置 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`。`PUBLIC_KEY` 使用 `--identity`，`PASSPHRASE` 使用 `--passphrase-file`。
+3. 在解包根目录先运行 `./deploy.sh prepare-tools`，再按[目标机手册](docs/target.md)带上本实例配置执行 `check`。首次安装用全量包执行 `install`，已有实例从新包执行 `upgrade`。
+4. 看到待办时，从安装根运行 `deploy.sh status`。按返回的计划完成[数据库、Nacos、账本和业务验收](docs/maintenance.md)后重跑原命令。
 
-构建 ${m.buildId}，范围 ${m.scope}，方式 ${m.mode} / ${m.transport}。Git ${m.commit}，dirty=${m.dirty}。
+[操作与状态说明](docs/operations.md) · [可选实例配置模板](services/deploy.env.example) · [账本手册](docs/ledger.md)
+'''.strip() : m.phase == 'P4' ?
+                '从独立可信渠道取得整包 SHA-256，核验后解包。已有基础设施的部署见[目标机手册](docs/target.md)。' :
+                '本包用于验证组装和制品来源。先用独立渠道取得的 SHA-256 核对原归档，再阅读[包内操作说明](docs/operations.md)。'
+        return """# Ingot ${m.version} ${m.environment} 交付包
+
+构建 ${m.buildId}，范围 ${m.scope}，方式 ${m.mode} / ${m.transport}，配置 `${configuration}`。Git ${m.commit}，dirty=${m.dirty}。
+
+## 运维开始
+
+${operations}
+
+## 本包服务和交付条件
 
 ${services}
 
-先从受控渠道取得整包 SHA-256 并核对，再进入解包根目录执行 `./deploy.sh check`。缺少工具时执行 `./deploy.sh prepare-tools`。详见 `docs/operations.md`。
-
-环境配置：${m.environmentMaterial.state}。组件：${m.components.collect { k,v -> "${k}=${v.state}" }.join('，')}。外部运行条件：${m.externalDependencies.join('，')}。
-
-${m.phase == 'P5' ? '完整交付及逐步授权见 docs/maintenance.md。' : m.phase == 'P4' ? '已有基础设施的部署见 docs/target.md，四库初装和完整组件在 P5 验证。' : '此阶段包用于验证组装与来源。'}
+组件状态为 ${m.components.collect { k,v -> "${k}=${v.state}" }.join('，')}。外部运行条件包括 ${m.externalDependencies.join('、')}。
 """
     }
 

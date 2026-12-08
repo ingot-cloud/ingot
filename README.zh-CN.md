@@ -57,6 +57,8 @@ Ingot 是一个面向 SaaS 与多租户应用的企业级微服务平台。项�
 
 ## 快速开始
 
+按[开发与离线发布操作手册](./docs/guides/deployment/ENV-INSTRUCTIONS.md)完成 DEV 初始化、首次启动、离线打包和目标机部署。
+
 ### 环境要求
 
 - JDK 21

@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-[首次准备六服务环境](../services-env/README.md)涵盖 IDEA 的 `ingotSetupDev` 和 `ingotCheckDev`、Windows 批处理、macOS/Linux 脚本、旧环境迁移与 TEST/PROD 部署。
+[开发与离线发布操作手册](./guides/deployment/ENV-INSTRUCTIONS.md)按顺序说明 DEV 初始化与首次启动、离线打包、产物交接和目标机安装。完整环境选项见[六服务环境手册](../services-env/README.md)。
 
 ## 文档分类
 
@@ -58,7 +58,7 @@
 | 性能优化 | [优化总览](./guides/performance/OPTIMIZATION-SUMMARY.md)、[资源规划](./guides/performance/MICROSERVICES-RESOURCE-PLANNING.md)、[配置对比](./guides/performance/CONFIGURATION-COMPARISON.md) |
 | 故障排查 | [排查指南](./guides/troubleshooting/TROUBLESHOOTING-SERVICE-HANG.md)、[快速参考](./guides/troubleshooting/QUICK-REFERENCE-TROUBLESHOOTING.md) |
 | 发布交付 | [构建与交付指南](../deploy/release/README.md)、[目标机部署与回退](../deploy/release/TARGET.md)、[CI 发布与运维交接](../deploy/release/ci/README.md) |
-| 部署 | [Docker 多环境](./guides/deployment/DOCKER-MULTI-ENVIRONMENT.md)、[环境变量说明](./guides/deployment/ENV-INSTRUCTIONS.md) |
+| 部署 | [开发与离线发布操作手册](./guides/deployment/ENV-INSTRUCTIONS.md)、[Docker 多环境](./guides/deployment/DOCKER-MULTI-ENVIRONMENT.md) |
 | 升级 | [Spring Framework 6.x](./guides/upgrade/Upgrading-to-Spring-Framework-6.x.md) |
 | 配置示例 | [config-examples/](./guides/config-examples/) |
 

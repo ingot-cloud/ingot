@@ -23,6 +23,7 @@
 
 | 文档 | 说明 |
 |------|------|
+| [开发与离线发布操作手册](./deployment/ENV-INSTRUCTIONS.md) | 从 DEV 初始化和首次运行到离线打包、交接及安装 |
 | [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod) | 配置目录、运行变量、Nacos 快照和资源规格 |
 | [构建与交付指南](../../deploy/release/README.md) | 在线与离线标准包、客户包组装和受保护配置 |
 | [目标机部署与回退](../../deploy/release/TARGET.md) | 验包、安装、升级、续办和回退 |
@@ -32,7 +33,6 @@
 | [DOCKER-MULTI-ENVIRONMENT.md](./deployment/DOCKER-MULTI-ENVIRONMENT.md) | Docker 多环境构建 |
 | [DOCKERFILE-MULTI-ENV.md](./deployment/DOCKERFILE-MULTI-ENV.md) | Dockerfile 多环境配置 |
 | [DOCKERFILE-MIGRATION-GUIDE.md](./deployment/DOCKERFILE-MIGRATION-GUIDE.md) | Dockerfile 迁移 |
-| [ENV-INSTRUCTIONS.md](./deployment/ENV-INSTRUCTIONS.md) | 环境变量说明 |
 
 ## 升级
 

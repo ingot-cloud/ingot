@@ -1,22 +1,81 @@
 # Linux 单机目标实例
 
-P4 适用于数据库、Nacos、缓存等设施已准备好的 Linux amd64 / arm64 单机。目标需要 Bash、GNU 基础文件工具、tar/gzip、Docker Engine 与 Compose v2。由同一维护账户执行，安装根 0700，凭据和回执 0600。先在独立渠道核对交付环境及整包 SHA-256，再解开来自可信发布方的归档。首次操作前从原归档核对解包入口。主机保管 Registry 登录信息。
+适用于 Linux amd64 / arm64 单机。准备 Bash、GNU 基础文件工具、tar/gzip、Docker Engine 和 Compose v2。Docker Engine 架构必须与主机、服务镜像和包内工具匹配。由同一维护账号操作，安装根目录权限为 `0700`，凭据和回执为 `0600`。首次安装使用全量包。按包内 README 确认已随包提供的组件和由目标方负责的组件。
+
+## 1. 接收并验证归档
+
+从发布方接收原始 `.tar.gz`，再通过独立可信渠道取得整包 SHA-256 和目标环境。以下按 TEST 举例。把变量替换为实际值，`/srv/incoming` 应是维护账号可写的接收目录。
 
 ```bash
-RELEASE_DIR=$(/opt/trusted/receive.sh application.tar.gz "$TRUSTED_SHA256" .)
-cd "$RELEASE_DIR"
-./deploy.sh check --install-dir /srv/ingot/test --config-dir /srv/config/customer
-./deploy.sh install --install-dir /srv/ingot/test --archive ../application.tar.gz --sha256 "$TRUSTED_SHA256" --config-dir /srv/config/customer
-/srv/ingot/test/deploy.sh status
+ARCHIVE=/srv/incoming/ingot-test-release.tar.gz
+TRUSTED_SHA256='替换为独立交接的完整 SHA-256'
+INSTALL_DIR=/srv/ingot/test
+CONFIG_DIR=/srv/config/customer
 ```
 
-安装根默认取 /srv/ingot/加环境名，单次 --install-dir 优先于 INGOT_INSTALL_DIR。不同实例应使用不同根、INSTANCE_NAME、网关端口、数据空间与隔离的外部环境。普通包默认从 config/input 取 compose.env、runtime 和对应 Nacos Group，可设置 CONFIG_INPUT_DIR。受保护包从 --identity 或 --passphrase-file 读取独立凭据；口令模式在交互终端也能隐藏输入。deploy.env 的字段见随包 services/deploy.env.example。核验语法及权限后按字面值读取设置。
+已从可信渠道取得 `receive.sh` 时，用它校验并解包，得到本次解包目录。
 
-独立 check 在临时区检查，冷工具缓存时返回缺项。prepare-tools 显式载入已校验的离线工具或按仓库摘要拉取。安装和升级会自动准备工具。仅兼容单一原生架构的计划可以在本机执行。升级使用新包入口运行 upgrade，普通包默认复用当前已生效材料，--config-dir 可明确改选目标配置。
+```bash
+RELEASE_DIR=$(/opt/trusted/receive.sh "$ARCHIVE" "$TRUSTED_SHA256" /srv/incoming)
+```
+
+如果现场只有归档和独立摘要，可用以下 Linux 命令。它在摘要匹配后才解包。任一步失败先处理错误，再继续。
+
+```bash
+unset RELEASE_DIR
+if [[ "$(sha256sum < "$ARCHIVE")" == "$TRUSTED_SHA256  -" ]] &&
+  STAGING_DIR=$(mktemp -d /srv/incoming/ingot-release.XXXXXX) &&
+  tar -xzf "$ARCHIVE" --no-same-owner --no-same-permissions -C "$STAGING_DIR"; then
+    RELEASE_DIR=$(find "$STAGING_DIR" -mindepth 1 -maxdepth 1 -type d -name 'ingot-*' -print)
+    printf '已解包：%s\n' "$RELEASE_DIR"
+else
+    printf '整包校验或解包失败，停止使用该归档。\n' >&2
+fi
+```
+
+## 2. 准备本实例配置
+
+| 包内 README 标记 | 目标机需要准备 |
+|---|---|
+| `external` | 另行交付与目标实例匹配的 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`。用 `--config-dir` 指向三类材料同处的目录，或放在安装根的 `config/input`。 |
+| `PUBLIC_KEY` | 单独取得 age 私钥文件，以 `--identity /受控/私钥` 指定。 |
+| `PASSPHRASE` | 单独取得口令文件，以 `--passphrase-file /受控/口令文件` 指定，也可按交互提示隐藏输入。 |
+
+如需指定实例名、维护账号、首次平台账号口令文件或探针时限，从包内 `services/deploy.env.example` 复制一份到安装根，命名为 `deploy.env`，权限设为 `0600`，再填写实际值。不同实例使用不同安装根、`INSTANCE_NAME`、网关端口和隔离的数据空间。安装根默认是 `/srv/ingot/<环境>`，单次 `--install-dir` 优先于 `INGOT_INSTALL_DIR`。在线包首次准备工具前，先在目标主机上登录目标镜像仓库。
+
+## 3. 检查并安装
+
+普通包按下面的示例执行。受保护包在 Check 和 Install 两处使用上一步的解密参数，省略 `--config-dir`。
+
+```bash
+cd "${RELEASE_DIR:?请先验包和解包}" &&
+./deploy.sh prepare-tools &&
+./deploy.sh check --install-dir "$INSTALL_DIR" --config-dir "$CONFIG_DIR" &&
+./deploy.sh install --install-dir "$INSTALL_DIR" --config-dir "$CONFIG_DIR" \
+  --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
+```
+
+冷机先运行 `prepare-tools`。离线包从已校验 TAR 载入工具，在线包按固定仓库摘要拉取。独立 Check 在临时区执行。Install 和 Upgrade 会检查原包、按需载入镜像，并在实例目录建立可续办记录。升级使用解包后的新包运行 `upgrade`、指定原安装根和新归档。普通升级默认复用已生效材料，`--config-dir` 可明确改选。
+
+| 安装结果 | 后续操作 |
+|---|---|
+| `pending-external`，退出码 `3` | 运行 `"$INSTALL_DIR/deploy.sh" status` 查看计划。若有组件、DB 或 Nacos 待办，按实际计划执行后重跑安装。若返回 `external.example.json`，提交 `--evidence` 继续。 |
+| `pending-acceptance`，退出码 `4` | 按 `acceptance.example.json` 完成列出的检查，再提交 `--acceptance` 继续。 |
+| 退出码 `0` | 本次部署完成。运行 `"$INSTALL_DIR/deploy.sh" status` 核对当前记录和服务健康。 |
+
+### 常用参数
+
+| 参数 | 用途 |
+|---|---|
+| `--archive`、`--sha256` | 安装或升级用的原归档和独立可信摘要。请保留原包直到交接完成。 |
+| `--install-dir`、`--config-dir` | 目标实例的安装绝对路径，以及普通包的外置配置目录。也可在 `deploy.env` 中设置 `CONFIG_INPUT_DIR`。 |
+| `--identity` 或 `--passphrase-file` | 受保护包的独立凭据文件。也可在私有 `deploy.env` 填 `IDENTITY_FILE` 或 `PASSPHRASE_FILE`。 |
+| `--evidence`、`--acceptance` | 分别传入当前计划的外部核验和业务验收回执。 |
+| `--service`、`--to`、`--plan`、`--approval` | 安装后的日常操作、回退及清理使用。见[日常操作和恢复](#日常操作和恢复)。 |
 
 ## 既有基础设施交接
 
-P5 包先逐项核对中间件、四库及 Nacos，出现差异时按[完整交付手册](./MAINTENANCE.md)的计划号执行。外部设施就绪后，命令以 JSON 输出 pending-external、plan 和 record，并在 releases/<record>/external.example.json 生成核验模板。环境负责人核对四库实际迁移位点、Nacos 对应 Group / Data ID 的逐项回读摘要、实例与账本状态、备份位置及目标兼容性。填写受控回执中的数据库位点、账本 PREPARE / REQUIRED、compatible、backup、operator、reference 及 expiresUnix（核验失效的 Unix 秒数）。回退 REQUIRED 实例前另行协调 stop-switch 并记录 switchStopped。回执中的目标、快照和计划必须与现场一致。保留签发及复查依据，使用 --evidence /受控文件 重跑原命令。外部状态有变化应暂停。
+安装计划逐项核对中间件、四库及 Nacos，出现差异时按[完整交付手册](./MAINTENANCE.md)的实际计划号执行。外部设施就绪后，如输出 `pending-external`、`plan` 和 `record`，可在 `releases/<record>/external.example.json` 找到核验模板。环境负责人核对四库实际迁移位点、Nacos 对应 Group / Data ID 的逐项回读摘要、实例与账本状态、备份位置及目标兼容性。填写受控回执中的数据库位点、账本 PREPARE / REQUIRED、compatible、backup、operator、reference 及 expiresUnix（核验失效的 Unix 秒数）。回退 REQUIRED 实例前另行协调 stop-switch 并记录 switchStopped。回执中的目标、快照和计划必须与现场一致。保留签发及复查依据，使用 `--evidence /受控文件` 重跑原命令。外部状态有变化应暂停。
 
 工具在专属实例网络验证连接，宿主机按范围创建或替换服务。健康满足配置的连续次数后返回 pending-acceptance。在 releases/<record>/acceptance.example.json 中核对记录、运行指纹和完整检查列表。执行列出的调用和双端登录、鉴权、注销等业务检查后，负责人填写 operator、reference，再以 --acceptance /受控文件 续办。只有验收通过才切换 current。可同时携带两份已经签发且仍匹配的回执。退出码 0 表示完成，3 表示待外部核验，4 表示待业务验收，其他非零表示失败。所有凭据只用文件传入。
 
