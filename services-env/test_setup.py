@@ -15,7 +15,8 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
-from contract import DEPLOY, GROUPS, ROOT, SERVICES, Contract, module, yaml
+from contract import Contract, digest, module, outputs, yaml
+from storage import DEPLOY, GROUPS, ROOT, SERVICES
 from runtime_env import Problem, encode_env, memory_bytes, parse_env, read_env
 import storage
 
@@ -30,6 +31,10 @@ INPUT = dict(NACOS_USERNAME="fixture", NACOS_PASSWORD=SPECIAL, REDIS_PASSWORD="o
 def fixture_compose(path, env, database="fixture_iam"):
     content = path.read_text().replace("\nIAM_DATABASE=\n", f"\nIAM_DATABASE={database}\n")
     return re.sub(r"(?m)^([A-Z]+_VERSION)=$", rf"\1=2.0.0-{env}-amd64-fixture", content)
+
+
+def groovy_literal(value):
+    return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
 class ProdImageMemoryTest(unittest.TestCase):
@@ -81,7 +86,7 @@ class SetupTest(unittest.TestCase):
         self.root = Path(temp.name).resolve() / "checkout"
         self.tool = self.root / "services-env"
         self.tool.mkdir(parents=True)
-        for name in ["setup.sh", "env.gradle.example", "inputs.env.example", "contract.py", "storage.py", "manage.py"]:
+        for name in ["setup.sh", "env.gradle.example", "contract.py", "storage.py", "manage.py"]:
             shutil.copy2(ROOT / "services-env" / name, self.tool)
         # Reuse the compiled CLI across the many isolated checkouts. The separate
         # Gradle integration suite runs the real wrapper and included build.
@@ -130,40 +135,52 @@ class SetupTest(unittest.TestCase):
             self.fail(message[-900:] if not program else "deployment command failed: " + result.stderr[:350])
         return result.stdout if program else message
 
-    def init(self):
-        self.cmd("init", "--env", "dev", cwd=self.tool)
-        (self.dev / "inputs.env").write_text(encode_env(INPUT))
+    def configure(self, settings, values=None, path=None):
+        path = path or self.config
+        fields = "\n".join(f"{name} = {groovy_literal(value)}" for name, value in (values or {}).items())
+        path.write_text(f"ingotEnvironment {{ {settings}\n overrides {{\n{fields}\n}} }}")
+        path.chmod(0o600)
 
-    def declare_new_from_inputs(self):
-        values = read_env(self.dev / "inputs.env")
-        def literal(value):
-            return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
-        fields = "\n".join(f"{name} = {literal(value)}" for name, value in values.items())
-        self.config.write_text("ingotEnvironment { mode = 'NEW'; overrides {\n" + fields + "\n} }")
-        self.config.chmod(0o600)
-
-    def fresh(self):
-        self.init()
-        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
+    def fresh(self, values=None):
+        self.configure("mode = 'NEW'", INPUT if values is None else values)
+        self.cmd("setup", "--env", "dev")
         return self.dev / "nacos/DEV_GROUP"
+
+    def legacy_tree(self, base, env, contract, material, inputs):
+        """Write a fixture in the original Python on-disk format for migration tests."""
+        base.mkdir(parents=True, mode=0o700)
+        material.update(config_dir=str(contract.source), digest=contract.fingerprint)
+        rows = contract.expand(inputs)
+        for service, row in rows.items():
+            row.update({key: value for key, value in material["keys"].items() if key in contract.allowed[service]})
+        with patch("contract.ROOT", self.root):
+            files = outputs(contract, contract.render(material), rows)
+        identity = {key: material[key] for key in ("env", "incarnation", "keys", "ledger_versions", "hybrid_versions")}
+        manifest = {"identity": digest(storage.dump(identity)), "files": {key: digest(value) for key, value in files.items()}}
+        store = storage.Store(base, env)
+        store.idea = self.idea
+        mask = os.umask(0o077)
+        try:
+            store.save({**files, "inputs.env": encode_env(inputs), "secrets.json": storage.dump(material),
+                        ".manifest.json": storage.dump(manifest)})
+        finally:
+            os.umask(mask)
 
     def test_shell_and_literal(self):
         self.assertTrue(os.access(self.tool / "setup.sh", os.X_OK))
         self.assertIn("README.md", self.cmd("--help"))
-        self.cmd("prepare", ok=False)
-        self.cmd("init", "--env", "prod", ok=False)
+        for action in ("init", "import", "prepare"):
+            self.assertIn("env.gradle", self.cmd(action, "--env", "dev", ok=False))
+        self.assertFalse(self.dev.exists())
         self.assertEqual(INPUT, parse_env(encode_env(INPUT), "test"))
         with self.assertRaises(Problem):
             parse_env("A=x\nA=y", "test")
         with self.assertRaises(Problem):
             encode_env({"A": "tail\\"})
         self.assertEqual("$(echo literal)", parse_env("A=$(echo literal)", "test")["A"])
-        self.init()
-        self.cmd("prepare", "--env", "dev", ok=False)
-        with (self.dev / "inputs.env").open("a") as f:
-            f.write("GATEWAY__MYSQL_PASSWORD=only-in-fixture\n")
-        self.assertIn("mode = 'NEW'", self.cmd("prepare", "--env", "dev", "--new-dev", ok=False))
-        self.declare_new_from_inputs()
+        self.assertIn("待填写", self.cmd(cwd=self.tool, ok=False))
+        self.assertFalse((self.dev / "inputs.env").exists())
+        self.configure("mode = 'NEW'", dict(INPUT, GATEWAY__MYSQL_PASSWORD="only-in-fixture"))
         self.assertIn("GATEWAY__MYSQL_PASSWORD", self.cmd(ok=False))
         self.assertFalse((self.dev / "secrets.json").exists())
 
@@ -174,12 +191,11 @@ class SetupTest(unittest.TestCase):
             (tools / name).symlink_to(shutil.which(name))
         env = dict(self.env, PATH=str(tools))
         self.assertIn("README.md", self.cmd("--help", env=env))
-        self.assertIn("JDK 21", self.cmd("init", "--env", "dev", env=env, ok=False))
+        self.assertIn("JDK 21", self.cmd("setup", "--env", "dev", env=env, ok=False))
         self.assertFalse(self.dev.exists())
         policy = self.root / "nacos/DEV_GROUP/in-security-policy.yml"
         policy.write_text(policy.read_text().replace("generation: RANDOM", "generation: FIXED"))
-        self.init()
-        self.declare_new_from_inputs()
+        self.configure("mode = 'NEW'", INPUT)
         self.assertIn("INITIAL_PASSWORD_FIXED_VALUE", self.cmd(ok=False))
         self.assertFalse((self.dev / "secrets.json").exists())
 
@@ -202,8 +218,9 @@ class SetupTest(unittest.TestCase):
             self.assertEqual("ingot." + ".".join(module(s).parts) + ".main", xml.find(".//module").get("name"))
             opts = {n.get("name"): n.get("value") for n in xml.iter("option")}
             self.assertEqual("false", opts["PASS_PARENT_ENVS"])
-            self.assertEqual("-Dspring.profiles.active=dev", opts["VM_PARAMETERS"])
-            self.assertTrue((ROOT / module(s) / "src/main/java" / (opts["MAIN_CLASS_NAME"].replace(".", "/") + ".java")).exists())
+            self.assertEqual("dev", opts["ACTIVE_PROFILES"])
+            main = opts["SPRING_BOOT_MAIN_CLASS"].replace(".", "/") + ".java"
+            self.assertTrue((ROOT / module(s) / "src/main/java" / main).exists())
             self.assertEqual(s in ("auth", "iam", "member", "security"), "MYSQL_PASSWORD" in row)
             self.assertEqual(s in ("member", "iam"), "MINIO_SECRET_KEY" in row)
             self.assertEqual(s == "auth", "AUTH_LEDGER_INDEX_KEY" in row)
@@ -212,13 +229,12 @@ class SetupTest(unittest.TestCase):
         before = {p: p.stat().st_mtime_ns for p in files}
         self.assertTrue(all(p.stat().st_mode & 0o077 == 0 for p in files))
         self.cmd("check", "--env", "dev")
-        self.cmd("prepare", "--env", "dev")
+        self.cmd("setup", "--env", "dev")
         self.assertEqual(before, {p: p.stat().st_mtime_ns for p in files})
         self.assertEqual('<configuration name="My debug"/>', custom.read_text())
-        self.cmd("prepare", "--env", "dev", "--new-dev", ok=False)
         path = self.idea / "Ingot_DEV_auth.xml"
         path.write_text("hand-edited")
-        self.assertIn("手改", self.cmd("prepare", "--env", "dev", ok=False))
+        self.assertIn("手改", self.cmd("setup", "--env", "dev", ok=False))
         self.assertEqual("hand-edited", path.read_text())
 
     def test_import_conflict_missing_and_stale(self):
@@ -227,83 +243,77 @@ class SetupTest(unittest.TestCase):
         self.idea.rename(self.root / "first-idea")
         exported = self.dev.rename(self.root.parent / "team")
         snapshot = exported / snapshot.relative_to(self.dev)
-        self.cmd("init", "--env", "dev")
-        args = ["import", "--env", "dev", "--config-dir", snapshot, "--from-dir", exported / "runtime"]
+        self.configure(f"mode = 'IMPORT'; importDir = {groovy_literal(exported)}")
+        args = ["setup", "--env", "dev"]
         security = exported / "runtime/security.env"
+        original = security.read_text()
         security.unlink()
-        self.assertIn("MYSQL_", self.cmd(*args, "--dry-run", ok=False))
-        with (self.dev / "inputs.env").open("a") as f:
-            f.write("SECURITY__MYSQL_USERNAME=db\nSECURITY__MYSQL_PASSWORD=sample\n")
-        self.cmd(*args, "--dry-run")
+        self.assertIn("缺少 security.env", self.cmd(*args, ok=False))
         saved = self.dev / "secrets.json"
         self.assertFalse(saved.exists())
-        self.cmd(*args)
-        self.cmd(*args)
+        security.write_text(original)
         self.cmd("check", "--env", "dev", ok=False)
-        self.cmd("prepare", "--env", "dev")
+        self.cmd(*args)
+        self.cmd(*args)
         self.cmd("check", "--env", "dev")
         self.assertEqual(json.loads(saved.read_text())["keys"], json.loads((exported / "secrets.json").read_text())["keys"])
         security.write_text("SECURITY_AUTHORITY_HMAC_KEY=only-in-fixture\n")
         self.assertIn("冲突", self.cmd(*args, ok=False))
+        security.write_text(original)
         source = snapshot / "in-common.yml"
         source.write_text(source.read_text() + "\n# update\n")
-        self.assertIn("--config-dir", self.cmd("prepare", "--env", "dev", ok=False))
-        self.cmd("prepare", "--env", "dev", "--config-dir", snapshot)
+        self.assertIn("confirmSource", self.cmd(*args, ok=False))
         saved.unlink()
-        self.cmd("prepare", "--env", "dev", ok=False)
-        self.cmd("prepare", "--env", "dev", "--new-dev", ok=False)
+        self.assertIn("恢复", self.cmd(*args, ok=False))
 
     def test_existing_python_environment_round_trip(self):
-        self.init()
-        legacy = ["python3", self.tool / "manage.py"]
-        self.cmd("prepare", "--env", "dev", "--new-dev", program=legacy)
-
-        def snapshot():
-            return {p: (p.stat().st_mtime_ns, p.read_bytes())
-                    for folder in (self.dev, self.idea) for p in folder.rglob("*") if p.is_file()}
-
-        before = snapshot()
+        contract = Contract("dev", self.root / "nacos/DEV_GROUP")
+        self.legacy_tree(self.dev, "dev", contract, contract.generate(), INPUT)
+        before = {p: p.read_bytes() for tree in (self.dev / "runtime", self.dev / "nacos") for p in tree.rglob("*") if p.is_file()}
+        saved = self.dev / "secrets.json"
+        material = saved.read_bytes()
         self.cmd("check", "--env", "dev")
-        self.cmd("prepare", "--env", "dev")
-        self.assertTrue(before == snapshot(), "migration rewrote the old environment")
-        self.cmd("check", "--env", "dev", program=legacy)
-        with (self.dev / "inputs.env").open("a") as stream:
-            stream.write("IAM__LOG_PATH=/tmp/fixture logs\n")
-        self.cmd("prepare", "--env", "dev")
-        self.cmd("check", "--env", "dev", program=legacy)
-        self.assertTrue(before[self.dev / "secrets.json"][1] == (self.dev / "secrets.json").read_bytes())
+        self.assertFalse(self.config.exists())
+        self.cmd("setup", "--env", "dev")
+        self.assertIn("mode = 'EXISTING'", self.config.read_text())
+        self.assertEqual(before, {p: p.read_bytes() for p in before})
+        self.assertEqual(material, saved.read_bytes())
+        self.configure("mode = 'EXISTING'", dict(INPUT, IAM__LOG_PATH="/tmp/fixture logs"))
+        self.cmd("setup", "--env", "dev")
+        self.cmd("check", "--env", "dev")
+        self.assertEqual(material, saved.read_bytes())
 
     def test_java_rejects_mismatch_missing_history_and_unknown_override(self):
-        self.init()
         source = self.root / "nacos/DEV_GROUP"
         auth = source / "in-service-auth.yml"
         auth.write_text(auth.read_text().replace("      encryption-keys:\n",
                         "      encryption-keys:\n        old: ${AUTH_LEDGER_ENCRYPTION_KEY_OLD}\n"))
-        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
-        self.cmd("check", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        self.fresh()
         saved = self.dev / "secrets.json"
         material = json.loads(saved.read_text())
         self.assertIn("old", material["ledger_versions"])
         crypto = source / "in-security-crypto.yml"
         original = crypto.read_text()
         crypto.write_text(re.sub(r"public-key: \S+", "public-key: unrelated", original, count=1))
-        self.assertIn("公钥", self.cmd("prepare", "--env", "dev", "--config-dir", source, ok=False))
+        token = re.search(r"confirmSource = '[a-f0-9]{64}'", self.cmd("setup", "--env", "dev", ok=False))[0]
+        self.configure("mode = 'NEW'; " + token, INPUT)
+        self.assertIn("公钥", self.cmd("setup", "--env", "dev", ok=False))
         crypto.write_text(original)
-        with (self.dev / "inputs.env").open("a") as stream:
-            stream.write("GATEWAY__MYSQL_PASSWORD=only-in-fixture\n")
+        self.configure("mode = 'NEW'", dict(INPUT, GATEWAY__MYSQL_PASSWORD="only-in-fixture"))
         self.assertIn("GATEWAY__MYSQL_PASSWORD", self.cmd("check", "--env", "dev", ok=False))
-        (self.dev / "inputs.env").write_text(encode_env(INPUT))
+        self.configure("mode = 'NEW'", INPUT)
         self.cmd("check", "--env", "dev")
         self.assertTrue(material == json.loads(saved.read_text()))
         del material["keys"]["AUTH_LEDGER_ENCRYPTION_KEY_OLD"]
         saved.write_text(json.dumps(material))
-        self.cmd("prepare", "--env", "dev", ok=False)
+        self.cmd("setup", "--env", "dev", ok=False)
 
     def test_file_driven_split_source_and_legacy_overwrite_guard(self):
         snapshot = self.fresh()
         self.idea.rename(self.root / "first-idea")
         original = self.root.parent / "team source"
         self.dev.rename(original)
+        self.config.unlink()
         self.assertIn("待填写", self.cmd(ok=False))
         source = original / snapshot.relative_to(self.dev)
         body = (f"mode = 'IMPORT'; runtimeDir = '{original / 'runtime'}'; configDir = '{source}'")
@@ -334,11 +344,11 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(json.loads(before)["keys"], json.loads((self.dev / "secrets.json").read_bytes())["keys"])
 
     def test_lock_interruption_and_recovery(self):
-        self.init()
+        self.dev.mkdir(mode=0o700)
         fd = os.open(self.root, os.O_RDONLY)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
-            self.assertIn("进行中", self.cmd("prepare", "--env", "dev", ok=False))
+            self.assertIn("进行中", self.cmd("setup", "--env", "dev", ok=False))
         finally:
             os.close(fd)
         store = storage.Store(self.dev, "dev")
@@ -355,13 +365,16 @@ class SetupTest(unittest.TestCase):
         self.assertTrue(store.pending.exists())
         self.assertEqual("stable", (self.dev / "secrets.json").read_text())
         self.cmd("check", "--env", "dev", ok=False)
-        self.assertIn("旧版", self.cmd("init", "--env", "dev", ok=False))
-        self.cmd("init", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        self.assertIn("旧版", self.cmd("setup", "--env", "dev", ok=False))
+        command = ["python3", self.tool / "manage.py"]
+        self.cmd("recover", "--env", "dev", program=command)
         self.assertFalse(store.pending.exists())
         self.assertEqual("two", (self.idea / "Ingot_DEV_bff.xml").read_text())
+        self.assertIn("没有待恢复", self.cmd("recover", "--env", "dev", program=command))
+        self.assertFalse((self.dev / "inputs.env").exists())
 
     def test_abrupt_exit_between_link_and_cleanup(self):
-        self.init()
+        self.dev.mkdir(mode=0o700)
         script = """
 import os, storage
 from contract import ROOT
@@ -371,7 +384,7 @@ def stop(src, dst):
     link(src, dst)
     os._exit(73)
 os.link = stop
-with store.session(False):
+with store.session():
     store.save({'secrets.json': 'stable', 'runtime/common.env': 'A=B'})
 """
         result = subprocess.run(["python3", "-B", "-c", script], cwd=self.tool, env=self.env)
@@ -383,18 +396,15 @@ with store.session(False):
         partial.write_text("A=")
         partial.chmod(0o600)
         self.cmd("check", "--env", "dev", ok=False)
-        self.assertIn("旧版", self.cmd("init", "--env", "dev", ok=False))
-        self.cmd("init", "--env", "dev", program=["python3", self.tool / "manage.py"])
+        self.assertIn("旧版", self.cmd("setup", "--env", "dev", ok=False))
+        self.cmd("recover", "--env", "dev", program=["python3", self.tool / "manage.py"])
         self.assertFalse(partial.exists())
         self.assertEqual("stable", (self.dev / "secrets.json").read_text())
         self.assertEqual("A=B", (runtime / "common.env").read_text())
 
     def test_conditional_credentials_and_import_overrides(self):
-        self.init()
-        path = self.dev / "inputs.env"
-        path.write_text(encode_env(dict(INPUT, DRUID_USERNAME="console", DRUID_PASSWORD="fixture",
-                                        IAM__DRUID_STAT_VIEW_ENABLED="true", INITIAL_PASSWORD_FIXED_VALUE="unused")))
-        self.cmd("prepare", "--env", "dev", "--new-dev", program=["python3", self.tool / "manage.py"])
+        self.fresh(dict(INPUT, DRUID_USERNAME="console", DRUID_PASSWORD="fixture",
+                        IAM__DRUID_STAT_VIEW_ENABLED="true", INITIAL_PASSWORD_FIXED_VALUE="unused"))
         runtime = self.dev / "runtime"
         for s in SERVICES:
             row = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
@@ -402,11 +412,8 @@ with store.session(False):
             self.assertNotIn("INITIAL_PASSWORD_FIXED_VALUE", row)
         self.idea.rename(self.root / "original-idea")
         exported = self.dev.rename(self.root.parent / "imported")
-        options = ["--env", "dev"]
-        self.cmd("init", *options)
-        (self.dev / "inputs.env").write_text(encode_env(INPUT))
-        self.cmd("import", *options, "--from-dir", exported / "runtime", "--config-dir", exported / "nacos/DEV_GROUP")
-        self.cmd("prepare", *options)
+        self.configure(f"mode = 'IMPORT'; importDir = {groovy_literal(exported)}")
+        self.cmd("setup", "--env", "dev")
         self.assertEqual("iam", read_env(self.dev / "runtime/iam.env")["MYSQL_USERNAME"])
 
     @unittest.skipUnless(os.environ.get("IDEA_HOME"), "Set IDEA_HOME to verify with IntelliJ serializers")
@@ -540,7 +547,6 @@ with store.session(False):
         fixture = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
         for env in ("test", "prod"):
             options = ["--env", env, "--env-dir", external / env]
-            self.cmd("init", *options)
             base = external / env
             source = self.root / "nacos" / GROUPS[env]
             crypto = source / "in-security-crypto.yml"
@@ -548,10 +554,7 @@ with store.session(False):
             c = Contract(env, source)
             data = c.material(fixture["incarnation"], fixture["keys"])
             data["provision"] = True
-            (base / "inputs.env").write_text(encode_env(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848")))
-            (base / "secrets.json").write_text(json.dumps(data))
-            (base / "secrets.json").chmod(0o600)
-            self.cmd("prepare", *options, "--config-dir", source)
+            self.legacy_tree(base, env, c, data, dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
             self.assertFalse(self.idea.exists())
             compose = external / "compose.env"
             template = fixture_compose(DEPLOY / "env-templates/env.4c8g.template", env)
@@ -560,7 +563,6 @@ with store.session(False):
             self.cmd(*args)
             self.cmd(*args, env=dict(self.env, IAM_DATABASE="other"), ok=False)
             self.cmd(*args, env=dict(self.env, INGOT_SERVICE_ENV_DIR="/other"), ok=False)
-            self.cmd("prepare", *options, "--new-dev", ok=False)
             self.cmd("--group", GROUPS[env], "--config-dir", base / "nacos" / GROUPS[env],
                      "--env-dir", base / "runtime", "--compose-env", compose,
                      program=["python3", self.deploy / "preflight.py"])
@@ -624,7 +626,8 @@ with store.session(False):
         self.assertEqual(backup, saved.read_bytes())
 
     def test_configured_migration_and_idea_selection(self):
-        self.fresh()
+        contract = Contract("dev", self.root / "nacos/DEV_GROUP")
+        self.legacy_tree(self.dev, "dev", contract, contract.generate(), INPUT)
         material = (self.dev / "secrets.json").read_bytes()
         custom = self.idea / "mine.xml"
         custom.write_text("<configuration name='Mine'/>")
@@ -785,8 +788,7 @@ esac
                                          memory_bytes(str(resources["reservations"]["memory"])))
 
     def test_reject_conflicts_permissions_and_mismatch(self):
-        self.init()
-        self.declare_new_from_inputs()
+        self.configure("mode = 'NEW'", INPUT)
         self.idea.mkdir(parents=True, mode=0o700)
         other = self.idea / "custom.xml"
         other.write_text('<configuration name="Ingot DEV gateway"/>')
@@ -804,6 +806,7 @@ esac
         (self.dev / "runtime").symlink_to(self.root)
         self.cmd(ok=False)
         (self.dev / "runtime").unlink()
+        self.cmd()
         (self.dev / "inputs.env").chmod(0o644)
         self.assertIn("权限", self.cmd(ok=False))
         (self.dev / "inputs.env").chmod(0o600)
@@ -888,10 +891,10 @@ esac
             template = fixture_compose(templates[0], env)
             compose.write_text(template)
             original = [model(args) for args in parsers]
-            self.cmd("init", *options)
-            (external / env / "inputs.env").write_text("IAM_DATABASE=fixture_iam\n")
-            self.cmd("import", *options, "--from-dir", old, "--config-dir", source)
-            self.cmd("prepare", *options)
+            self.cmd("setup", *options, ok=False)
+            self.configure(f"mode = 'IMPORT'; runtimeDir = {groovy_literal(old)}; configDir = {groovy_literal(source)}",
+                           {"IAM_DATABASE": "fixture_iam"}, path=external / env / "env.gradle")
+            self.cmd("setup", *options)
             snapshot = external / env / "nacos" / group
             for path in source.glob("*.yml"):
                 self.assertTrue(path.read_bytes() == (snapshot / path.name).read_bytes(), path.name)

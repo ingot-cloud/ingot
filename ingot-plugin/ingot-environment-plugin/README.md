@@ -14,7 +14,7 @@
 | `ingotCheckTest`、`ingotCheckProd` | 只读核对已选环境，缺件或发现中断时提示恢复 |
 
 
-Shell 和 BAT 无参调用与 Setup 共用同一文件。首次缺配置时会创建私有模板并以待填写状态退出。已有托管 DEV 自动迁移。普通 Gradle 同步不会读取配置。准备完成后，在 IDEA 中按需选择单个服务 Run 或 Debug。接入团队环境、新建独立环境和命令行用法见[开发者手册](../../services-env/README.md)。
+没有 IDE 时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat` 准备 DEV。指定环境用 `setup --env test|prod`，只读复查用 `check --env dev|test|prod`。首次缺配置时会创建私有模板并以待填写状态退出。已有完整旧目录由 Setup 接管。普通 Gradle 同步不会读取配置。具体命令见[环境手册](../../services-env/README.md)，打包、推送和交付见[发版手册](../../deploy/release/README.md)。
 
 ## 维护与验证
 

@@ -70,7 +70,7 @@ final class Store {
     Closeable session(boolean readonly) throws IOException, InterruptedException {
         OS.safe(base);
         if (!readonly) OS.directory(base);
-        require(Files.isDirectory(base), "请先 init 并核对 " + base);
+        require(Files.isDirectory(base), "请先运行 Setup 并核对 " + base);
         OS.verify(base);
         ignored();
         Closeable local = OS.lock(base, readonly);

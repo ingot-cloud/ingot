@@ -32,9 +32,6 @@ exit /b %errorlevel%
 echo Ingot DEV setup. See "%~dp0README.md"
 echo setup.bat                         Prepare and check DEV from services-env/env.gradle
 echo setup.bat setup --env ENV [--env-dir DIR]
-echo setup.bat init --env ENV [--env-dir DIR]
-echo setup.bat import --env ENV --from-dir DIR --config-dir GROUP [--dry-run] [--env-dir DIR]
-echo setup.bat prepare --env ENV [--config-dir GROUP] [--env-dir DIR]
 echo setup.bat check --env ENV [--env-dir DIR] [--config-dir GROUP] [--compose-env FILE]
 echo setup.bat check --env ENV --process-env --service NAME --config-dir GROUP
 echo ENV is dev, test or prod. For test/prod use --env-dir, INGOT_TEST_ENV_DIR / INGOT_PROD_ENV_DIR, or local.gradle.

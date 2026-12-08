@@ -7,7 +7,6 @@ import java.util.*;
 import static com.ingot.env.Contract.*;
 import static com.ingot.env.Environment.*;
 import static com.ingot.env.Formats.*;
-import static com.ingot.env.PrivateFiles.OS;
 import static com.ingot.env.Store.*;
 
 /**
@@ -17,9 +16,8 @@ import static com.ingot.env.Store.*;
  * @since 1.0.0
  */
 public final class Main {
-    static final String INIT = "init", IMPORT = "import", PREPARE = "prepare", CHECK = "check", SETUP = "setup";
-    static final String CONFIG = "--config-dir", FROM = "--from-dir", COMPOSE = "--compose-env";
-    static final String PREVIEW = "--dry-run";
+    static final String CHECK = "check", SETUP = "setup";
+    static final String CONFIG = "--config-dir", COMPOSE = "--compose-env";
     private static final String ROOT = "--root", ENV = "--env", SERVICE = "--service", PROCESS = "--process-env";
     static final String STATUS = "远端 Nacos 发布、账本就绪、真实服务启动均未验证。";
     private final Path root;
@@ -56,26 +54,19 @@ public final class Main {
         }
         require(!old.contains("--new-dev") && !old.contains("--separate-from-legacy"),
                 "首次新建请在 env.gradle 确认 mode = 'NEW' 后运行 Setup");
-        var flags = Set.of(PREVIEW, PROCESS);
+        require(SETUP.equals(action) || CHECK.equals(action),
+                "请使用 setup 或 check。新建和导入请配置 env.gradle 后运行 setup。");
         var allowed = new HashSet<>(Set.of(ENV, EnvironmentDirectories.OPTION));
-        switch (action) {
-            case SETUP, INIT -> {
-            }
-            case IMPORT -> allowed.addAll(List.of(FROM, CONFIG, PREVIEW));
-            case PREPARE -> allowed.add(CONFIG);
-            case CHECK -> allowed.addAll(List.of(CONFIG, COMPOSE, SERVICE, PROCESS));
-            default -> throw new Problem("未知命令，请查看 --help");
-        }
+        if (CHECK.equals(action)) allowed.addAll(List.of(CONFIG, COMPOSE, SERVICE, PROCESS));
         var values = new HashMap<String, String>();
         for (int i = 1; i < args.length; i++) {
             String name = args[i];
             require(allowed.contains(name) && !values.containsKey(name), "参数无效或重复，请查看 --help");
-            if (!flags.contains(name))
+            if (!PROCESS.equals(name))
                 require(++i < args.length && !args[i].isBlank() && !args[i].startsWith("--"), name + " 缺少值");
-            values.put(name, flags.contains(name) ? "" : args[i]);
+            values.put(name, PROCESS.equals(name) ? "" : args[i]);
         }
         require(ENVS.contains(values.getOrDefault(ENV, "")), "请指定 --env dev|test|prod");
-        require(!IMPORT.equals(action) || values.keySet().containsAll(List.of(FROM, CONFIG)), "导入需要 --from-dir 和 --config-dir");
         require(!values.containsKey(SERVICE) || values.containsKey(PROCESS), "--service 仅用于 --process-env");
         return values;
     }
@@ -106,33 +97,19 @@ public final class Main {
         Path base = EnvironmentDirectories.resolve(root, env, options.get(EnvironmentDirectories.OPTION), System.getenv());
         var store = new Store(root, base, env);
         String suffix = env.substring(0, 1).toUpperCase(Locale.ROOT) + env.substring(1);
-        if (CHECK.equals(action) && Files.notExists(base))
+        boolean checking = CHECK.equals(action);
+        if (checking && Files.notExists(base))
             throw new Problem("尚未准备环境。请先运行 ingotSetup" + suffix + " 或 setup.sh setup --env " + env);
-        try (var ignored = store.session(CHECK.equals(action) || options.containsKey(PREVIEW))) {
+        try (var ignored = store.session(checking)) {
             Path config = (store.dev ? root.resolve("services-env") : base).resolve(DevSettings.FILE);
             var preparation = new Preparation(store, env);
-            if (SETUP.equals(action) || Files.exists(config, LinkOption.NOFOLLOW_LINKS)) {
-                require(SETUP.equals(action) || CHECK.equals(action) || PREPARE.equals(action) && options.keySet().stream().allMatch(Set.of(ENV, EnvironmentDirectories.OPTION)::contains),
-                        "本环境由 env.gradle 管理，请编辑后重新运行 Setup");
-                preparation.configured(config, CHECK.equals(action), options);
+            if (!checking || Files.exists(config, LinkOption.NOFOLLOW_LINKS)) {
+                preparation.configured(config, checking, options);
                 return;
             }
-            if (CHECK.equals(action) && !store.dev && !options.containsKey(COMPOSE))
+            if (!store.dev && !options.containsKey(COMPOSE))
                 throw new Problem("请先运行 ingotSetup" + suffix + " 接管 " + base + " 并生成 compose.env");
-            if (INIT.equals(action)) {
-                require(!store.inspect().containsKey(DevSettings.STATE), "已托管环境缺少 env.gradle，请恢复成套备份");
-                Path path = store.path(INPUT);
-                boolean create = OS.read(path) == null;
-                if (create) {
-                    String template = file(root.resolve("services-env/inputs.env.example"));
-                    if (!store.dev)
-                        template = template.replace("# NACOS_SERVER_ADDR=localhost:8848", "NACOS_SERVER_ADDR=");
-                    OS.atomic(path, template, false);
-                }
-                System.out.println("请在 " + path + " 核对接入值和 IAM_DATABASE。已有内容保留。");
-                return;
-            }
-            preparation.execute(action, options, null);
+            preparation.checkLegacy(options);
         }
     }
 }

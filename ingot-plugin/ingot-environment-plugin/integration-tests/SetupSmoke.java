@@ -43,7 +43,7 @@ public final class SetupSmoke {
         Path root = Files.createDirectory(parent.resolve(name));
         for (String path : List.of(".gitignore", "gradlew", "gradlew.bat", "gradle/wrapper/gradle-wrapper.jar",
                 "gradle/wrapper/gradle-wrapper.properties", "services-env/setup.sh", "services-env/setup.bat",
-                "services-env/inputs.env.example", "services-env/env.gradle.example"))
+                "services-env/env.gradle.example"))
             copy(root, ROOT.resolve(path));
         Path plugin = ROOT.resolve("ingot-plugin/ingot-environment-plugin");
         for (String path : List.of("settings.gradle", "build.gradle", "cli/build.gradle"))

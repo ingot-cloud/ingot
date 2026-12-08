@@ -30,7 +30,6 @@ __pycache__/
 !/services-env/setup.sh
 !/services-env/setup.bat
 !/services-env/README.md
-!/services-env/inputs.env.example
 !/services-env/env.gradle.example
 /deploy/services/services-env/*
 !/deploy/services/services-env/README.md

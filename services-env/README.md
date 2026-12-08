@@ -1,6 +1,6 @@
 # 第一次运行 Ingot
 
-**IDEA、macOS/Linux 和 Windows 共用一份 `services-env/env.gradle`。** 填好后任选一个入口运行一次。看到「已完成」即可按需启动服务。后续修改接入信息也只编辑这份文件。
+**有 IDEA 时，在右侧 Gradle 面板双击任务。只用终端时，从仓库根目录执行对应脚本。** 两种入口使用相同的环境配置和验证逻辑。DEV 的配置固定为 `services-env/env.gradle`，TEST、PROD 使用各自目录的 `env.gradle`。
 
 | 入口 | 准备并校验 | 可选的只读检查 |
 |---|---|---|
@@ -8,13 +8,13 @@
 | macOS / Linux | `./services-env/setup.sh` | `./services-env/setup.sh check --env dev` |
 | Windows CMD / PowerShell | `.\services-env\setup.bat` | `.\services-env\setup.bat check --env dev` |
 
-上表命令从仓库根目录执行。脚本可通过绝对路径从其他目录调用。准备 JDK 21 和 Git，Unix 还需要 Bash，Windows 使用本地 NTFS。首次运行需可获取 Wrapper 和工具依赖或已具备缓存。开发机无需安装独立 IDEA 插件、Python、PyYAML 或 OpenSSL。构建和维护者回归见[插件说明](../ingot-plugin/ingot-environment-plugin/README.md)。
+脚本会调用仓库的 Gradle Wrapper，独立构建并运行环境工具。可通过绝对路径从其他目录调用，业务工程暂时无法同步时也能使用。准备 JDK 21 和 Git，Unix 还需要 Bash，Windows 使用本地 NTFS。首次运行需能获取 Wrapper 和工具依赖或已有缓存。用 `./services-env/setup.sh --help` 或 `.\services-env\setup.bat --help` 查看命令。构建和维护者回归见[插件说明](../ingot-plugin/ingot-environment-plugin/README.md)。
 
 ## 1. 准备本机配置
 
 - **旧版 DEV 已可用**。直接运行上表的准备入口。缺少 `env.gradle` 时，工具从已有输入生成 `EXISTING` 配置，沿用原实例、密钥和基础快照，更新托管运行项。不要改成 NEW。旧事务未完成时先看[迁移和回退](#迁移和回退)。
 - **首次使用**。可先将[模板](./env.gradle.example)复制为同目录下的 `env.gradle`，在填写前确保仅本人可读写。macOS/Linux 确认目标不存在后可执行 `install -m 600 services-env/env.gradle.example services-env/env.gradle`。Windows 建议由工具创建私有文件。
-- **没有手动复制**。直接执行准备入口。工具创建私有模板，打印「待填写」及路径，以非零状态停止。此时 Gradle 可能显示 BUILD FAILED。填好后再运行即可。
+- **没有手动复制**。直接执行准备入口。工具创建私有模板，打印「待填写」及路径，以非零状态停止。此时 Gradle 可能显示 BUILD FAILED。填好后重跑原命令。自动化可预先提供填写完整的私有配置，然后执行一次 Setup。
 
 本文件已被 Git 忽略，切勿提交或分享含实际值的内容。若 IDEA 隐藏忽略文件，可以通过 Finder 或资源管理器打开。插件与脚本只在执行时解析本机文件，普通 Gradle 同步不会读取它。
 
@@ -98,29 +98,43 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 升级前成套备份原运行材料、稳定材料、基础快照、托管清单及 IDEA 文件。已完成的旧版准备可以直接检查。新工具保持原文件路径、摘要和运行契约，重复准备时跳过相同文件。不要同时使用两个版本写入。
 
 - 新版中断后重跑原准备命令。只读检查发现未完成记录会停止，禁止手工删除恢复文件。
-- 若明确提示**旧版写入未完成**，回到原 Unix 机器和原路径，在私有备份后使用旧版 Python 3.9+、PyYAML 和 OpenSSL 环境执行 `python3 -B services-env/manage.py init --env dev` 恢复旧事务。其他环境带上原 `--env` 和 `--root`。确认恢复完成后再运行 Java 检查。保留的 Python 实现只用于这一步和兼容性测试。
+- 若明确提示**旧版写入未完成**，回到原 Unix 机器和原路径，做好私有备份后，用 Python 3.9 或更高版本执行 `python3 -B services-env/manage.py recover --env dev`。原目录使用过 `--root` 时带上原父目录。TEST、PROD 例如 `python3 -B services-env/manage.py recover --env test --root /srv/ingot/env`，对应 `/srv/ingot/env/test`。恢复完成后运行对应环境的 Setup 接管并检查。
 - 回退时先停止准备，恢复原工具与同一次备份，核对实例、材料、目标和清单后再启动。不要用旧版工具继续新版未完成的事务。
 
-正常本机 DEV 只维护 `env.gradle`。旧的 `init/import/prepare` 文件命令保留给外部目录、历史材料迁移及 TEST/PROD。已接管的目录统一按 env.gradle 准备。旧的 `--new-dev` 首次制备参数已移除，脚本会提示填写 NEW。已有其他部署的导出可参照[旧项迁移表](../nacos/README.md)补齐后按 IMPORT 接入。回退时整套恢复匹配的输入、清单、配置、IDE 文件及版本。
+旧版分步环境命令已退役。新建环境在 `env.gradle` 选择 NEW，导入已有部署在同一文件选择 IMPORT，然后运行 Setup。已有其他部署的导出可参照[旧项迁移表](../nacos/README.md)补齐。完整旧托管目录可以在原位置由 Setup 接管。回退时整套恢复匹配的输入、清单、配置、IDE 文件及版本。
 
 ## TEST 和 PROD
 
 在项目根将 `local.gradle.example` 复制为 `local.gradle`，按需填写 TEST 或 PROD 的仓库外目录。每个目录直接包含该环境的 `env.gradle`，可位于不同磁盘。路径优先级为单次 `-PingotEnvDir` 或脚本 `--env-dir`、环境变量 `INGOT_TEST_ENV_DIR` 或 `INGOT_PROD_ENV_DIR`、最后是 `local.gradle`。相对环境路径以项目根为基准，导入来源相对于环境文件。切换客户时只覆盖本次调用。
 
+在 IDEA 的 **Gradle → Tasks → ingot** 双击 `ingotSetupTest`、`ingotSetupProd` 或对应的 `ingotCheckTest`、`ingotCheckProd`。在终端按系统选择以下命令。
+
 ```bash
-./gradlew ingotSetupTest
-./gradlew ingotCheckProd "-PingotEnvDir=/srv/ingot/env/customer A"
 ./services-env/setup.sh setup --env test --env-dir /srv/ingot/env/test
 ./services-env/setup.sh check --env test --env-dir /srv/ingot/env/test
 ```
 
-Windows 可运行 `services-env\setup.bat setup --env test --env-dir "D:\Ingot Config\test"`。原 `--root /srv/ingot/env` 对 TEST 等价于 `--env-dir /srv/ingot/env/test`。DEV 的声明文件固定为 `services-env/env.gradle`。
+```powershell
+.\services-env\setup.bat setup --env test --env-dir "D:\Ingot Config\test"
+.\services-env\setup.bat check --env test --env-dir "D:\Ingot Config\test"
+```
+
+已在 `local.gradle` 设定目录时可省略 `--env-dir`。准备 PROD 时使用 `--env prod` 和对应的 PROD 目录。也可直接从终端调用与 IDE 相同的任务。
+
+```bash
+./gradlew ingotSetupTest
+./gradlew ingotCheckProd "-PingotEnvDir=/srv/ingot/env/customer A"
+```
+
+Windows 直接调用任务时使用 `.\gradlew.bat`。旧脚本的 `--root /srv/ingot/env` 对 TEST 改写为 `--env-dir /srv/ingot/env/test`。
 
 Setup 首次在私有目录创建模式留空的模板，填写后重跑。TEST、PROD 需要显式填写可达的 Nacos 地址。确认全新独立实例和数据库后选 NEW。接入已有环境选 IMPORT，填写含 `runtime/` 和对应 `nacos/<GROUP>/` 的 `importDir`，或分别填写两个来源。接管完整旧目录时直接在原目录运行 Setup，工具将已有输入迁入 EXISTING 并校验材料、清单和历史版本。已由 NEW 或 IMPORT 托管的目录继续原模式。若提示关键材料缺失，恢复该实例成套备份后重试。
 
 环境负责人也可以预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 显式选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。
 
 Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。在 `env.gradle` 的 `compose` 分组中用 `resourceProfile` 选择规格，并按需覆盖 `GATEWAY_PORT` 或六个服务的 `*_CPUS`、`*_MEMORY`、`*_REPLICAS`。镜像由发布清单指定，目标主机另外配置安装路径和网络。只读 Check 会报告缺件、手改或输入过期。
+
+准备完成后，从[构建与发版手册](../deploy/release/README.md)选择打包、推送或组装客户交付包。随包交付实际环境材料时，用同一目录的校验结果和受保护交付流程。
 
 Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动，最大堆按容器内存上限的 50% 计算。平台向容器直接注入 `JAVA_OPTS` 时，整项会覆盖镜像默认值。请保留 `-Dspring.profiles.active=prod`，并核对堆大小与对应的 `*_MEMORY` 限额。
 

@@ -6,12 +6,16 @@ import os
 from pathlib import Path
 import stat
 import subprocess
+import sys
 import tempfile
 import uuid
-import xml.etree.ElementTree as ET
 
-from contract import GROUPS, ROOT, SERVICES, digest
-from runtime_env import Problem, require
+ROOT = Path(__file__).resolve().parents[1]
+DEPLOY = ROOT / "deploy/services"
+GROUPS = {env: env.upper() + "_GROUP" for env in ("dev", "test", "prod")}
+
+sys.path.insert(0, str(DEPLOY))
+from runtime_env import Problem, SERVICES, require
 
 
 def dump(value):
@@ -92,11 +96,11 @@ def sync_directory(path):
 
 
 @contextmanager
-def locked(path, readonly):
+def locked(path):
     fd = os.open(path, os.O_RDONLY)
     try:
         try:
-            fcntl.flock(fd, (fcntl.LOCK_SH if readonly else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise Problem(f"另一次操作进行中，请稍后重试 {path}") from exc
         yield
@@ -134,66 +138,24 @@ class Store:
         return self.base / key
 
     @contextmanager
-    def session(self, readonly):
-        if not readonly:
-            self.base.mkdir(parents=True, mode=0o700, exist_ok=True)
-        require(self.base.is_dir() and self.base.resolve() == self.base, f"请先 init 并检查目录 {self.base}")
+    def session(self):
+        require(self.base.is_dir() and self.base.resolve() == self.base, f"请核对原环境目录 {self.base}")
         private(self.base)
         paths = [self.path(k) for k in self.allowed] + [self.pending, self.base / ".previous.json"]
         check_git(paths)
         with ExitStack() as locks:
-            locks.enter_context(locked(self.base, readonly))
+            locks.enter_context(locked(self.base))
             if any(k.startswith("idea/") for k in self.generated):
-                locks.enter_context(locked(ROOT, readonly))
-            if self.pending.exists():
-                require(not readonly, "上次写入中断，请重新运行 prepare 恢复")
-                journal = decode(read(self.pending))
+                locks.enter_context(locked(ROOT))
+            pending = read(self.pending)
+            if pending is not None:
+                journal = decode(pending)
                 require("format" not in journal, "新版写入未完成，请使用当前 Java 工具恢复")
                 self.finish(journal)
                 print("已完成上次中断的写入，复用保存的材料。")
             for path in paths:
                 safe(path)
-            yield
-
-    def inspect(self):
-        manifest = decode(read(self.path(".manifest.json")) or "{}")
-        previous = manifest.get("files", {})
-        require(not previous or set(previous) == self.generated, "托管清单不完整，请恢复备份")
-        for folder in ("runtime", "nacos"):
-            root = self.base / folder
-            if root.exists():
-                private(root)
-                for p in root.rglob("*"):
-                    require(not p.is_symlink(), f"拒绝链接 {p}")
-                    if p.is_dir():
-                        private(p)
-                    else:
-                        require(str(p.relative_to(self.base)) in self.generated, f"输出目录有未知文件 {p}")
-        for key in self.generated:
-            path = self.path(key)
-            if path.exists():
-                require(key in previous, f"拒绝覆盖非托管文件 {path}，请先另存")
-                private(path.parent)
-                require(digest(read(path)) == previous[key], f"发现手改 {path}，请另存或恢复上次输出")
-        if any(k.startswith("idea/") for k in self.generated):
-            if self.idea.exists():
-                private(self.idea)
-            names = {f"Ingot DEV {s}" for s in SERVICES}
-            paths = [p for p in self.idea.glob("*.xml") if "idea/" + p.name not in self.generated]
-            paths.extend((self.idea.parent.parent / ".run").glob("*.run.xml"))
-            workspace = self.idea.parent / "workspace.xml"
-            if workspace.is_file():
-                paths.append(workspace)
-            for path in paths:
-                try:
-                    with path.open("rb") as stream:
-                        for _, node in ET.iterparse(stream):
-                            require(node.tag != "configuration" or node.get("name") not in names,
-                                    f"IDEA 同名配置冲突，请在 IDE 中保留并改名 {path}")
-                            node.clear()
-                except ET.ParseError as exc:
-                    raise Problem(f"无法核对 IDEA 配置名称，请检查 {path}") from exc
-        return manifest
+            yield pending is not None
 
     def save(self, files):
         changes = {}

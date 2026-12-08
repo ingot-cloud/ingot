@@ -121,7 +121,7 @@ final class Environment {
     record Imported(Map<String, String> inputs, Map<String, Object> material, String sourceDigest) {
     }
 
-    Imported merge(Path folder, Map<String, String> inputs, boolean requireComplete) throws IOException {
+    Imported merge(Path folder, Map<String, String> inputs) throws IOException {
         var filled = new TreeMap<>(inputs);
         filled.values().removeIf(v -> v.isEmpty() || PLACEHOLDER.matcher(v).find());
         var rows = assign(filled);
@@ -131,14 +131,11 @@ final class Environment {
         origins.addFirst(COMMON);
         for (String origin : origins) {
             Path path = folder.resolve(origin + ".env");
-            if (Files.notExists(path)) {
-                require(!requireComplete, "成套 IMPORT 缺少 " + path.getFileName());
-                continue;
-            }
+            require(Files.exists(path), "成套 IMPORT 缺少 " + path.getFileName());
             String raw = file(path);
             files.put(origin, hash(raw));
             var values = parse(raw, path.getFileName().toString());
-            if (requireComplete && !COMMON.equals(origin)) {
+            if (!COMMON.equals(origin)) {
                 var expected = new TreeSet<>(c.keys);
                 expected.retainAll(c.allowed.get(origin));
                 expected.removeIf(k -> !values.getOrDefault(k, "").isBlank() && !PLACEHOLDER.matcher(values.get(k)).find());
@@ -157,7 +154,6 @@ final class Environment {
                 } else targets.forEach(s -> put(rows.get(s), name, value));
             }
         }
-        require(!files.isEmpty(), "未找到运行文件，请核对来源目录");
         var merged = new TreeMap<String, String>();
         var names = new TreeSet<String>();
         rows.values().forEach(row -> names.addAll(row.keySet()));

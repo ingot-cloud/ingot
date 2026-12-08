@@ -1,17 +1,13 @@
-"""Resolve service inputs from Spring imports and render only approved YAML scalars."""
+"""Legacy configuration format and compatibility fixtures used by the tests."""
 import base64
 import hashlib
 import json
-from pathlib import Path
 import re
 import secrets
-import sys
 import uuid
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
-DEPLOY = ROOT / "deploy/services"
-sys.path.insert(0, str(DEPLOY))
+from storage import GROUPS, ROOT
 import preflight as pf
 from runtime_env import SERVICES, Problem, encode_env, require
 
@@ -23,7 +19,6 @@ LEDGER = ("ingot", "security", "ledger")
 HYBRID = ("ingot", "security", "crypto", "hybrid")
 HMAC = {s.upper() + "_AUTHORITY_HMAC_KEY" for s in SERVICES if s != "auth"}
 HMAC.update(("AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY"))
-GROUPS = {e: e.upper() + "_GROUP" for e in ("dev", "test", "prod")}
 
 
 def at(obj, path):

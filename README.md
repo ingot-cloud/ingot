@@ -80,7 +80,7 @@ To inspect all available modules and tasks:
 
 ### Run locally
 
-Running a service requires MySQL, Redis, and Nacos, together with the corresponding database and configuration data:
+The six services use MySQL, Redis, Nacos, and MinIO. Prepare the corresponding databases and configuration:
 
 - Middleware definitions: [`deploy/middleware/standalone`](./deploy/middleware/standalone/)
 - Database schemas and migrations: [`databases`](./databases/)
@@ -92,7 +92,7 @@ Run the following command at the repository root. Follow the [First-time service
 ./services-env/setup.sh
 ```
 
-IDEA, the shell script and Windows `.\services-env\setup.bat` share [one local configuration](./services-env/env.gradle.example). Fill in `services-env/env.gradle` and run the script or **Tasks → ingot → ingotSetupDev** once. If the file is missing, follow the template prompt and rerun. Setup includes validation. Use `ingotCheckDev` for a read-only check. Start individual configurations under Spring Boot in IDEA Services.
+In IDEA, double-click `ingotSetupDev` under **Gradle → Tasks → ingot**. From a terminal, run the script above on macOS/Linux or `.\services-env\setup.bat` on Windows. Pick one entry point. If prompted, fill in the generated `services-env/env.gradle` and rerun the same command. Setup includes validation. Use `ingotCheckDev` for a read-only check. Start individual configurations under Spring Boot in IDEA Services. [Configuration template](./services-env/env.gradle.example)
 
 For a direct Gradle launch, load the common and service-specific variables into the process environment and select the dev profile.
 
@@ -101,6 +101,10 @@ For a direct Gradle launch, load the common and service-specific variables into 
 ```
 
 For direct deployment with Docker Compose or Swarm, see the [six-service deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
+
+### Package, publish, and deliver
+
+Prepare TEST or PROD configuration with `ingotSetupTest`, `ingotSetupProd`, or the corresponding [environment script](./services-env/README.md#test-和-prod). In the same Gradle pane, run `ingotPackageTest` for an offline standard package, `ingotPublishTest` to push images, or `ingotDeliverTest` for a customer delivery. From a terminal, use `./gradlew <task>` or `.\gradlew.bat <task>` on Windows. Use the `Prod` variants for PROD. Build settings, command examples, artifacts and deployment are documented in the [release guide](./deploy/release/README.md).
 
 ## Documentation
 

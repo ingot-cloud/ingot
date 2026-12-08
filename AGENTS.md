@@ -14,6 +14,11 @@
 
 写后端业务代码时阅读 [in-framework](./.agents/skills/in-framework/SKILL.md)。枚举、时间、OSS、魔法值、JavaDoc、构造注入的细则按该 skill 索引读 [references/](./.agents/skills/in-framework/references/)，不必等用户提醒。
 
+## 环境准备与发版入口
+
+- 在 IDE 的 Gradle 面板使用 `ingotSetupDev/Test/Prod` 和 `ingotCheckDev/Test/Prod` 对应任务。只用终端时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat`，按目标环境填写私有 `env.gradle`。查看[环境手册](./services-env/README.md)。
+- TEST、PROD 的打包、推送和交付使用 Gradle 的 `ingotPackage*`、`ingotPublish*`、`ingotDeliver*` 任务。终端通过 `./gradlew` 或 `.\gradlew.bat` 执行。配置、制品路径和目标机部署见[发版手册](./deploy/release/README.md)。
+
 # 业务枚举契约
 
 新增或修改业务枚举时，形态对齐 `CommonStatusEnum`：`@Getter`、`@RequiredArgsConstructor`，稳定字面量同时标 `@JsonValue`、`@EnumValue`，`@JsonCreator getEnum` 走 `EnumUtils` 索引。禁止每个枚举手写 HashMap。这是编码门禁。

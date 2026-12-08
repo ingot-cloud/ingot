@@ -64,13 +64,13 @@ final class Preparation {
         DevSettings settings;
         try {
             settings = DevSettings.parse(path, text, env);
-            execute(checking ? CHECK : SETUP, options, settings);
+            execute(checking, options, settings);
         } catch (Problem e) {
             throw new Problem(e.getMessage() + "\n请核对 " + path + "。" + retry);
         }
         if (!checking) {
             require(text.equals(OS.read(path)), "准备期间配置已变化，请重新运行 Setup");
-            execute(CHECK, options, settings);
+            execute(true, options, settings);
             System.out.println("[已完成] " + env.toUpperCase(Locale.ROOT) + " 已通过本地检查，运行文件 " + store.base.resolve(RUNTIME));
             if (!store.dev) System.out.println("编排输入 " + store.base.resolve(ComposeInput.FILE));
             if (settings.idea() != Idea.DISABLED) {
@@ -88,8 +88,12 @@ final class Preparation {
             require(Files.notExists(store.base.resolve(name)), "已有环境请恢复或导入原材料");
     }
 
-    void execute(String action, Map<String, String> options, DevSettings settings) throws Exception {
-        boolean checking = CHECK.equals(action), configured = settings != null;
+    void checkLegacy(Map<String, String> options) throws Exception {
+        execute(true, options, null);
+    }
+
+    private void execute(boolean checking, Map<String, String> options, DevSettings settings) throws Exception {
+        boolean configured = settings != null;
         var manifest = store.inspect();
         var previous = manifest.containsKey(STATE) ? strings(manifest.get(STATE)) : Map.<String, String>of();
         require(configured || previous.isEmpty(), "请从成套备份恢复 env.gradle，再运行 Setup");
@@ -99,12 +103,12 @@ final class Preparation {
         boolean ready = savedText != null;
         require(ready || manifest.isEmpty() && Files.notExists(store.base.resolve(PREVIOUS)),
                 "已有托管记录，缺少 secrets.json，请恢复成套备份");
-        boolean importing = configured ? settings.mode() == Mode.IMPORT : IMPORT.equals(action);
+        boolean importing = configured && settings.mode() == Mode.IMPORT;
         boolean fresh = configured && settings.mode() == Mode.NEW && !ready;
         Idea idea = configured ? settings.idea() : Idea.APPLICATION;
-        require(configured || original != null, "请先 init 并填写 inputs.env");
+        require(configured || original != null, "缺少旧 inputs.env。请恢复原材料或运行 Setup 准备环境");
         Map<String, String> inputs = configured ? settings.inputs() : Formats.parse(original, INPUT);
-        Path folder = options.containsKey(FROM) ? absolute(options.get(FROM)) : null;
+        Path folder = null;
         String selected = options.getOrDefault(CONFIG, (String) saved.get(SOURCE));
         if (configured) {
             boolean provision = settings.mode() == Mode.NEW && settings.config() != null
@@ -128,15 +132,15 @@ final class Preparation {
                 "请使用独立基础快照");
         var c = new Contract(store.root, env, source);
         var environment = new Environment(c);
-        if (!configured && ready && (!options.containsKey(CONFIG) || checking) && saved.containsKey(DIGEST))
+        if (!configured && ready && saved.containsKey(DIGEST))
             require(c.digest.equals(saved.get(DIGEST)) && source.toString().equals(saved.get(SOURCE)),
-                    "基础快照变化，请显式 prepare --config-dir 核对");
+                    "基础快照变化，请运行 Setup 接管并核对来源");
         Environment.Imported imported = null;
         Map<String, Object> material;
         if (importing) {
             folder = folder.toRealPath();
             require(!folder.startsWith(store.base) && !store.base.startsWith(folder), "运行来源必须与托管目录隔离");
-            imported = environment.merge(folder, inputs, configured);
+            imported = environment.merge(folder, inputs);
             inputs = imported.inputs();
             material = imported.material();
             require(!ready || identity(saved).equals(identity(material)), "导入与已保存实例、版本或材料冲突");
@@ -181,18 +185,7 @@ final class Preparation {
         }
         var updates = new TreeMap<String, String>();
         updates.put(MATERIAL, dump(material));
-        if (configured) updates.put(INPUT, inputText);
-        else if (imported != null) {
-            System.out.println("已核对运行来源 " + folder + " 基础快照 " + source + " 目标 " + store.base + " " + c.group);
-            if (options.containsKey(PREVIEW)) {
-                System.out.println("只读预览，未写入。" + STATUS);
-                return;
-            }
-            if (!Formats.parse(original, INPUT).equals(inputs)) updates.put(INPUT, env(inputs));
-            store.save(updates);
-            System.out.println("已保存接入和稳定材料，请继续 prepare。" + STATUS);
-            return;
-        }
+        updates.put(INPUT, inputText);
         var hashes = new TreeMap<String, String>();
         files.forEach((k, v) -> hashes.put(k, hash(v)));
         updates.putAll(files);
@@ -203,8 +196,6 @@ final class Preparation {
         next.put(FILES, hashes);
         updates.put(MANIFEST, dump(next));
         store.save(updates);
-        if (!configured) System.out.println("本地文件、变量和配对检查通过。运行文件 " + store.base.resolve(RUNTIME)
-                + "。请核对 13 个 Data ID " + store.base.resolve("nacos").resolve(c.group) + "。" + STATUS);
     }
 
     private static void checkOwnership(DevSettings settings, Map<String, String> previous, String original,

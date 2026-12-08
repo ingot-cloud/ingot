@@ -7,7 +7,7 @@
 - Nacos 中配置非秘密业务规则/地址/默认调优，秘密在 Java 进程环境中提供。
 - Nacos 接入在拉取配置前准备；数据库/OSS/Crypto/HMAC 等只下发实际消费服务。
 - Compose `.env` 是插值输入，`INGOT_SERVICE_ENV_DIR` 指向进程运行文件，未设置时沿用编排旁的旧目录；同名不代表自动互通。
-- 实际秘密文件不提交；仓库仅提供无秘密 `services-env/inputs.env.example`。旧文件逐项迁移，保留本地原内容。
+- 按无秘密的 [env.gradle 模板](../../../services-env/env.gradle.example)准备私有配置。Setup 生成 `inputs.env`，也能接管已有完整旧目录。实际配置和生成材料包含秘密，禁止提交。
 - 当前 Auth 的签名密钥保存在持久账本；旧 `AUTH_JWK_MASTER_KEY` 不能替代账本 AEAD/索引密钥。
 - 环境变量改动需要重建或重启进程；普通容器 restart 不重新读取 env_file。
 

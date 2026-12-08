@@ -2,9 +2,16 @@
 
 2026-12-04 · 对应 D21–D29、T18–T26 和 A21–A27。操作步骤见[首次使用手册](../../../../services-env/README.md)。人工结果填写在[统一验收清单](./MANUAL-ACCEPTANCE.md)。
 
+## 环境命令与发版入口收口 · D30 / V17
+
+- 2026-12-08 macOS JDK 21 完整回归通过。110 项后端、13 项 CLI、8 项部署预检、6 项命名检查和 28 项环境测试，共 165 项通过，另有 3 项 Windows 专项跳过。六项 bootJar 构建和 Spring 配置绑定通过。IDEA 配置解析器和真实 Wrapper 的三环境演练通过。
+- 合成旧 DEV 和 TEST/PROD 目录的只读检查及接管通过。旧 Unix 事务覆盖中断写入、暂存文件及链接恢复。额外用标准库 Python 恢复仓库外 TEST 目录，确认不存在的目标目录不会被创建。
+- Gradle 任务列表核对了根和模块的 TEST/PROD 任务。Package、Publish 的全量 dry-run 各解析出六个服务的镜像任务。Deliver 的 OFFLINE、ONLINE 和 REUSE 任务图通过。使用 P3 记录的 TEST 在线标准包及其独立摘要实际组装两份 REUSE 客户包，前置校验和 CI 交接回归通过。
+- 本机 Docker 守护进程不可用，实际镜像构建、推送和 Linux 目标机安装本轮未执行。原生 Windows 仅静态检查 BAT 帮助与 CRLF。
+
 ## 统一配置与 Spring Boot · D27–D29
 
-本节为现行流程，下方各批次保留当时的输入方式和验证范围。当前操作以[开发手册](../../../../services-env/README.md)为准。
+本节及后续批次保留当时的输入方式和验证范围。当前操作以[开发手册](../../../../services-env/README.md)为准。
 
 - macOS 本机先通过原 DEV 的只读检查，再执行根项目 Setup 迁移。已生成私有 env.gradle，权限为 600。Gradle 和 Shell 均已复查通过。逐文件比对确认稳定材料、七份运行文件和十三份本机快照字节不变。未发布 Nacos、未操作数据库、未启动业务服务。
 - 六份托管 XML 现为 Spring Boot，使用 dev。真实 IDEA 的两种配置解析器均在隔离工程校验了主类、模块、工作目录、profile 和环境。未改动手工配置或 Services 的显示偏好。窗口内的实际 Run/Debug 仍按统一清单验收。

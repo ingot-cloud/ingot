@@ -1,5 +1,9 @@
 # Requirements
 
+## 环境命令与发版入口收口
+
+- A28 IDE 和终端使用同一份配置完成三环境准备和检查。终端旧文件命令退出，历史未完成写入仍能在原目录恢复。文档能从干净检出指引开发者选择对应的 Setup、Package、Publish、Deliver 和目标机入口。
+
 ## DEV 单文件与运行类型
 
 - A25 IDEA、Shell、BAT 共用 services-env/env.gradle。准备好配置后一次完成生成和校验。缺信息明确告知下一步，检查只读。常规同步不读取配置。

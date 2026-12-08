@@ -1,6 +1,6 @@
 # 六个服务共用一份环境配置入口
 
-> 本文保留 12 月 3 日的设计与迁移依据。12 月 4 日起，开发机准备入口按[跨平台设计](./CROSS-PLATFORM-SETUP.md)和[现行手册](../../../../services-env/README.md)执行。下文关于仅支持 Shell、依赖 Python 和 OpenSSL 的说明适用于旧版工具。
+> 本文保留 12 月 3 日的设计与迁移依据。下文的旧文件命令与示例已按 D30 退役，当前操作见[跨平台设计](./CROSS-PLATFORM-SETUP.md#d30-环境与发版入口收口)和[环境手册](../../../../services-env/README.md)。
 
 
 2026-12-03 · validating · 本文保留批准时的设计，已交付命令见[首次使用手册](../../../../services-env/README.md)，验收进度见[验证记录](./SERVICE-ENV-VALIDATION.md)。

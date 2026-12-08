@@ -80,7 +80,7 @@ cd ingot
 
 ### 本地运行
 
-服务运行依赖 MySQL、Redis 和 Nacos，并需要准备相应的数据库与配置数据：
+六个服务依赖 MySQL、Redis、Nacos 和 MinIO，并需要准备相应的数据库与配置数据：
 
 - 中间件定义：[`deploy/middleware/standalone`](./deploy/middleware/standalone/)
 - 数据库结构与迁移：[`databases`](./databases/)
@@ -92,7 +92,7 @@ cd ingot
 ./services-env/setup.sh
 ```
 
-IDEA、Shell 和 Windows 的 `.\services-env\setup.bat` 共用 [env.gradle 模板](./services-env/env.gradle.example)。填好本机 `services-env/env.gradle` 后运行一次脚本或根项目的 **Tasks → ingot → ingotSetupDev**。未创建配置时按提示填写并重跑。准备成功已包含检查，`ingotCheckDev` 可单独只读复查。默认在 IDEA Services 的 Spring Boot 下按需启动六个独立运行项。
+有 IDEA 时，也可在右侧 **Gradle → Tasks → ingot** 双击 `ingotSetupDev`。只用终端时，macOS/Linux 用上面的脚本，Windows 用 `.\services-env\setup.bat`。任选一个入口，按提示填写由 [模板](./services-env/env.gradle.example) 生成的 `services-env/env.gradle`，然后重跑。准备已包含检查，`ingotCheckDev` 可单独只读复查。默认在 IDEA Services 的 Spring Boot 下按需启动各服务。
 
 直接使用 Gradle 时，在启动进程中加载 common 和对应服务的环境变量，并选择 dev。
 
@@ -101,6 +101,10 @@ IDEA、Shell 和 Windows 的 `.\services-env\setup.bat` 共用 [env.gradle 模�
 ```
 
 使用 Docker Compose 或 Swarm 直接部署时，请查看[六服务部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
+
+### 打包、发布与交付
+
+准备 TEST 或 PROD 的运行配置时，使用对应的 `ingotSetupTest`、`ingotSetupProd` 或[环境脚本](./services-env/README.md#test-和-prod)。发布时，在同一个 Gradle 面板双击 `ingotPackageTest`（离线标准包）、`ingotPublishTest`（在线推送）或 `ingotDeliverTest`（客户交付包）。终端用 `./gradlew <任务名>`，Windows 用 `.\gradlew.bat <任务名>`。PROD 对应任务以 `Prod` 结尾。构建机配置、执行示例、取件和目标机部署见[构建与发版手册](./deploy/release/README.md)。
 
 ## 文档导航
 

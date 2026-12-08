@@ -1,25 +1,48 @@
-# Ingot 交付包组装
+# Ingot 构建、发版与交付
 
 GitLab 发布人和目标机运维人员可按[CI 发布与运维交接](./ci/README.md)配置 Runner、交接制品、单独补传或续办 SSH 部署。
 
-根目录的 Gradle Wrapper 从当前检出加载 Release、Assemble 和 Environment 插件。TEST、PROD 各有 Package、Publish、Deliver 三个入口。根任务默认选择六个服务。模块入口包含服务名，例如 `:ingot-service:ingot-gateway:ingotPackageGatewayTest`。也可以从根任务传入 `-PingotServices=auth,gateway`。
+## 1. 准备构建机和本机配置
 
-| 入口 | 镜像与产物 |
-|---|---|
-| `ingotPackageTest` | 校验并归集本批次服务与工具镜像 TAR，生成离线标准包 |
-| `ingotPublishTest` | 推送到已启用不可变标签或独占写入的仓库，按摘要回读镜像 manifest，生成在线标准包 |
-| `ingotDeliverTest` | 默认 OFFLINE，显式 ONLINE 时依赖 Publish。REUSE 从独立可信摘要核验已有标准包，继承其服务、版本、平台和交付方式，生成客户包 |
+1. 安装 JDK 21、Git、Docker CLI 和 Buildx，确认 Docker 守护进程可用且构建器支持要交付的平台。用 `docker info` 和 `docker buildx ls` 检查。PROD 从干净的 Git 检出构建。
+2. 选定 TEST 或 PROD、目标架构、服务范围与交付方式。需要保存常用设置时，将 [local.gradle.example](../../local.gradle.example) 复制为仓库根的私有 `local.gradle`，在 `ingotRelease.environments.test` 或 `prod` 下填写平台、仓库和交付选项。单次调用可用 `-P` 传参，常用参数有 `ingotPlatform`、`ingotServices`、`ingotBuildId` 和 `ingotOutputDir`。逐服务指定架构可用 `-PingotPlatform.gateway=linux/arm64`。
+3. 普通标准包可以直接构建。需要随包交付实际环境材料时，按[环境手册](../../services-env/README.md#test-和-prod)配置相应的 `env.gradle`，运行同一环境的 Setup。在线发布前用 Docker 登录目标仓库，确认标签已受不可变策略保护，再填 `registry` 和 `immutableTags = true`。Registry 登录凭据由 Docker 管理。
+
+## 2. 选择任务并执行
+
+有 IDEA 时，同步根 Gradle 工程，在右侧 **Gradle → Tasks → ingot** 双击所需任务。根任务默认选择六个服务。只发布单个服务时，在该子项目下双击带服务名的任务，例如 Gateway 的 `ingotPackageGatewayTest`。单次参数可在 Gradle 运行配置中传入。
+
+只用终端时，在仓库根调用 Wrapper 执行同一个任务。macOS/Linux 用 `./gradlew`，Windows PowerShell 或 CMD 用 `.\gradlew.bat`。可先运行 `./gradlew tasks --group ingot` 查看任务，自动化和 CI 也可直接使用这些命令。
+
+| 目的 | TEST 任务 | PROD 任务 | 结果 |
+|---|---|---|---|
+| 离线打包 | `ingotPackageTest` | `ingotPackageProd` | 构建并导出服务和工具镜像，生成带镜像 TAR 的标准包 |
+| 在线发布 | `ingotPublishTest` | `ingotPublishProd` | 推送镜像并回读仓库摘要，生成在线标准包 |
+| 组装客户交付 | `ingotDeliverTest` | `ingotDeliverProd` | 生成可包含前端、中间件、受保护配置的客户包。OFFLINE 调用 Package，ONLINE 调用 Publish，REUSE 复用已核验标准包 |
 
 ```sh
-./gradlew ingotPackageTest -PingotServices=gateway
-./gradlew :ingot-service:ingot-gateway:ingotDeliverGatewayTest -PingotCustomer=alpha
-./gradlew ingotDeliverTest -PingotDeliveryMode=ONLINE -PingotRegistry=registry.example.com -PingotImmutableTags=true
+./gradlew ingotPackageTest -PingotPlatform=linux/amd64
+./gradlew ingotPublishTest -PingotServices=gateway -PingotRegistry=registry.example.com -PingotImmutableTags=true
+./gradlew ingotDeliverTest -PingotDeliveryMode=OFFLINE -PingotCustomer=alpha
+./gradlew ingotDeliverTest -PingotDeliveryMode=ONLINE -PingotRegistry=registry.example.com -PingotImmutableTags=true -PingotCustomer=alpha
 ./gradlew ingotDeliverProd -PingotDeliveryMode=REUSE \
   -PingotBasePackage=/data/releases/standard.tar.gz "-PingotBasePackageSha256=$TRUSTED_PACKAGE_SHA256" \
   -PingotCustomer=alpha -PingotDeliveryBatch=d001
 ```
 
-用 `-PingotOutputDir` 调整输出根，用 `-PingotBuildId` 指定源码构建编号。目标在 `<环境>/<整包版本>/<构建编号>/<平台标识>/<offline 或 online>/<范围>/` 下。标准包位于 `standard/`，客户包位于 `deliveries/<客户>/<批次>/`。两个目录各含单个同名根的 `tar.gz` 和 `result.json`。把整包 SHA-256、环境、版本、范围和批次登记到独立受控记录，供接收方使用。
+Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引号。
+
+```powershell
+.\gradlew.bat ingotPackageTest "-PingotServices=auth,gateway" "-PingotPlatform=linux/amd64"
+```
+
+以上仓库名、客户名和路径需替换为实际值。单服务模块也可从终端指定完整任务路径，例如 `:ingot-service:ingot-gateway:ingotPackageGatewayTest`。执行前可加 `--dry-run` 查看 Gradle 任务依赖。
+
+## 3. 取件和部署
+
+默认从 `output/releases/` 取件，用 `-PingotOutputDir` 可调整输出根。产物在 `<环境>/<整包版本>/<构建编号>/<平台标识>/<offline 或 online>/<范围>/` 下。标准包位于 `standard/`，客户包位于 `deliveries/<客户>/<批次>/`。一次成功的对应目录含 `tar.gz` 和 `result.json`。把整包 SHA-256、环境、版本、范围和批次登记到独立受控记录，供接收方取得并核对。
+
+首次安装使用全量包。将包与独立摘要交给目标机运维，普通包另交与实例匹配的 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`，受保护包独立交接解密凭据。Linux 目标机按[操作手册](./TARGET.md)使用 `receive.sh` 校验接收，再用随包的 `deploy.sh check` 检查、`deploy.sh install` 或 `deploy.sh upgrade` 部署。SQL、Nacos、账本与业务验收的续办见[维护手册](./MAINTENANCE.md)。
 
 `manifest.json` 记录逐服务版本、实际平台、镜像 ID、JAR 和 Dockerfile 摘要。离线包记录 TAR 校验值，在线包附仓库原始 manifest，可从 `repoDigest` 校验到镜像 ID。每种实际平台各附一个工具镜像或固定引用。客户包内 `provenance/` 保存来源记录。文件清单和 `SHA256SUMS` 只使用包内相对路径。完整发布结果用原子目录移动公布。同一目标已有不同内容时须改用新批次。
 
