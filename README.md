@@ -21,7 +21,7 @@ The project is designed for teams building business systems on the Spring ecosys
 | --- | --- | --- |
 | Cloud services | `ingot-service` | Gateway, authorization, BFF, permission, member, security, and test services |
 | Framework | `ingot-framework` | Shared security, data, cache, tenant, OSS, OpenAPI, scheduling, and integration components |
-| Gradle plugins | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus code generation, service assembly and local environment setup |
+| Gradle plugins | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus code generation, service assembly, environment setup and delivery |
 | Configuration | `nacos` | Environment-specific service and shared configuration |
 | Database | `databases` | Base schemas, seed data, migrations, and rollback scripts |
 | Deployment | `deploy` | Middleware and application deployment assets |
@@ -94,7 +94,7 @@ Run the following command at the repository root. Follow the [First-time service
 ./services-env/setup.sh
 ```
 
-In IDEA, double-click `ingotSetupDev` under **Gradle → Tasks → ingot**. From a terminal, run the script above on macOS/Linux or `.\services-env\setup.bat` on Windows. Pick one entry point. If prompted, fill in the generated `services-env/env.gradle` and rerun the same command. Setup includes validation. Use `ingotCheckDev` for a read-only check. Start individual configurations under Spring Boot in IDEA Services. [Configuration template](./services-env/env.gradle.example)
+In IDEA, double-click `ingotSetupDev` under **Gradle → Tasks → ingot**. From a terminal, run the script above on macOS/Linux or `.\services-env\setup.bat` on Windows. Pick one entry point. If prompted, fill in the generated `services-env/env.gradle` and rerun the same command. Setup includes validation. Run `./gradlew ingotCheckDev` for a read-only check. Start individual configurations under Spring Boot in IDEA Services. [Configuration template](./services-env/env.gradle.example)
 
 For a direct Gradle launch, load the common and service-specific variables into the process environment and select the dev profile.
 
@@ -106,11 +106,14 @@ For direct deployment with Docker Compose or Swarm, see the [six-service deploym
 
 ### Package, publish, and deliver
 
-Prepare TEST or PROD configuration with `ingotSetupTest`, `ingotSetupProd`, or the corresponding [environment script](./services-env/README.md#test-和-prod). In the same Gradle pane, run `ingotPackageTest` for an offline standard package, `ingotPublishTest` to push images, or `ingotDeliverTest` for a customer delivery. From a terminal, use `./gradlew <task>` or `.\gradlew.bat <task>` on Windows. Use the `Prod` variants for PROD. Build settings, command examples, artifacts and deployment are documented in the [release guide](./deploy/release/README.md).
+Each environment has one `env.gradle`. DEV keeps it in `services-env/`. TEST and PROD keep theirs under `test/` and `prod/` in the environment root, which defaults to `../ingot-env` next to the repository. The same file holds connection settings, initialization choices and the `release` group that selects target architecture, services and middleware.
+
+Run `ingotSetupTest` to prepare the environment, then `ingotDeliverTest` to produce a package for the server, or `ingotPushTest` to push images to the registry. All of them are under **Gradle → Tasks → ingot** and read that `env.gradle`, so a double-click and `./gradlew <task>` behave the same. Use the `Prod` variants for PROD. The [server delivery walkthrough (Chinese)](./docs/guides/deployment/SERVER-DELIVERY.md) covers the whole path from configuration to installation. Parameters, package layout and CI usage are in the [release guide](./deploy/release/README.md), and the full task list is in the [plugin overview](./ingot-plugin/README.md).
 
 ## Documentation
 
 - [First-time service setup](./services-env/README.md)
+- [Server delivery walkthrough](./docs/guides/deployment/SERVER-DELIVERY.md) from `env.gradle` to a running server
 - [Release and delivery guide](./deploy/release/README.md) covering online and offline packages, customer configuration, target-host deployment, and CI
 - [Documentation center](./docs/README.md) — product direction, module documentation, deployment, performance, and troubleshooting
 - [Product vision](./docs/requirements/VISION.md) — goals, users, core capabilities, and non-goals

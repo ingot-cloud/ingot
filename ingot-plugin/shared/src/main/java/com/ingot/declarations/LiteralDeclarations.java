@@ -15,14 +15,19 @@ import org.codehaus.groovy.syntax.Types;
  */
 public final class LiteralDeclarations {
     private LiteralDeclarations() {}
-    /** 本机发布偏好允许的分组；只解析字面量。 */
-    public static Map<String, Object> release(String text) {
-        var groups = new HashSet<>(List.of("ingotRelease", "ingotRelease.environments", "ingotRelease.output"));
-        for (String env : List.of("dev", "test", "prod")) {
-            String prefix = "ingotRelease.environments." + env;
-            groups.addAll(List.of(prefix, prefix + ".platforms", prefix + ".delivery"));
-        }
-        return read("local.gradle", text, groups);
+    /** 本机位置只有 ingotLocal 一个分组；只解析字面量。 */
+    public static Map<String, Object> local(String text) {
+        return read("local.gradle", text, Set.of("ingotLocal"));
+    }
+
+    /** 环境文件允许的全部分组。连接、初始化和发布选项写在同一份 env.gradle。 */
+    public static Set<String> environmentGroups() {
+        var groups = new HashSet<String>();
+        groups.add("ingotEnvironment");
+        for (String group : List.of("nacos", "mysql", "redis", "minio", "overrides", "idea", "compose", "initialize",
+                "release", "release.platforms", "release.delivery"))
+            groups.add("ingotEnvironment." + group);
+        return groups;
     }
 
     private static IllegalArgumentException syntax(String file, int line) {

@@ -84,6 +84,42 @@ port_check() {
     [[ ! -f /proc/net/tcp6 ]] || tables+=(/proc/net/tcp6)
     awk -v port="$hex" '$4=="0A" && substr($2,length($2)-3)==port {busy=1} END {exit busy}' "${tables[@]}"
 }
+ledger_apply() {
+    local rec=$1 meta image config cfg action
+    [[ "$rec" =~ ^deploy-[a-f0-9]{24}$ && ( "$op" == ledger-apply || -n "${bootstrap:-}" ) ]] || return 1
+    [[ -f "$dest/releases/$rec/record.json" ]] || return 1
+    meta=$(docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+        --user "$(id -u):$(id -g)" -v "$dest/releases/$rec/record.json:/record:ro" \
+        --entrypoint python3 "$iid" -B -c \
+        'import json; r=json.load(open("/record")); a=r["services"]["auth"]; print(a["image"]["imageId"]); print(a["config"])') || return 1
+    image=$(printf '%s\n' "$meta" | sed -n '1p')
+    config=$(printf '%s\n' "$meta" | sed -n '2p')
+    [[ "$image" == sha256:* && "$config" =~ ^[0-9a-f]{64}$ ]] || return 1
+    cfg="$dest/config/revisions/$config"
+    [[ -d "$cfg/runtime" && -d "$cfg/nacos" ]] || return 1
+    rm -f "$scratch/ledger.env" "$scratch/ledger.out"
+    docker run --rm --pull=never --network "$instance-net" --read-only --cap-drop ALL --security-opt no-new-privileges \
+        --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,noexec,nosuid,mode=1777 \
+        -v "$cfg:/cfg:ro" -v "$scratch:/out:rw" \
+        --entrypoint python3 "$iid" -B /opt/ingot/ledger.py /out/ledger.env >"$scratch/ledger.out" || return 1
+    if grep -q '^error ' "$scratch/ledger.out"; then
+        head -n 1 "$scratch/ledger.out"
+        return 0
+    fi
+    if [[ ! -s "$scratch/ledger.out" ]]; then echo skip; return 0; fi
+    while IFS= read -r action; do
+        [[ "$action" == initialize || "$action" == promote ]] || return 1
+        docker run --rm --pull=never --network "$instance-net" --env-file "$scratch/ledger.env" \
+            --entrypoint java "$image" \
+            -Dloader.main=com.ingot.cloud.auth.ledger.LedgerAdministration -cp app.jar \
+            org.springframework.boot.loader.launch.PropertiesLauncher "$action" >/dev/null || {
+            echo 'error 账本维护失败，权威状态未改变'
+            return 0
+        }
+    done <"$scratch/ledger.out"
+    rm -f "$scratch/ledger.env"
+    echo ok
+}
 dispatch() {
     local verb=$1; shift
     local rec=${1:-} svc=${2:-}
@@ -94,6 +130,7 @@ dispatch() {
         network) network_check "$1";;
         maintenance) maintenance_run "$@";;
         component-up|component-status|component-fingerprint) component_action "$verb" "$@";;
+        ledger) ledger_apply "$1";;
         image) image_check "$@";;
         pointer) if [[ -L "$dest/current" ]]; then readlink "$dest/current"; elif [[ -e "$dest/current" ]]; then return 1; fi;;
         pin)
@@ -202,7 +239,9 @@ run_instance() {
     # 两个单向管道只承载固定操作及脱敏结果。工具容器没有 Docker 套接字。
     mkfifo "$scratch/request" "$scratch/reply"
     local -a argv
-    "${tool[@]}" -i --cidfile "$scratch/cid" "${mounts[@]}" --entrypoint python3 "$iid" -B /opt/ingot/instance.py \
+    local -a bootstrap_env=()
+    if [[ -n "${bootstrap:-}" ]]; then bootstrap_env=(-e INGOT_BOOTSTRAP=1); fi
+    "${tool[@]}" -i --cidfile "$scratch/cid" "${bootstrap_env[@]}" "${mounts[@]}" --entrypoint python3 "$iid" -B /opt/ingot/instance.py \
         "$op" "$dest" "$env" "$instance" "$owner_id" "$expected" "$iid" "$platform" "$use_config" \
         "$service" "$target" "$plan" "$timeout" "$interval" "$count" "$retain" "${guard_args[@]}" <"$scratch/reply" >"$scratch/request" &
     child=$!

@@ -2,6 +2,8 @@
 
 Gradle 插件，用于简化 Spring Boot 应用的 Docker 镜像构建、推送和保存，支持多环境配置。
 
+> 在 Ingot 仓库内使用时，日常入口是根项目的 `ingotPush<环境>` 和 `ingotDeliver<环境>`，见[任务说明](../README.md#任务一览)。`ingot` 分组只显示 `ingotAssemble` 和 `dockerPush<环境>`，其余的 `shiftDockerfile*`、`dockerBuild*`、`dockerVerify*`、`dockerSave*` 不分组，用 `./gradlew tasks --all` 查看，按名字照常调用。下文是插件独立使用时的配置说明。
+
 ## ✨ 特性
 
 - 🚀 **简化 Docker 构建流程** - 自动生成 Docker 构建任务
@@ -210,7 +212,7 @@ ingotAssemble {
 
 ```bash
 # 查看可用任务
-./gradlew tasks --group=ingot
+./gradlew tasks --all
 
 # 构建开发环境镜像
 ./gradlew dockerBuildDev
@@ -360,7 +362,7 @@ ingotAssemble {
 
 | 操作 | 命令 |
 |------|------|
-| 查看所有 Docker 任务 | `./gradlew tasks --group=ingot` |
+| 查看所有 Docker 任务 | `./gradlew tasks --all` |
 | 构建开发环境镜像 | `./gradlew dockerBuildDev` |
 | 构建测试环境镜像 | `./gradlew dockerBuildTest` |
 | 构建生产环境镜像 | `./gradlew dockerBuildProd` |
@@ -433,7 +435,7 @@ docker buildx inspect --bootstrap
 
 **解决**：
 1. 确认已应用插件：`apply plugin: 'com.ingot.plugin.assemble'`
-2. 运行 `./gradlew tasks --group=ingot` 查看可用任务
+2. 运行 `./gradlew tasks --all` 查看可用任务
 3. 检查配置是否在 `project.afterEvaluate` 中生效
 
 ### 问题 2：找不到 docker 命令

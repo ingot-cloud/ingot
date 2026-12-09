@@ -13,7 +13,7 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.process.ExecOperations;
 
 /**
- * <p>在根项目注册显式的三环境 准备和检查任务。仅子进程在执行时读取本地材料。</p>
+ * <p>在根项目注册显式的三环境准备、初始化和检查任务。仅子进程在执行时读取本地材料。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -26,16 +26,18 @@ public final class EnvironmentPlugin implements Plugin<Project> {
     public void apply(Project project) {
         for (String env : List.of("dev", "test", "prod")) {
             String suffix = env.substring(0, 1).toUpperCase(Locale.ROOT) + env.substring(1);
-            register(project, "ingotSetup" + suffix, "准备并检查 " + suffix + " 环境", "setup", env);
-            register(project, "ingotCheck" + suffix, "只读检查 " + suffix + " 环境", "check", env);
+            register(project, "ingotSetup" + suffix, "准备并检查 " + suffix + " 环境", "setup", env, true);
+            register(project, "ingotInit" + suffix, "初始化 " + suffix + " 所选数据库、Nacos 或账本", "init", env, true);
+            // Setup 已包含检查。只读检查留给脚本和排查使用，不占常用分组。
+            register(project, "ingotCheck" + suffix, "只读检查 " + suffix + " 环境", "check", env, false);
         }
     }
 
-    private void register(Project project, String name, String description, String action, String env) {
+    private void register(Project project, String name, String description, String action, String env, boolean common) {
         var tools = project.getGradle().includedBuild("ingot-environment-plugin");
         var libs = new File(tools.getProjectDir(), "cli/build/install/cli/lib");
         project.getTasks().register(name, EnvironmentTask.class, task -> {
-            task.setGroup("ingot");
+            if (common) task.setGroup("ingot");
             task.setDescription(description);
             task.dependsOn(tools.task(":cli:installDist"));
             task.root = project.getRootDir();
@@ -70,17 +72,15 @@ public final class EnvironmentPlugin implements Plugin<Project> {
          */
         @TaskAction
         public void prepare() {
-            String directory = getProject().getProviders().gradleProperty("ingotEnvDir").getOrNull();
-            if (directory != null && getProject().getGradle().getTaskGraph().getAllTasks().stream()
-                    .filter(EnvironmentTask.class::isInstance).map(EnvironmentTask.class::cast)
-                    .anyMatch(task -> !env.equals(task.env)))
-                throw new GradleException("-PingotEnvDir 仅用于单一环境，请分别执行或使用各环境专用配置");
+            if (getProject().getProviders().gradleProperty("ingotEnvDir").isPresent())
+                throw new GradleException("-PingotEnvDir 已停用。请改用 -PingotEnvRoot=<环境根目录>，其下固定 test、prod 子目录");
+            String directory = getProject().getProviders().gradleProperty("ingotEnvRoot").getOrNull();
             getProcesses().exec(spec -> {
                 spec.workingDir(root);
                 spec.executable(new File(System.getProperty("java.home"), "bin/java"));
                 spec.args("-cp", new File(libs, "*").getPath(), "com.ingot.env.Main", root.getAbsolutePath());
                 spec.args(action, "--env", env);
-                if (directory != null) spec.args("--env-dir", directory);
+                if (directory != null && !"dev".equals(env)) spec.args("--env-root", directory);
             });
         }
     }

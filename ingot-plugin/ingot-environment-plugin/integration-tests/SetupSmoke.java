@@ -81,6 +81,7 @@ public final class SetupSmoke {
         var builder = new ProcessBuilder(cmd).directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
         builder.environment().remove("INGOT_TEST_ENV_DIR");
         builder.environment().remove("INGOT_PROD_ENV_DIR");
+        builder.environment().remove("INGOT_ENV_ROOT");
         builder.environment().remove("IAM_DATABASE");
         builder.environment().remove("INGOT_SERVICE_ENV_DIR");
         Process p = builder.start();
@@ -124,42 +125,60 @@ public final class SetupSmoke {
     private static void releaseEnvironments(Path parent, Path root) throws Exception {
         String script = WINDOWS ? "setup.bat" : "./setup.sh";
         String wrapper = WINDOWS ? "gradlew.bat" : "./gradlew";
-        Path base = parent.resolve("客户 TEST");
+        // 环境根目录下固定 test、prod 子目录。local.gradle 只记录根目录的位置。
+        Path base = parent.resolve("客户 环境/test");
         Path local = root.resolve("local.gradle");
         Files.writeString(local, "ingotRelease { environments { test { directory = '../客户 TEST' } } }");
+        require(gradle(root, false, "ingotSetupTest").contains("environmentRoot"), "missing local.gradle migration guidance");
+        Files.writeString(local, "ingotLocal { environmentRoot = '../客户 环境' }");
         require(gradle(root, false, "ingotCheckTest").contains("ingotSetupTest"), "Check must guide setup");
         require(Files.notExists(base), "read-only check created external directory");
         require(gradle(root, false, "ingotSetupTest").contains("待填写"), "missing TEST template guidance");
         Path config = base.resolve("env.gradle");
         String release = DATA.replace("nacos {", "nacos { serverAddr = 'fixture:8848';")
                 .replace("redis {", "compose { resourceProfile = '8c16g'; GATEWAY_PORT = 7981 }; redis {");
-        Files.writeString(config, release);
+        // 发布选项和环境配置在同一个文件。Setup 只校验 release 分组，不把它写进运行输入。
+        String delivery = "release { platform = 'linux/arm64'; platforms { gateway = 'linux/amd64' }; "
+                + "delivery { services = ['iam']; middleware = ['mysql']; customer = 'fixture' } }; redis {";
+        Files.writeString(config, release.replace("redis {", delivery));
         Path from = root.resolve("services-env");
-        run(from, true, script, "setup", "--env", "test", "--env-dir", "../客户 TEST");
+        run(from, true, script, "setup", "--env", "test", "--env-root", "../客户 环境");
         String stable = Files.readString(base.resolve("secrets.json"));
         require(Files.readString(base.resolve("compose.env")).contains("GATEWAY_PORT=7981"), "compose override");
         require(Files.readString(base.resolve("compose.env")).contains("IAM_DATABASE=ingot_iam"), "compose IAM default");
+        require(!Files.readString(base.resolve("inputs.env")).contains("linux/arm64"), "release options reached runtime inputs");
         checkDatabaseDefaults(base, "TEST_GROUP");
         gradle(root, true, "ingotCheckTest");
-        Path prod = parent.resolve("客户 PROD");
-        String override = "-PingotEnvDir=../客户 PROD";
+        // 调整发布选项不影响已准备好的环境。未定义的字段会被指出。
+        Files.writeString(config, release.replace("redis {", delivery.replace("linux/arm64", "linux/amd64")));
+        gradle(root, true, "ingotCheckTest");
+        Files.writeString(config, release.replace("redis {", "release { delivery { unknown = 'x' } }; redis {"));
+        require(gradle(root, false, "ingotCheckTest").contains("release.delivery"), "unknown release field accepted");
+        Files.writeString(config, release.replace("redis {", delivery));
+        // 单次参数换一个环境根目录，PROD 落在它的 prod 子目录。
+        Path prod = parent.resolve("另一 环境/prod");
+        String override = "-PingotEnvRoot=../另一 环境";
         run(root, false, wrapper, "-q", "ingotSetupProd", override);
         Files.writeString(prod.resolve("env.gradle"), release.replace("mysql {", "mysql { " + CUSTOM_DATABASES + ";"));
         run(root, true, wrapper, "-q", "ingotSetupProd", override);
-        run(from, true, script, "check", "--env", "prod", "--env-dir", "../客户 PROD");
+        run(from, true, script, "check", "--env", "prod", "--env-root", "../另一 环境");
         require(!stable.equals(Files.readString(prod.resolve("secrets.json"))), "independent materials");
         require(Files.readString(prod.resolve("compose.env")).contains("IAM_DATABASE=fixture_iam"), "compose custom IAM database");
         checkCustomDatabases(prod);
-        String error = run(root, false, wrapper, "-q", "ingotSetupTest", "ingotSetupProd", override);
-        require(error.contains("单一环境"), "ambiguous directory accepted");
-        require(run(from, false, script, "check", "--env", "test", "--root", "../legacy").contains("--env-dir"),
-                "missing migration guidance");
+        // 已停用的按环境目录写法给出迁移提示。
+        require(run(root, false, wrapper, "-q", "ingotSetupTest", "-PingotEnvDir=../客户 环境/test").contains("ingotEnvRoot"),
+                "missing -PingotEnvDir migration guidance");
+        require(run(from, false, script, "check", "--env", "test", "--env-dir", "../客户 环境/test").contains("--env-root"),
+                "missing --env-dir migration guidance");
+        require(run(from, false, script, "check", "--env", "test", "--root", "../legacy").contains("--env-root"),
+                "missing --root migration guidance");
         gradle(root, true, "ingotSetupTest");
         require(stable.equals(Files.readString(base.resolve("secrets.json"))), "repeat changed TEST material");
-        Path imported = parent.resolve("团队 TEST");
-        run(from, false, script, "setup", "--env", "test", "--env-dir", "../团队 TEST");
-        Files.writeString(imported.resolve("env.gradle"), "ingotEnvironment { mode = 'IMPORT'; importDir = '../客户 TEST' }");
-        run(from, true, script, "setup", "--env", "test", "--env-dir", "../团队 TEST");
+        // 同一个环境根目录下一次准备 TEST 和 PROD。TEST 从已有环境 IMPORT。
+        Path imported = prod.resolveSibling("test");
+        run(root, false, wrapper, "-q", "ingotSetupTest", override);
+        Files.writeString(imported.resolve("env.gradle"), "ingotEnvironment { mode = 'IMPORT'; importDir = '../../客户 环境/test' }");
+        run(root, true, wrapper, "-q", "ingotSetupTest", "ingotSetupProd", override);
         require(Files.mismatch(base.resolve("runtime/auth.env"), imported.resolve("runtime/auth.env")) == -1,
                 "IMPORT changed Auth runtime");
         String alternate = System.getProperty("ingot.test.secondVolume");
@@ -169,16 +188,16 @@ public final class SetupSmoke {
             Path other = Files.createTempDirectory(volume, "ingot-p1-");
             try {
                 Path target = other.resolve("客户环境");
-                run(from, false, script, "setup", "--env", "test", "--env-dir", target.toString());
-                Files.writeString(target.resolve("env.gradle"), release);
-                run(root, true, wrapper, "-q", "ingotSetupTest", "-PingotEnvDir=" + target);
-                run(from, true, script, "check", "--env", "test", "--env-dir", target.toString());
+                run(from, false, script, "setup", "--env", "test", "--env-root", target.toString());
+                Files.writeString(target.resolve("test/env.gradle"), release);
+                run(root, true, wrapper, "-q", "ingotSetupTest", "-PingotEnvRoot=" + target);
+                run(from, true, script, "check", "--env", "test", "--env-root", target.toString());
                 System.out.println("PASS external filesystem via script and Gradle");
             } finally {
                 deleteFixture(other);
             }
         }
-        System.out.println("PASS TEST/PROD Gradle + script, direct directories, NEW, IMPORT, compose, read-only, multi-environment guard");
+        System.out.println("PASS TEST/PROD Gradle + script, environment root, release options, NEW, IMPORT, compose, read-only, retired options");
     }
 
     private static void exercise(Path parent) throws Exception {

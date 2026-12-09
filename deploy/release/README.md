@@ -1,31 +1,33 @@
 # Ingot 构建、发版与交付
 
-第一次发布可先按本页步骤构建一个 TEST 全量离线包。开发到部署的完整路径见[开发与离线发布操作手册](../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
+第一次交付请先看[服务器交付手册](../../docs/guides/deployment/SERVER-DELIVERY.md)，它按步骤覆盖从填写配置到服务器安装的全过程。本页是参数、包结构和高级用法的参考。开发到部署的完整路径见[开发与离线发布操作手册](../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
 
 GitLab 发布人和目标机运维人员可按[CI 发布与运维交接](./ci/README.md)配置 Runner、交接制品、单独补传或续办 SSH 部署。
 
 ## 1. 准备构建机和本机配置
 
 1. 安装 JDK 21、Git、Docker CLI 和 Buildx，确认 Docker 守护进程可用且构建器支持要交付的平台。用 `docker info` 和 `docker buildx ls` 检查。PROD 从干净的 Git 检出构建。
-2. 选定 TEST 或 PROD、目标架构、服务范围与交付方式。需要保存常用设置时，将 [local.gradle.example](../../local.gradle.example) 复制为仓库根的私有 `local.gradle`，在 `ingotRelease.environments.test` 或 `prod` 下填写平台、仓库和交付选项。单次调用可用 `-P` 传参，常用参数有 `ingotPlatform`、`ingotServices`、`ingotBuildId` 和 `ingotOutputDir`。逐服务指定架构可用 `-PingotPlatform.gateway=linux/arm64`。
-3. 普通标准包可以直接构建。需要随包交付实际环境材料时，按[环境手册](../../services-env/README.md#test-和-prod)配置相应的 `env.gradle`，运行同一环境的 Setup。在线发布前用 Docker 登录目标仓库，确认标签已受不可变策略保护，再填 `registry` 和 `immutableTags = true`。Registry 登录凭据由 Docker 管理。
+2. 选定 TEST 或 PROD，在该环境的 `env.gradle` 里填写 `release` 分组：目标架构、仓库、服务范围、中间件和交付方式。文件位置和全部字段见[配置参考](../../services-env/README.md#release)。不写这一组时使用缺省值。单次调用可用同名 `-P` 参数覆盖，常用的有 `ingotPlatform`、`ingotServices`、`ingotMiddleware`、`ingotBuildId` 和 `ingotOutputDir`。逐服务指定架构可用 `-PingotPlatform.gateway=linux/arm64`。
+3. 普通包可以直接构建。需要随包交付实际环境材料时，先运行同一环境的 Setup。在线发布前用 Docker 登录目标仓库，确认标签已受不可变策略保护，再填 `registry` 和 `immutableTags = true`。Registry 登录凭据由 Docker 管理。
 
 ## 2. 选择任务并执行
 
-有 IDEA 时，同步根 Gradle 工程，在右侧 **Gradle → Tasks → ingot** 双击所需任务。根任务默认选择六个服务。只发布单个服务时，在该子项目下双击带服务名的任务，例如 Gateway 的 `ingotPackageGatewayTest`。单次参数可在 Gradle 运行配置中传入。
+有 IDEA 时，同步根 Gradle 工程，在右侧 **Gradle → Tasks → ingot** 双击 `ingotDeliverTest` 或 `ingotDeliverProd`。交付内容取自该环境的 `env.gradle`，不需要在运行配置里传参数。
 
-只用终端时，在仓库根调用 Wrapper 执行同一个任务。macOS/Linux 用 `./gradlew`，Windows PowerShell 或 CMD 用 `.\gradlew.bat`。可先运行 `./gradlew tasks --group ingot` 查看任务，自动化和 CI 也可直接使用这些命令。
+只用终端时，在仓库根调用 Wrapper 执行同一个任务。macOS/Linux 用 `./gradlew`，Windows PowerShell 或 CMD 用 `.\gradlew.bat`。自动化和 CI 可以不建 `env.gradle`，全部用 `-P` 参数。
 
 | 目的 | TEST 任务 | PROD 任务 | 结果 |
 |---|---|---|---|
-| 离线打包 | `ingotPackageTest` | `ingotPackageProd` | 构建并导出服务和工具镜像，生成带镜像 TAR 的标准包 |
-| 在线发布 | `ingotPublishTest` | `ingotPublishProd` | 推送镜像并回读仓库摘要，生成在线标准包 |
-| 组装客户交付 | `ingotDeliverTest` | `ingotDeliverProd` | 生成可包含前端、中间件、受保护配置的客户包。OFFLINE 调用 Package，ONLINE 调用 Publish，REUSE 复用已核验标准包 |
+| 生成交付包 | `ingotDeliverTest` | `ingotDeliverProd` | 按 `release.delivery` 生成可部署的交付包，可包含服务、中间件、前端和受保护配置。OFFLINE 带上 Package，ONLINE 带上 Publish，REUSE 复用已核验标准包 |
+| 只出离线标准包 | `ingotPackageTest` | `ingotPackageProd` | 构建并导出服务和工具镜像，生成带镜像 TAR 的标准包。不含中间件和前端 |
+| 只出在线标准包 | `ingotPublishTest` | `ingotPublishProd` | 推送镜像并回读仓库摘要，生成在线标准包 |
+
+后两个任务不在 `ingot` 分组里，IDEA 显示在 **Tasks → other**，主要给 CI 使用。任务之间的依赖见[任务说明](../../ingot-plugin/README.md#任务依赖)。
 
 ### 最小离线发布
 
 1. 确认目标 TEST 主机的架构。下面用 Linux amd64 举例，ARM64 目标使用 `linux/arm64`。保持全量范围供首次安装。
-2. 从仓库根运行以下命令。在 IDEA 里也可双击 `ingotPackageTest`，通过运行配置传入相同参数。
+2. 从仓库根运行以下命令。平台也可以写在 `env.gradle` 的 `release.platform`，之后在 IDEA 的 **Tasks → other** 双击 `ingotPackageTest`。
 
 ```bash
 ./gradlew ingotPackageTest -PingotPlatform=linux/amd64 -PingotBuildId=test-offline-001
@@ -34,11 +36,14 @@ GitLab 发布人和目标机运维人员可按[CI 发布与运维交接](./ci/RE
 3. 命令成功后，从输出的 `制品` 和 `SHA-256` 行取件，或到 `output/releases/test/<版本>/test-offline-001/amd64/offline/full/standard/` 查看归档和 `result.json`。
 4. 将原归档、配套的目标环境材料和独立登记的摘要交接给运维。运维按[目标机步骤](./TARGET.md)验包，解包后从根目录的 `README.md` 进入包内操作说明。
 
-### 单服务、客户包与在线发布
+### 单服务、只交付中间件、客户包与在线发布
 
-以下命令对应独立场景，按本次目标选择执行。
+以下命令对应独立场景，按本次目标选择执行。同样的选择也可以写进 `env.gradle` 的 `release.delivery`。
 
 ```sh
+./gradlew ingotDeliverTest -PingotServices=iam
+./gradlew ingotDeliverTest -PingotServices=iam -PingotMiddleware=mysql
+./gradlew ingotDeliverTest -PingotServices=none -PingotMiddleware=mysql
 ./gradlew ingotPackageTest -PingotServices=gateway -PingotPlatform=linux/amd64
 ./gradlew ingotPublishTest -PingotServices=gateway -PingotRegistry=registry.example.com -PingotImmutableTags=true
 ./gradlew ingotDeliverTest -PingotDeliveryMode=OFFLINE -PingotCustomer=alpha
@@ -54,11 +59,11 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 .\gradlew.bat ingotPackageTest "-PingotServices=auth,gateway" "-PingotPlatform=linux/amd64"
 ```
 
-以上仓库名、客户名和路径需替换为实际值。单服务模块也可从终端指定完整任务路径，例如 `:ingot-service:ingot-gateway:ingotPackageGatewayTest`。执行前可加 `--dry-run` 查看 Gradle 任务依赖。
+以上仓库名、客户名和路径需替换为实际值。`-PingotServices=none` 表示不带任何服务，只交付所选的中间件或前端，包范围记为 `components`。这种包不含环境材料，服务器上用 `upgrade` 安装，且要求已有验证过的安装。执行前可加 `--dry-run` 查看 Gradle 任务依赖。
 
 ## 3. 取件和部署
 
-默认从 `output/releases/` 取件，用 `-PingotOutputDir` 可调整输出根。产物在 `<环境>/<整包版本>/<构建编号>/<平台标识>/<offline 或 online>/<范围>/` 下。标准包位于 `standard/`，客户包位于 `deliveries/<客户>/<批次>/`。一次成功的对应目录含 `tar.gz` 和 `result.json`。把整包 SHA-256、环境、版本、范围和批次登记到独立受控记录，供接收方取得并核对。
+默认从 `output/releases/` 取件。输出根可在 `local.gradle` 的 `ingotLocal.releaseOutput` 长期指定，或用 `-PingotOutputDir` 单次调整。产物在 `<环境>/<整包版本>/<构建编号>/<平台标识>/<offline 或 online>/<范围>/` 下。标准包位于 `standard/`，客户包位于 `deliveries/<客户>/<批次>/`。一次成功的对应目录含 `tar.gz` 和 `result.json`。把整包 SHA-256、环境、版本、范围和批次登记到独立受控记录，供接收方取得并核对。
 
 首次安装使用全量包。将包与独立摘要交给目标机运维，普通包另交与实例匹配的 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`，受保护包独立交接解密凭据。基础设施缺失时，确认目标的中间件由谁准备，或按下节组装配套组件。
 
@@ -68,25 +73,40 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 
 ## 发布配置与高级参数
 
-频繁使用的参数可写入根目录的私有 [local.gradle](../../local.gradle.example)，在 `ingotRelease.environments.test` 或 `prod` 下配置对应值。单次值通过 `-P` 传入。任务执行前可用 `--dry-run` 核对服务范围、项目任务和平台选择。
+常用选项写在该环境 `env.gradle` 的 `release` 分组，单次值通过 `-P` 传入并优先于文件。任务开头会打印本次读取的配置文件路径。执行前可用 `--dry-run` 核对服务范围、项目任务和平台选择。
 
-| Gradle 参数 | `local.gradle` 字段 | 作用 |
+| Gradle 参数 | `release` 字段 | 作用 |
 |---|---|---|
-| `-PingotServices=gateway,iam` | — | 根任务选择服务。首次安装省略以使用全量范围。模块任务已经指定单一服务。 |
+| `-PingotServices=gateway,iam`、`-PingotServices=none` | `delivery.services` | 选择服务。首次安装省略以使用全量范围。`none` 或 `[]` 表示不带服务。 |
 | `-PingotPlatform=linux/arm64`、`-PingotPlatform.gateway=linux/arm64` | `platform`、`platforms.gateway` | 前者作为本次默认平台，后者针对指定服务覆盖。服务的专属设置优先于通用平台。单台目标机上的服务应采用同一原生架构。 |
-| `-PingotBuildId=test-offline-001`、`-PingotOutputDir=/data/releases` | —、`ingotRelease.output.directory` | 固定源码构建编号与输出根。编号缺省时自动生成，输出默认 `output/releases/`。REUSE 继承原构建编号。 |
+| `-PingotBuildId=test-offline-001`、`-PingotOutputDir=/data/releases` | —、`local.gradle` 的 `ingotLocal.releaseOutput` | 固定源码构建编号与输出根。编号缺省时自动生成，输出默认 `output/releases/`。REUSE 继承原构建编号。 |
 | `-PingotRegistry=registry.example.com`、`-PingotImmutableTags=true` | `registry`、`immutableTags` | 设置镜像引用的仓库主机名和标签保护声明。只有仓库已实施不可变标签或独占写入策略时才为推送开启。 |
 | `-PingotDeliveryMode=OFFLINE`、`-PingotCustomer=alpha`、`-PingotDeliveryBatch=d001` | `delivery.mode`、`delivery.customer`、`delivery.batch` | Deliver 默认 OFFLINE。ONLINE 走推送。REUSE 按原标准包的运输方式组装。客户默认 `generic`，批次缺省时自动分配。 |
 | `-PingotBasePackage`、`-PingotBasePackageSha256` | `basePackage`、`basePackageSha256` | REUSE 需要同时提供标准包原件与独立登记的完整摘要。选择同一环境任务，省略服务范围时沿用原包。 |
-| `-PingotEnvDir`、`-PingotIncludeEnvironment=true` | `directory`、`delivery.includeEnvironment` | 选择准备机对应环境、启用受保护材料。先运行该环境 Setup。加密参数与示例见[受保护的客户配置](#受保护的客户配置)。 |
-| `-PingotPlatformDist`、`-PingotTenantDist`、`-PingotProxyDir`、`-PingotMiddleware`、`-PingotMiddlewareDir` | `delivery` 下的同名字段，如 `platformDist` | 选配前端发布目录、同源代理模板和已核验中间件。见下节。 |
+| `-PingotEnvRoot`、`-PingotIncludeEnvironment=true` | —、`delivery.includeEnvironment` | 前者单次指定环境根目录，后者启用受保护材料。先运行该环境 Setup。加密参数与示例见[受保护的客户配置](#受保护的客户配置)。 |
+| `-PingotMiddleware=mysql,redis`、`-PingotMiddlewareDir` | `delivery.middleware`、`delivery.middlewareDir` | 选择随包中间件。不填目录时自动导出，见下节。 |
+| `-PingotPlatformDist`、`-PingotTenantDist`、`-PingotProxyDir` | `delivery` 下的同名字段，如 `platformDist` | 选配前端发布目录和同源代理模板。见下节。 |
 | `-PingotToolImage.arm64`、`-PingotToolImage.amd64` | — | 选用已核实的工具镜像 ID 或固定仓库摘要。默认由构建机按实际平台构建。 |
 
 ## 附加组件
 
-从 [local.gradle.example](../../local.gradle.example) 复制所需选项，也可以通过同名的 Gradle 属性覆盖，例如 `-PingotTenantDist`、`-PingotProxyDir` 和 `-PingotMiddleware=mysql,redis`。填入一端或两端 dist，并提供同源代理模板目录。版本取 dist 旁的 `package.json` 或显式的 `-PingotPlatformVersion`、`-PingotTenantVersion`。带源映射的公开制品同样接受内容扫描。证书私钥由目标机提供。
+在 `release.delivery` 填写所需选项，也可以通过同名的 Gradle 属性覆盖，例如 `-PingotTenantDist`、`-PingotProxyDir` 和 `-PingotMiddleware=mysql,redis`。前端填入一端或两端 dist，并提供同源代理模板目录。版本取 dist 旁的 `package.json` 或显式的 `-PingotPlatformVersion`、`-PingotTenantVersion`。带源映射的公开制品同样接受内容扫描。证书私钥由目标机提供。
 
-每个自带中间件使用 `<middlewareDir>/<组件>/component.json`，默认目录为输出根下的 `components/`。由组件提供方先生成固定版本镜像、导出文件及已验证的编排、配置或初始化材料。下面是 Redis 单架构输入的字段示例，摘要需替换为实际值。
+### 随仓库提供的中间件
+
+`mysql`、`redis`、`minio`、`nacos` 的版本和镜像登记在 [deploy/middleware/components.json](../middleware/components.json)，编排、变量模板和初始化文件在 [deploy/middleware](../middleware) 下的同名目录。在 `delivery.middleware` 里选中后，交付任务自动完成导出：
+
+1. 按 `release.platform` 从镜像仓库拉取对应架构的镜像。准备机架构可以和目标不同。需要先 `docker login`。
+2. 导出镜像 TAR，记录镜像 ID、TAR 摘要和仓库摘要，放到 `<发布输出>/components/<组件>/`。
+3. 同一版本、同一平台已经导出且摘要一致时跳过，所以只有第一次和版本变化后会重新拉取。
+
+升级某个中间件时，修改 `components.json` 里它的 `version` 和 `image` 并提交，下次交付会重新导出。想提前拉好镜像，可以单独运行 `ingotExportMiddlewareTest` 或 `ingotExportMiddlewareProd`。
+
+清单内的镜像是上游发布的公共镜像，导出时核对镜像 ID、平台、各层摘要和归档结构，不做层内文件的秘密扫描。
+
+### 自行准备的组件
+
+`xxl-job`，或需要使用其他来源的中间件镜像时，把 `delivery.middlewareDir` 指向自行准备的目录，交付任务不再自动导出。每个组件使用 `<middlewareDir>/<组件>/component.json`。由组件提供方先生成固定版本镜像、导出文件及已验证的编排、配置或初始化材料。这类镜像会接受完整的内容扫描。下面是 Redis 单架构输入的字段示例，摘要需替换为实际值。
 
 ```json
 {
@@ -120,14 +140,14 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 
 ## 受保护的客户配置
 
-先按 [环境手册](../../services-env/README.md#test-和-prod) 准备对应的 TEST 或 PROD 环境，确认变量、快照和 `compose.env` 已通过 Setup 检查。以下以 TEST、X25519 公钥和已核验的标准包为例。`TEST_ENV_DIR` 是包含 `env.gradle` 的仓库外目录。`RECIPIENT_FILE` 是接收方的公钥文件。准备机需要可执行的 `ingot-age`，可用 Go 1.22 或更高版本从锁定依赖构建。
+先按 [环境手册](../../services-env/README.md#test-和-prod) 准备对应的 TEST 或 PROD 环境，确认变量、快照和 `compose.env` 已通过 Setup 检查。以下以 TEST、X25519 公钥和已核验的标准包为例，环境位于缺省的环境根目录。`RECIPIENT_FILE` 是接收方的公钥文件。这些选项也可以写进 `release.delivery` 的 `includeEnvironment`、`recipientFile`。准备机需要可执行的 `ingot-age`，可用 Go 1.22 或更高版本从锁定依赖构建。
 
 ```sh
-./services-env/setup.sh setup --env test --env-dir "$TEST_ENV_DIR"
+./services-env/setup.sh setup --env test
 (cd deploy/release/tool/age && go build -trimpath -o /path/to/bin/ingot-age .)
 ./gradlew ingotDeliverTest -PingotDeliveryMode=REUSE \
   "-PingotBasePackage=$APPLICATION_PACKAGE" "-PingotBasePackageSha256=$TRUSTED_PACKAGE_SHA256" \
-  -PingotIncludeEnvironment=true "-PingotEnvDir=$TEST_ENV_DIR" \
+  -PingotIncludeEnvironment=true \
   "-PingotAgeTool=/path/to/bin/ingot-age" "-PingotRecipientFile=$RECIPIENT_FILE"
 ```
 
@@ -144,4 +164,4 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 
 工具默认按平台从 [Dockerfile](./tool/Dockerfile) 构建。已有同版本工具时，可用前文的 `ingotToolImage` 参数指定。目标方核对整包摘要并解包，在冷机上先运行 `./deploy.sh prepare-tools`，再执行 `./deploy.sh check`。离线读取已校验的 TAR，在线按固定摘要拉取。工具运行于临时只读容器。
 
-Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。四库初装、增量、Nacos 发布、账本交接与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。
+Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。四库初装、增量、Nacos 发布、账本交接、空实例 `--bootstrap` 与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。

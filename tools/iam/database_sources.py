@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / 'databases/iam/manifest.json'
 DATABASE_NAME = 'ingot_iam'
 CREATE_TABLE = re.compile(r'^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?([a-z_]+)', re.MULTILINE)
+PASSWORD = re.compile(r"'\{bcrypt\}\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}'")
 FRAMEWORK_CREATE = re.compile(
     r'^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?[^\n]+\([\s\S]*?^\)\s*ENGINE[^;]*;',
     re.MULTILINE,
@@ -91,4 +92,37 @@ def render_bundle():
                       '-- ====================================================================', content.rstrip(), ''])
     lines.extend(['-- 恢复调用者原有的会话外键设置。',
                   'SET SESSION FOREIGN_KEY_CHECKS = @iam_init_previous_foreign_key_checks;', ''])
+    return '\n'.join(lines)
+
+
+def render_init():
+    """空库初装 SQL。不删除、不创建、不切换数据库，平台口令由会话变量提供。"""
+    contents = []
+    names = set()
+    accounts = set(sources('initialAccounts'))
+    for path in initialization_files():
+        content = read_source(path)
+        if path in accounts:
+            if len(PASSWORD.findall(content)) != 1:
+                raise ValueError('初始账号口令占位不唯一')
+            content = PASSWORD.sub('@ingot_platform_hash', content, count=1)
+        for table in CREATE_TABLE.findall(content):
+            if table in names:
+                raise ValueError('重复CREATE TABLE: ' + table)
+            names.add(table)
+        contents.append((path, content))
+    lines = [
+        '-- IAM 空库初装。在已经选定的目标库中执行，不删除、不创建、不切换数据库。',
+        '-- 自动生成：python3 tools/iam/generate_database.py；不要手工编辑。',
+        '-- 来源顺序：databases/iam/manifest.json 的结构、框架表、正式种子和平台账号。',
+        '-- 平台口令由执行器写入会话变量 @ingot_platform_hash，文件中不保存口令。',
+        '-- 已有库使用 databases/iam/migrations，不重复执行本文件。',
+        'SET NAMES utf8mb4;',
+        "SET SESSION time_zone = '+00:00';",
+        '',
+    ]
+    for path, content in contents:
+        lines.extend(['-- ====================================================================',
+                      '-- Source: ' + str(path.relative_to(ROOT)),
+                      '-- ====================================================================', content.rstrip(), ''])
     return '\n'.join(lines)

@@ -1,5 +1,6 @@
 """覆盖外部平台执行、待办续办及禁止回执覆盖已知冲突。"""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -104,6 +105,41 @@ class MaintenancePlanTest(unittest.TestCase):
         with self.assertRaisesRegex(Invalid, "目标已变化"):
             self.execute()
         self.assertFalse((self.folder / "db-auth-verified.json").exists())
+
+    def test_bootstrap_applies_fresh_database_without_approval_file(self):
+        os.environ["INGOT_BOOTSTRAP"] = "1"
+        self.addCleanup(os.environ.pop, "INGOT_BOOTSTRAP", None)
+        fresh = {"result": {"target": self.target, "steps": [["initial-v1", "initialize", "a" * 64]], "exists": False}}
+        seen = []
+
+        def host(verb, *args):
+            self.assertEqual(verb, "maintenance")
+            request = json.loads(args[-1])
+            seen.append(request.get("apply"))
+            if request.get("apply"):
+                self.assertEqual(request.get("authorization"), "bootstrap")
+                return json.dumps({"result": {"target": self.target, "steps": []}})
+            return json.dumps(fresh)
+
+        def pending(*_):
+            raise AssertionError("fresh bootstrap should continue")
+
+        result = change_plan.process(
+            self.ctx, self.attempt, self.record, None, self.folder, self.folder, host,
+            lambda *_: (_ for _ in ()).throw(AssertionError("authorize")), pending,
+        )
+        self.assertIsNone(result)
+        self.assertIn(True, seen)
+        self.assertEqual(read(self.folder / "db-bootstrap.json")["backup"], "fresh-instance")
+        self.assertTrue((self.folder / "db-auth-verified.json").exists())
+
+    def test_bootstrap_stops_when_database_is_not_a_fresh_install(self):
+        os.environ["INGOT_BOOTSTRAP"] = "1"
+        self.addCleanup(os.environ.pop, "INGOT_BOOTSTRAP", None)
+        self.reply = {"result": {"target": self.target, "steps": [["baseline", "register", "a" * 64]]}}
+        with self.assertRaises(Paused):
+            self.execute()
+        self.assertFalse((self.folder / "db-bootstrap.json").exists())
 
 
 if __name__ == "__main__":

@@ -77,6 +77,15 @@ public final class ImageArchive {
      * @param diffIds 按镜像清单顺序排列的未压缩层摘要
      */
     public static void verify(Path path, String reference, String imageId, String jarSha, List<String> diffIds) throws IOException {
+        verify(path, reference, imageId, jarSha, diffIds, true);
+    }
+
+    /**
+     * @param inspect 是否扫描层内文件。本仓库构建的镜像必须扫描；
+     *                组件清单内的上游镜像只核对身份、平台、层摘要和归档结构
+     */
+    private static void verify(Path path, String reference, String imageId, String jarSha, List<String> diffIds,
+                               boolean inspect) throws IOException {
         var manifest = manifest(path, reference);
         var layers = (List<?>) manifest.get("Layers");
         check(layers.size() == diffIds.size(), "归档层数与实际镜像不符");
@@ -97,12 +106,14 @@ public final class ImageArchive {
                     check(!config && entry.getSize() < 16L * 1024 * 1024, "镜像配置重复或过大");
                     byte[] bytes = input.readAllBytes();
                     check(imageId.equals("sha256:" + HexFormat.of().formatHex(digest().digest(bytes))), "镜像配置摘要错误");
-                    Map<?, ?> metadata = (Map<?, ?>) new JsonSlurper().parse(bytes);
-                    var runtime = (Map<?, ?>) metadata.get("config");
-                    for (Object value : runtime.get("Env") instanceof List<?> env ? env : List.of()) {
-                        check(!ASSIGNMENT.matcher(value.toString()).find(), "镜像环境含敏感字段赋值");
+                    if (inspect) {
+                        Map<?, ?> metadata = (Map<?, ?>) new JsonSlurper().parse(bytes);
+                        var runtime = (Map<?, ?>) metadata.get("config");
+                        for (Object value : runtime.get("Env") instanceof List<?> env ? env : List.of()) {
+                            check(!ASSIGNMENT.matcher(value.toString()).find(), "镜像环境含敏感字段赋值");
+                        }
+                        scan(new ByteArrayInputStream(bytes), "image config", false);
                     }
-                    scan(new ByteArrayInputStream(bytes), "image config", false);
                     config = true;
                 } else if (expected.containsKey(name)) {
                     var stored = new DigestInputStream(input, digest());
@@ -111,7 +122,7 @@ public final class ImageArchive {
                     boolean gzip = buffered.read() == 0x1f && buffered.read() == 0x8b;
                     buffered.reset();
                     var content = new DigestInputStream(gzip ? new GZIPInputStream(buffered) : buffered, digest());
-                    jar |= scanLayer(content, jarSha);
+                    if (inspect) jar |= scanLayer(content, jarSha);
                     content.transferTo(OutputStream.nullOutputStream());
                     check(expected.remove(name).equals("sha256:" + HexFormat.of().formatHex(content.getMessageDigest().digest())), "镜像层摘要错误");
                     if (name.startsWith("blobs/sha256/"))
@@ -127,7 +138,7 @@ public final class ImageArchive {
                         check(name.endsWith(HexFormat.of().formatHex(digest().digest(metadata))), "镜像元数据摘要错误");
                         check(new JsonSlurper().parse(metadata) instanceof Map, "镜像元数据格式错误");
                     }
-                    scan(new ByteArrayInputStream(metadata), name, false);
+                    if (inspect) scan(new ByteArrayInputStream(metadata), name, false);
                 }
             }
         }
@@ -137,6 +148,19 @@ public final class ImageArchive {
     /** 从离线归档本身核对 ID、原生平台、profile、层和应用 JAR，无需 Docker daemon。 */
     public static void verifyRecorded(Path path, String reference, String id, String platform,
                                       String profile, String jarSha) throws IOException {
+        verifyRecorded(path, reference, id, platform, profile, jarSha, true);
+    }
+
+    /**
+     * 核对组件清单内的上游镜像：单一镜像、标签、镜像 ID、原生平台、各层摘要和归档结构。
+     * 上游镜像不是本仓库的构建产物，不做层内文件的秘密扫描。
+     */
+    public static void verifyUpstream(Path path, String reference, String id, String platform) throws IOException {
+        verifyRecorded(path, reference, id, platform, null, null, false);
+    }
+
+    private static void verifyRecorded(Path path, String reference, String id, String platform,
+                                       String profile, String jarSha, boolean inspect) throws IOException {
         Object config = manifest(path, reference).get("Config");
         try (var input = tar(path)) {
             TarArchiveEntry entry;
@@ -154,7 +178,7 @@ public final class ImageArchive {
                     check(profiles.equals(List.of("-Dspring.profiles.active=" + profile)), "归档 profile 不符");
                 }
                 var layers = (List<?>) ((Map<?, ?>) image.get("rootfs")).get("diff_ids");
-                verify(path, reference, id, jarSha, layers.stream().map(Object::toString).toList());
+                verify(path, reference, id, jarSha, layers.stream().map(Object::toString).toList(), inspect);
                 return;
             }
         }

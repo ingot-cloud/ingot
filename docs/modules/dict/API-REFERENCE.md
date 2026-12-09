@@ -390,7 +390,7 @@ CREATE TABLE `iam_dictionary` (
 
 ### 旧 Core 字典迁移
 
-当前 `iam_dictionary` 随 [IAM 初始化](../../../databases/ingot_iam.sql) 创建。下表对应旧 Core 版本。
+当前 `iam_dictionary` 随 [IAM 空库初装](../../../databases/init/iam.sql) 创建。下表对应旧 Core 版本。
 
 | 版本 | 文件 | 说明 |
 |-----|------|------|

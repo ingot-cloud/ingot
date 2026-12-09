@@ -3,7 +3,7 @@
 > 📚 **插件完整文档**: [ingot-assemble-plugin README](../../../ingot-plugin/ingot-assemble-plugin/README.md)
 > 📁 **配置示例**: [examples 目录](../../../ingot-plugin/ingot-assemble-plugin/examples/)
 
-仓库内六个服务采用 2.0.0 的公共装配配置和按批次生成的镜像标签。根与模块入口、平台覆盖及推送流程见[服务部署手册](../../../deploy/services/README.md#构建镜像)。下文为独立插件的历史配置示例。
+仓库内六个服务采用 2.0.0 的公共装配配置和按批次生成的镜像标签。根与模块入口、平台覆盖及推送流程见[服务部署手册](../../../deploy/services/README.md#构建镜像)。任务清单和依赖关系见[任务说明](../../../ingot-plugin/README.md#任务一览)，交付到服务器见[服务器交付手册](./SERVER-DELIVERY.md)。下文为独立插件的历史配置示例，其中的任务输出和镜像命名以当前插件为准。
 
 ## 📋 概述
 
@@ -226,14 +226,12 @@ CMD java $JAVA_OPTS -jar app.jar
 ### 查看所有任务
 
 ```bash
-./gradlew tasks --group=ingot
+./gradlew tasks --all
 ```
 
 输出示例：
 
 ```
-Ingot tasks
------------
 dockerBuildDev - Build Docker image 'ingot/gateway-dev' for dev environment
 dockerBuildProd - Build Docker image 'ingot/gateway' for prod environment
 dockerBuildTest - Build Docker image 'ingot/gateway-test' for test environment
@@ -378,7 +376,7 @@ tag("prod") {
 
 **解决**：
 1. 确认已应用插件：`apply plugin: 'com.ingot.plugin.assemble'`
-2. 运行 `./gradlew tasks --group=ingot` 查看可用任务
+2. 运行 `./gradlew tasks --all` 查看可用任务
 3. 确保在 `project.afterEvaluate` 中配置已生效
 
 ### 问题 2：Dockerfile 未找到

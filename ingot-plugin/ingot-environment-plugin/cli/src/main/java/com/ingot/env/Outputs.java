@@ -9,13 +9,14 @@ import static com.ingot.env.Contract.*;
 import static com.ingot.env.Formats.*;
 
 /**
- * <p>生成与旧版清单逐字节兼容的运行文件、快照和 IDEA 启动项。</p>
+ * <p>生成运行文件、快照和 IDEA 启动项。相同输入得到逐字节相同的输出，供清单比对。</p>
  *
  * @author jy
  * @since 1.0.0
  */
 final class Outputs {
     static final String IDEA = "idea/", SNAPSHOT = "nacos/", TITLE = "Ingot DEV ";
+    static final String MANAGED_MARK = "<!-- Managed by Ingot services-env -->";
 
     static String ideaPath(String s) {
         return IDEA + "Ingot_DEV_" + s + ".xml";
@@ -53,7 +54,7 @@ final class Outputs {
                 .append("\" value=\"").append(xml(value)).append("\" />\n"));
         return """
                 <component name="ProjectRunConfigurationManager">
-                  <!-- Managed by Ingot services-env -->
+                  %s
                   <configuration default="false" name="%s" type="%s" factoryName="%s">
                     <module name="ingot.%s.main" />
                     <option name="%s" value="com.ingot.cloud.%s.In%sApplication" />
@@ -67,7 +68,7 @@ final class Outputs {
                     </method>
                   </configuration>
                 </component>
-                """.formatted(TITLE + s, spring ? "SpringBootApplicationConfigurationType" : "Application",
+                """.formatted(MANAGED_MARK, TITLE + s, spring ? "SpringBootApplicationConfigurationType" : "Application",
                 spring ? "Spring Boot" : "Application", module(s).replace('/', '.'),
                 spring ? "SPRING_BOOT_MAIN_CLASS" : "MAIN_CLASS_NAME", s,
                 s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1), module(s),

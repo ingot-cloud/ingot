@@ -1,6 +1,6 @@
 package com.ingot.plugin.assemble
 
-import com.ingot.declarations.LiteralDeclarations
+import com.ingot.declarations.Workspace
 import com.ingot.plugin.assemble.utils.Utils
 import org.gradle.api.Project
 import org.gradle.api.execution.TaskExecutionGraph
@@ -25,6 +25,12 @@ class ImageSession {
     private final Set<String> verified = Collections.synchronizedSet(new HashSet<String>())
     private List<Map> pushing = []
     private boolean pushReady
+    private Map local
+    private Path envRoot
+    private final Map<String, Map> releases = [:]
+    private String batchId
+    private Instant started
+    private Map origin
 
     ImageSession(Project root) {
         this.root = root
@@ -32,9 +38,57 @@ class ImageSession {
         locks = root.gradle.sharedServices.registerIfAbsent('ingotImageLocks', ImageLocks) {}
     }
 
+    private static <T> T settings(Closure<T> action) {
+        try {
+            return action()
+        } catch (IllegalArgumentException e) {
+            require(false, e.message)
+        }
+    }
+
+    private Path repo() { root.rootDir.canonicalFile.toPath() }
+
+    /** 仓库根 local.gradle 的本机位置，文件可以不存在。 */
+    Map localSettings() {
+        if (local == null) local = settings { Workspace.local(repo()) }
+        return local
+    }
+
+    /** TEST 和 PROD 所在的环境根目录。 */
+    Path environmentRoot() {
+        require(!root.hasProperty('ingotEnvDir'), '-PingotEnvDir 已停用。请改用 -PingotEnvRoot=<环境根目录>，其下固定 test、prod 子目录')
+        if (envRoot == null) {
+            envRoot = settings {
+                Workspace.environmentRoot(repo(), root.findProperty(Workspace.PROPERTY) as String, System.getenv(), localSettings()).path()
+            }
+        }
+        return envRoot
+    }
+
+    Path environmentFile(String env) {
+        Workspace.environmentFile(repo(), env, env == 'dev' ? null : environmentRoot())
+    }
+
+    /** 该环境 env.gradle 的 release 分组。文件不存在时为空，全部使用缺省值。 */
+    Map release(String env) {
+        if (!releases.containsKey(env)) {
+            Path file = environmentFile(env)
+            releases[env] = settings { Workspace.release(env, file) }
+            root.logger.lifecycle("${env.toUpperCase(Locale.ROOT)} 发布选项 ${Files.exists(file) ? file : '使用缺省值（未找到 ' + file + '）'}")
+        }
+        return releases[env]
+    }
+
+    /** 任一服务模块配置的 Docker 命令，供不绑定服务的镜像操作使用。 */
+    String dockerCommand() {
+        def module = modules.values().first()
+        return Utils.resolveDockerCmd(module, module.extensions.getByName('ingotAssemble').docker.dockerCmd)
+    }
+
     List<String> selected() {
         String scope = root.findProperty('ingotServices')
         if (scope == null) return modules.keySet().toList()
+        if (scope == 'none') return []
         def items = scope.split(',', -1).collect { it.trim() }
         require(items.every { modules.containsKey(it) } && items.unique(false).size() == items.size(),
                 "ingotServices 含空项、未知或重复服务。可选 ${modules.keySet()}")
@@ -46,8 +100,9 @@ class ImageSession {
             String suffix = env.capitalize()
             ['Build', 'Save', 'Push'].each { action ->
                 root.tasks.register("ingot${action}${suffix}") {
-                    group = 'ingot'
-                    description = "对选定服务执行 docker${action}${suffix}"
+                    // 推送是常用入口。构建和导出由推送、交付自动带上，不占常用分组。
+                    if (action == 'Push') group = 'ingot'
+                    description = action == 'Push' ? "构建并推送所选服务的 ${suffix} 镜像" : "对选定服务执行 docker${action}${suffix}"
                     dependsOn { selected().collect { modules[it].tasks.named("docker${action}${suffix}") } }
                 }
             }
@@ -90,47 +145,41 @@ class ImageSession {
         return [commit: commit, dirty: dirty]
     }
 
-    Path outputPath(Map prefs) {
-        def dir = { value ->
-            require(value instanceof String && !value.isBlank(), '本机目录必须为非空路径')
-            Path path = Path.of(value)
-            require(path.root == null || path.absolute, '目录必须是绝对路径或相对于检出的路径')
-            root.rootDir.toPath().resolve(path).toFile().canonicalFile.toPath()
+    Path outputPath() {
+        Path output = settings {
+            Workspace.output(repo(), root.hasProperty('ingotOutputDir') ? root.property('ingotOutputDir') : null, localSettings())
         }
-        Path output = dir(root.hasProperty('ingotOutputDir') ? root.property('ingotOutputDir') : prefs.getOrDefault('ingotRelease.output.directory', 'output/releases'))
-        Path repo = root.rootDir.canonicalFile.toPath()
-        require(!repo.startsWith(output), '发布输出不能是检出根或其父目录')
-        ['.git', '.gradle', 'services-env'].each {
-            require(!output.startsWith(repo.resolve(it)), '发布输出与仓库内部状态或环境材料重叠')
-        }
-        ['test', 'prod'].each { env ->
-            def value = System.getenv("INGOT_${env.toUpperCase(Locale.ROOT)}_ENV_DIR")
-            if (value == null) value = prefs["ingotRelease.environments.${env}.directory"]
-            if (value != null) {
-                Path privateDir = dir(value)
-                require(!output.startsWith(privateDir) && !privateDir.startsWith(output), '环境目录与发布输出重叠')
-            }
-        }
+        Path envs = environmentRoot()
+        require(!output.startsWith(envs) && !envs.startsWith(output), '环境根目录与发布输出重叠')
         return output
     }
 
-    private Map resolve(String service, String env, Map prefs, String id, Map origin) {
+    private static String registryHost(Object value) {
+        require(value instanceof String && value ==~ /[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/ &&
+                (value.contains('.') || value.contains(':') || value == 'localhost'), 'ingotRegistry 需要仓库主机名，可带端口')
+        return value
+    }
+
+    private static String automatic(Instant now) {
+        DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(now) +
+                '-' + UUID.randomUUID().toString().substring(0, 8)
+    }
+
+    private Map resolve(String service, String env, String id, Map origin) {
         def module = modules[service]
         def ext = module.extensions.getByName('ingotAssemble')
         def docker = ext.docker
         def config = docker.envs[env]
-        String prefix = "ingotRelease.environments.${env}."
+        Map prefs = release(env)
         def candidates = [
             ("ingotPlatform.${service}".toString()): root.findProperty("ingotPlatform.${service}"),
-            ("local.gradle ${env}.platforms.${service}".toString()): prefs[prefix + 'platforms.' + service],
+            ("env.gradle release.platforms.${service}".toString()): prefs['platforms.' + service],
             '模块环境':config?.platform, '模块默认':docker.configuredPlatform, 'ingotPlatform':root.findProperty('ingotPlatform'),
-            'local.gradle platform':prefs[prefix + 'platform'], '公共默认':ext.defaultPlatform, '插件默认':'linux/amd64'
+            'env.gradle release.platform':prefs['platform'], '公共默认':ext.defaultPlatform, '插件默认':'linux/amd64'
         ]
         def choice = candidates.find { it.value != null }
         def target = platform(choice.value)
-        String registry = [root.findProperty('ingotRegistry'), prefs[prefix + 'registry'], config?.registry, docker.registry].find { it != null }
-        require(registry ==~ /[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/ && (registry.contains('.') || registry.contains(':') || registry == 'localhost'),
-                'ingotRegistry 需要仓库主机名，可带端口')
+        String registry = registryHost([root.findProperty('ingotRegistry'), prefs['registry'], config?.registry, docker.registry].find { it != null })
         String name = config?.name ?: "ingot/${service}"
         require(name ==~ /[a-z0-9]+([._-][a-z0-9]+)*(\/[a-z0-9]+([._-][a-z0-9]+)*)+/, '镜像仓库路径无效')
         String version = segment(module.version.toString(), '服务版本')
@@ -153,22 +202,20 @@ class ImageSession {
         }
         if (!active) return
         List<String> explicit = root.hasProperty('ingotServices') ? selected() : null
-        def settings = root.file('local.gradle')
-        require(!Files.isSymbolicLink(settings.toPath()), 'local.gradle 不可为链接')
-        Map prefs = settings.exists() ? LiteralDeclarations.release(settings.getText('UTF-8')) : [:]
         root.providers.gradlePropertiesPrefixedBy('ingotPlatform.').get().keySet().each {
             require(modules.containsKey(it.substring('ingotPlatform.'.size())), 'ingotPlatform 指定了未知服务')
             platform(root.findProperty(it))
         }
         if (root.hasProperty('ingotPlatform')) platform(root.findProperty('ingotPlatform'))
         def now = Instant.now()
-        String automatic = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(now) +
-                '-' + UUID.randomUUID().toString().substring(0, 8)
-        String id = segment(root.hasProperty('ingotBuildId') ? root.property('ingotBuildId') : automatic, 'ingotBuildId')
-        Path output = outputPath(prefs)
+        String id = segment(root.hasProperty('ingotBuildId') ? root.property('ingotBuildId') : automatic(now), 'ingotBuildId')
+        Path output = outputPath()
         boolean dry = root.gradle.startParameter.dryRun
         if (!dry) locks.get().lock(root.rootDir.toPath().resolve('.gradle/ingot-images.lock'))
         Map origin = source(active.any { it.env == 'prod' } && !dry)
+        batchId = id
+        started = now
+        this.origin = origin
         // 禁止 -x 在镜像任务图中绕过本次 JAR、构建或核验依赖。
         active.each { op ->
             Project module = modules[op.service]
@@ -183,18 +230,11 @@ class ImageSession {
         active.groupBy { it.env }.each { env, ops ->
             def services = ops.collect { it.service }.unique().sort()
             require(explicit == null || explicit == services, '模块镜像入口与 ingotServices 范围冲突')
-            String prefix = "ingotRelease.environments.${env}.platforms."
-            prefs.findAll { k,v -> k.startsWith(prefix) }.each { k,v ->
-                require(modules.containsKey(k.substring(prefix.size())), 'local.gradle 的平台映射含未知服务')
-                platform(v)
+            release(env).findAll { k,v -> k.startsWith('platforms.') }.each { k,v ->
+                require(modules.containsKey(k.substring('platforms.'.size())), 'env.gradle 的平台映射含未知服务')
             }
-            def policy = root.hasProperty('ingotImmutableTags') ? root.property('ingotImmutableTags') :
-                    prefs["ingotRelease.environments.${env}.immutableTags"]
-            require(policy == null || policy.toString() in ['true', 'false'], 'immutableTags 必须为 true 或 false')
-            if (ops.any { it.step == 'push' }) {
-                require(policy?.toString() == 'true', '推送需要已启用标签不可变保护的仓库，请配置 immutableTags')
-            }
-            def plans = services.collect { resolve(it, env, prefs, id, origin) }
+            immutable(env, ops.any { it.step == 'push' })
+            def plans = services.collect { resolve(it, env, id, origin) }
             require(plans*.reference.toSet().size() == plans.size(), '服务镜像引用重复')
             String mapping = plans.collect { "${it.service}=${it.platform}" }.join('\n')
             String platformId = plans*.platform.unique(false).size() == 1 ? plans.first().platform.split('/')[1] :
@@ -228,6 +268,48 @@ class ImageSession {
         }
     }
 
+    private void immutable(String env, boolean pushing) {
+        def policy = root.hasProperty('ingotImmutableTags') ? root.property('ingotImmutableTags') : release(env)['immutableTags']
+        require(policy == null || policy.toString() in ['true', 'false'], 'immutableTags 必须为 true 或 false')
+        if (pushing) require(policy?.toString() == 'true', '推送需要已启用标签不可变保护的仓库，请在该环境 env.gradle 的 release 中配置 immutableTags = true')
+    }
+
+    /**
+     * 不含服务的交付没有镜像任务入图。这里补上构建编号、来源和批次记录，
+     * 并返回一个只用于部署工具镜像的宿主。
+     */
+    ServiceImage toolHost(String env, boolean online) {
+        boolean dry = root.gradle.startParameter.dryRun
+        if (batchId == null) {
+            started = Instant.now()
+            batchId = segment(root.hasProperty('ingotBuildId') ? root.property('ingotBuildId') : automatic(started), 'ingotBuildId')
+            if (!dry) locks.get().lock(root.rootDir.toPath().resolve('.gradle/ingot-images.lock'))
+            origin = source(false)
+        }
+        require(env != 'prod' || dry || !origin.dirty, 'PROD 源码构建需要干净的 Git 检出')
+        immutable(env, online)
+        Map prefs = release(env)
+        def module = modules.values().first()
+        def docker = module.extensions.getByName('ingotAssemble').docker
+        String target = platform([root.findProperty('ingotPlatform'), prefs['platform'], 'linux/amd64'].find { it != null })
+        String registry = registryHost([root.findProperty('ingotRegistry'), prefs['registry'], docker.registry].find { it != null })
+        String version = segment(root.version.toString(), '整包版本')
+        String arch = target.split('/')[1]
+        Path batch = outputPath().resolve(".work/${env}/${batchId}")
+        require(batch.toFile().canonicalFile.toPath() == batch, '发布批次路径含链接')
+        locks.get().lock(batch.resolve('batch.lock'))
+        Path file = batch.resolve('plan.json')
+        Map plan = [schema:1, platformId:arch, images:[]]
+        if (Files.exists(file)) {
+            require(read(file).findAll { k,v -> k != 'createdAt' } == plan, '构建编号已由不同来源、版本、范围或平台占用')
+        } else write(file, plan + [createdAt:started.toString()])
+        Map entry = [service:'tools', environment:env, rootVersion:version, serviceVersion:version, buildId:batchId,
+                     platform:target, registry:registry, tag:"${version}-${env}-${arch}-${batchId}".toString(),
+                     reference:"${registry}/ingot/deploy-tools:${version}-${env}-${arch}-${batchId}".toString()] + origin
+        root.logger.lifecycle("镜像批次 ${file}（不含服务，${target}）")
+        return new ServiceImage(module, entry, batch.resolve('tools'), commands, dockerCommand())
+    }
+
     void execute(String service, String env, String step) {
         String key = env + '/' + service
         ServiceImage image = images[key]
@@ -247,6 +329,11 @@ class ImageSession {
 
     void verifyRecorded(Path path, Map record, String profile = null, String jarHash = null) {
         ImageArchive.verifyRecorded(path, record.reference, record.imageId, record.platform, profile, jarHash)
+    }
+
+    /** 组件清单内的上游镜像：核对身份、平台、层摘要和归档结构，不扫描层内文件。 */
+    void verifyUpstream(Path path, Map record) {
+        ImageArchive.verifyUpstream(path, record.reference, record.imageId, record.platform)
     }
 
     void scanPublic(Path path, String name) {

@@ -47,7 +47,12 @@ def verify(args):
     if m["scope"] == "full":
         assert set(services) == {"auth","bff","gateway","iam","member","security"}
     image_rows = m["services"] + m["tools"]
-    assert {t["platform"] for t in m["tools"]} == {s["platform"] for s in m["services"]}
+    if services:
+        assert {t["platform"] for t in m["tools"]} == {s["platform"] for s in m["services"]}
+    else:
+        # 只含中间件或前端的包不带服务，工具镜像只有目标平台一种。
+        assert m["scope"] == "components" and len(m["tools"]) == 1
+        assert any(c["state"] == "included" for c in m["components"].values())
     tsv = ["\t".join([t["platform"],t["imageId"],t.get("repoDigest") or t["reference"],
                       t.get("file","-"),t.get("sha256","-")]) for t in m["tools"]]
     assert data["tools.tsv"].decode().splitlines() == tsv

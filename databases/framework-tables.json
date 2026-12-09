@@ -70,7 +70,7 @@
     }
   ],
   "serviceBundles": {
-    "ingot_member": "databases/ingot_member.sql",
-    "ingot_security": "databases/ingot_security.sql"
+    "ingot_member": "databases/init/member.sql",
+    "ingot_security": "databases/init/security.sql"
   }
 }

@@ -5,7 +5,10 @@ import org.gradle.api.services.*
 import java.nio.file.*
 import static com.ingot.release.ReleaseArchive.*
 
-/** 注册 TEST、PROD 标准包和客户交付入口，并在任何镜像操作前运行交付输入检查。 */
+/**
+ * 在根工程注册 TEST、PROD 的交付入口，并在任何镜像操作前运行交付输入检查。
+ * 常用分组只放 ingotDeliver；标准包、输入检查和中间件导出由它带上，仍可按名调用。
+ */
 class ReleasePlugin implements Plugin<Project> {
     void apply(Project root) {
         check(root == root.rootProject, 'Release 插件须应用在根工程')
@@ -13,11 +16,9 @@ class ReleasePlugin implements Plugin<Project> {
         root.gradle.projectsEvaluated {
             def session = root.ext.ingotImageSession
             Map jobs = [:]
-            ([(''):root] + session.modules).each { service, project ->
-                ['test','prod'].each { env ->
-                    def job = new ReleaseJob(root, project, service ?: null, env)
-                    jobs[job] = register(job, resources, session)
-                }
+            ['test','prod'].each { env ->
+                def job = new ReleaseJob(root, env)
+                jobs[job] = register(job, resources, session)
             }
             def guard = { job, graph ->
                 def tasks = jobs[job]
@@ -30,6 +31,7 @@ class ReleasePlugin implements Plugin<Project> {
                     check(graph.hasTask(tasks.prepare.get()), '发布任务不可跳过输入检查')
                     if ('Deliver' in job.actions) {
                         check(graph.hasTask(tasks.deliveryInputs.get()), '客户交付不能跳过输入准备')
+                        check(!job.options.exported() || graph.hasTask(tasks.export.get()), '客户交付不能跳过中间件导出')
                         def mode = job.options.delivery().mode
                         check(mode == 'REUSE' || graph.hasTask(tasks[mode == 'OFFLINE' ? 'Package' : 'Publish'].get()), '缺少标准包依赖')
                         if (mode == 'REUSE') check(!graph.allTasks.any {session.operations.containsKey(it.path)}, 'REUSE 不可与镜像构建或推送混合执行')
@@ -60,10 +62,11 @@ class ReleasePlugin implements Plugin<Project> {
 
     private static Map register(ReleaseJob job, def resources, def session) {
         def tasks = [:]
-        def register = { String action, Closure configure ->
-            job.project.tasks.register("ingot${action}${job.service?.capitalize() ?: ''}${job.suffix}") {
-                group = 'ingot'
-                description = "${action} ${job.env} ${job.service ?: '所选服务'}"
+        String label = job.env.toUpperCase(Locale.ROOT)
+        def register = { String action, String summary, boolean common, Closure configure ->
+            job.root.tasks.register("ingot${action}${job.suffix}") {
+                if (common) group = 'ingot'
+                description = summary
                 usesService(resources)
                 usesService(session.locks)
                 notCompatibleWithConfigurationCache('发布依赖和受控快照按本次调用解析')
@@ -72,26 +75,31 @@ class ReleasePlugin implements Plugin<Project> {
                 configure()
             }
         }
-        tasks.deliveryInputs = register('PrepareDeliveryInputs') {
+        tasks.deliveryInputs = register('PrepareDeliveryInputs', "${label} 交付随包环境材料时构建环境工具", false) {
             dependsOn {
                 // Check 工具由同次检出构建；不执行环境 Setup。
                 job.options.option('ingotIncludeEnvironment','delivery.includeEnvironment',false).toString() == 'true' ?
                         job.root.gradle.includedBuild('ingot-environment-plugin').task(':cli:installDist') : []
             }
         }
-        tasks.prepare = register('PrepareRelease') {
-            mustRunAfter tasks.deliveryInputs
+        tasks.export = register('ExportMiddleware', "按 ${label} 的目标平台导出所选中间件组件，已导出则跳过", false) {
+            doLast { new MiddlewareExport(job).run() }
+        }
+        tasks.prepare = register('PrepareRelease', "${label} 交付输入检查", false) {
+            mustRunAfter tasks.deliveryInputs, tasks.export
             doLast { job.prepare(resources.get()) }
         }
+        Map summaries = [Package:"生成 ${label} 离线标准包，只含服务镜像和部署工具", Publish:"推送镜像并生成 ${label} 在线标准包"]
         ['Package':'Save','Publish':'Push'].each { action, step ->
-            tasks[action] = register(action) {
+            tasks[action] = register(action, summaries[action], false) {
                 dependsOn tasks.prepare
                 dependsOn { job.options.scope(false).collect { session.modules[it].tasks.named("docker${step}${job.suffix}") } }
                 doLast { job.standard(action == 'Package' ? 'offline' : 'online') }
             }
         }
-        tasks.Deliver = register('Deliver') {
+        tasks.Deliver = register('Deliver', "生成 ${label} 交付包。内容取该环境 env.gradle 的 release.delivery", true) {
             dependsOn tasks.prepare, tasks.deliveryInputs
+            dependsOn { job.options.exported() ? [tasks.export] : [] }
             dependsOn {
                 switch (job.options.delivery().mode) {
                     case 'OFFLINE': return tasks.Package

@@ -51,7 +51,7 @@ apply from: 'ingot-assemble.gradle'
 
 ```bash
 # 查看可用任务
-./gradlew tasks --group=ingot
+./gradlew tasks --all
 
 # 构建镜像
 ./gradlew dockerBuildProd
@@ -243,7 +243,7 @@ tag("prod") {
 ### Q: 如何查看生成了哪些任务？
 
 ```bash
-./gradlew tasks --group=ingot
+./gradlew tasks --all
 ```
 
 ### Q: 如何只复制 Dockerfile 不构建？

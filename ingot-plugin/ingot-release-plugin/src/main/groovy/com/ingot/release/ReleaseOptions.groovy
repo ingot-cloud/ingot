@@ -1,28 +1,27 @@
 package com.ingot.release
 
-import com.ingot.declarations.LiteralDeclarations
 import org.gradle.api.Project
 import java.nio.file.*
 import static com.ingot.release.ReleaseArchive.*
 
-/** 根和模块共用的声明式输入；只在所选任务需要时解析。 */
+/**
+ * 发布和交付的声明式输入。选项写在该环境 env.gradle 的 release 分组，
+ * 同名 -P 参数只作单次覆盖。只在所选任务需要时解析。
+ */
 class ReleaseOptions {
     final Project root
-    final String env, service
+    final String env
     final Map prefs
     final def session
 
-    ReleaseOptions(Project root, String env, String service) {
+    ReleaseOptions(Project root, String env) {
         this.root = root
         this.env = env
-        this.service = service
         session = root.ext.ingotImageSession
-        def local = root.file('local.gradle')
-        check(!Files.isSymbolicLink(local.toPath()), 'local.gradle 不能为链接')
-        prefs = local.exists() ? LiteralDeclarations.release(local.getText('UTF-8')) : [:]
+        prefs = session.release(env)
     }
 
-    Object local(String field) { prefs["ingotRelease.environments.${env}.${field}"] }
+    Object local(String field) { prefs[field] }
 
     Object option(String key, String field, Object fallback = null) {
         if (root.hasProperty(key)) return root.property(key)
@@ -30,18 +29,39 @@ class ReleaseOptions {
         return value == null ? fallback : value
     }
 
+    /** 相对路径以项目根目录解析，与 -P 参数一致。 */
     Path path(Object text, String field) {
         check(text instanceof String && !text.isBlank(), "${field} 需要非空路径")
         return root.rootDir.canonicalFile.toPath().resolve(text).normalize()
     }
 
+    private List<String> names(Object value, Collection allowed, String field) {
+        if (value instanceof String) value = value.isBlank() ? [] : value.split(',', -1).collect { it.trim() }
+        check(value instanceof List && value.every { it instanceof String && it in allowed } &&
+                value.unique(false).size() == value.size(), "${field} 含未知或重复项。可选 ${allowed}")
+        return (value as List<String>).sort(false)
+    }
+
+    /**
+     * 本次的服务范围。-PingotServices 优先，其次是 release.delivery.services，
+     * 都未指定时为全部服务。空列表表示不带服务。
+     */
     List<String> scope(boolean reuse) {
-        List explicit = root.hasProperty('ingotServices') ? session.selected() : null
-        if (service != null) {
-            check(explicit == null || explicit == [service], '模块与显式服务范围冲突')
-            return [service]
-        }
-        return explicit ?: (reuse ? [] : session.modules.keySet().toList().sort())
+        List explicit = null
+        if (root.hasProperty('ingotServices')) explicit = session.selected()
+        else if (local('delivery.services') != null) explicit = names(local('delivery.services'), session.modules.keySet(), 'delivery.services')
+        if (explicit != null) return explicit
+        return reuse ? [] : session.modules.keySet().toList().sort()
+    }
+
+    /** 本次选中的中间件。 */
+    List<String> middleware() {
+        names(option('ingotMiddleware','delivery.middleware',[]), ['mysql','redis','minio','nacos','xxl-job'], '中间件选择')
+    }
+
+    /** 需要由本仓库导出的中间件。指定 middlewareDir 时按已核验的外部输入处理，不导出。 */
+    List<String> exported() {
+        option('ingotMiddlewareDir','delivery.middlewareDir') != null ? [] : middleware()
     }
 
     Map delivery() {
@@ -75,7 +95,7 @@ class ReleaseOptions {
                     !root.hasProperty(pub ? cli[2] : cli[1]), '凭据与加密方式冲突')
             check(localMode == opts.encryption || root.hasProperty(key), '切换加密方式须提供相应凭据')
             opts.credential = path(option(key, 'delivery.' + field), field)
-            def output = session.outputPath(prefs)
+            def output = session.outputPath()
             if (!pub) check(!opts.credential.startsWith(root.rootDir.canonicalFile.toPath()) && !opts.credential.startsWith(output),
                     '口令文件须在检出和输出根之外')
             opts.age = root.findProperty('ingotAgeTool') ?: 'ingot-age'
@@ -88,11 +108,7 @@ class ReleaseOptions {
             def value = option('ingot' + field.capitalize(), 'delivery.' + field)
             if (value != null) opts[field] = segment(value.toString())
         }
-        def selected = option('ingotMiddleware','delivery.middleware',[])
-        if (selected instanceof String) selected = selected.split(',', -1).collect { it.trim() }
-        check(selected instanceof List && selected.unique(false).size() == selected.size() &&
-                selected.every { it in ['mysql','redis','minio','nacos','xxl-job'] }, '中间件选择无效')
-        opts.middleware = selected.sort(false)
+        opts.middleware = middleware()
         check(!(opts.platformDist || opts.tenantDist) || opts.proxyDir, '前端需要配套的 proxyDir')
         return opts
     }

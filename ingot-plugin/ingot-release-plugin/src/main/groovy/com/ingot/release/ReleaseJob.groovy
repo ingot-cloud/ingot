@@ -7,8 +7,8 @@ import static com.ingot.release.ReleaseArchive.*
 
 /** 一个调用范围内的标准包及客户包，公共载荷和受控输入在镜像任务前固定。 */
 class ReleaseJob {
-    final Project root, project
-    final String service, env, suffix
+    final Project root
+    final String env, suffix
     final Path repo
     private ReleaseOptions resolved
     List actions = []
@@ -19,27 +19,29 @@ class ReleaseJob {
     Map bases = [:]
     ToolImages tools
     Process exporter
+    /** 不含服务的交付由它提供构建编号、来源和工具镜像的平台。 */
+    def host
 
-    ReleaseJob(Project root, Project project, String service, String env) {
+    ReleaseJob(Project root, String env) {
         this.root = root
-        this.project = project
-        this.service = service
         this.env = env
         suffix = env.capitalize()
         repo = root.rootDir.canonicalFile.toPath()
     }
 
     ReleaseOptions getOptions() {
-        if (resolved == null) resolved = new ReleaseOptions(root, env, service)
+        if (resolved == null) resolved = new ReleaseOptions(root, env)
         return resolved
     }
 
-    private static String scope(List services) {
+    static String scope(List services) {
+        if (!services) return 'components'
         services == ReleaseMaterials.SERVICES ? 'full' : 'update-' + services.join('-')
     }
 
-    private static String platformId(List rows) {
+    private static String platformId(List rows, String fallback = null) {
         def platforms = rows*.platform.unique(false)
+        if (!platforms && fallback) return fallback.tokenize('/').last()
         if (platforms.size() == 1) return platforms[0].tokenize('/').last()
         String mapping = rows.collect { "${it.service}=${it.platform}" }.join('\n')
         return 'mixed-' + sha(mapping.getBytes('UTF-8')).take(16)
@@ -122,11 +124,17 @@ class ReleaseJob {
     void prepare(ReleaseWork work) {
         if (!actions) return
         temp = work.temp()
-        output = options.session.outputPath(options.prefs)
+        output = options.session.outputPath()
         def materials = new ReleaseMaterials(this)
-        choices = 'Deliver' in actions ? options.customer() : [:]
-        boolean reuse = choices.mode == 'REUSE'
+        boolean delivering = 'Deliver' in actions
+        boolean reuse = delivering && options.delivery().mode == 'REUSE'
         services = options.scope(reuse)
+        if (!reuse && !services) {
+            check(delivering, '不带服务时只能执行交付任务，且至少选择一项中间件或前端')
+            check(options.option('ingotIncludeEnvironment','delivery.includeEnvironment',false).toString() != 'true',
+                    '不带服务的交付不包含环境材料，请关闭 includeEnvironment')
+        }
+        choices = delivering ? options.customer() : [:]
         def extras = Files.createDirectory(temp.resolve('extras'))
         String transport = choices.mode == 'ONLINE' ? 'online' : 'offline'
         List platforms
@@ -138,29 +146,38 @@ class ReleaseJob {
         } else {
             images = services.collect { options.session.images[env + '/' + it] }
             check(images.every { it != null }, '缺少所选模块的镜像计划')
-            platforms = images*.plan*.platform.unique(false).sort(false)
+            if (!services) {
+                check(choices.middleware || choices.platformDist || choices.tenantDist,
+                        '不带服务时只能执行交付任务，且至少选择一项中间件或前端')
+                host = options.session.toolHost(env, 'Publish' in actions)
+            }
+            platforms = services ? images*.plan*.platform.unique(false).sort(false) : [host.plan.platform]
             compatibility = materials.standard(Files.createDirectory(temp.resolve('public')), services)
         }
         if (choices) {
+            // 导出任务按配置推算平台；这里按实际平台再核对，缺少的平台在此补齐。
+            new MiddlewareExport(this).run(platforms)
             components = materials.supplements(extras, choices, platforms, transport)
             if (choices.protect) startExporter(work)
         }
         root.logger.lifecycle("交付预检 ${env} ${scope(services)} ${platforms}，方式 ${choices.mode ?: actions}，交付 ${transport}，来源 ${reuse ? '可信标准包' : '本次检出'}，附加 ${components?.findAll { k,v -> v.state == 'included' }?.keySet() ?: []}，推送 ${'Publish' in actions}")
         if (!reuse) {
             tools = new ToolImages(this)
-            tools.prepare(images, 'Publish' in actions)
+            tools.prepare(images ?: [host], 'Publish' in actions)
         }
         ready = true
     }
 
+    private Map plan() { images ? images.first().plan : host.plan }
+
     private void startExporter(ReleaseWork work) {
         def libs = root.gradle.includedBuild('ingot-environment-plugin').projectDir.toPath().resolve('cli/build/install/cli/lib/*')
         def command = [Path.of(System.getProperty('java.home'),'bin','java'),'-cp',libs,'com.ingot.env.ProtectedExport',
-                       repo,env,root.findProperty('ingotEnvDir') ?: '',services.join(','),choices.age,choices.encryption,
+                       repo,env,root.findProperty('ingotEnvRoot') ?: '',services.join(','),choices.age,choices.encryption,
                        choices.credential,temp.resolve('environment.tar.age'),choices.customer,choices.batch,
                        (reused?.root ?: temp.resolve('public')).resolve('nacos/requirements.json'),output,
-                       reused?.manifest?.version ?: images.first().plan.rootVersion,
-                       reused?.manifest?.buildId ?: images.first().plan.buildId]
+                       reused?.manifest?.version ?: plan().rootVersion,
+                       reused?.manifest?.buildId ?: plan().buildId]
         exporter = new ProcessBuilder(command.collect { it.toString() }).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         work.track(exporter)
         def signal = exporter.inputReader().readLine()
@@ -185,9 +202,16 @@ class ReleaseJob {
     }
 
     private static String guide(Map m) {
-        String services = m.services.collect { "- ${it.service} ${it.version}（${it.platform}）" }.join('\n')
+        String services = m.services.collect { "- ${it.service} ${it.version}（${it.platform}）" }.join('\n') ?: '本包不含服务。'
         String configuration = m.environmentMaterial.mode ?: 'external'
-        String operations = m.phase == 'P5' ? '''
+        String operations = m.scope == 'components' ? '''
+1. 从发布方独立取得整包 SHA-256，校验原归档后解包。保留原 `.tar.gz` 供升级复验。校验和接收命令见[接收并验证归档](docs/target.md)。
+2. 本包只更新所列中间件或前端，不含服务，也不需要实例配置。目标实例须已有验证过的安装，主机架构须与镜像一致。
+3. 在解包根目录先运行 `./deploy.sh prepare-tools`，再执行 `check` 和 `upgrade`。已安装的服务保持原版本。
+4. 看到待办时，从安装根运行 `deploy.sh status`。中间件替换按返回的计划审批后执行，见[维护手册](docs/maintenance.md)。
+
+[操作与状态说明](docs/operations.md) · [目标机手册](docs/target.md)
+'''.strip() : m.phase == 'P5' ? '''
 1. 从发布方独立取得整包 SHA-256，校验原归档后解包。保留原 `.tar.gz` 供安装或升级复验。校验和接收命令见[接收并验证归档](docs/target.md)。
 2. 准备与镜像架构一致的 Linux、Docker Engine 与 Compose v2。按本包配置标记准备相应文件。`external` 需要外置 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`。`PUBLIC_KEY` 使用 `--identity`，`PASSPHRASE` 使用 `--passphrase-file`。
 3. 在解包根目录先运行 `./deploy.sh prepare-tools`，再按[目标机手册](docs/target.md)带上本实例配置执行 `check`。首次安装用全量包执行 `install`，已有实例从新包执行 `upgrade`。
@@ -214,7 +238,7 @@ ${services}
     }
 
     void standard(String transport) {
-        check(ready && images, '标准包尚未完成预检')
+        check(ready && images != null && (images || host), '标准包尚未完成预检')
         Path dir = Files.createDirectory(temp.resolve('standard-' + transport))
         copyTree(temp.resolve('public'),dir)
         def rows = images.collect { image ->
@@ -237,14 +261,14 @@ ${services}
             }
             return row
         }
-        Map plan = images.first().plan
+        Map plan = plan()
         Map batch = read(output.resolve(".work/${env}/${plan.buildId}/plan.json"))
         Map manifest = [schema:1,kind:'standard',version:plan.rootVersion,environment:env,profile:env,
-                        buildId:plan.buildId,scope:scope(services),platformId:platformId(rows),transport:transport,
+                        buildId:plan.buildId,scope:scope(services),platformId:platformId(rows, plan.platform),transport:transport,
                         mode:transport.toUpperCase(Locale.ROOT),commit:plan.commit,dirty:plan.dirty,createdAt:batch.createdAt,
                         services:rows,tools:tools.collectInto(dir,transport),compatibility:compatibility,
                         environmentMaterial:[state:'external',source:'target'],phase:'P5',deploymentReady:true,
-                        components:ReleaseMaterials.externalComponents(),
+                        components:ReleaseMaterials.externalComponents(repo),
                         externalDependencies:['Linux、Bash、sha256sum、Docker 和 Compose v2','对应平台、磁盘和网络',
                             '客户配置、证书、外置数据库及中间件健康检查','经核对的升级来源或初装基线']]
         put(dir,'tools.tsv',bootstrap(manifest.tools))

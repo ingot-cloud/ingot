@@ -10,7 +10,7 @@ import java.nio.file.attribute.*;
 import static com.ingot.env.Formats.*;
 
 /**
- * <p>Unix 与旧工具共用目录 flock，保留私有权限及目录同步。</p>
+ * <p>Unix 使用目录 flock 互斥，保留私有权限及目录同步。</p>
  *
  * @author jy
  * @since 1.0.0

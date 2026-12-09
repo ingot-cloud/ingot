@@ -12,7 +12,6 @@ import org.gradle.api.tasks.TaskAction
 class CleanTask extends DefaultTask {
 
     CleanTask() {
-        setGroup("ingot")
         setDescription("Ingot clean")
     }
 

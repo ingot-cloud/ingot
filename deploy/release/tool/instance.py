@@ -134,11 +134,18 @@ def validate_manifest(m):
         and m["environment"] == ctx.env == m["profile"]
         and m["transport"] in ("online", "offline")
         and set(names) <= SERVICES
-        and names == sorted(set(names))
-        and names,
+        and names == sorted(set(names)),
         "包环境或服务范围无效",
     )
-    scope = "full" if set(names) == SERVICES else "update-" + "-".join(names)
+    if names:
+        scope = "full" if set(names) == SERVICES else "update-" + "-".join(names)
+    else:
+        # 只带中间件或前端的包不改动任何服务。
+        scope = "components"
+        need(
+            any(c.get("state") == "included" for c in m["components"].values()),
+            "包内没有服务，也没有中间件或前端",
+        )
     need(m["scope"] == scope, "包范围不一致")
     for r in rows + m["tools"] + [i for c in m["components"].values() for i in c.get("images", [])]:
         need(r["platform"] == ctx.platform, "主机不能原生运行全部目标镜像 " + r["platform"])
@@ -260,6 +267,8 @@ def compatible(rows):
 
 def candidate(m, previous, mutate):
     validate_manifest(m)
+    if not m["services"]:
+        return components_only(m, previous)
     models = yaml.safe_load((PKG / "services/docker-compose.standalone.yml").read_text())["services"]
     rows = copy.deepcopy(previous["services"]) if previous else {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -313,6 +322,10 @@ def candidate(m, previous, mutate):
             historical=historical[s],
         )
     compatible(rows)
+    return assemble(m, previous, rows, identity)
+
+
+def assemble(m, previous, rows, identity):
     frontend = copy.deepcopy(previous["frontend"]) if previous else {}
     for n in ("platform", "tenant", "proxy"):
         if m["components"].get(n, {}).get("state") == "included":
@@ -322,6 +335,13 @@ def candidate(m, previous, mutate):
         result["maintenanceProtocol"] = 1
         result["middleware"] = components.merge(m, previous, ctx.bundle)
     return result
+
+
+def components_only(m, previous):
+    """只更新中间件或前端。服务镜像、配置和实例身份沿用已验证基线。"""
+    need(previous, "只含中间件或前端的包需要已验证的实例基线")
+    need(not ctx.input, "只含中间件或前端的包不接收实例配置，请去掉配置参数")
+    return assemble(m, previous, copy.deepcopy(previous["services"]), previous["incarnation"])
 
 
 def port_preflight(r):
@@ -543,6 +563,11 @@ def proceed(a):
         if result is not None:
             return result
         a.pop("maintenance", None)
+    if os.environ.get("INGOT_BOOTSTRAP") == "1" and prior is None and a.get("kind") == "install":
+        host("network", "create")
+        ensure_images(r, ["auth"])
+        outcome = host("ledger", r["id"])
+        need(outcome in ("ok", "skip"), outcome)
     external(a, r, prior)
     host("network", "create")
     host("connect", json.dumps(paths(r)))
@@ -802,6 +827,15 @@ def ci_authorization(manifest, prior, active):
     write(STATE / "authorizations" / ("ci-" + key(audit) + ".json"), {**audit, "checkedUnix": int(time.time())})
 
 
+def maintain_ledger(prior, active):
+    chosen = read(RELEASES / active["id"] / "record.json") if active else prior
+    need(chosen and chosen.get("id") and chosen.get("services", {}).get("auth"), "没有可维护的 Auth 部署记录")
+    ensure_images(chosen, ["auth"])
+    outcome = host("ledger", chosen["id"])
+    need(outcome in ("ok", "skip"), outcome)
+    return dict(record=chosen["id"], ledger=outcome)
+
+
 def execute():
     prior = current()
     active = read(PENDING) if PENDING.exists() else None
@@ -820,6 +854,8 @@ def execute():
             maintenance=(active or {}).get("maintenance"),
             next=active and "核对现场后续办原计划或预览 rollback",
         )
+    if ctx.op == "ledger-apply":
+        return maintain_ledger(prior, active)
     if ctx.op.endswith("-apply"):
         need(active and ctx.plan and ctx.op in ("db-apply", "nacos-apply", "middleware-apply"), "缺少未结部署及明确计划")
         return proceed(active)

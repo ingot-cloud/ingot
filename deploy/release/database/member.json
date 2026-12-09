@@ -16,6 +16,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/ingot_member.sql": "cc781e61978db73444df733425e855ca40b793f884b2a891dcb2d4c702ac9ba7"
+    "databases/init/member.sql": "68e7d17967d4edc770ddb658427fa42fbbed6c5fb7fceb3c91b8e8b89d4438bd"
   }
 }

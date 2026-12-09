@@ -2,7 +2,7 @@
 
 首次使用请从[六服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
 
-这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 13 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/ingot_nacos_config.sql` 不用于覆盖现有环境。
+这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 13 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/archive/exports/ingot_nacos_config.sql` 不用于覆盖现有环境。
 
 密钥和密码由 **Java 服务进程的环境变量**提供。Nacos 服务端的环境变量不会自动传给消费服务。ID、角色、规则、地址和普通调优主要在 Nacos 中维护，环境文件不预先激活全部可选调优。
 

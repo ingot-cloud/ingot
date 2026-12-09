@@ -178,7 +178,7 @@ CREATE TABLE iam_dictionary (
 );
 ```
 
-新库的 `iam_dictionary` 随 [IAM 初始化](../../../databases/ingot_iam.sql) 创建。旧 Core 字典的脚本仅供相应历史版本使用。
+新库的 `iam_dictionary` 随 [IAM 空库初装](../../../databases/init/iam.sql) 创建。旧 Core 字典的脚本仅供相应历史版本使用。
 
 - [003_rename_meta_to_platform.sql](../../../databases/archive/migrations/003_rename_meta_to_platform.sql) 将 `meta_dict` 重命名为 `platform_dict`。
 - [004_upgrade_platform_dict.sql](../../../databases/archive/migrations/004_upgrade_platform_dict.sql) 为旧 `platform_dict` 增加字典项、作用域和审计字段。

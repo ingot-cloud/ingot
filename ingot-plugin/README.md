@@ -1,144 +1,145 @@
 # ingot-plugin
 
-Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载装配和环境插件。装配与代码生成插件可独立发布到 Maven。
+Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环境、装配和发布三个插件，它们共同提供 IDEA **Tasks → ingot** 分组里的任务。
 
-| 插件 | Plugin ID | 接入方式 |
+| 插件 | Plugin ID | 负责什么 | 接入方式 |
+|---|---|---|---|
+| [环境准备](./ingot-environment-plugin/README.md) | `com.ingot.plugin.environment` | Setup、Init、Check | 独立构建，随仓库分发 |
+| [服务装配](./ingot-assemble-plugin/README.md) | `com.ingot.plugin.assemble` | JAR 装配、镜像构建、导出和推送 | 仓库内组合构建，也可独立发布至 Maven |
+| 发布交付 | `com.ingot.plugin.release` | 标准包、交付包、中间件导出 | 仓库内组合构建 |
+| MyBatis-Plus 代码生成 | `com.ingot.plugin.mybatis` | `mybatisPlusGenerator` | Maven |
+
+使用方法不在这里：本机开发看[环境准备手册](../services-env/README.md)，交付到服务器看[服务器交付手册](../docs/guides/deployment/SERVER-DELIVERY.md)。本页说明有哪些任务、它们之间如何依赖、配置从哪里读。
+
+## 任务一览
+
+`ingot` 分组只放日常入口。根项目 11 个：
+
+| 任务 | 作用 | 读取的配置 |
 |---|---|---|
-| [服务装配](./ingot-assemble-plugin/README.md) | `com.ingot.plugin.assemble` | 仓库内组合构建，也可独立发布至 Maven |
-| [MyBatis-Plus 代码生成](./ingot-mybatisplus-plugin/) | `com.ingot.plugin.mybatis` | Maven |
-| [开发环境初始化](./ingot-environment-plugin/README.md) | `com.ingot.plugin.environment` | 独立构建，随仓库分发 |
+| `ingotSetupDev` / `Test` / `Prod` | 按 `env.gradle` 生成环境材料并做本地检查 | 该环境的 `env.gradle` |
+| `ingotInitDev` / `Test` / `Prod` | 初始化所选空库、Nacos 配置和空账本 | 该环境 `env.gradle` 的 `initialize` 分组 |
+| `ingotPushDev` / `Test` / `Prod` | 构建所选服务的镜像并推送到仓库 | 该环境 `env.gradle` 的 `release` 分组 |
+| `ingotDeliverTest` / `Prod` | 生成可以拿到服务器部署的交付包 | 该环境 `env.gradle` 的 `release` 分组 |
 
-## 📦 插件列表
+每个服务模块 4 个：
 
-### 1. ingot-assemble-plugin
+| 任务 | 作用 |
+|---|---|
+| `ingotAssemble` | 装配当前模块的 JAR |
+| `dockerPushDev` / `Test` / `Prod` | 只构建并推送当前这一个服务 |
 
-简化 Spring Boot 应用的 Docker 镜像构建、推送和保存，支持多环境配置。
+模块下另有代码生成插件的 `mybatisPlusGenerator`，与交付无关。
 
-**主要功能**：
-- 🚀 自动生成 Docker 构建任务
-- 🌍 支持多环境配置（开发、测试、生产）
-- 📦 支持多平台镜像构建（linux/amd64、linux/arm64）
-- 🔐 支持私有镜像仓库认证
+下面这些任务由上面的入口自动带上，不占 `ingot` 分组。IDEA 把它们显示在 **Tasks → other**，终端可以照常按名字调用。
 
-**文档**：[ingot-assemble-plugin/README.md](./ingot-assemble-plugin/README.md)
+| 任务 | 作用 | 什么时候会单独用到 |
+|---|---|---|
+| `ingotCheckDev` / `Test` / `Prod` | 只读核对环境配置和已生成材料 | 想确认改动是否已生效，但不想写文件 |
+| `ingotBuildDev` / `Test` / `Prod` | 构建所选服务的镜像，不导出不推送 | 只想验证镜像能否构建 |
+| `ingotSaveDev` / `Test` / `Prod` | 构建并导出镜像 TAR | 只要镜像 TAR，不要交付包 |
+| `ingotPackageTest` / `Prod` | 生成离线标准包，只含服务镜像和部署工具 | CI 先出标准包，之后用 REUSE 给多个客户组装 |
+| `ingotPublishTest` / `Prod` | 推送镜像并生成在线标准包 | CI 的在线发布 |
+| `ingotExportMiddlewareTest` / `Prod` | 按目标平台导出所选中间件 | 想提前拉好中间件镜像 |
+| `ingotPrepareReleaseTest` / `Prod` | 交付输入检查 | 不单独使用 |
+| `ingotPrepareDeliveryInputsTest` / `Prod` | 随包交付环境材料时构建环境工具 | 不单独使用 |
+| 模块 `shiftDockerfile*`、`dockerBuild*`、`dockerVerify*`、`dockerSave*` | 单个服务的镜像步骤 | 排查某个服务的镜像问题 |
+| 模块 `cleanAll` | 清理装配输出 | 需要彻底重新装配 |
 
-**快速开始**：
+## 任务依赖
 
-```groovy
-apply plugin: 'com.ingot.plugin.assemble'
+箭头表示「先执行」。交付任务按配置决定带上哪些分支，没有选中的部分不会执行。
 
-ingotAssemble {
-    docker {
-        registry "docker-registry.ingotcloud.top"
-        username JY_DOCKER_REGISTRY_USERNAME
-        password JY_DOCKER_REGISTRY_PASSWORD
-        
-        tags = [
-            "dev": [
-                name: "ingot/app-dev",
-                dockerfileDir: "src/main/docker/dev"
-            ],
-            "prod": [
-                name: "ingot/app",
-                dockerfileDir: "src/main/docker/prod"
-            ]
-        ]
-    }
-}
+```text
+ingotSetup<Env>                    （独立，只读写环境目录）
+ingotInit<Env>                     （独立，需要先 Setup）
+
+ingotPush<Env>
+└─ 每个所选服务：dockerPush<Env>
+   └─ dockerVerify<Env> ─ dockerBuild<Env> ─ shiftDockerfile<Env> ─ ingotAssemble ─ assemble（bootJar）
+
+ingotDeliver<Env>
+├─ ingotExportMiddleware<Env>      选了 middleware 且没有填 middlewareDir 时
+├─ ingotPrepareDeliveryInputs<Env> includeEnvironment = true 时构建环境工具
+├─ ingotPrepareRelease<Env>        输入检查，早于任何镜像操作
+└─ 按 delivery.mode 三选一
+   ├─ OFFLINE → ingotPackage<Env>
+   │            └─ 每个所选服务：dockerSave<Env> ─ dockerBuild<Env> ─ …（同上）
+   ├─ ONLINE  → ingotPublish<Env>
+   │            └─ 每个所选服务：dockerPush<Env> ─ dockerVerify<Env> ─ …（同上）
+   └─ REUSE   → 不构建镜像，直接使用 basePackage 指定的标准包
 ```
 
-### 2. ingot-mybatisplus-plugin
+`services = []` 时不会有任何服务的构建任务入图。执行前加 `--dry-run` 可以看到本次实际的任务清单。
 
-MyBatis Plus 代码生成器插件。
+## 配置从哪里读
 
-**主要功能**：
-- 🔨 根据数据库表生成实体类、Mapper、Service 等代码
-- ⚙️ 支持自定义模板和配置
+| 内容 | 位置 | 说明 |
+|---|---|---|
+| DEV 的全部配置 | `services-env/env.gradle` | 固定在仓库内，已被 Git 忽略 |
+| TEST、PROD 的全部配置 | `<环境根目录>/test/env.gradle`、`<环境根目录>/prod/env.gradle` | 环境根目录缺省是仓库同级的 `../ingot-env` |
+| 本机位置（可选） | 仓库根 `local.gradle` | 只有 `environmentRoot` 和 `releaseOutput` 两项，见[模板](../local.gradle.example) |
+| 中间件的版本和镜像 | [deploy/middleware/components.json](../deploy/middleware/components.json) | 唯一维护处。编排和初始化文件在同级的 `<组件>/` 目录 |
+| 模块的默认仓库和平台 | [config/docker-assemble.gradle](../config/docker-assemble.gradle) | 全部服务共用 |
 
-**使用方式**：
+同一个选项的取值顺序是：命令行 `-P` 参数、该环境 `env.gradle` 的 `release` 分组、模块配置、缺省值。IDEA 双击任务和终端执行读到的是同一份文件。字段说明见[配置参考](../services-env/README.md#release)。
 
-```groovy
-apply plugin: 'com.ingot.plugin.mybatis'
+环境根目录的取值顺序是：`-PingotEnvRoot`（脚本为 `--env-root`）、环境变量 `INGOT_ENV_ROOT`、`local.gradle` 的 `ingotLocal.environmentRoot`、缺省的 `../ingot-env`。
 
-ingotMybatis {
-    // 配置数据库连接等信息
-}
+配置文件只接受字面量声明。脚本、函数调用和变量插值会被拒绝，报错信息不回显文件里的值。
+
+## 中间件导出
+
+`ingotExportMiddleware<Env>` 对所选的每个组件做这些事：
+
+1. 从 `components.json` 读版本和镜像，从 `deploy/middleware/<组件>/` 读编排、变量模板和初始化文件。
+2. 读取仓库清单，找到目标平台对应的镜像摘要并按摘要拉取。准备机架构和目标平台可以不同。
+3. 导出镜像 TAR，核对镜像 ID、平台、各层摘要和归档结构。导出期间临时占用的本机同名标签在结束后恢复原样。
+4. 把结果写到 `<发布输出>/components/<组件>/`，包括 `component.json`、配置文件、`images/<架构>.tar` 和 `references/<架构>.json`。
+
+同一版本、同一平台已经导出且摘要一致时直接跳过。`xxl-job` 不在清单内，需要用 `middlewareDir` 指向自行准备的组件目录。
+
+清单内的上游镜像只核对身份和结构，不做层内文件的秘密扫描。它们不是本仓库的构建产物，内置的测试密钥会造成误报。本仓库构建的服务镜像、部署工具镜像，以及通过 `middlewareDir` 提供的其他来源镜像仍然全部扫描。
+
+## 开发
+
+```text
+ingot-plugin/
+├── shared/                         # 三个插件共用的声明解析和位置约定（com.ingot.declarations）
+├── ingot-environment-plugin/       # 独立 Gradle 构建
+│   ├── src/                        # 插件入口
+│   ├── cli/                        # 脚本和 Gradle 共用的环境工具
+│   └── integration-tests/          # 按需运行的跨模块验证
+├── ingot-assemble-plugin/          # 镜像会话、服务镜像任务、归档核验
+│   └── integration-tests/
+├── ingot-release-plugin/           # 标准包、交付包、中间件导出、部署工具镜像
+│   └── integration-tests/
+└── ingot-mybatisplus-plugin/       # 代码生成
 ```
 
-### 3. ingot-environment-plugin
+```bash
+# 编译和单元测试
+./gradlew -p ingot-plugin/ingot-environment-plugin build :cli:test
+./gradlew -p ingot-plugin/ingot-assemble-plugin compileGroovy
+./gradlew -p ingot-plugin/ingot-release-plugin compileGroovy
 
-在 IDEA 同步根项目后，从 **Tasks → ingot** 选择对应环境的 `ingotSetupDev/Test/Prod` 或 `ingotCheckDev/Test/Prod`。TEST、PROD 各用独立的仓库外目录。详见[首次使用手册](../services-env/README.md)。
+# 查看任务分组
+./gradlew tasks --group ingot
+./gradlew :ingot-service:ingot-gateway:tasks --group ingot
 
-## 🚀 装配和代码生成插件的安装与使用
+# 集成验证，使用隔离的临时工程和真实 Docker，不推送到外部仓库
+java ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java
+python3 ingot-plugin/ingot-assemble-plugin/integration-tests/verify-images.py
+python3 ingot-plugin/ingot-release-plugin/integration-tests/verify-mixed.py
+```
 
-### 本地安装
-
-如需本地发布这两个插件，在仓库根目录执行以下命令。
+装配和代码生成插件可以发布到本地 Maven 供外部项目使用：
 
 ```bash
 ./gradlew :ingot-assemble-plugin:publishToMavenLocal \
           :ingot-plugin:ingot-mybatisplus-plugin:publishToMavenLocal
 ```
 
-### 在项目中使用
-
-在模块的 `build.gradle` 中应用插件：
-
-```groovy
-apply plugin: 'com.ingot.plugin.assemble'
-```
-
-## 📚 文档
-
-- [ingot-assemble-plugin 完整文档](./ingot-assemble-plugin/README.md)
-- [配置示例](./ingot-assemble-plugin/examples/)
-- [Docker 多环境构建指南](../docs/guides/deployment/DOCKER-MULTI-ENVIRONMENT.md)
-
-## 🔧 开发
-
-### 项目结构
-
-```
-ingot-plugin/
-├── ingot-assemble-plugin/          # Docker 构建插件
-│   ├── examples/
-│   └── src/
-├── ingot-mybatisplus-plugin/       # MyBatis Plus 插件
-│   └── src/
-├── ingot-environment-plugin/       # 独立 Gradle 构建
-│   ├── settings.gradle
-│   ├── src/                        # 插件入口
-│   ├── cli/                        # 脚本和 Gradle 共用的环境工具
-│   └── integration-tests/          # 按需运行的跨模块验证
-└── README.md                        # 本文件
-```
-
-### 构建插件
-
-```bash
-# 从仓库根目录构建装配和代码生成插件
-./gradlew :ingot-assemble-plugin:build :ingot-plugin:ingot-mybatisplus-plugin:build
-
-# 独立构建和验证开发环境插件及 CLI
-./gradlew -p ingot-plugin/ingot-environment-plugin build :cli:test
-```
-
-### 测试插件
-
-在 `ingot-service` 中的任意模块应用插件进行测试：
-
-```bash
-# 测试 Docker 构建
-./gradlew :ingot-service:ingot-gateway:dockerBuildDev
-
-# 查看生成的任务
-./gradlew :ingot-service:ingot-gateway:tasks --group=ingot
-```
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 📄 License
+## License
 
 [LICENSE](../LICENSE)

@@ -11,14 +11,11 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
-from contract import Contract, digest, module, outputs, yaml
-from storage import DEPLOY, GROUPS, ROOT, SERVICES
-from runtime_env import Problem, encode_env, memory_bytes, parse_env, read_env
-import storage
+from contract import Contract, DEPLOY, GROUPS, ROOT, module, yaml
+from runtime_env import SERVICES, Problem, encode_env, memory_bytes, parse_env, read_env
 
 PLUGIN = Path("ingot-plugin/ingot-environment-plugin")
 INTEGRATION_TESTS = ROOT / PLUGIN / "integration-tests"
@@ -86,7 +83,7 @@ class SetupTest(unittest.TestCase):
         self.root = Path(temp.name).resolve() / "checkout"
         self.tool = self.root / "services-env"
         self.tool.mkdir(parents=True)
-        for name in ["setup.sh", "env.gradle.example", "contract.py", "storage.py", "manage.py"]:
+        for name in ["setup.sh", "env.gradle.example"]:
             shutil.copy2(ROOT / "services-env" / name, self.tool)
         # Reuse the compiled CLI across the many isolated checkouts. The separate
         # Gradle integration suite runs the real wrapper and included build.
@@ -146,31 +143,23 @@ class SetupTest(unittest.TestCase):
         self.cmd("setup", "--env", "dev")
         return self.dev / "nacos/DEV_GROUP"
 
-    def legacy_tree(self, base, env, contract, material, inputs):
-        """Write a fixture in the original Python on-disk format for migration tests."""
-        base.mkdir(parents=True, mode=0o700)
-        material.update(config_dir=str(contract.source), digest=contract.fingerprint)
-        rows = contract.expand(inputs)
-        for service, row in rows.items():
-            row.update({key: value for key, value in material["keys"].items() if key in contract.allowed[service]})
-        with patch("contract.ROOT", self.root):
-            files = outputs(contract, contract.render(material), rows)
-        identity = {key: material[key] for key in ("env", "incarnation", "keys", "ledger_versions", "hybrid_versions")}
-        manifest = {"identity": digest(storage.dump(identity)), "files": {key: digest(value) for key, value in files.items()}}
-        store = storage.Store(base, env)
-        store.idea = self.idea
-        mask = os.umask(0o077)
-        try:
-            store.save({**files, "inputs.env": encode_env(inputs), "secrets.json": storage.dump(material),
-                        ".manifest.json": storage.dump(manifest)})
-        finally:
-            os.umask(mask)
+    def provision(self, base, material):
+        """Place prepared instance material in an empty private directory, as an environment owner would."""
+        data = {key: value for key, value in material.items() if key not in ("config_dir", "digest")}
+        data["provision"] = True
+        base.mkdir(parents=True, mode=0o700, exist_ok=True)
+        saved = base / "secrets.json"
+        saved.write_text(json.dumps(data))
+        saved.chmod(0o600)
+        return saved
 
     def test_shell_and_literal(self):
         self.assertTrue(os.access(self.tool / "setup.sh", os.X_OK))
         self.assertIn("README.md", self.cmd("--help"))
-        for action in ("init", "import", "prepare"):
+        for action in ("import", "prepare"):
             self.assertIn("env.gradle", self.cmd(action, "--env", "dev", ok=False))
+        # init 是正式命令，尚未 Setup 时只提示先准备环境，不创建任何文件。
+        self.assertIn("请先运行 Setup", self.cmd("init", "--env", "dev", ok=False))
         self.assertFalse(self.dev.exists())
         self.assertEqual(INPUT, parse_env(encode_env(INPUT), "test"))
         with self.assertRaises(Problem):
@@ -274,21 +263,40 @@ class SetupTest(unittest.TestCase):
         saved.unlink()
         self.assertIn("恢复", self.cmd(*args, ok=False))
 
-    def test_existing_python_environment_round_trip(self):
-        contract = Contract("dev", self.root / "nacos/DEV_GROUP")
-        self.legacy_tree(self.dev, "dev", contract, contract.generate(), INPUT)
-        before = {p: p.read_bytes() for tree in (self.dev / "runtime", self.dev / "nacos") for p in tree.rglob("*") if p.is_file()}
+    def test_repeat_keeps_keys_and_emptied_directory_starts_new_instance(self):
+        self.fresh()
         saved = self.dev / "secrets.json"
         material = saved.read_bytes()
-        self.cmd("check", "--env", "dev")
-        self.assertFalse(self.config.exists())
+        # Changing connection values keeps the mode and the instance keys.
+        self.configure("mode = 'NEW'", dict(INPUT, IAM__LOG_PATH="/tmp/fixture logs"))
         self.cmd("setup", "--env", "dev")
-        self.assertIn("mode = 'EXISTING'", self.config.read_text())
-        self.assertEqual(before, {p: p.read_bytes() for p in before})
+        self.cmd("check", "--env", "dev")
         self.assertEqual(material, saved.read_bytes())
-        self.configure("mode = 'EXISTING'", dict(INPUT, IAM__LOG_PATH="/tmp/fixture logs"))
-        self.cmd("setup", "--env", "dev")
+        self.assertEqual("/tmp/fixture logs", read_env(self.dev / "runtime/iam.env")["LOG_PATH"])
+        # Material without its manifest is never adopted or replaced.
+        manifest = self.dev / ".manifest.json"
+        record = manifest.read_bytes()
+        manifest.unlink()
+        self.assertIn("拒绝覆盖", self.cmd("setup", "--env", "dev", ok=False))
+        self.assertEqual(material, saved.read_bytes())
+        manifest.write_bytes(record)
+        manifest.chmod(0o600)
         self.cmd("check", "--env", "dev")
+        # Everything under dev was deleted by mistake. The marked run configurations are replaced with new keys.
+        stale = (self.idea / "Ingot_DEV_auth.xml").read_text()
+        shutil.rmtree(self.dev)
+        self.dev.mkdir(mode=0o700)
+        self.assertIn("新的实例密钥", self.cmd("setup", "--env", "dev"))
+        self.cmd("check", "--env", "dev")
+        self.assertNotEqual(json.loads(material)["keys"], json.loads(saved.read_text())["keys"])
+        self.assertNotEqual(stale, (self.idea / "Ingot_DEV_auth.xml").read_text())
+        # A lone secrets.json is not a managed environment either.
+        shutil.rmtree(self.dev)
+        shutil.rmtree(self.idea)
+        self.dev.mkdir(mode=0o700)
+        saved.write_bytes(material)
+        saved.chmod(0o600)
+        self.assertIn("没有托管清单", self.cmd("setup", "--env", "dev", ok=False))
         self.assertEqual(material, saved.read_bytes())
 
     def test_java_rejects_mismatch_missing_history_and_unknown_override(self):
@@ -316,7 +324,7 @@ class SetupTest(unittest.TestCase):
         saved.write_text(json.dumps(material))
         self.cmd("setup", "--env", "dev", ok=False)
 
-    def test_file_driven_split_source_and_legacy_overwrite_guard(self):
+    def test_file_driven_split_source_and_mode_guard(self):
         snapshot = self.fresh()
         self.idea.rename(self.root / "first-idea")
         original = self.root.parent / "team source"
@@ -351,7 +359,8 @@ class SetupTest(unittest.TestCase):
         self.cmd()
         self.assertEqual(json.loads(before)["keys"], json.loads((self.dev / "secrets.json").read_bytes())["keys"])
 
-    def test_lock_interruption_and_recovery(self):
+    def test_lock_and_unreadable_journal(self):
+        self.configure("mode = 'NEW'", INPUT)
         self.dev.mkdir(mode=0o700)
         fd = os.open(self.root, os.O_RDONLY)
         try:
@@ -359,56 +368,16 @@ class SetupTest(unittest.TestCase):
             self.assertIn("进行中", self.cmd("setup", "--env", "dev", ok=False))
         finally:
             os.close(fd)
-        store = storage.Store(self.dev, "dev")
-        store.idea = self.idea
-        real = storage.atomic
-
-        def interrupted(path, value, exclusive=False, stage=None):
-            if path.name == "Ingot_DEV_bff.xml":
-                raise InterruptedError()
-            real(path, value, exclusive, stage)
-
-        with patch.object(storage, "atomic", interrupted), self.assertRaises(InterruptedError):
-            store.save({"secrets.json": "stable", "idea/Ingot_DEV_auth.xml": "one", "idea/Ingot_DEV_bff.xml": "two"})
-        self.assertTrue(store.pending.exists())
-        self.assertEqual("stable", (self.dev / "secrets.json").read_text())
+        # A journal this tool did not write is left untouched for a matched restore.
+        pending = self.dev / ".pending.json"
+        pending.write_text('{"transaction": "0", "changes": {}}')
+        pending.chmod(0o600)
         self.cmd("check", "--env", "dev", ok=False)
-        self.assertIn("旧版", self.cmd("setup", "--env", "dev", ok=False))
-        command = ["python3", self.tool / "manage.py"]
-        self.cmd("recover", "--env", "dev", program=command)
-        self.assertFalse(store.pending.exists())
-        self.assertEqual("two", (self.idea / "Ingot_DEV_bff.xml").read_text())
-        self.assertIn("没有待恢复", self.cmd("recover", "--env", "dev", program=command))
-        self.assertFalse((self.dev / "inputs.env").exists())
-
-    def test_abrupt_exit_between_link_and_cleanup(self):
-        self.dev.mkdir(mode=0o700)
-        script = """
-import os, storage
-from contract import ROOT
-store = storage.Store(ROOT / 'services-env/dev', 'dev')
-link = os.link
-def stop(src, dst):
-    link(src, dst)
-    os._exit(73)
-os.link = stop
-with store.session():
-    store.save({'secrets.json': 'stable', 'runtime/common.env': 'A=B'})
-"""
-        result = subprocess.run(["python3", "-B", "-c", script], cwd=self.tool, env=self.env)
-        self.assertEqual(73, result.returncode)
-        journal = json.loads((self.dev / ".pending.json").read_text())
-        runtime = self.dev / "runtime"
-        runtime.mkdir(mode=0o700)
-        partial = runtime / (".ingot-" + journal["transaction"] + "-common.env")
-        partial.write_text("A=")
-        partial.chmod(0o600)
-        self.cmd("check", "--env", "dev", ok=False)
-        self.assertIn("旧版", self.cmd("setup", "--env", "dev", ok=False))
-        self.cmd("recover", "--env", "dev", program=["python3", self.tool / "manage.py"])
-        self.assertFalse(partial.exists())
-        self.assertEqual("stable", (self.dev / "secrets.json").read_text())
-        self.assertEqual("A=B", (runtime / "common.env").read_text())
+        self.assertIn("无法识别", self.cmd("setup", "--env", "dev", ok=False))
+        self.assertTrue(pending.exists())
+        self.assertFalse((self.dev / "secrets.json").exists())
+        pending.unlink()
+        self.assertIn("已完成", self.cmd("setup", "--env", "dev"))
 
     def test_conditional_credentials_and_import_overrides(self):
         self.fresh(dict(INPUT, DRUID_USERNAME="console", DRUID_PASSWORD="fixture",
@@ -554,16 +523,22 @@ with store.session():
         external = self.root.parent / "external"
         fixture = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
         for env in ("test", "prod"):
-            options = ["--env", env, "--env-dir", external / env]
+            options = ["--env", env, "--env-root", external]
             base = external / env
             source = self.root / "nacos" / GROUPS[env]
             crypto = source / "in-security-crypto.yml"
             crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
-            c = Contract(env, source)
-            data = c.material(fixture["incarnation"], fixture["keys"])
-            data["provision"] = True
-            self.legacy_tree(base, env, c, data, dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
+            saved = self.provision(base, Contract(env, source).material(fixture["incarnation"], fixture["keys"]))
+            self.configure(f"mode = 'NEW'; configDir = {groovy_literal(source)}",
+                           dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"), path=base / "env.gradle")
+            # Without a prior Setup the read-only check has nothing to compare and writes nothing.
+            self.cmd("check", *options, ok=False)
+            self.assertFalse((base / "runtime").exists())
+            self.cmd("setup", *options)
             self.assertFalse(self.idea.exists())
+            self.assertEqual(fixture["keys"], json.loads(saved.read_text())["keys"])
+            self.assertEqual("fixture_iam", read_env(base / "compose.env")["IAM_DATABASE"])
+            self.cmd("check", *options)
             compose = external / "compose.env"
             template = fixture_compose(DEPLOY / "env-templates/env.4c8g.template", env)
             compose.write_text(template + "\nINGOT_SERVICE_ENV_DIR=" + str(base / "runtime") + "\n")
@@ -575,13 +550,6 @@ with store.session():
                      "--env-dir", base / "runtime", "--compose-env", compose,
                      program=["python3", self.deploy / "preflight.py"])
 
-            # Adopt the completed legacy tree at the same location. Check its original identity.
-            self.cmd("setup", *options)
-            self.assertIn("mode = 'EXISTING'", (base / "env.gradle").read_text())
-            self.assertEqual(fixture["keys"], json.loads((base / "secrets.json").read_text())["keys"])
-            self.assertEqual("fixture_iam", read_env(base / "compose.env")["IAM_DATABASE"])
-            self.cmd("check", *options)
-
     def test_external_provision_and_recovery(self):
         # Use an existing matched identity and independently supplied initial snapshot.
         fixture = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
@@ -591,23 +559,18 @@ with store.session():
         crypto = source / "in-security-crypto.yml"
         crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
         data = Contract("test", source).material(fixture["incarnation"], fixture["keys"])
-        data["provision"] = True
-        data.pop("config_dir")
-        data.pop("digest")
-        base = self.root.parent / "private"
-        options = ["--env", "test", "--env-dir", base]
+        base = self.root.parent / "private" / "test"
+        options = ["--env", "test", "--env-root", base.parent]
         self.cmd("setup", *options, ok=False)
         config = base / "env.gradle"
         config.write_text("""ingotEnvironment {
-            mode = 'NEW'; configDir = '../source/TEST_GROUP'
+            mode = 'NEW'; configDir = '../../source/TEST_GROUP'
             nacos { serverAddr = 'fixture:8848'; username = 'fixture'; password = 'only-in-fixture' }
             mysql { username = 'db'; password = 'example'; iamDatabase = 'fixture_iam' }
             redis { password = 'example' }
             minio { accessKey = 'fixture'; secretKey = 'example' }
         }""")
-        saved = base / "secrets.json"
-        saved.write_text(json.dumps(data))
-        saved.chmod(0o600)
+        saved = self.provision(base, data)
         self.cmd("setup", *options)
         self.assertEqual(data["keys"], json.loads(saved.read_text())["keys"])
         compose = base / "compose.env"
@@ -633,15 +596,13 @@ with store.session():
         self.cmd("setup", *options)
         self.assertEqual(backup, saved.read_bytes())
 
-    def test_configured_migration_and_idea_selection(self):
-        contract = Contract("dev", self.root / "nacos/DEV_GROUP")
-        self.legacy_tree(self.dev, "dev", contract, contract.generate(), INPUT)
-        material = (self.dev / "secrets.json").read_bytes()
+    def test_idea_selection_and_generated_input_guard(self):
+        self.idea.mkdir(parents=True, mode=0o700)
         custom = self.idea / "mine.xml"
         custom.write_text("<configuration name='Mine'/>")
+        self.configure("mode = 'NEW'; idea { enabled = true; configurationType = 'SPRING_BOOT' }", INPUT)
         self.assertIn("已完成", self.cmd())
-        self.assertEqual(0o600, self.config.stat().st_mode & 0o777)
-        self.assertTrue(material == (self.dev / "secrets.json").read_bytes())
+        material = (self.dev / "secrets.json").read_bytes()
         self.assertEqual(INPUT, read_env(self.dev / "inputs.env"))
         path = self.idea / "Ingot_DEV_auth.xml"
         self.assertIn("SpringBootApplicationConfigurationType", path.read_text())
@@ -667,7 +628,7 @@ with store.session():
     def test_declarative_input_and_readonly(self):
         self.assertIn("待填写", self.cmd(ok=False))
         self.assertFalse((self.dev / "inputs.env").exists())
-        for value in ["println 'only-in-fixture'", "mode = 'NEW'; mode = 'IMPORT'",
+        for value in ["println 'only-in-fixture'", "mode = 'NEW'; mode = 'IMPORT'", "mode = 'EXISTING'",
                       "mode = 'only-in-fixture", "mode = 'NEW'; idea { enabled = 'maybe' }",
                       "mode = 'NEW'; mysql { password = System.getenv('HOME') }"]:
             self.config.write_text("ingotEnvironment { " + value + " }")
@@ -874,7 +835,7 @@ esac
         for env in ("test", "prod"):
             group = GROUPS[env]
             external = self.root.parent / "managed"
-            options = ["--env", env, "--env-dir", external / env]
+            options = ["--env", env, "--env-root", external]
             runtime = external / env / "runtime"
             source = self.root.parent / "exports" / group
             source.mkdir(parents=True)

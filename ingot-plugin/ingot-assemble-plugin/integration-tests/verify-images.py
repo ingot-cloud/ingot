@@ -61,7 +61,7 @@ def docker_fixture():
 
 
 def exercise(temp):
-    checkout, remote, output = (temp / part for part in ("repo", "remote", "output"))
+    checkout, remote, output, envs = (temp / part for part in ("repo", "remote", "output", "envs"))
     checkout.mkdir()
     remote.mkdir()
     shim = temp / "docker-fixture"
@@ -105,10 +105,14 @@ def exercise(temp):
     put("gradle.properties", f"MODULE_VERSION=2.0.1\ningot.dockerCmd={shim}\norg.gradle.jvmargs=-Xmx384m -XX:ActiveProcessorCount=4\n")
     put("gateway/gradle.properties", "MODULE_VERSION=2.1.0\n")
     namespace = "localhost:1"
-    prefs = ("ingotRelease { output { directory = " + repr(str(output)) + " }; environments { "
-             "test { platform = 'linux/amd64'; platforms { gateway = 'linux/arm64' } }; "
-             "prod { platforms { iam = 'linux/amd64' } } } }")
+    # local.gradle 只指向环境根目录和发布输出。发布选项写在各环境自己的 env.gradle。
+    prefs = "ingotLocal { environmentRoot = " + repr(str(envs)) + "; releaseOutput = " + repr(str(output)) + " }"
     put("local.gradle", prefs)
+    options = dict(test="ingotEnvironment { release { platform = 'linux/amd64'; platforms { gateway = 'linux/arm64' } } }",
+                   prod="ingotEnvironment { release { platforms { iam = 'linux/amd64' } } }")
+    for name, text in options.items():
+        (envs / name).mkdir(parents=True)
+        (envs / name / "env.gradle").write_text(text)
     for service in ("gateway", "iam"):
         extra = "docker { env('prod') { platform = 'linux/arm64' } }" if service == "iam" else ""
         put(service + "/build.gradle", "plugins { id 'java'; id 'com.ingot.plugin.assemble' }\n"
@@ -172,6 +176,9 @@ def exercise(temp):
         assert calls("built")[-1] != calls("built")[-2]
         for services in ("gateway,", "unknown", "iam,iam", ""):
             run("ingotBuildTest", "invalid", "-PingotServices=" + services, fails="ingotServices")
+        skipped = run("ingotBuildTest", "none", "-PingotServices=none")
+        assert ":gateway:jar" not in skipped and ":iam:jar" not in skipped
+        assert not (output / ".work/test" / (token + "none")).exists()
         run(":gateway:dockerBuildTest", "invalid", "-PingotServices=iam", fails="范围冲突")
         run("ingotBuildTest", "invalid", "-PingotPlatform.gateway=", fails="仅支持")
         run("ingotBuildTest", "invalid", "-PingotPlatform.typo=linux/arm64", fails="未知服务")
@@ -193,7 +200,19 @@ def exercise(temp):
         run(":gateway:dockerBuildTest", "excluded", "-x", ":gateway:jar", fails="不能排除")
         put("local.gradle", prefs + "\nthrow new RuntimeException('NEVER_EXECUTE')\n")
         run("ingotBuildTest", "invalid", fails="字面量")
+        put("local.gradle", "ingotRelease { output { directory = " + repr(str(output)) + " } }")
+        run("ingotBuildTest", "invalid", fails="ingotRelease 已停用")
         put("local.gradle", prefs)
+        selected = envs / "test/env.gradle"
+        selected.write_text(options["test"] + "\nthrow new RuntimeException('NEVER_EXECUTE')\n")
+        run("ingotBuildTest", "invalid", fails="字面量")
+        selected.write_text(options["test"].replace("platform =", "plateform ="))
+        run("ingotBuildTest", "invalid", fails="未定义字段")
+        selected.write_text(options["test"])
+        run("ingotBuildTest", "invalid", "-PingotEnvDir=" + str(envs / "test"), fails="ingotEnvRoot")
+        # 单次参数换到没有 env.gradle 的环境根目录时全部使用缺省值。
+        fallback = run("ingotBuildTest", "defaults", "-PingotEnvRoot=" + str(temp / "empty"), "--dry-run")
+        assert "gateway test linux/amd64（公共默认）" in fallback and "使用缺省值" in fallback
         run("ingotPushTest", "unprotected", "-PingotImmutableTags=false", fails="不可变保护")
         assert not (output / ".work/test" / (token + "unprotected") / "plan.json").exists()
         recipe.write_text(original + "\n# unstaged\n")

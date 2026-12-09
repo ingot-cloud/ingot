@@ -96,7 +96,7 @@ final class Formats {
         }
     }
 
-    // 旧版清单使用两空格缩进和 UTF-8，快照摘要使用 ASCII 转义与单行分隔符。
+    // 清单和材料文件使用两空格缩进和 UTF-8，快照摘要使用 ASCII 转义与单行分隔符。两种写法都参与摘要，不要改动。
     static String dump(Object obj) {
         return encode(obj, 0) + "\n";
     }

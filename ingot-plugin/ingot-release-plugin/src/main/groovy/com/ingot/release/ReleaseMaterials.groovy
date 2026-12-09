@@ -10,11 +10,19 @@ import static com.ingot.release.ReleaseArchive.*
 class ReleaseMaterials {
     static final List SERVICES = ['auth','bff','gateway','iam','member','security']
     static final List PROXY = ['nginx-domains.conf','nginx-ip.conf','application.locations.conf','application.security.conf','README.md']
-    static final Map MIGRATIONS = [auth:['auth/migrations/001_security_ledger.sql','auth/migrations/002_security_ledger_retention_indexes.sql'],
-                                    iam:['iam/migrations/039_security_mutation_result.sql']]
+    static final Map MIGRATIONS = [auth: com.ingot.bootstrap.InstallScripts.migrations('auth').collect { it.substring('databases/'.length()) },
+                                    iam: com.ingot.bootstrap.InstallScripts.migrations('iam').collect { it.substring('databases/'.length()) }]
     static final List COMPONENTS = ['platform','tenant','mysql','redis','minio','nacos','xxl-job']
-    static Map externalComponents() {
-        def versions = [mysql:'8.0.44', redis:'8.2.0', minio:'核对实例 API 及对象数据版本',
+    /** 仓库随附组件的名称、版本和镜像，只在 deploy/middleware/components.json 维护。 */
+    static Map catalog(Path repo) {
+        Map document = read(repo.resolve('deploy/middleware/components.json'))
+        check(document.registry instanceof String && document.components instanceof Map, '中间件组件清单无效')
+        return document
+    }
+
+    static Map externalComponents(Path repo) {
+        Map shipped = catalog(repo).components
+        def versions = [mysql:shipped.mysql.version, redis:shipped.redis.version, minio:'核对实例 API 及对象数据版本',
                         nacos:'3.x OpenAPI', 'xxl-job':'3.3.2']
         def endpoints = [mysql:'可连通的四库地址及授权账号', redis:'认证地址及持久化策略',
                          minio:'S3 API、bucket 和持久卷', nacos:'地址、namespace、Group 及读取权限',
@@ -112,53 +120,10 @@ class ReleaseMaterials {
             copy(contract,dir.resolve("databases/contracts/${service}.json"))
         }
         if (full) {
-            Map iam = read(repo.resolve('databases/iam/manifest.json'))
-            def sequence = []
-            (iam.schemas + iam.frameworkSchemas + [iam.bootstrap]).eachWithIndex { f, i ->
-                relative(f)
-                check(f.endsWith('.sql') && f != iam.initialAccounts, 'IAM 初装来源无效')
-                String n = 'databases/init/iam/' + String.format('%02d-',i+1) + Path.of(f).fileName
-                copy(repo.resolve(f), dir.resolve(n))
-                sequence << n
+            com.ingot.bootstrap.InstallScripts.load(repo).each { name, text ->
+                relative(name)
+                put(dir, name, text)
             }
-            Map init = [iam:sequence]
-            ['auth','member','security'].each { s ->
-                String sql = Files.readString(repo.resolve("databases/ingot_${s}.sql"))
-                // 从宿主库导出中仅投影 DDL 和下方显式纳管的正式种子。
-                def ddl = (sql =~ /(?ims)^CREATE TABLE (?:IF NOT EXISTS )?(?:`[a-z0-9_]+`|[a-z0-9_]+)\s*\([^;]*?^\) ENGINE=[^;]+;/).collect { it }
-                int expected = (sql =~ /(?im)^CREATE TABLE /).count
-                check(expected > 0 && ddl.size() == expected, "无法完整提取 ${s} 结构")
-                String n = "databases/init/${s}/schema.sql"
-                put(dir,n,"SET time_zone = '+00:00';\n" + ddl.join('\n\n') + '\n')
-                init[s] = [n]
-                def allowed = s == 'member' ? ['member_role'] : s == 'security' ? [
-                    'credential_policy_config','gateway_endpoint_group','gateway_rate_limit_rule','gateway_violation_escalation',
-                    'login_failure_protection_policy','security_challenge_policy','session_concurrency_policy','account_lockout_policy_config'] : []
-                if (allowed) {
-                    def seeds = sql.readLines().findAll { line -> allowed.any { line.startsWith("INSERT INTO `${it}` (") } }
-                    check(allowed.every { name -> seeds.any { it.startsWith("INSERT INTO `${name}` (") } } &&
-                            seeds.every { it.endsWith(';') }, "正式种子缺失 ${s}")
-                    put(dir,"databases/init/${s}/seeds.sql",seeds.join('\n')+'\n')
-                    init[s] << "databases/init/${s}/seeds.sql".toString()
-                }
-            }
-            String account = Files.readString(repo.resolve(iam.initialAccounts))
-            def password = ~/'\{bcrypt\}\$2[aby]\$[0-9]{2}\$[.\/a-zA-Z0-9]{53}'/
-            check((account =~ password).count == 1, '初始账号模板与权威来源不符')
-            put(dir,'databases/init/iam/initial-account.sql',account.replaceFirst(password,'@ingot_platform_hash'))
-            init.iam << 'databases/init/iam/initial-account.sql'
-            String clients = Files.readString(repo.resolve('databases/bff_client_init.sql'))
-            clients = clients.replaceAll(/(?m)^USE ingot_auth;$/, '')
-            ['platform','tenant'].each { side ->
-                clients = clients.replace("'in-bff-${side}'", "@ingot_${side}_client")
-                String old = "'http://localhost:5400/bff/auth/${side}/callback,https://bff.ingotcloud.top/bff/auth/${side}/callback'"
-                check(clients.contains(old), 'OAuth 回调权威来源已变化')
-                clients = clients.replace(old, "@ingot_${side}_redirect").replaceFirst("'system'", "@ingot_${side}_scope")
-            }
-            put(dir,'databases/init/auth/bff-clients.sql',clients)
-            init.auth << 'databases/init/auth/bff-clients.sql'
-            put(dir,'databases/init/sequence.json',json([databases:init, initialAccount:'per-instance-private-input',
-                      sources:['databases/iam/manifest.json','databases/framework-tables.json'], deploymentReady:true]))
         }
         put(dir, 'docs/operations.md', '''# 交付包操作说明
 
@@ -191,7 +156,7 @@ class ReleaseMaterials {
     }
 
     Map supplements(Path dir, Map choices, List platforms, String transport) {
-        Map components = externalComponents()
+        Map components = externalComponents(job.repo)
         ['platform','tenant'].each { end ->
             Path dist = choices[end + 'Dist']
             if (!dist) return
@@ -204,7 +169,14 @@ class ReleaseMaterials {
                                compatibility:'verify-other-frontend-and-backend-before-update']
         }
         if (choices.platformDist || choices.tenantDist) PROXY.each { n -> copy(choices.proxyDir.resolve(n),dir.resolve('frontend/proxy/' + n)) }
+        Map catalog = catalog(job.repo)
         choices.middleware.each { component ->
+            // 组件清单内的上游镜像只核对身份和结构；其它来源的镜像继续做内容扫描。
+            String upstream = catalog.components[component] ? "${catalog.registry}/${catalog.components[component].image}" : null
+            def verifyImage = { Path tar, Map image ->
+                if (image.reference == upstream) job.options.session.verifyUpstream(tar, image)
+                else job.options.session.verifyRecorded(tar, image)
+            }
             Path source = (choices.middlewareDir ?: job.output.resolve('components')).resolve(component)
             Path metadata = job.temp.resolve("${component}-component.json")
             copy(source.resolve('component.json'), metadata)
@@ -241,7 +213,7 @@ class ReleaseMaterials {
                     Path tar = dir.resolve(image.file)
                     copy(source.resolve(r.tar),tar)
                     check(sha(tar) == r.sha256, '中间件 TAR 摘要不符')
-                    job.options.session.verifyRecorded(tar, image)
+                    verifyImage(tar, image)
                     image.sha256 = r.sha256
                 } else {
                     check(r.repoDigest ==~ /[a-z0-9.\/:_-]+@sha256:[0-9a-f]{64}/, '在线中间件缺少固定引用')
@@ -250,7 +222,7 @@ class ReleaseMaterials {
                     Path tar = job.temp.resolve("${component}-${platform.tokenize('/').last()}.tar")
                     copy(source.resolve(r.tar),tar)
                     check(sha(tar) == r.sha256, '中间件扫描来源不符')
-                    job.options.session.verifyRecorded(tar, image)
+                    verifyImage(tar, image)
                     Files.delete(tar)
                     relative(r.manifest)
                     image.repoDigest = r.repoDigest

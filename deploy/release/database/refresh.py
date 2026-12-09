@@ -37,7 +37,7 @@ def main():
             sources = (
                 iam["schemas"] + iam["frameworkSchemas"] + [iam["bootstrap"]]
                 if db == "iam"
-                else [f"databases/ingot_{db}.sql"]
+                else [f"databases/init/{db}.sql"]
             )
             hashes = {}
             mysql.sql("CREATE DATABASE p5_" + db + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
@@ -48,7 +48,7 @@ def main():
                 if db != "iam":
                     sql = "\n".join(re.findall(r"(?ims)^CREATE TABLE .*?^\) ENGINE=[^;]+;", sql))
                 mysql.sql(sql, "p5_" + db)
-            seeds={"iam":[iam["initialAccounts"]],"auth":["databases/bff_client_init.sql"]}
+            seeds = {"iam": [iam["initialAccounts"]]}
             for source in seeds.get(db,[]):
                 hashes[source]=DIGEST((ROOT/source).read_bytes())
             base = snapshot(mysql, "p5_" + db)

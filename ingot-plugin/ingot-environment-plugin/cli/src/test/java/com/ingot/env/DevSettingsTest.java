@@ -1,6 +1,7 @@
 package com.ingot.env;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -9,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * <p>验证开发配置的声明语法、路径、迁移及诊断边界。</p>
+ * <p>验证环境配置的声明语法、路径、模式及诊断边界。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -32,14 +33,20 @@ class DevSettingsTest {
     }
 
     @Test
-    void migrationPreservesLiteralValuesAndOverrides() {
-        var values = Map.of("MYSQL_PASSWORD", "中 文 $x & # 'quoted' \\ path", "IAM__SERVER_PORT", "5210",
-                "IAM_DATABASE", "legacy_iam", "AUTH__MYSQL_DATABASE", "legacy_auth");
-        var declaration = DevSettings.migrate(values, "EXISTING");
-        assertTrue(declaration.contains("authDatabase = 'legacy_auth'"));
-        var migrated = DevSettings.parse(root.resolve(DevSettings.FILE), declaration, Contract.DEV);
-        assertEquals(values, migrated.inputs());
-        assertEquals(DevSettings.Mode.EXISTING, migrated.mode());
+    void literalValuesAndOverridesReachInputs() {
+        var settings = read("mode = 'NEW'\nmysql { password = '中 文 $x & # \\'quoted\\' \\\\ path'; iamDatabase = 'custom_iam'; "
+                + "authDatabase = 'custom_auth' }\noverrides { IAM__SERVER_PORT = 5210 }");
+        assertEquals(Map.of("MYSQL_PASSWORD", "中 文 $x & # 'quoted' \\ path", "IAM__SERVER_PORT", "5210",
+                "IAM_DATABASE", "custom_iam", "AUTH__MYSQL_DATABASE", "custom_auth"), settings.inputs());
+        assertEquals(DevSettings.Mode.NEW, settings.mode());
+    }
+
+    @Test
+    void onlyNewAndImportAreAccepted() {
+        for (String mode : new String[]{"", "mode = ''", "mode = 'EXISTING'", "mode = 'new'"}) {
+            var error = assertThrows(Formats.Problem.class, () -> read(mode));
+            assertTrue(error.getMessage().contains("NEW") && error.getMessage().contains("IMPORT"));
+        }
     }
 
     @Test
@@ -49,7 +56,8 @@ class DevSettingsTest {
                 "mysql { user = 'test' }", "mysql { port = 1 }; overrides { MYSQL_PORT = 2 }",
                 "mysql { authDatabase = 'test' }; overrides { AUTH__MYSQL_DATABASE = 'test' }",
                 "mysql { password = \"private-value-$x\" }", "mysql { password = 'private-value' + 'x' }",
-                "println 'private-value'", "mysql { password = 'private-value }"}) {
+                "println 'private-value'", "mysql { password = 'private-value }",
+                "initialize { other = true }"}) {
             var error = assertThrows(Formats.Problem.class, () -> read("mode = 'NEW'\n" + field));
             assertFalse(error.getMessage().contains("private-value"));
         }
@@ -60,5 +68,45 @@ class DevSettingsTest {
         for (String field : new String[]{"", "configDir = 'c'", "importDir = 't'; runtimeDir = 'r'"})
             assertThrows(Formats.Problem.class, () -> read("mode = 'IMPORT'\n" + field));
         assertThrows(Formats.Problem.class, () -> read("mode = 'NEW'; importDir = 'team'"));
+    }
+
+    @Test
+    void initializeSelectsDatabasesWithoutApplying() {
+        var settings = read("mode = 'NEW'\ninitialize { databases = ['iam', 'auth']; nacos = true; apply = false }");
+        assertEquals(List.of("iam", "auth"), settings.initialize().databases());
+        assertTrue(settings.initialize().nacos());
+        assertFalse(settings.initialize().ledger());
+        assertFalse(settings.initialize().apply());
+        assertTrue(settings.initialize().present());
+        assertTrue(settings.initialize().selected());
+    }
+
+    @Test
+    void releaseGroupIsValidatedButKeptOutOfRuntimeInputs() {
+        String body = "mode = 'NEW'\nmysql { port = 3306 }\n";
+        String release = "release { platform = 'linux/arm64'; platforms { gateway = 'linux/amd64' }; registry = 'r.example.com' }";
+        assertEquals(read(body).inputs(), read(body + release).inputs());
+        var test = DevSettings.parse(root.resolve(DevSettings.FILE), "ingotEnvironment {\n" + body
+                + "release { delivery { services = []; middleware = ['mysql']; customer = 'a' } }\n}", "test");
+        assertEquals(Map.of("MYSQL_PORT", "3306"), test.inputs());
+        var declared = com.ingot.declarations.Workspace.release("test", com.ingot.declarations.LiteralDeclarations.read(
+                DevSettings.FILE, "ingotEnvironment { release { delivery { services = []; middleware = ['mysql'] } } }",
+                com.ingot.declarations.LiteralDeclarations.environmentGroups()));
+        assertEquals(List.of(), declared.get("delivery.services"));
+        assertEquals(List.of("mysql"), declared.get("delivery.middleware"));
+        for (String field : new String[]{
+                "release { delivery { customer = 'a' } }", "release { platform = 'windows/amd64' }",
+                "release { platforms { typo = 'linux/amd64' } }", "release { other = 1 }",
+                "release { basePackage = 'a.tar.gz' }", "release { registry = ['a'] }"})
+            assertThrows(Formats.Problem.class, () -> read(body + field));
+        assertThrows(Formats.Problem.class, () -> DevSettings.parse(root.resolve(DevSettings.FILE),
+                "ingotEnvironment {\n" + body + "release { delivery { other = 1 } }\n}", "test"));
+    }
+
+    @Test
+    void shapeIgnoresAutoIncrementValue() {
+        String ddl = "CREATE TABLE t (\n  id bigint\n) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4";
+        assertEquals(DatabaseInstaller.shape(ddl), DatabaseInstaller.shape(ddl.replace("AUTO_INCREMENT=12 ", "AUTO_INCREMENT=99 ")));
+        assertNotEquals(DatabaseInstaller.shape(ddl), DatabaseInstaller.shape(ddl.replace("bigint", "int")));
     }
 }

@@ -39,7 +39,7 @@ export IAM_DATABASE
 
 | 阶段 | 入口或产物 |
 |---|---|
-| 准备运行材料 | 按 [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod)配置目标环境的 `env.gradle`。从仓库根运行 `./services-env/setup.sh setup --env test --env-dir /srv/ingot/env/test`，或在已配置环境目录时运行 `./gradlew ingotSetupTest`。PROD 使用 `--env prod` 和对应目录，或运行 `./gradlew ingotSetupProd`。准备完成时会自动检查生成结果 |
+| 准备运行材料 | 按 [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod)配置目标环境的 `env.gradle`。从仓库根运行 `./services-env/setup.sh setup --env test`，或运行 `./gradlew ingotSetupTest`。环境根目录不在缺省的 `../ingot-env` 时加 `--env-root /srv/ingot/env` 或 `-PingotEnvRoot`，本页示例按 `/srv/ingot/env` 书写。PROD 使用 `--env prod`，或运行 `./gradlew ingotSetupProd`。准备完成时会自动检查生成结果 |
 | 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和六份服务文件，受控交付 |
 | Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 13 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
 | Docker 编排 | 首次从本目录 `env-templates/` 选择一份复制为 `.env`，填入镜像、资源等，并设置 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 和实际 `IAM_DATABASE`。已有文件先核对，避免覆盖 |
@@ -61,7 +61,7 @@ export IAM_DATABASE
 
 省略构建编号会生成新的 UTC 时间加随机短码。服务标签采用 `<服务版本>-<环境>-<架构>-<编号>`。构建会输出批次记录路径，默认在 `output/releases/.work/<环境>/<编号>/`。从各服务的 `image.json` 读取 `plan.tag` 填入编排的 `*_VERSION`，`REGISTRY_URL` 取同一次构建的仓库。离线记录含 TAR 的 SHA-256，在线记录含核实后的 `repoDigest`。使用同一编号和参数重试时会核对已有制品。
 
-仓库可在 `local.gradle` 对应环境设置 `registry`、`immutableTags`，也可按次使用 `-PingotRegistry`。推送前为目标仓库开启不可变标签或提供等效的独占写入控制，再声明 `immutableTags = true`。使用 Docker 凭据存储登录目标仓库。团队默认仓库也支持执行推送时读取 Gradle 的 `JY_DOCKER_REGISTRY_USERNAME` 和 `JY_DOCKER_REGISTRY_PASSWORD`。
+仓库可在该环境 `env.gradle` 的 `release` 分组设置 `registry`、`immutableTags`，也可按次使用 `-PingotRegistry`。推送前为目标仓库开启不可变标签或提供等效的独占写入控制，再声明 `immutableTags = true`。使用 Docker 凭据存储登录目标仓库。团队默认仓库也支持执行推送时读取 Gradle 的 `JY_DOCKER_REGISTRY_USERNAME` 和 `JY_DOCKER_REGISTRY_PASSWORD`。
 
 Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保存旧编排与 `ingot/credential` 的实际版本、摘要或离线 TAR；新版编排与新镜像同步切换。退回旧部署时使用其历史编排和镜像记录。
 
@@ -75,7 +75,7 @@ Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保�
 
 ```bash
 # 在完整仓库根目录，使用与部署机一致的编排输入和运行目录
-./services-env/setup.sh check --env test --env-dir /srv/ingot/env/test \
+./services-env/setup.sh check --env test --env-root /srv/ingot/env \
   --compose-env deploy/services/.env
 python3 deploy/services/preflight.py --group TEST_GROUP \
   --config-dir /srv/ingot/env/test/nacos/TEST_GROUP --compose-env deploy/services/.env

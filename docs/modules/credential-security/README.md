@@ -563,8 +563,8 @@ CREATE TABLE fw_security_password_expiration (
 
 ## 🚀 部署指南
 
-- 集中凭证策略由 Security 提供，数据库使用 [ingot_security.sql](../../../databases/ingot_security.sql)。
-- 首次部署 IAM 执行 [ingot_iam.sql](../../../databases/ingot_iam.sql)，其中已包含密码历史和过期表。
+- 集中凭证策略由 Security 提供，数据库使用 [security.sql](../../../databases/init/security.sql)。
+- IAM 的密码历史与过期表随 [iam.sql](../../../databases/init/iam.sql) 初始化。手工清空固定库名 `ingot_iam` 时才执行 [ingot_iam.sql](../../../databases/ingot_iam.sql)。
 - Member 当前使用默认空实现。其他宿主接入 `ingot-security-credential-data` 时，在其数据源对应库执行模块的建表脚本。
 
 服务初始化和依赖模块的脚本对应关系见[数据库初始化说明](../../../databases/README.md)。

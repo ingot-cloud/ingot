@@ -1,5 +1,6 @@
 """把逐库、逐配置的现场差异和授权绑定到一个部署记录。"""
 import json
+import os
 import time
 from materials import need, read, write, key
 from components import ordered
@@ -101,8 +102,44 @@ def valid_external(proof, target, expected, kind):
     )
 
 
+def automatic(kind, doc):
+    """全新实例才可以不经逐项审批直接执行。已有数据、登记或外部执行都退回原流程。"""
+    if kind == "middleware":
+        return bool(doc) and all(item.get("state") == "missing" for item in doc.values())
+    if kind == "db":
+        actions = []
+        for item in doc.values():
+            if "reason" in item:
+                return False
+            rows = item.get("steps") or []
+            if not rows:
+                return False
+            for row in rows:
+                action = row[1] if isinstance(row, (list, tuple)) and len(row) > 1 else None
+                if action not in ("initialize", "migrate"):
+                    return False
+                actions.append(action)
+        return "initialize" in actions
+    if kind == "nacos":
+        found = False
+        for item in doc.values():
+            if "reason" in item:
+                return False
+            steps = item.get("steps") or {}
+            if not isinstance(steps, dict) or not steps:
+                return False
+            for diff in steps.values():
+                if not isinstance(diff, dict) or diff.get("before") is not None:
+                    return False
+                found = True
+        return found
+    return False
+
+
 def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
-    for kind in ("middleware", "db", "nacos"):
+    bootstrap = os.environ.get("INGOT_BOOTSTRAP") == "1" and prior is None and getattr(ctx, "op", "") == "install"
+
+    def inspect(kind):
         doc, inputs, observed = {}, {}, {}
         if kind == "middleware":
             for name in ordered(r.get("middleware", {})):
@@ -135,6 +172,16 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                         continue
                 if actual["steps"]:
                     doc[s] = actual
+        return doc, inputs, observed
+
+    if bootstrap:
+        for kind in ("middleware", "db", "nacos"):
+            preview, _, _ = inspect(kind)
+            if preview and not automatic(kind, preview):
+                bootstrap = False
+                break
+    for kind in ("middleware", "db", "nacos"):
+        doc, inputs, observed = inspect(kind)
         file = folder / (kind + "-plan.json")
         old = read(file) if file.is_file() else None
         applying = ctx.op == kind + "-apply"
@@ -154,7 +201,10 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 write(folder / (old["id"] + ".json"), old)
             write(file, plan)
             a["maintenance"] = dict(action=kind, plan=plan["id"], steps=doc)
-            pending(a, kind, plan)
+            if bootstrap and automatic(kind, doc):
+                old = plan
+            else:
+                pending(a, kind, plan)
         for s, value in doc.items():
             approved = old["steps"].get(s)
             if approved == value:
@@ -168,7 +218,19 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 need(all(approved["steps"].get(n) == v for n, v in value["steps"].items()), "配置计划漂移")
             else:
                 need(False, "现场已变化，请重跑原部署命令并重新审批")
-        approval = authorize(ctx.plan, ctx.op)
+        if bootstrap and not applying and automatic(kind, doc):
+            approval = dict(
+                plan=plan["id"],
+                action=kind + "-apply",
+                owner=r["owner"],
+                operator="bootstrap",
+                reference="bootstrap",
+                backup="fresh-instance",
+                exclusiveWindow=True,
+            )
+            write(folder / (kind + "-bootstrap.json"), approval)
+        else:
+            approval = authorize(ctx.plan, ctx.op)
         need(
             isinstance(approval.get("backup"), str)
             and approval["backup"].strip()
@@ -212,5 +274,7 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 folder / (kind + "-" + s + "-verified.json"),
                 dict(plan=ctx.plan, target=s, result="verified", timeUnix=int(time.time())),
             )
+        if bootstrap and not applying:
+            continue
         return dict(plan=ctx.plan, action=kind, result="verified")
     return None

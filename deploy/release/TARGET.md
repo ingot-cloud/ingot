@@ -55,7 +55,7 @@ cd "${RELEASE_DIR:?请先验包和解包}" &&
   --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
 ```
 
-冷机先运行 `prepare-tools`。离线包从已校验 TAR 载入工具，在线包按固定仓库摘要拉取。独立 Check 在临时区执行。Install 和 Upgrade 会检查原包、按需载入镜像，并在实例目录建立可续办记录。升级使用解包后的新包运行 `upgrade`、指定原安装根和新归档。普通升级默认复用已生效材料，`--config-dir` 可明确改选。
+冷机先运行 `prepare-tools`。离线包从已校验 TAR 载入工具，在线包按固定仓库摘要拉取。独立 Check 在临时区执行。Install 和 Upgrade 会检查原包、按需载入镜像，并在实例目录建立可续办记录。升级使用解包后的新包运行 `upgrade`、指定原安装根和新归档。普通升级默认复用已生效材料，`--config-dir` 可明确改选。只含中间件或前端的包（范围 `components`）同样用 `upgrade` 安装，它沿用现有服务和实例配置，不接受配置参数，并要求原安装已经验证通过。全新空实例可在 `install` 后加 `--bootstrap`；现场不是全新时仍走分步审批。条件、账本和平台口令见 [完整交付手册](./MAINTENANCE.md)。
 
 | 安装结果 | 后续操作 |
 |---|---|
@@ -68,6 +68,7 @@ cd "${RELEASE_DIR:?请先验包和解包}" &&
 | 参数 | 用途 |
 |---|---|
 | `--archive`、`--sha256` | 安装或升级用的原归档和独立可信摘要。请保留原包直到交接完成。 |
+| `--bootstrap` | 只和 `install` 一起使用。中间件、数据库和 Nacos 都是全新现场时一次完成，并在启动服务前处理空账本。 |
 | `--install-dir`、`--config-dir` | 目标实例的安装绝对路径，以及普通包的外置配置目录。也可在 `deploy.env` 中设置 `CONFIG_INPUT_DIR`。 |
 | `--identity` 或 `--passphrase-file` | 受保护包的独立凭据文件。也可在私有 `deploy.env` 填 `IDENTITY_FILE` 或 `PASSPHRASE_FILE`。 |
 | `--evidence`、`--acceptance` | 分别传入当前计划的外部核验和业务验收回执。 |

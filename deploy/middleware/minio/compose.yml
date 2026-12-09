@@ -1,0 +1,15 @@
+services:
+  minio:
+    image: ${INGOT_COMPONENT_IMAGE}
+    env_file: ["${INGOT_COMPONENT_ENV_FILE}"]
+    command: ["server", "/data", "--console-address", ":9001", "--address", ":9000"]
+    networks:
+      shared:
+        aliases: [minio]
+    ports:
+      - target: 9000
+        published: ${MINIO_API_PORT:-9000}
+      - target: 9001
+        published: ${MINIO_CONSOLE_PORT:-9001}
+    volumes:
+      - minio-data:/data

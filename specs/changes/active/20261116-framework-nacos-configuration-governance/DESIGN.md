@@ -1,5 +1,17 @@
 # Design
 
+## D32 模式收敛为 NEW 和 IMPORT（已批准）
+
+本项修订 D28 和 D30。下文 D28、D30 及 D31 中关于 EXISTING、旧目录接管、低层文件命令和旧版事务恢复的内容不再适用。
+
+- 模式只表达实例密钥的来源。账本密钥、校验密钥和传输密钥是一套，和已写入数据库的账本数据、已发布到 Nacos 的公钥绑定，所以按整套生成或整套沿用，不提供按类别的开关。
+- NEW：环境目录没有 `secrets.json` 时生成整套密钥。已有时沿用，只更新接入信息。带 `provision` 标记的预制材料仍可配合 `configDir` 使用。
+- IMPORT：从 `importDir` 或 `runtimeDir` 加 `configDir` 取得密钥和快照。来源内容变化仍需 `confirmSource`。
+- 首次成功后模式记入清单，不能切换。没有清单时，目录里存在 `secrets.json`（预制材料除外）、运行文件或快照即停止，残留的 `inputs.env` 不作为输入来源。
+- 缺少 `env.gradle` 且目录为空时创建模板。目录已有清单或密钥时提示从成套备份恢复。只读检查始终要求 `env.gradle`。
+- 未完成写入记录只认当前工具的格式，其余格式停止并提示从备份恢复。旧版 Python 恢复脚本和它的存储模块已删除，`contract.py` 仅作为测试夹具保留。
+- 已停用的 `--root`、`--env-dir` 和 `local.gradle` 旧写法的提示保留，属于参数写法，不涉及模式。
+
 ## D31 四服务库名配置（已批准）
 
 DEV、TEST、PROD 的 `env.gradle` 在 `ingotEnvironment.mysql` 中提供四个可选字段。新建独立环境省略库名时按下表取值。

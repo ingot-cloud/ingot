@@ -13,7 +13,7 @@ import static com.ingot.env.PrivateFiles.OS;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * <p>使用合成文件验证本地权限、并发互斥、事务恢复及旧格式兼容。</p>
+ * <p>使用合成文件验证本地权限、并发互斥、事务恢复和误删后的重建边界。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -107,6 +107,25 @@ class StorageTest {
         assertEquals(raw.replace("old", "\"new\""), replace(raw, Map.of(List.of("key"), "new")));
         assertThrows(Problem.class, () -> yaml("key: 1\nkey: 2", "test"));
         assertThrows(Problem.class, () -> json("{\"a\":1,\"a\":2}"));
+    }
+
+    @Test
+    void deletedDevDirectoryReplacesOnlyMarkedIdeaFiles() throws Exception {
+        var store = fixture();
+        try (var ignored = store.session(false)) {
+            OS.atomic(store.path("idea/Ingot_DEV_auth.xml"), "<component/>\n", true);
+        }
+        assertTrue(assertThrows(Problem.class, () -> store.inspect()).getMessage().contains("拒绝覆盖非托管文件"));
+        try (var ignored = store.session(false)) {
+            OS.atomic(store.path("idea/Ingot_DEV_auth.xml"),
+                    "<component>" + Outputs.MANAGED_MARK + "</component>\n", true);
+        }
+        assertDoesNotThrow(() -> store.inspect());
+        assertTrue(store.abandonedIdeaFiles());
+        try (var ignored = store.session(false)) {
+            OS.atomic(store.path("secrets.json"), "{}\n", true);
+        }
+        assertTrue(assertThrows(Problem.class, () -> store.inspect()).getMessage().contains("拒绝覆盖非托管文件"));
     }
 
     @Test

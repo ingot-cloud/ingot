@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-[开发与离线发布操作手册](./guides/deployment/ENV-INSTRUCTIONS.md)按顺序说明 DEV 初始化与首次启动、离线打包、产物交接和目标机安装。完整环境选项见[六服务环境手册](../services-env/README.md)。
+[开发与离线发布操作手册](./guides/deployment/ENV-INSTRUCTIONS.md)按顺序说明 DEV 初始化与首次启动、离线打包、产物交接和目标机安装。交付到 TEST 或 PROD 服务器按[服务器交付手册](./guides/deployment/SERVER-DELIVERY.md)操作。完整环境选项见[六服务环境手册](../services-env/README.md)。
 
 ## 文档分类
 

@@ -81,7 +81,7 @@ final class Store {
                 String pending = OS.read(base.resolve(PENDING));
                 if (pending != null) {
                     var journal = json(pending);
-                    require(FORMAT.equals(journal.get("format")), "旧版写入未完成，请按手册用旧工具恢复 .pending.json 后重试");
+                    require(FORMAT.equals(journal.get("format")), "未完成写入记录的格式无法识别，请从成套备份恢复 " + base);
                     require(!readonly, "上次写入中断，请重新运行准备恢复");
                     finish(journal);
                     System.out.println("已恢复上次中断的写入。");
@@ -111,7 +111,7 @@ final class Store {
         if (manifest.containsKey(DevSettings.STATE)
                 && DevSettings.Idea.DISABLED.name().equals(map(manifest.get(DevSettings.STATE)).get("idea")))
             expected.removeIf(k -> k.startsWith(IDEA));
-        if (!dev && manifest.containsKey(DevSettings.STATE)) expected.add(ComposeInput.FILE);
+        if (!dev) expected.add(ComposeInput.FILE);
         require(raw == null || previous.keySet().equals(expected), "托管清单不完整，请恢复备份");
         for (String folder : List.of(RUNTIME, "nacos")) {
             Path dir = base.resolve(folder);
@@ -139,10 +139,33 @@ final class Store {
             Path path = path(key);
             String old = OS.read(path);
             if (old == null) continue;
-            require(previous.containsKey(key), "拒绝覆盖非托管文件 " + path);
+            if (!previous.containsKey(key)) {
+                require(abandonedIdea(key, old), "拒绝覆盖非托管文件 " + path);
+                continue;
+            }
             require(hash(old).equals(previous.get(key)), "发现手改 " + path + "，请另存或恢复上次输出");
         }
         return manifest;
+    }
+
+    /** dev 目录里的清单和密钥都已不在时，只认仍带托管标记的运行项，便于重新生成。 */
+    private boolean abandonedIdea(String key, String text) {
+        return key.startsWith(IDEA) && text.contains(MANAGED_MARK) && ledgerGone();
+    }
+
+    boolean abandonedIdeaFiles() throws IOException {
+        if (!ledgerGone()) return false;
+        for (String key : generated) {
+            if (!key.startsWith(IDEA)) continue;
+            String text = OS.read(path(key));
+            if (text != null && text.contains(MANAGED_MARK)) return true;
+        }
+        return false;
+    }
+
+    private boolean ledgerGone() {
+        return Files.notExists(base.resolve(MATERIAL)) && Files.notExists(base.resolve(MANIFEST))
+                && Files.notExists(base.resolve(PREVIOUS)) && Files.notExists(base.resolve(PENDING));
     }
 
     void save(Map<String, String> files) throws IOException {

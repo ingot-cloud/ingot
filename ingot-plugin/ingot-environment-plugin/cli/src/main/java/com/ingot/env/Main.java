@@ -16,7 +16,7 @@ import static com.ingot.env.Store.*;
  * @since 1.0.0
  */
 public final class Main {
-    static final String CHECK = "check", SETUP = "setup";
+    static final String CHECK = "check", SETUP = "setup", INIT = "init";
     static final String CONFIG = "--config-dir", COMPOSE = "--compose-env";
     private static final String ROOT = "--root", ENV = "--env", SERVICE = "--service", PROCESS = "--process-env";
     static final String STATUS = "远端 Nacos 发布、账本就绪、真实服务启动均未验证。";
@@ -50,12 +50,12 @@ public final class Main {
             String env = envIndex >= 0 && envIndex + 1 < args.length ? args[envIndex + 1] : "<环境>";
             if (DEV.equals(env)) throw new Problem("--root 已移除，DEV 请使用固定的 services-env/env.gradle");
             String directory = index + 1 < args.length ? args[index + 1] : "<旧父目录>";
-            throw new Problem("--root 已移除，请改用 --env-dir \"" + Path.of(directory).resolve(env) + "\"");
+            throw new Problem("--root 已移除，请改用 --env-root \"" + directory + "\"，其下固定 test、prod 子目录");
         }
-        require(!old.contains("--new-dev") && !old.contains("--separate-from-legacy"),
-                "首次新建请在 env.gradle 确认 mode = 'NEW' 后运行 Setup");
-        require(SETUP.equals(action) || CHECK.equals(action),
-                "请使用 setup 或 check。新建和导入请配置 env.gradle 后运行 setup。");
+        require(!old.contains(EnvironmentDirectories.LEGACY_OPTION),
+                "--env-dir 已停用。请改用 --env-root <环境根目录>，其下固定 test、prod 子目录；缺省为仓库同级的 ingot-env");
+        require(SETUP.equals(action) || CHECK.equals(action) || INIT.equals(action),
+                "请使用 setup、init 或 check。新建和导入请配置 env.gradle 后运行 setup。");
         var allowed = new HashSet<>(Set.of(ENV, EnvironmentDirectories.OPTION));
         if (CHECK.equals(action)) allowed.addAll(List.of(CONFIG, COMPOSE, SERVICE, PROCESS));
         var values = new HashMap<String, String>();
@@ -96,20 +96,33 @@ public final class Main {
         }
         Path base = EnvironmentDirectories.resolve(root, env, options.get(EnvironmentDirectories.OPTION), System.getenv());
         var store = new Store(root, base, env);
+        if (INIT.equals(action)) {
+            TargetInit.LedgerJob ledger;
+            try (var ignored = store.session(true)) {
+                ledger = new TargetInit(root, base, env).run();
+            }
+            if (ledger != null) ledger.finish(root);
+            System.out.println("[已完成] " + env + " 初始化已处理所选目标");
+            return;
+        }
         String suffix = env.substring(0, 1).toUpperCase(Locale.ROOT) + env.substring(1);
         boolean checking = CHECK.equals(action);
         if (checking && Files.notExists(base))
             throw new Problem("尚未准备环境。请先运行 ingotSetup" + suffix + " 或 setup.sh setup --env " + env);
+        DevSettings prepared;
         try (var ignored = store.session(checking)) {
             Path config = (store.dev ? root.resolve("services-env") : base).resolve(DevSettings.FILE);
-            var preparation = new Preparation(store, env);
-            if (!checking || Files.exists(config, LinkOption.NOFOLLOW_LINKS)) {
-                preparation.configured(config, checking, options);
-                return;
-            }
-            if (!store.dev && !options.containsKey(COMPOSE))
-                throw new Problem("请先运行 ingotSetup" + suffix + " 接管 " + base + " 并生成 compose.env");
-            preparation.checkLegacy(options);
+            prepared = new Preparation(store, env).configured(config, checking, options);
+        }
+        if (checking) return;
+        if (prepared.initialize().apply()) {
+            if (prepared.mode() == DevSettings.Mode.NEW) {
+                TargetInit.LedgerJob ledger = new TargetInit(root, base, env).run();
+                if (ledger != null) ledger.finish(root);
+                System.out.println("[已完成] " + env + " 初始化已处理所选目标");
+            } else System.out.println("只有 NEW 会在 Setup 后自动初始化。需要时运行 init --env " + env);
+        } else if (prepared.initialize().selected()) {
+            System.out.println("初始化已配置但未开启 apply。执行请运行 init --env " + env);
         }
     }
 }

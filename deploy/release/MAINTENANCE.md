@@ -2,6 +2,8 @@
 
 从独立渠道取得归档摘要，按目标机手册接收并运行 check。在安装根准备私有 deploy.env。首次安装使用全量包。install 建立候选和待办。status 输出计划号，完整差异保存在 releases/<部署记录>/。在安装根执行待办命令，成功后重跑 install 或 upgrade。
 
+只含中间件或前端的包（范围 components）用 upgrade 安装。它沿用现有服务和实例配置，要求原安装已经验证通过。包内版本与现场不同的中间件会列入 middleware apply 的计划，审批后执行。
+
 | 操作 | 执行及复验 |
 |---|---|
 | middleware apply | 按清单顺序准备随包组件。核对实例、镜像和编排，使用独立项目、共享网络和长期目录 data/middleware。离线从留存 TAR 导入。组件变量由目标机 config/middleware/<组件>.env 提供，权限 0600，按组件模板准备。已有组件的版本替换另行审批 |
@@ -10,12 +12,15 @@
 
 ~~~bash
 ./deploy.sh install --install-dir /srv/ingot/test --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
+# 全新空实例可以一次确认。任一中间件已存在、库不是空库初装，或 Nacos 已有不同配置时，仍退回下面的分步审批。
+./deploy.sh install --bootstrap --install-dir /srv/ingot/test --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
 # 依次使用本次部署每一步实际返回的计划号
 /srv/ingot/test/deploy.sh middleware apply --plan "$MIDDLEWARE_PLAN" --approval /secure/middleware.json
 /srv/ingot/test/deploy.sh install
 /srv/ingot/test/deploy.sh db apply --plan "$DB_PLAN" --approval /secure/db.json
 /srv/ingot/test/deploy.sh install
 /srv/ingot/test/deploy.sh nacos apply --plan "$NACOS_PLAN" --approval /secure/nacos.json
+/srv/ingot/test/deploy.sh ledger apply
 /srv/ingot/test/deploy.sh install
 ~~~
 
@@ -27,7 +32,7 @@
 
 IAM 初装前，将环境负责人独立交接的每实例一次性平台口令放入受限文件，在 deploy.env 设置 INITIAL_PLATFORM_PASSWORD_FILE。目标端生成 BCrypt 种子并要求首次改密。已有账号保留原密码。两端 OAuth 客户端的 ID、scope 和回调 URI 取本实例的 in-bff-apps.yml。
 
-在四库和 Nacos 就绪后，由安全负责人使用本包 Auth 镜像加入实例网络，以独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。仅对已迁移的空账本执行 initialize。promote 与切换开关分别授权。已有账本沿用既有 incarnation 与历史密钥。恢复条件见随包 docs/ledger.md。
+在四库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
 
 ~~~bash
 docker run --rm --pull=never --network "$INSTANCE_NETWORK" --env-file "$PRIVATE_LEDGER_ENV" \
@@ -44,4 +49,4 @@ DBA 先核对物理库的 server_uuid、选定库名及备份。按 db-plan.json
 
 Nacos 管理员可按相同 namespace、Group、Data ID 在配置平台备份原值，发布后独立读取内容，核对 UTF-8 字节 SHA-256 及 yaml 类型。目标工具能读取现场时会复查，已经生效的步骤直接跳过。若外部接口或读取权限不可用，计划会列出 external。将独立执行报告挂在本次审批文件的 external.<服务> 下，填写计划给出的 target、verified（逐项对应计划 steps.external）、executor、readback（复验报告引用）、backup、expiresUnix。数据库另填实际 serverUuid 和 schemaHistory（库内历史查询记录引用）。审批人核实报告来源、目标与实际备份后再签发。每次恢复会重试现场读取。已观察到的结构冲突、摘要不符及配置漂移必须先处理现场。
 
-发布机可用 python3 deploy/release/database/refresh.py --check 验证当前结构契约，需要本地已准备好的 MySQL 镜像。测试实例与工具支持的 Nacos 管理接口见 [Nacos 3 管理 API](https://nacos.io/en/docs/latest/manual/admin/admin-api/)。初始平台账号的用户名见随包 databases/init/iam/initial-account.sql，口令通过独立渠道交接。
+发布机可用 python3 deploy/release/database/refresh.py --check 验证当前结构契约，需要本地已准备好的 MySQL 镜像。测试实例与工具支持的 Nacos 管理接口见 [Nacos 3 管理 API](https://nacos.io/en/docs/latest/manual/admin/admin-api/)。初始平台账号用户名是 `platform`，定义在随包 `databases/init/iam.sql`。口令通过 `INITIAL_PLATFORM_PASSWORD_FILE` 交接，不写进 SQL。

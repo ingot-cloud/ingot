@@ -2,6 +2,13 @@
 
 2026-12-04 · 对应 D21–D29、T18–T26 和 A21–A27。操作步骤见[首次使用手册](../../../../services-env/README.md)。人工结果填写在[统一验收清单](./MANUAL-ACCEPTANCE.md)。
 
+## 模式收敛为 NEW 和 IMPORT · D32 / V19
+
+- 2026-12-09 macOS JDK 21。插件校验和 CLI 单测 20 项通过，3 项 Windows 专项跳过。真实 Wrapper 的跨平台演练通过，覆盖三环境的 NEW、IMPORT、重复准备和已停用参数提示。
+- 环境测试 27 项通过，2 项按条件跳过（IDEA 解析器、六服务 bootJar 的 Spring 绑定）。新增覆盖：重复准备密钥不变；只缺清单时拒绝且密钥原样保留；`dev` 目录清空后 NEW 生成新密钥并替换带标记的运行项；只剩 `secrets.json` 时拒绝；非本工具格式的未完成记录拒绝且不动现场；`mode = 'EXISTING'` 被拒绝。TEST、PROD 的预制材料流程改为先 Setup 再做编排检查。部署预检 8 项通过。
+- 本机已有 DEV（记录模式 NEW）用新版工具执行只读 Check 通过，未写入任何文件。
+- 本轮未运行完整 `verify.sh`，后端定向测试、六服务 bootJar、Spring 绑定和 IDEA 解析器沿用 V18 结果。未连接真实数据库或 Nacos。原生 Windows 未执行。
+
 ## 四服务库名配置 · D31 / V18
 
 - 2026-12-08 macOS 上的 JDK 21、Gradle Wrapper 和 Shell 隔离演练通过。DEV、TEST 的新环境采用默认库名。DEV、PROD 的自定义库名按服务分发，TEST、PROD 的 IAM 库名同步进入 `compose.env`。已托管 DEV 省略字段后保留原库名，IMPORT 读取配套导出，IAM 库名无法确定时停止并提示。

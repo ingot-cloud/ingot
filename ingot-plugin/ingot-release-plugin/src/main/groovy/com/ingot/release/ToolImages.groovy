@@ -6,7 +6,7 @@ import static com.ingot.release.ReleaseArchive.*
 
 /** 每种业务架构单独准备部署工具；发布前扫描并探测实际工具能力。 */
 class ToolImages {
-    static final List SOURCES = ['Dockerfile','.dockerignore','age/main.go','age/go.mod','age/go.sum','verify.py','nacos_client.py','instance.py','materials.py','components.py','database.py','change_plan.py','maintenance.py']
+    static final List SOURCES = ['Dockerfile','.dockerignore','age/main.go','age/go.mod','age/go.sum','verify.py','nacos_client.py','instance.py','materials.py','components.py','database.py','change_plan.py','maintenance.py','ledger.py']
     final ReleaseJob job
     final Map<String, Map> staged = new TreeMap<>()
 

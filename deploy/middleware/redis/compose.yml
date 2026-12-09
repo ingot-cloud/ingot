@@ -1,0 +1,13 @@
+services:
+  redis:
+    image: ${INGOT_COMPONENT_IMAGE}
+    env_file: ["${INGOT_COMPONENT_ENV_FILE}"]
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    networks:
+      shared:
+        aliases: [redis]
+    ports:
+      - target: 6379
+        published: ${REDIS_PORT:-6379}
+    volumes:
+      - redis-data:/data

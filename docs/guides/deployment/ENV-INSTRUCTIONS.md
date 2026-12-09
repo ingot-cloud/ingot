@@ -14,9 +14,10 @@
 | 操作 | IDEA / Gradle 任务 | macOS / Linux | Windows PowerShell |
 |---|---|---|---|
 | 生成或更新运行材料，完成后自动校验 | `ingotSetupDev` | `./services-env/setup.sh` | `.\services-env\setup.bat` |
-| 只读复查当前配置与生成材料 | `ingotCheckDev` | `./services-env/setup.sh check --env dev` | `.\services-env\setup.bat check --env dev` |
+| 按 `initialize` 初装空库、发布 Nacos 或启用空账本 | `ingotInitDev` | `./services-env/setup.sh init --env dev` | `.\services-env\setup.bat init --env dev` |
+| 只读复查当前配置与生成材料 | `ingotCheckDev`（在 Tasks → other） | `./services-env/setup.sh check --env dev` | `.\services-env\setup.bat check --env dev` |
 
-首次运行 Setup 会创建私有的 `services-env/env.gradle` 并显示「待填写」，IDEA 此时可能显示 `BUILD FAILED`。在 [env.gradle 模板](../../../services-env/env.gradle.example) 里核对字段，编辑实际配置后重跑原入口，直到显示「已完成」。如果原位置已有完整旧环境，Setup 会接管为 `EXISTING`，继续复用原材料。
+首次运行 Setup 会创建私有的 `services-env/env.gradle` 并显示「待填写」，IDEA 此时可能显示 `BUILD FAILED`。在 [env.gradle 模板](../../../services-env/env.gradle.example) 里核对字段，编辑实际配置后重跑原入口，直到显示「已完成」。之后只有接入信息变化时才需要改 `env.gradle` 并重跑，模式保持不变，实例密钥也不变。
 
 | 参数 | 什么时候填 |
 |---|---|
@@ -28,8 +29,9 @@
 | `mysql.iamDatabase`、`authDatabase`、`memberDatabase`、`securityDatabase` | 分别设置各服务的库名。NEW 省略字段时使用 `ingot_iam`、`ingot_auth`、`ingot_member`、`ingot_security`。已有环境省略时沿用原库名。 |
 | `idea`、`overrides` | 默认生成 Spring Boot 运行项，可切为 `APPLICATION` 或置 `enabled = false`。允许的额外变量放入 `overrides`，例如 `IAM__SERVER_PORT = 5200`。 |
 | `confirmSource` | 仅在 Setup 提示已导入来源变化时，核对新来源后填入提示的摘要，再运行 Setup。 |
+| `initialize` | 可选。选择要初装的库、是否发布 Nacos、是否启用空账本。不写这一组时不连接数据库或 Nacos。改完配置先 Setup，再运行 init。全部字段见[环境参数说明](../../../services-env/README.md#initialize)。 |
 
-自己创建 `env.gradle` 时也按实际实例选择模式。全新独立的本机 DEV 用 NEW，首次向已运行的团队环境接入用 IMPORT，完整旧目录由工具接管为 EXISTING。详细字段及预制材料见[环境参数说明](../../../services-env/README.md#高级配置与参数)。
+自己创建 `env.gradle` 时也按实际实例选择模式。全新独立的本机 DEV 用 NEW，向已在使用的团队环境接入用 IMPORT。详细字段及预制材料见[环境参数说明](../../../services-env/README.md#高级配置与参数)。
 
 接入团队环境时，若导出材料已包含全部接入值，只需在 `services-env/env.gradle` 填写以下配置，再重跑 Setup。
 
@@ -45,7 +47,7 @@ ingotEnvironment {
 ### 2. 核对依赖并启动
 
 1. **接入团队环境**时，向负责人确认实际 Nacos namespace、`DEV_GROUP`、数据库、Redis、MinIO 和账本已准备。已有环境直接使用已就绪的设施。
-2. **全新独立 DEV** 先按四个服务分别准备 Auth、IAM、Member、Security 数据库及所需迁移，再发布已核对的 13 份 Nacos 配置。使用 Setup 生成的快照，核对实例、实际拓扑、HYBRID 公钥和登录回调。按 Auth 手册在同一新实例上完成账本初始化和启用。IAM 的 `ingot_iam.sql` 会删除并重建 `ingot_iam`，只能使用在确认可重建的独立库。Setup 只生成、检查本地文件，数据库和远端 Nacos 是独立步骤。 [数据库初始化](../../../databases/README.md) · [Nacos 配置](../../../nacos/README.md) · [Auth 账本](../../../databases/auth/README.md)
+2. **全新独立 DEV** 先运行 Setup 生成快照和运行文件，再按 `initialize` 执行 `ingotInitDev`。它读取已生成的运行文件，初装所选空库、发布缺失或相同的 Nacos Data ID，并对空账本执行 initialize 和 promote。结构或配置不一致时停止，不删除已有库。账本拓扑读取 `in-database.yml` 的 `storage-mode`，三个环境都可以选择 `standalone` 或 `group-replication`。TEST 和 PROD 初装 IAM 必须填写 `initialize.platformPassword`。空库脚本位于 `databases/init/`。不要手工执行会删除重建的 `ingot_iam.sql`。 [数据库初始化](../../../databases/README.md) · [环境参数](../../../services-env/README.md#initialize) · [Nacos 配置](../../../nacos/README.md) · [Auth 账本](../../../databases/auth/README.md)
 3. 在 IDEA 刷新项目，进入 **Services → Spring Boot**，选择生成的 `Ingot DEV auth`、`iam`、`member`、`security`、`bff` 和 `gateway`，按需 Run 或 Debug。若选择了 `APPLICATION`，在 Services 中使用 Application 分组。
 
 终端也可以启动单个服务。以下示例在 macOS/Linux 从仓库根执行，需要 Python 3，用项目的 dotenv 解析器读取 common 和 gateway 文件。六服务联调时为每个服务传入对应的服务名和 `bootRun` 任务全路径，分别启动。Gateway、BFF 的任务位于各自项目，Auth、IAM、Member、Security 位于各自的 `ingot-<服务>-provider` 子项目。
@@ -93,10 +95,10 @@ Windows 用 Git Bash 可运行同一示例。dotenv 文件按字面量读取，�
 |---|---|
 | `ingotSetupTest` / `ingotCheckTest` | 准备或只读检查 TEST 运行配置。普通离线标准包可以先构建。实际部署前仍须备好目标环境的配置。PROD 使用对应的 `Prod` 任务。 |
 | `ingotPackageTest` | 生成离线标准包，包含六服务或所选服务及部署工具的镜像 TAR、清单和部署脚本。首次安装使用全量包。 |
-| `ingotDeliverTest` | 生成客户交付包。`OFFLINE` 在本次构建标准包后组装。`REUSE` 从已核验的标准包组装，可附加前端、中间件或受保护配置。 |
+| `ingotDeliverTest` | 生成交付包，内容取 TEST `env.gradle` 的 `release.delivery`。`OFFLINE` 在本次构建标准包后组装。`REUSE` 从已核验的标准包组装。可附加前端、中间件或受保护配置，也可以只交付个别服务或只交付中间件。 |
 | `ingotPublishTest` | 推送到镜像仓库并生成在线标准包。离线目标选择 `Package` 或走离线标准包的 `Deliver`。 |
 
-在 IDEA 双击对应任务。可复制 [local.gradle.example](../../../local.gradle.example) 为仓库根的私有 `local.gradle`，在 `ingotRelease` 下设置 `environments.test.platform`、`environments.test.directory` 和 `output.directory`。一次性参数可从 Gradle 运行配置传入。无 IDEA 时用仓库的 Wrapper。Windows 将 `./gradlew` 换为 `.\gradlew.bat`。
+按步骤操作的说明见[服务器交付手册](./SERVER-DELIVERY.md)。在 IDEA 的 **Tasks → ingot** 双击 `ingotSetupTest`、`ingotDeliverTest`，`ingotCheckTest`、`ingotPackageTest` 和 `ingotPublishTest` 在 **Tasks → other**。目标架构、仓库和交付内容写在 TEST `env.gradle` 的 `release` 分组，字段见[配置参考](../../../services-env/README.md#release)。TEST、PROD 的 `env.gradle` 位于环境根目录的 `test`、`prod` 子目录，缺省是仓库同级的 `../ingot-env`，可在 [local.gradle](../../../local.gradle.example) 里改到别处。一次性参数用 `-P` 传入。无 IDEA 时用仓库的 Wrapper。Windows 将 `./gradlew` 换为 `.\gradlew.bat`。
 
 ```bash
 ./gradlew ingotPackageTest -PingotPlatform=linux/amd64 -PingotBuildId=test-offline-001
@@ -122,12 +124,13 @@ Windows 用 Git Bash 可运行同一示例。dotenv 文件按字面量读取，�
 | 参数或配置 | 用途 |
 |---|---|
 | `-PingotPlatform=linux/amd64` | 容器目标架构，与目标机和 Docker Engine 一致。也可用 `linux/arm64`。 |
-| `-PingotServices=gateway,iam` | 指定更新的服务范围。全量首次安装省略此参数。IDE 可用模块任务，例如 Gateway 的 `ingotPackageGatewayTest`。 |
+| `-PingotServices=gateway,iam` | 指定更新的服务范围，对应 `release.delivery.services`。全量首次安装省略此参数。`-PingotServices=none` 表示只交付中间件或前端。 |
+| `-PingotMiddleware=mysql,redis` | 随包带上的中间件，对应 `release.delivery.middleware`。交付任务按目标架构自动导出。 |
 | `-PingotBuildId=test-offline-001` | 构建编号，可省略自动生成。新一轮源码构建使用新编号。 |
 | `-PingotOutputDir=/srv/release-output` | 调整产物根目录。默认 `output/releases/`，相对路径以仓库根为准。 |
 | `-PingotDeliveryMode=OFFLINE` 或 `REUSE` | 仅用于 Deliver。REUSE 同时提供 `-PingotBasePackage` 和 `-PingotBasePackageSha256`，并选择与标准包一致的 TEST 或 PROD 任务。 |
 | `-PingotCustomer`、`-PingotDeliveryBatch` | 标识客户及本次交付批次。可选的前端和中间件参数见[交付手册](../../../deploy/release/README.md#附加组件)。 |
-| `--env-dir` 或 `-PingotEnvDir` | 环境脚本用 `--env-dir`，Gradle Setup、Check 及受保护 Deliver 用 `-PingotEnvDir`，均指向含 `env.gradle` 的仓库外环境目录。也可提前在 `local.gradle` 配置常用目录。 |
+| `--env-root` 或 `-PingotEnvRoot` | 单次指定环境根目录，其下固定 `test`、`prod` 子目录。环境脚本用 `--env-root`，Gradle 任务用 `-PingotEnvRoot`。长期使用可在 `local.gradle` 填 `ingotLocal.environmentRoot`。 |
 
 想先查看会执行哪些任务时，追加 Gradle 的 `--dry-run`。它只展示任务图。
 
@@ -144,9 +147,9 @@ output/releases/test/<版本>/test-offline-002/amd64/offline/full/deliveries/cus
 
 可部署产物自带根目录 `README.md`、`docs/target.md` 和其他运维说明。接收方验包后可以直接照包内说明操作。 [接收与验包](../../../deploy/release/TARGET.md#1-接收并验证归档)
 
-- **普通包**。在准备机上指定 TEST 目录，执行 `./services-env/setup.sh setup --env test --env-dir /srv/ingot-env/test`，按提示填写该目录的 `env.gradle` 后重跑。配置绑定目标机上的实际基础设施。将生成的 `compose.env`、`runtime/` 与 `nacos/TEST_GROUP/` 成套受控交接。PROD 改用 `--env prod` 和对应目录、Group。
+- **普通包**。在准备机上执行 `./services-env/setup.sh setup --env test`，按提示填写环境根目录下 `test/env.gradle` 后重跑。配置绑定目标机上的实际基础设施。将生成的 `compose.env`、`runtime/` 与 `nacos/TEST_GROUP/` 成套受控交接。PROD 改用 `--env prod` 和对应目录、Group。
 - **受保护包**。在 Deliver 时启用 `-PingotIncludeEnvironment=true`，并按手册配置对应环境和 age 凭据。目标机通过独立渠道取得解密私钥或口令文件。
-- **完全断网或空机**。先确认目标可访问该实例使用的 MySQL、Nacos、Redis、MinIO。需要将它们随包运入时，在 Deliver 选入对应中间件及组装清单。前端也按需附入配套 dist 和代理模板。 [组件准备说明](../../../deploy/release/README.md#附加组件)
+- **完全断网或空机**。先确认目标可访问该实例使用的 MySQL、Nacos、Redis、MinIO。需要将它们随包运入时，在 `release.delivery.middleware` 列出对应中间件，交付任务会自动导出并装入。前端也按需附入配套 dist 和代理模板。 [组件准备说明](../../../deploy/release/README.md#附加组件)
 
 ## 在离线目标机安装
 
@@ -170,6 +173,8 @@ cd "$RELEASE_DIR" &&
 
 `receive.sh` 先验原包摘要再解包，`prepare-tools` 从离线包载入匹配的工具镜像，`check` 检查制品与配置，`install` 发起首次安装。受保护包将两个部署命令里的 `--config-dir "$CONFIG_DIR"` 换成 `--identity /受控/私钥` 或 `--passphrase-file /受控/口令文件`。
 
+全新空实例可以给 `install` 加上 `--bootstrap`。中间件、数据库或 Nacos 只要有一项不是全新现场，就会退回原来的分步审批。空账本在服务启动前处理；也可以之后单独运行 `ledger apply`。平台口令放在 `INITIAL_PLATFORM_PASSWORD_FILE`。步骤见 [安装维护手册](../../../deploy/release/MAINTENANCE.md)。
+
 | 安装结果 | 下一步 |
 |---|---|
 | 退出码 `3`，`pending-external` | 先用安装根的 `deploy.sh status` 查看记录与计划。如果输出含维护动作，按实际计划完成中间件、SQL 或 Nacos 待办，重跑原安装命令。出现 `external.example.json` 时核对 DB 位点、Nacos 回读、账本和备份，按模板提交 `--evidence /受控/外部核验.json`。 |
@@ -183,4 +188,4 @@ cd "$RELEASE_DIR" &&
 - Nacos 保存非秘密业务规则、地址和默认调优。Java 进程使用实际消费服务的数据库、对象存储、Crypto 和 HMAC 秘密。[变量目录](../../../nacos/README.md)
 - Compose `.env` 用于插值，`INGOT_SERVICE_ENV_DIR` 指向服务运行文件，省略时沿用编排旁的旧目录。进程环境变更后，重启本地 Java 进程或重建容器。普通容器 restart 不会重新读取 env_file。[直接使用 Compose 或 Swarm](../../../deploy/services/README.md)
 - Auth 签名密钥保存在持久账本。旧 `AUTH_JWK_MASTER_KEY` 不替代账本 AEAD / 索引密钥。每组 `in-database.yml` 的 `ingot.security.ledger.storage-mode` 按实际 MySQL 拓扑选择 `standalone` 或 `group-replication`，Auth/IAM 可分别覆盖。离线维护单独指定同一拓扑的 `LEDGER_STORAGE_MODE`。[Auth 运行手册](../../../databases/auth/README.md)
-- 只读预检可查看 `python3 deploy/services/preflight.py --help`。旧环境迁移和事务恢复参见 [环境手册](../../../services-env/README.md#迁移和回退)。
+- 只读预检可查看 `python3 deploy/services/preflight.py --help`。备份和中断恢复参见 [环境手册](../../../services-env/README.md#备份与中断恢复)。

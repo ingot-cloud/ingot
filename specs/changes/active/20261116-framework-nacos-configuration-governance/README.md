@@ -2,6 +2,8 @@
 
 > 状态：validating
 
+2026-12-09 用户确认 D32，环境模式只保留 NEW 和 IMPORT，移除 EXISTING、旧目录接管和旧版事务恢复。本项修订 D28、D30 中的对应内容，按 A30 登记 approved 后完成 T29、V19。验证范围见[模式收敛验证记录](./CROSS-PLATFORM-VALIDATION.md#模式收敛为-new-和-import--d32--v19)。
+
 2026-12-08 用户确认 D31，四个服务的库名统一在环境文件配置，新环境使用默认库名，已有环境沿用已核实的库名。按 A29 登记 approved 后完成 T28、V18。验证范围见[库名配置验证记录](./CROSS-PLATFORM-VALIDATION.md#四服务库名配置--d31--v18)。
 
 2026-12-08 用户确认退役环境文件命令和旧示例，保留旧事务恢复，并核对和补齐环境准备、打包、发布的 IDE 与终端指引。D30 按 approved、implementing、validating 推进。T27、V17 已完成，[自动验证记录](./CROSS-PLATFORM-VALIDATION.md#环境命令与发版入口收口--d30--v17)保留实测范围。实际 PROD 和原生 Windows 的既有待验项继续单列。

@@ -1,0 +1,11 @@
+{
+  "databases": {
+    "iam": ["databases/init/iam.sql"],
+    "auth": ["databases/init/auth.sql"],
+    "member": ["databases/init/member.sql"],
+    "security": ["databases/init/security.sql"]
+  },
+  "initialAccount": "per-instance-private-input",
+  "sources": ["databases/iam/manifest.json", "databases/framework-tables.json"],
+  "deploymentReady": true
+}

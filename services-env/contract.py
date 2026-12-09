@@ -1,15 +1,21 @@
-"""Legacy configuration format and compatibility fixtures used by the tests."""
+"""Test fixtures only. An independent reading of the configuration contract, used by test_setup.py
+to build matched material and snapshots without going through the environment tool under test."""
 import base64
 import hashlib
 import json
+from pathlib import Path
 import re
 import secrets
+import sys
 import uuid
-import xml.etree.ElementTree as ET
 
-from storage import GROUPS, ROOT
+ROOT = Path(__file__).resolve().parents[1]
+DEPLOY = ROOT / "deploy/services"
+GROUPS = {env: env.upper() + "_GROUP" for env in ("dev", "test", "prod")}
+
+sys.path.insert(0, str(DEPLOY))
 import preflight as pf
-from runtime_env import SERVICES, Problem, encode_env, require
+from runtime_env import SERVICES, require
 
 yaml = pf.yaml
 module = pf.module
@@ -241,35 +247,3 @@ class Contract:
                         "请核对 Auth incarnation")
         issues = pf.validate(configs, environments, self.group)
         require(not issues, "\n".join(issues))
-
-
-def outputs(contract, text, environments):
-    shared = {k: v for k, v in environments["auth"].items()
-              if all(row.get(k) == v for row in environments.values())}
-    files = {"runtime/common.env": encode_env(shared)}
-    for service, row in environments.items():
-        files[f"runtime/{service}.env"] = encode_env({k: v for k, v in row.items() if k not in shared})
-        if contract.env == "dev":
-            files[f"idea/Ingot_DEV_{service}.xml"] = idea(service, row)
-    files.update({f"nacos/{contract.group}/{name}": data for name, data in text.items()})
-    return files
-
-
-def idea(service, row):
-    path = module(service)
-    main = f"com.ingot.cloud.{service}.In{service.title()}Application"
-    root = ET.Element("component", name="ProjectRunConfigurationManager")
-    root.append(ET.Comment(" Managed by Ingot services-env "))
-    run = ET.SubElement(root, "configuration", default="false", name=f"Ingot DEV {service}",
-                        type="Application", factoryName="Application")
-    ET.SubElement(run, "module", name="ingot." + ".".join(path.parts) + ".main")
-    for name, value in (("MAIN_CLASS_NAME", main), ("WORKING_DIRECTORY", "$PROJECT_DIR$/" + str(path)),
-                        ("VM_PARAMETERS", "-Dspring.profiles.active=dev"), ("PASS_PARENT_ENVS", "false")):
-        ET.SubElement(run, "option", name=name, value=value)
-    envs = ET.SubElement(run, "envs")
-    for key, value in sorted(row.items()):
-        require(not re.search(r"\$[A-Za-z_]\w*\$", value), f"{key} 含 IDEA 路径宏，无法无损写入")
-        ET.SubElement(envs, "env", name=key, value=value)
-    ET.SubElement(ET.SubElement(run, "method", v="2"), "option", name="Make", enabled="true")
-    ET.indent(root)
-    return ET.tostring(root, encoding="unicode") + "\n"

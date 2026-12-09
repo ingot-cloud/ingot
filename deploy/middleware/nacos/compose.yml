@@ -1,0 +1,16 @@
+services:
+  nacos:
+    image: ${INGOT_COMPONENT_IMAGE}
+    env_file: ["${INGOT_COMPONENT_ENV_FILE}"]
+    networks:
+      shared:
+        aliases: [nacos]
+    ports:
+      - target: 8848
+        published: ${NACOS_PORT:-8848}
+      - target: 8080
+        published: ${NACOS_CONSOLE_PORT:-8080}
+      - target: 9848
+        published: ${NACOS_GRPC_PORT:-9848}
+    volumes:
+      - nacos-logs:/home/nacos/logs

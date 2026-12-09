@@ -10,6 +10,6 @@ RUN apk add --no-cache python3 py3-yaml openssl mariadb-client ca-certificates &
     rm -rf /usr/lib/python*/test /usr/lib/python*/site-packages/*/tests
 RUN apk add --no-cache py3-pymysql py3-bcrypt py3-cryptography
 COPY --from=builder /out/ingot-age /usr/local/bin/ingot-age
-COPY verify.py nacos_client.py instance.py materials.py components.py database.py change_plan.py maintenance.py /opt/ingot/
+COPY verify.py nacos_client.py instance.py materials.py components.py database.py change_plan.py maintenance.py ledger.py /opt/ingot/
 RUN chmod 0755 /opt/ingot && chmod 0644 /opt/ingot/*.py
 ENTRYPOINT ["python3", "-B", "/opt/ingot/verify.py"]

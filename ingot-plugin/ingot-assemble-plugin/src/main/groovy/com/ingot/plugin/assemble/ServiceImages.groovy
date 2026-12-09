@@ -29,8 +29,9 @@ class ServiceImages {
                 String dependency = [stage:'ingotAssemble', build:"shiftDockerfile${suffix}", save:"dockerBuild${suffix}",
                                      verify:"dockerBuild${suffix}", push:"dockerVerify${suffix}"][step]
                 def task = project.tasks.register(prefix + suffix) {
-                    group = 'ingot'
-                    description = "${service} / ${env} / ${step}"
+                    // 模块下只把推送放进常用分组，其余步骤由推送和交付带上。
+                    if (step == 'push') group = 'ingot'
+                    description = step == 'push' ? "构建并推送 ${service} 的 ${suffix} 镜像" : "${service} / ${env} / ${step}"
                     dependsOn project.tasks.named(dependency)
                     usesService(session.locks)
                     notCompatibleWithConfigurationCache('镜像批次使用实际任务图、来源及本机文件锁')

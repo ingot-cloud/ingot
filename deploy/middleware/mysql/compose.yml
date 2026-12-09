@@ -1,0 +1,14 @@
+services:
+  mysql:
+    image: ${INGOT_COMPONENT_IMAGE}
+    env_file: ["${INGOT_COMPONENT_ENV_FILE}"]
+    networks:
+      shared:
+        aliases: [mysql]
+    ports:
+      - target: 3306
+        published: ${MYSQL_PORT:-3306}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./01-accounts.sh:/docker-entrypoint-initdb.d/01-accounts.sh:ro
+      - ./nacos-schema.sql:/opt/nacos-schema.sql:ro

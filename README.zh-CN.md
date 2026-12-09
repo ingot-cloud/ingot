@@ -21,7 +21,7 @@ Ingot 是一个面向 SaaS 与多租户应用的企业级微服务平台。项�
 | --- | --- | --- |
 | 云服务 | `ingot-service` | 网关、认证、BFF、权限、会员、安全中心及测试服务 |
 | 基础框架 | `ingot-framework` | 安全、数据、缓存、租户、对象存储、OpenAPI、任务调度和集成组件 |
-| Gradle 插件 | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus 代码生成、服务装配与本地环境初始化 |
+| Gradle 插件 | [`ingot-plugin`](./ingot-plugin/README.md) | MyBatis-Plus 代码生成、服务装配、环境准备与交付 |
 | 配置 | `nacos` | 按环境维护的服务配置与公共配置 |
 | 数据库 | `databases` | 基础结构、初始化数据、迁移和回滚脚本 |
 | 部署 | `deploy` | 中间件与应用服务部署资源 |
@@ -94,7 +94,7 @@ cd ingot
 ./services-env/setup.sh
 ```
 
-有 IDEA 时，也可在右侧 **Gradle → Tasks → ingot** 双击 `ingotSetupDev`。只用终端时，macOS/Linux 用上面的脚本，Windows 用 `.\services-env\setup.bat`。任选一个入口，按提示填写由 [模板](./services-env/env.gradle.example) 生成的 `services-env/env.gradle`，然后重跑。准备已包含检查，`ingotCheckDev` 可单独只读复查。默认在 IDEA Services 的 Spring Boot 下按需启动各服务。
+有 IDEA 时，也可在右侧 **Gradle → Tasks → ingot** 双击 `ingotSetupDev`。只用终端时，macOS/Linux 用上面的脚本，Windows 用 `.\services-env\setup.bat`。任选一个入口，按提示填写由 [模板](./services-env/env.gradle.example) 生成的 `services-env/env.gradle`，然后重跑。准备已包含检查，`./gradlew ingotCheckDev` 可单独只读复查。默认在 IDEA Services 的 Spring Boot 下按需启动各服务。
 
 直接使用 Gradle 时，在启动进程中加载 common 和对应服务的环境变量，并选择 dev。
 
@@ -106,11 +106,14 @@ cd ingot
 
 ### 打包、发布与交付
 
-准备 TEST 或 PROD 的运行配置时，使用对应的 `ingotSetupTest`、`ingotSetupProd` 或[环境脚本](./services-env/README.md#test-和-prod)。发布时，在同一个 Gradle 面板双击 `ingotPackageTest`（离线标准包）、`ingotPublishTest`（在线推送）或 `ingotDeliverTest`（客户交付包）。终端用 `./gradlew <任务名>`，Windows 用 `.\gradlew.bat <任务名>`。PROD 对应任务以 `Prod` 结尾。构建机配置、执行示例、取件和目标机部署见[构建与发版手册](./deploy/release/README.md)。
+每个环境只有一份 `env.gradle`。DEV 的在 `services-env/`；TEST、PROD 的在环境根目录的 `test/`、`prod/` 子目录，环境根目录缺省是仓库同级的 `../ingot-env`。接入信息、初始化选择，以及决定目标架构、服务和中间件的 `release` 分组都写在这一份文件里。
+
+先运行 `ingotSetupTest` 准备环境，再运行 `ingotDeliverTest` 生成可以拿到服务器部署的交付包，或运行 `ingotPushTest` 把镜像推送到仓库。这些任务都在 **Gradle → Tasks → ingot**，读取的都是那份 `env.gradle`，双击和 `./gradlew <任务名>` 效果相同。Windows 用 `.\gradlew.bat <任务名>`，PROD 对应任务以 `Prod` 结尾。从填写配置到服务器安装的完整步骤见[服务器交付手册](./docs/guides/deployment/SERVER-DELIVERY.md)，参数、包结构和 CI 用法见[构建与发版手册](./deploy/release/README.md)，全部任务及依赖见[任务说明](./ingot-plugin/README.md#任务一览)。
 
 ## 文档导航
 
 - [首次准备六服务环境](./services-env/README.md)
+- [服务器交付手册](./docs/guides/deployment/SERVER-DELIVERY.md)：从填写 `env.gradle` 到服务器运行的完整步骤
 - [构建与交付指南](./deploy/release/README.md)涵盖在线与离线包、客户配置、目标机部署和 CI
 - [文档中心](./docs/README.md)：产品方向、模块文档、部署、性能和故障排查
 - [产品愿景](./docs/requirements/VISION.md)：项目目标、用户、核心能力和非目标

@@ -91,7 +91,7 @@ mysql --default-character-set=utf8mb4 --database=ingot_iam < databases/iam/migra
 mysql --default-character-set=utf8mb4 --database=ingot_iam < databases/iam/migrations/017_role_revision_application.sql
 ```
 
-脚本需要 CREATE ROUTINE、ALTER、CREATE 权限，增加 `iam_role_revision.version_name/remark/metadata_version`、分配查询索引及 `iam_role_application_task/item`。历史权限 JSON、角色和版本 ID、系统版本号、分配和范围不改写；未命名版本继续显示 vN。DDL 自动提交，中断后修正原因再完整重跑。006 是目录初始化，不能补齐这里的表结构；新建库使用最新权威 DDL 或生成的 `ingot_iam.sql`，不再执行此补丁。
+脚本需要 CREATE ROUTINE、ALTER、CREATE 权限，增加 `iam_role_revision.version_name/remark/metadata_version`、分配查询索引及 `iam_role_application_task/item`。历史权限 JSON、角色和版本 ID、系统版本号、分配和范围不改写；未命名版本继续显示 vN。DDL 自动提交，中断后修正原因再完整重跑。006 是目录初始化，不能补齐这里的表结构。新建库使用 `databases/init/iam.sql`，或在明确要清空固定库名时使用生成的 `ingot_iam.sql`，不再执行此补丁。
 
 发布顺序为数据库增量 → 全部后端节点 → 前端。不要在旧表结构上先启动新后端。新接口沿用现有角色更新和分配升级资格，不需要向治理角色自动追加操作授权。
 

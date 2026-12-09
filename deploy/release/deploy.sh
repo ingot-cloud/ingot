@@ -6,16 +6,23 @@ pkg=$(cd -P -- "$(dirname -- "$0")" && pwd)
 op=${1:-check}
 if (($#)); then shift; fi
 inherited_root=
-case "$op" in db|nacos|middleware)
+case "$op" in db|nacos|middleware|ledger)
     if [[ "${1:-}" == --installed-root && $# -ge 3 ]]; then inherited_root=$2; shift 2; fi
     [[ "${1:-}" == apply ]] || { echo '需要 apply 子命令' >&2; exit 2; }
     shift; op="$op-apply";;
 esac
-case "$op" in db-apply|nacos-apply|middleware-apply|check|prepare-tools|install|upgrade|status|logs|start|stop|restart|rollback|cleanup) ;; *) echo "未知操作" >&2; exit 2;; esac
+case "$op" in db-apply|nacos-apply|middleware-apply|ledger-apply|check|prepare-tools|install|upgrade|status|logs|start|stop|restart|rollback|cleanup) ;; *) echo "未知操作" >&2; exit 2;; esac
 fail() { echo "$1" >&2; exit 1; }
 dest=${INGOT_INSTALL_DIR:-}
 archive= expected=${INGOT_PACKAGE_SHA256:-} credential= kind= input= plan= service= target= approval= installed=$inherited_root proof= acceptance= ci_approval=
+bootstrap=
 while (($#)); do
+    if [[ "$1" == --bootstrap ]]; then
+        [[ "$op" == install ]] || fail '--bootstrap 只用于首次 install'
+        bootstrap=1
+        shift
+        continue
+    fi
     (($# >= 2)) && [[ -n "$2" ]] || fail '缺少选项值'
     case "$1" in
         --install-dir) dest=$2;; --archive) archive=$2;; --sha256) expected=$2;;

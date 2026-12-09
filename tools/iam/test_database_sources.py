@@ -5,7 +5,7 @@ import io
 import re
 import unittest
 
-from database_sources import CREATE_TABLE, DATABASE_NAME, ROOT, initialization_files, legacy_schema_files, read_source, render_bundle, schema_files, sources
+from database_sources import CREATE_TABLE, DATABASE_NAME, ROOT, initialization_files, legacy_schema_files, read_source, render_bundle, render_init, schema_files, sources
 from generate_bootstrap import build
 
 
@@ -14,6 +14,13 @@ class DatabaseSourcesTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             build(check=True)
         self.assertEqual(sources('bundle')[0].read_text(), render_bundle())
+        init = render_init()
+        self.assertEqual((ROOT / 'databases/init/iam.sql').read_text(), init)
+        self.assertNotIn('DROP DATABASE', init)
+        self.assertNotIn('CREATE DATABASE', init)
+        self.assertNotIn('{bcrypt}', init)
+        self.assertIn('@ingot_platform_hash', init)
+        self.assertEqual(CREATE_TABLE.findall(render_bundle()), CREATE_TABLE.findall(init))
 
     def test_manifest_excludes_patches_and_manual_credentials(self):
         self.assertEqual(5, len(schema_files()))
@@ -33,7 +40,7 @@ class DatabaseSourcesTest(unittest.TestCase):
     def test_bundle_recreates_only_the_iam_database_before_creating_and_checks_seed_foreign_keys(self):
         bundle = render_bundle()
         tables = CREATE_TABLE.findall(bundle)
-        self.assertEqual(59, len(tables))
+        self.assertEqual(60, len(tables))
         self.assertEqual(len(tables), len(set(tables)))
         self.assertNotIn('iam_resource_field_policy', tables)
         self.assertIn('iam_field_policy', tables)

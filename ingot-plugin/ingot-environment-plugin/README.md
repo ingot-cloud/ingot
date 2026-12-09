@@ -4,17 +4,19 @@
 
 ## 在 IDEA 中使用
 
-同步根项目的 Gradle 工程，打开 **Tasks → ingot**。
+同步根项目的 Gradle 工程，打开 **Tasks → ingot**。Check 任务在 **Tasks → other**。
 
 | 任务 | 使用时机 |
 |---|---|
 | `ingotSetupDev` | 读取 services-env/env.gradle，生成并核对运行文件。默认生成六个独立 Spring Boot 配置 |
+| `ingotInitDev` | 按 `initialize` 初装所选空库、发布 DEV 快照或启用空账本。先完成 Setup |
 | `ingotCheckDev` | 已有 DEV 时只读核对本机输入和生成文件 |
-| `ingotSetupTest`、`ingotSetupProd` | 从所选仓库外目录读取 env.gradle，生成运行文件、编排输入、分组快照并自检 |
+| `ingotSetupTest`、`ingotSetupProd` | 从环境根目录的 `test`、`prod` 子目录读取 env.gradle，生成运行文件、编排输入、分组快照并自检。环境根目录缺省是仓库同级的 `../ingot-env` |
+| `ingotInitTest`、`ingotInitProd` | 对已经 Setup 的 TEST 或 PROD 目录执行同一套初始化。TEST、PROD 初装 IAM 必须填写 `platformPassword` |
 | `ingotCheckTest`、`ingotCheckProd` | 只读核对已选环境，缺件或发现中断时提示恢复 |
 
 
-没有 IDE 时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat` 准备 DEV。指定环境用 `setup --env test|prod`，只读复查用 `check --env dev|test|prod`。首次缺配置时会创建私有模板并以待填写状态退出。已有完整旧目录由 Setup 接管。普通 Gradle 同步不会读取配置。具体命令见[环境手册](../../services-env/README.md)，打包、推送和交付见[发版手册](../../deploy/release/README.md)。
+没有 IDE 时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat` 准备 DEV。指定环境用 `setup --env test|prod`，环境根目录不在缺省位置时加 `--env-root <目录>`，初始化用 `init --env dev|test|prod`，只读复查用 `check --env dev|test|prod`。Setup 只写本机文件。`initialize.apply = true` 且模式为 NEW 时，Setup 结束后继续初始化；IMPORT 运行 init。首次缺配置时会创建私有模板并以待填写状态退出。普通 Gradle 同步不会读取配置。字段见[环境手册](../../services-env/README.md#高级配置与参数)，交付到服务器见[服务器交付手册](../../docs/guides/deployment/SERVER-DELIVERY.md)，全部任务和依赖见[任务说明](../README.md#任务一览)。
 
 ## 维护与验证
 

@@ -23,6 +23,7 @@
 
 | 文档 | 说明 |
 |------|------|
+| [服务器交付手册](./deployment/SERVER-DELIVERY.md) | 把 TEST 或 PROD 交付到服务器：填写配置、准备环境、生成交付包、安装和以后的更新 |
 | [开发与离线发布操作手册](./deployment/ENV-INSTRUCTIONS.md) | 从 DEV 初始化和首次运行到离线打包、交接及安装 |
 | [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod) | 配置目录、运行变量、Nacos 快照和资源规格 |
 | [构建与交付指南](../../deploy/release/README.md) | 在线与离线标准包、客户包组装和受保护配置 |
@@ -44,7 +45,8 @@
 
 | 文件 | 说明 |
 |------|------|
-| [local.gradle.example](../../local.gradle.example) | 构建机的环境路径、镜像仓库、目标架构和交付选项 |
+| [env.gradle.example](../../services-env/env.gradle.example) | 每个环境唯一的配置文件：接入信息、初始化、镜像仓库、目标架构和交付内容 |
+| [local.gradle.example](../../local.gradle.example) | 可选。本机的环境根目录和发布输出目录 |
 | [deploy.env.example](../../deploy/release/deploy.env.example) | 目标机的实例、材料路径、维护凭据文件和健康检查参数 |
 | [config-examples/README.md](./config-examples/README.md) | 使用说明 |
 | [application-prod-optimized.yml](./config-examples/application-prod-optimized.yml) | 生产优化应用配置 |

@@ -1,9 +1,11 @@
 package com.ingot.env;
 
 import com.ingot.declarations.LiteralDeclarations;
+import com.ingot.declarations.Workspace;
 
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.ingot.env.Contract.*;
 import static com.ingot.env.Environment.scopedInput;
@@ -17,7 +19,7 @@ import static com.ingot.env.Formats.*;
  * @since 1.0.0
  */
 record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confirmSource, Map<String, String> inputs,
-                   Map<String, String> compose) {
+                   Map<String, String> compose, Initialize initialize) {
     static final String FILE = "env.gradle", TEMPLATE = FILE + ".example", STATE = "devSettings";
     private static final String ROOT = "ingotEnvironment", EXTRA = "overrides";
     private static final Map<String, Map<String, String>> FIELDS = Map.of(
@@ -32,11 +34,11 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             "minio", Map.of("endpoint", "MINIO_URL", "accessKey", "MINIO_ACCESS_KEY", "secretKey", "MINIO_SECRET_KEY"));
 
     /**
-     * <p>首次来源。已托管环境始终复用原材料。</p>
+     * <p>实例密钥的来源。NEW 首次生成，IMPORT 取自外部成套材料。已托管环境始终复用已保存的材料。</p>
      * @author jy
      * @since 1.0.0
      */
-    enum Mode { NEW, IMPORT, EXISTING }
+    enum Mode { NEW, IMPORT }
 
     /**
      * <p>本机运行项类型。关闭时只移除此前托管且未手改的运行项。</p>
@@ -45,27 +47,48 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
      */
     enum Idea { SPRING_BOOT, APPLICATION, DISABLED }
 
+    /**
+     * <p>显式初始化选择。缺省分组不连接数据库或 Nacos。</p>
+     *
+     * @param databases 要处理的 iam、auth、member、security
+     * @param present 配置文件里是否写了 initialize 分组的字段
+     * @author jy
+     * @since 1.0.0
+     */
+    record Initialize(List<String> databases, boolean nacos, boolean ledger, boolean apply, boolean overwrite,
+                      String adminUsername, String adminPassword, String platformPassword, boolean present) {
+        static final Initialize NONE = new Initialize(List.of(), false, false, false, false, "", "", "", false);
+
+        boolean selected() {
+            return !databases.isEmpty() || nacos || ledger;
+        }
+    }
+
     static DevSettings parse(Path path, String text, String environment) {
-        var groups = new HashSet<String>();
-        groups.add(ROOT);
-        for (String group : FIELDS.keySet()) groups.add(ROOT + "." + group);
-        for (String group : List.of(EXTRA, "idea", "compose")) groups.add(ROOT + "." + group);
         var values = new TreeMap<String, String>();
         Map<String, Object> declarations;
         try {
-            declarations = LiteralDeclarations.read(FILE, text, groups);
+            declarations = LiteralDeclarations.read(FILE, text, LiteralDeclarations.environmentGroups());
+            // release 分组只供镜像和交付任务使用。这里只校验写法，不进入运行文件和一致性判断。
+            Workspace.release(environment, declarations);
         } catch (IllegalArgumentException e) {
             throw new Problem(e.getMessage());
         }
         declarations.forEach((key, value) -> {
+            if (key.startsWith(ROOT + ".release.")) return;
+            if ((ROOT + ".initialize.databases").equals(key) && value instanceof List<?> list) {
+                values.put("initialize.databases", list.stream().map(String::valueOf).collect(Collectors.joining(",")));
+                return;
+            }
             require(!(value instanceof List<?>), FILE + " 字段需要单个值");
             values.put(key.substring(ROOT.length() + 1), value.toString());
         });
+        Initialize initialize = initialize(values);
         Mode mode;
         try {
             mode = Mode.valueOf(Objects.toString(values.remove("mode"), ""));
         } catch (IllegalArgumentException e) {
-            throw new Problem("请在 env.gradle 中填写 mode。新独立库选 NEW，已有团队环境选 IMPORT，迁移原托管目录用 EXISTING。");
+            throw new Problem("请在 env.gradle 中填写 mode。全新环境选 NEW，接入已在使用的环境选 IMPORT。");
         }
         String enabled = values.getOrDefault("idea.enabled", "true");
         String type = values.getOrDefault("idea.configurationType", Idea.SPRING_BOOT.name());
@@ -84,7 +107,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             runtime = team.resolve(Environment.RUNTIME);
             config = team.resolve("nacos").resolve(Contract.group(environment));
         }
-        require(mode == Mode.IMPORT ? runtime != null && config != null : runtime == null && (config == null || mode == Mode.NEW),
+        require(mode == Mode.IMPORT ? runtime != null && config != null : runtime == null,
                 "IMPORT 需要配套运行文件和快照。只有 NEW 预制材料可单独指定 configDir");
         String confirm = values.remove("confirmSource");
         var inputs = new TreeMap<String, String>();
@@ -104,31 +127,44 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             require(!key.startsWith("SETUP_") && inputs.putIfAbsent(key, value) == null, "重复或无效的覆盖项 " + key);
         });
         env(inputs);
-        return new DevSettings(mode, runtime, config, idea, confirm, inputs, compose);
+        return new DevSettings(mode, runtime, config, idea, confirm, inputs, compose, initialize);
+    }
+
+    private static Initialize initialize(Map<String, String> values) {
+        var keys = values.keySet().stream().filter(key -> key.startsWith("initialize.")).sorted().toList();
+        if (keys.isEmpty()) return Initialize.NONE;
+        var picked = new LinkedHashMap<String, String>();
+        for (String key : keys) {
+            String name = key.substring("initialize.".length());
+            require(Set.of("databases", "nacos", "ledger", "apply", "overwrite", "adminUsername", "adminPassword",
+                    "platformPassword").contains(name), "initialize 中有未定义字段，请对照模板检查");
+            picked.put(name, values.remove(key));
+        }
+        var seen = new LinkedHashSet<String>();
+        var databases = new ArrayList<String>();
+        for (String name : picked.getOrDefault("databases", "").split(",")) {
+            String database = name.trim();
+            if (database.isEmpty()) continue;
+            require(Set.of("iam", "auth", "member", "security").contains(database) && seen.add(database),
+                    "initialize.databases 只能填写 iam、auth、member、security，且不能重复");
+            databases.add(database);
+        }
+        String password = picked.getOrDefault("platformPassword", "");
+        require(!password.contains("\n") && !password.contains("\r") && password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72,
+                "initialize.platformPassword 需要单行，且不超过 72 字节");
+        return new Initialize(List.copyOf(databases), flag(picked, "nacos"), flag(picked, "ledger"), flag(picked, "apply"),
+                flag(picked, "overwrite"), picked.getOrDefault("adminUsername", ""), picked.getOrDefault("adminPassword", ""),
+                password, true);
+    }
+
+    private static boolean flag(Map<String, String> picked, String name) {
+        String value = picked.get(name);
+        if (value == null) return false;
+        require(Set.of("true", "false").contains(value), "initialize." + name + " 须为 true 或 false");
+        return Boolean.parseBoolean(value);
     }
 
     private static Path directory(Path path, String value) {
         return value == null || value.isBlank() ? null : path.getParent().resolve(value).normalize();
-    }
-
-    private static String literal(String value) {
-        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'";
-    }
-
-    static String migrate(Map<String, String> input, String mode) {
-        var rest = new TreeMap<>(input);
-        var out = new StringBuilder("// 由原本机输入迁移。只编辑此文件，保存后运行 Setup。\ningotEnvironment {\n");
-        out.append("    mode = ").append(literal(mode)).append('\n');
-        new TreeMap<>(FIELDS).forEach((group, fields) -> {
-            out.append("    ").append(group).append(" {\n");
-            new TreeMap<>(fields).forEach((name, key) -> {
-                String value = rest.remove(key);
-                out.append("        ").append(name).append(" = ").append(literal(Objects.toString(value, ""))).append('\n');
-            });
-            out.append("    }\n");
-        });
-        out.append("    idea {\n        enabled = true\n        configurationType = 'SPRING_BOOT'\n    }\n    overrides {\n");
-        rest.forEach((key, value) -> out.append("        ").append(key).append(" = ").append(literal(value)).append('\n'));
-        return out.append("    }\n}\n").toString();
     }
 }

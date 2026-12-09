@@ -6,6 +6,15 @@ ingotAssemble {
     serviceName = 'auth'
 }
 
+tasks.register('ledgerMaintain', JavaExec) {
+    description = '执行 Auth 账本离线维护。由环境初始化调用，秘密来自进程环境。'
+    def operation = providers.gradleProperty('ledger.operation')
+    onlyIf { operation.present }
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ingot.cloud.auth.ledger.LedgerAdministration'
+    args = [operation.getOrElse('initialize')]
+}
+
 dependencies {
     implementation(deps.spring.spring_boot.web_starter)
     implementation(deps.spring.spring_boot.actuator_starter)

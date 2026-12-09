@@ -1,7 +1,7 @@
 # 网关限流与安全策略执行面
 
 > **文档定位**：描述 `ingot-gateway`（执行面）与 `ingot-gateway-rule-client`（规则 SDK）的当前实现，便于开发与运维对照代码。  
-> **数据与管理面**见 `ingot-service/ingot-security`，当前表定义和初始数据见 [ingot_security.sql](../../../databases/ingot_security.sql)。
+> **数据与管理面**见 `ingot-service/ingot-security`，当前表定义和初始数据见 [security.sql](../../../databases/init/security.sql)。
 >
 > 端到端步骤见[安全策略 E2E](../../../test-case/security-policy-e2e.md)。
 

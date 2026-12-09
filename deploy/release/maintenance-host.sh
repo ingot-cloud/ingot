@@ -41,13 +41,13 @@ maintenance_run() {
             [[ "$bff" =~ ^[0-9a-f]{64}$ ]] || return 1
             private+=(-v "$bff_cfg/nacos/${env^^}_GROUP/in-bff-apps.yml:/bff-apps:ro")
         fi
-        if [[ "$op" == db-apply && "$service" == iam && -n "${settings[INITIAL_PLATFORM_PASSWORD_FILE]:-}" ]]; then
+        if [[ ( "$op" == db-apply || -n "${bootstrap:-}" ) && "$service" == iam && -n "${settings[INITIAL_PLATFORM_PASSWORD_FILE]:-}" ]]; then
             local f; f=$(host_path "${settings[INITIAL_PLATFORM_PASSWORD_FILE]}"); private_file "$f"
             private+=(-v "$f:/initial-password:ro")
         fi
     elif [[ "$kind" == nacos ]]; then
         mount_pair NACOS NACOS
-        if [[ "$op" == nacos-apply ]]; then
+        if [[ "$op" == nacos-apply || -n "${bootstrap:-}" ]]; then
             mkdir -p -m 700 "$dest/backups/$record"; private_dir "$dest/backups/$record"
             private+=(-v "$dest/backups/$record:/backup:rw")
         fi
@@ -87,7 +87,7 @@ component_action() {
     fingerprint=${fingerprint%% *}
     if [[ "$action" == component-fingerprint ]]; then echo "$fingerprint"
     elif [[ "$action" == component-up ]]; then
-        [[ "$op" == middleware-apply && "$fingerprint" == "${4:-}" ]] || return 1
+        [[ ( "$op" == middleware-apply || -n "${bootstrap:-}" ) && "$fingerprint" == "${4:-}" ]] || return 1
         # config --hash 与 up 对 env_file 的展开会因 Compose 版本而异，保存实际展开编排的摘要。
         printf -v overlay '{"services":{"%s":{"labels":{"io.ingot.component-config":"%s"}}}}' "$name" "$config_hash"
         "${compose[@]}" -f - up -d --no-deps --pull never --no-build --wait --wait-timeout "$timeout" "$name" <<<"$overlay" >/dev/null
