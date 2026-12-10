@@ -12,6 +12,8 @@
 
 当前变更：
 
+- [密钥与敏感凭据生命周期](./20261210-security-secrets-lifecycle/README.md)（review）。
+
 - [环境初始化：数据库、Nacos 与账本](./20261208-framework-environment-initialization/README.md)（implementing）。
 
 - [环境与交付入口精简](./20261208-framework-delivery-workflow/README.md)（implementing）。
