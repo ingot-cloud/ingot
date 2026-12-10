@@ -156,8 +156,8 @@ with patch("pymysql.connections.Connection._request_authentication") as auth:
         assert plan["steps"][0][1] == "initialize"
         assert worker(module, plan)["result"]["steps"] == []
         assert worker(module)["result"]["steps"] == []
-    assert mysql.sql("SELECT COUNT(*) FROM ingot_schema_history WHERE status='verified'", db).strip() == "7"
-    print("PASS four modules in one database; seven verified steps; repeat with no writes")
+    assert mysql.sql("SELECT COUNT(*) FROM ingot_schema_history WHERE status='verified'", db).strip() == "9"
+    print("PASS four modules in one database; nine verified steps; repeat with no writes")
     step = "002_security_ledger_retention_indexes.sql"
     digest = mysql.sql(f"SELECT script_sha FROM ingot_schema_history WHERE step_id='{step}'", db).strip()
     mysql.sql(f"UPDATE ingot_schema_history SET script_sha=REPEAT('1',64) WHERE step_id='{step}'", db)

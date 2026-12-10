@@ -39,6 +39,8 @@ abstract class LedgerMysqlFixture {
         jdbc = new JdbcTemplate(dataSource);
         migrate();
         new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/retention-indexes.sql")).execute(dataSource);
+        for (String migration : java.util.List.of("outbox-channel.sql", "outbox-channel-indexes.sql"))
+            new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/" + migration)).execute(dataSource);
         ledger = store(INCARNATION, true);
         ledger.initializeEmpty();
         ledger.promotePrepared();
@@ -52,9 +54,13 @@ abstract class LedgerMysqlFixture {
 
     protected void migrate() { new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/schema.sql")).execute(dataSource); }
     protected JdbcSecurityLedger store(String incarnation, boolean standalone) {
+        return store(incarnation, standalone, false);
+    }
+
+    protected JdbcSecurityLedger store(String incarnation, boolean standalone, boolean clusterOutbox) {
         byte[] first = new byte[32]; java.util.Arrays.fill(first, (byte) 1);
         byte[] second = new byte[32]; java.util.Arrays.fill(second, (byte) 2);
         var crypto = new LedgerCryptography("test", Map.of("test", Base64.getEncoder().encodeToString(first)), Base64.getEncoder().encodeToString(second));
-        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone ? LedgerStorageMode.STANDALONE : LedgerStorageMode.GROUP_REPLICATION), crypto, incarnation);
+        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone ? LedgerStorageMode.STANDALONE : LedgerStorageMode.GROUP_REPLICATION), crypto, incarnation, clusterOutbox);
     }
 }

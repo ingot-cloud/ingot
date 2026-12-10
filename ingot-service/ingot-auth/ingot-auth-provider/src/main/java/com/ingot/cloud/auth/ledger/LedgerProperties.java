@@ -18,6 +18,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class LedgerProperties {
     /** 配置命名空间。 */
     public static final String PREFIX = "ingot.security.ledger";
+    /** 启用提交后唤醒和有界补扫；缺省使用固定间隔，重启生效。 */
+    private boolean adaptiveOutbox;
+    /** 使用通道索引与 SKIP LOCKED 领取；须先部署 003、004，缺省关闭，重启生效。 */
+    private boolean clusterOutbox;
     /** 共同持久部署代号，灾备恢复后必须更换。 */
     private String incarnation;
     /** 当前AEAD密钥版本。 */

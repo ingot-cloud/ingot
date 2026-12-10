@@ -2,9 +2,9 @@ package com.ingot.cloud.auth.ledger;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
@@ -36,52 +36,88 @@ public final class LedgerReconciler {
     private final LedgerAuditOutbox audit;
     private final LedgerProjections projections;
     private final LedgerOperationCodec operations = new LedgerOperationCodec();
+    private final LedgerClusterClaims clusterClaims = new LedgerClusterClaims();
     private final LedgerContextCodec contexts = new LedgerContextCodec();
 
     /** 各节点有界扫描并通过fence领取，故障保留任务。 */
-    @Scheduled(fixedDelay = INTERVAL_MILLIS)
-    public void reconcile() { reconcile(LedgerOutboxQueue.SECURITY, BATCH); }
+    public void reconcile() { reconcileFixed(LedgerOutboxQueue.SECURITY); }
     /** 审计独立有界消费；远端故障只增加本通道积压。 */
-    @Scheduled(fixedDelay = INTERVAL_MILLIS, scheduler = AUDIT_SCHEDULER)
-    public void reconcileAudit() { reconcile(LedgerOutboxQueue.AUDIT, AUDIT_BATCH); }
+    public void reconcileAudit() { reconcileFixed(LedgerOutboxQueue.AUDIT); }
     /** 缓存失败仅影响可重建派生数据。 */
-    @Scheduled(fixedDelay = INTERVAL_MILLIS, scheduler = PROJECTION_SCHEDULER)
-    public void reconcileProjections() { reconcile(LedgerOutboxQueue.PROJECTION, PROJECTION_BATCH); }
-    private void reconcile(LedgerOutboxQueue queue, int batch) {
-        List<String> ids;
+    public void reconcileProjections() { reconcileFixed(LedgerOutboxQueue.PROJECTION); }
+
+    private void reconcileFixed(LedgerOutboxQueue queue) {
         try {
-            ids = ledger.transaction(tx -> {
-                var result = new ArrayList<String>();
-                for (var state : new LedgerOutboxStatus[]{LedgerOutboxStatus.PENDING, LedgerOutboxStatus.RUNNING})
-                    tx.dueOutbox(state, batch, queue).stream()
-                            .filter(row -> due(row, tx.now())).map(LedgerEntry::id).forEach(result::add);
-                return result;
-            });
-        } catch (RuntimeException exception) { log.warn("[SecurityLedger] reconciliation authority unavailable"); return; }
+            int count = 0;
+            int page;
+            do {
+                page = processDue(queue, () -> true);
+                count += page;
+            } while (ledger.clusterOutbox && page == LedgerClusterClaims.SLOTS && count < batchLimit(queue));
+        }
+        catch (RuntimeException unavailable) { log.warn("[SecurityLedger] reconciliation authority unavailable"); }
+    }
+
+    static int batchLimit(LedgerOutboxQueue queue) {
+        return switch (queue) {
+            case SECURITY -> BATCH;
+            case AUDIT -> AUDIT_BATCH;
+            case PROJECTION -> PROJECTION_BATCH;
+            case ALL -> throw new IllegalArgumentException("Expected one outbox queue");
+        };
+    }
+
+    int processDue(LedgerOutboxQueue queue, BooleanSupplier acceptingClaims) {
+        if (ledger.clusterOutbox)
+            return clusterClaims.process(ledger, queue, acceptingClaims, row -> execute(queue, row));
+        int batch = batchLimit(queue);
+        List<String> ids = ledger.transaction(tx -> {
+            var result = new ArrayList<>(tx.dueOutboxIds(LedgerOutboxStatus.PENDING, batch, queue));
+            result.addAll(tx.dueOutboxIds(LedgerOutboxStatus.RUNNING, batch, queue));
+            return result;
+        });
+        int failedClaims = 0;
+        int processed = 0;
         for (String id : ids) {
-            LedgerEntry claimed = claim(id);
-            if (claimed == null) continue;
-            try { finish(claimed, converge(claimed.payload())); }
-            catch (RuntimeException exception) {
-                try { finish(claimed, Instant.now().plusSeconds(queue == LedgerOutboxQueue.AUDIT ? AUDIT_RETRY_SECONDS : RETRY_SECONDS)); }
-                catch (RuntimeException unavailable) { /* 已持久租约到期后由另一节点接管。 */ }
-                log.warn("[SecurityLedger] reconciliation retained for retry");
+            if (!acceptingClaims.getAsBoolean() || Thread.currentThread().isInterrupted()) break;
+            LedgerEntry claimed;
+            try { claimed = claim(id); }
+            catch (RuntimeException failure) {
+                failedClaims++;
+                continue;
             }
+            if (claimed == null) continue;
+            processed++;
+            execute(queue, claimed);
+        }
+        if (failedClaims > 0) log.warn("[SecurityLedger] deferred {} failed claims in {}", failedClaims, queue);
+        return processed;
+    }
+    private void execute(LedgerOutboxQueue queue, LedgerEntry claimed) {
+        try { finish(claimed, converge(claimed.payload())); }
+        catch (RuntimeException exception) {
+            try { finish(claimed, Instant.now().plusSeconds(queue == LedgerOutboxQueue.AUDIT ? AUDIT_RETRY_SECONDS : RETRY_SECONDS)); }
+            catch (RuntimeException unavailable) { /* 已持久租约到期后由另一节点接管。 */ }
+            log.warn("[SecurityLedger] reconciliation retained for retry");
         }
     }
+
     private LedgerEntry claim(String id) {
-        try {
-            return ledger.transaction(tx -> {
-                var row = tx.read(LedgerTable.OUTBOX, id, true).orElse(null);
-                if (row == null || !due(row, tx.now())) return null;
-                var fields = fields(row); fields.put(LedgerField.STATUS, LedgerOutboxStatus.RUNNING.getValue());
-                fields.put(LedgerField.LEASE_FENCE, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.LEASE_FENCE)), 1)));
-                fields.put(LedgerField.ATTEMPTS, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.ATTEMPTS)), 1)));
-                fields.put(LedgerField.LEASE_UNTIL, tx.now().plusSeconds(LEASE_SECONDS).toString());
-                var next = new LedgerEntry(row.id(), row.version() + 1, row.expiresAt(), row.payload(), fields);
-                return tx.compareAndSet(LedgerTable.OUTBOX, row.version(), next) ? next : null;
-            });
-        } catch (RuntimeException exception) { return null; }
+        return ledger.transaction(tx -> {
+            var row = tx.read(LedgerTable.OUTBOX, id, true).orElse(null);
+            return row == null ? null : claimLocked(tx, row, tx.now());
+        });
+    }
+
+    static LedgerEntry claimLocked(JdbcSecurityLedger tx, LedgerEntry row, Instant now) {
+        if (!due(row, now)) return null;
+        var fields = fields(row);
+        fields.put(LedgerField.STATUS, LedgerOutboxStatus.RUNNING.getValue());
+        fields.put(LedgerField.LEASE_FENCE, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.LEASE_FENCE)), 1)));
+        fields.put(LedgerField.ATTEMPTS, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.ATTEMPTS)), 1)));
+        fields.put(LedgerField.LEASE_UNTIL, now.plusSeconds(LEASE_SECONDS).toString());
+        var next = new LedgerEntry(row.id(), Math.incrementExact(row.version()), row.expiresAt(), row.payload(), fields);
+        return tx.compareAndSet(LedgerTable.OUTBOX, row.version(), next) ? next : null;
     }
     private Instant converge(String sid) {
         if (sid.startsWith(LedgerProjections.OUTBOX_PREFIX)) { projections.deliver(sid); return null; }
@@ -149,7 +185,7 @@ public final class LedgerReconciler {
             tx.compareAndSet(LedgerTable.OUTBOX, current.version(), new LedgerEntry(current.id(), current.version() + 1, current.expiresAt(), current.payload(), fields)); return null;
         });
     }
-    private boolean due(LedgerEntry row, Instant now) {
+    private static boolean due(LedgerEntry row, Instant now) {
         return LedgerOutboxStatus.RUNNING.getValue().equals(row.fields().get(LedgerField.STATUS))
                 ? !Instant.parse(row.fields().get(LedgerField.LEASE_UNTIL)).isAfter(now)
                 : LedgerOutboxStatus.PENDING.getValue().equals(row.fields().get(LedgerField.STATUS)) && !Instant.parse(row.fields().get(LedgerField.AVAILABLE_AT)).isAfter(now);
@@ -159,5 +195,5 @@ public final class LedgerReconciler {
         return com.ingot.framework.commons.model.bff.BffLoginStage.FAILED.getValue().equals(state)
                 || com.ingot.framework.commons.model.bff.BffLoginStage.EXPIRED.getValue().equals(state);
     }
-    private EnumMap<LedgerField, String> fields(LedgerEntry row) { var result = new EnumMap<LedgerField, String>(LedgerField.class); result.putAll(row.fields()); return result; }
+    private static EnumMap<LedgerField, String> fields(LedgerEntry row) { var result = new EnumMap<LedgerField, String>(LedgerField.class); result.putAll(row.fields()); return result; }
 }

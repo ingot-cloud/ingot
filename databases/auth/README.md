@@ -6,6 +6,16 @@
 
 显式核对目标 Auth 数据库后，按顺序执行 [001 九表迁移](migrations/001_security_ledger.sql)、[002 保留索引](migrations/002_security_ledger_retention_indexes.sql)。001 可重入；002 由部署迁移记录保证仅执行一次。控制结构版本仍为 1，002 只增加索引。classpath 的 `schema.sql` / `retention-indexes.sql` 分别与对应迁移逐字一致；后续升级新增迁移，不修改已应用脚本。
 
+集群领取另部署 [003 虚拟通道](migrations/003_security_outbox_channel.sql) 和 [004 通道到期与租约索引](migrations/004_security_outbox_channel_indexes.sql)。两步分别登记迁移指纹，classpath 对应 `outbox-channel.sql` 和 `outbox-channel-indexes.sql`。两步均指定在线 DDL，执行窗口内监控元数据锁、临时空间、主库延迟和复制追平。发布前核对下列计数为零，检查三个成员均已应用 004。旧程序可以继续写原有列，通道由 MySQL 派生，AAD 格式沿用 v1。
+
+```sql
+SELECT COUNT(*) AS ambiguous_rows
+FROM auth_security_outbox
+WHERE id LIKE 'projection:%' AND root_id IS NULL AND operation_id IS NULL;
+```
+
+先在一个 Auth 节点设 `ingot.security.ledger.cluster-outbox=true` 并重启，再逐实例启用。启动校验会在列或索引缺失时报告错误。回退时设为 `false` 并逐节点重启，保留 003/004 和在途持久租约。调度间隔使用独立的 `adaptive-outbox` 开关。[验证范围和实测结果](../../specs/changes/active/20261115-security-session-ledger-performance/P04-OUTBOX-ACCEPTANCE.md)
+
 Auth 九表与 IAM 的 [039 安全变更结果表](../iam/migrations/039_security_mutation_result.sql) 均须先部署。IAM 039 只记录操作元数据、执行栅栏和本地提交/回滚，不存密码、凭据或业务载荷。跨库未决结果必须保持阻断，不能用删除记录解除。
 
 DEV、TEST、PROD均须在对应Nacos的 `in-database.yml` 显式选择 `ingot.security.ledger.storage-mode: standalone` 或 `group-replication`，不按profile强制GR；Auth/IAM可在自身service文件覆盖不同数据源的拓扑。同一数据源所有进程与维护工具保持一致。两模式均要求 `innodb_flush_log_at_trx_commit=1`、`sync_binlog=1`、可写目标、UTC与允许时钟偏差。单机模式只免除GR专属检查；GR模式沿用三成员单主MySQL8.4集群验收目标、`BEFORE_AND_AFTER`、ONLINE/PRIMARY和 `group_replication_exit_state_action=ABORT_SERVER`，旧主TCP可连接也不能绕过一致性屏障。缺失/未知模式拒绝，GR故障不自动降级；修改模式需受控重建，不热切换。JDBC URL 必须包含 `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`，瞬时字段使用 UTC `DATETIME(6)`。运行账号只授予所需表的 SELECT/INSERT/UPDATE/DELETE 和必要的 performance_schema 只读权限，不授予 DDL、集群管理或强制选主权限。

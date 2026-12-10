@@ -11,6 +11,7 @@ import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerSt
 import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
 import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
 import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyPolicyResolver;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,7 +45,7 @@ public class SecurityLedgerConfiguration {
         LedgerStorageMode mode = storage.requiredMode();
         if (properties.isIsolatedStandaloneTest() && mode != LedgerStorageMode.STANDALONE)
             throw new IllegalStateException("Isolated standalone testing requires explicit standalone storage mode");
-        var store = new JdbcSecurityLedger(jdbc, manager, new LedgerStorageGuard(jdbc, mode), crypto, properties.getIncarnation());
+        var store = new JdbcSecurityLedger(jdbc, manager, new LedgerStorageGuard(jdbc, mode), crypto, properties.getIncarnation(), properties.isClusterOutbox());
         if (isolated && properties.isInitializeEmptyTestLedger()) { store.initializeEmpty(); store.promotePrepared(); }
         store.transaction(tx -> null);
         return store;
@@ -143,6 +144,14 @@ public class SecurityLedgerConfiguration {
             LedgerBffTransactions transactions, RegisteredClientRepository clients, LedgerMutationFences mutations, LedgerAuditOutbox audit, LedgerProjections projections) {
         return new LedgerReconciler(store, authorizations, transactions, new LedgerAuthorizationCodec(clients), mutations, audit, projections);
     }
+    /** 使用 Spring 已绑定并校验的布尔开关，确保每个节点恰有一种调度入口。 */
+    @Bean public LedgerOutboxSchedule ledgerOutboxSchedule(JdbcSecurityLedger store, LedgerReconciler reconciler,
+            LedgerProperties properties, org.springframework.beans.factory.ObjectProvider<MeterRegistry> meters) {
+        if (properties.isAdaptiveOutbox())
+            return new LedgerOutboxScheduler(store, reconciler, meters.getIfAvailable(() -> io.micrometer.core.instrument.Metrics.globalRegistry));
+        return new LedgerOutboxSchedule.Fixed(reconciler);
+    }
+
     /** 保留回收独立调度，不与会话安全操作竞争执行线程。 */
     @Bean(name = LedgerRetention.SCHEDULER, destroyMethod = "shutdownNow")
     public java.util.concurrent.ScheduledExecutorService securityLedgerRetentionScheduler() {

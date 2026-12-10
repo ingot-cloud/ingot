@@ -58,6 +58,8 @@ def main():
                 if path.name not in (
                     "001_security_ledger.sql",
                     "002_security_ledger_retention_indexes.sql",
+                    "003_security_outbox_channel.sql",
+                    "004_security_outbox_channel_indexes.sql",
                     "039_security_mutation_result.sql",
                 ):
                     continue

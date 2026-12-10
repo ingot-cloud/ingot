@@ -15,6 +15,8 @@
 
 [P03 实施与证据](./P03-EVIDENCE.md)记录已构建制品、发压工具验证和本机回归。正式性能结果随隔离环境压测追加。
 
+P04 的 [Auth outbox 调度与集群领取设计](./P04-OUTBOX-SPEC.md)给出分阶段实施步骤。按需调度、通道索引和集群领取已在隔离环境完成对照，三个 Auth 进程经 Router 连接三节点 GR 验证了租约接管。[验收矩阵与本机结果](./P04-OUTBOX-ACCEPTANCE.md)记录实测范围，以及后续三实例部署、故障接管和 10 万用户容量验证。
+
 ## 历史承接
 
 原三台 VM 的容量受限性能结果保留在主变更的历史工件。正式性能验收使用 P01 确认的目标规格和负载。 [历史性能验证](../../archive/2026/20261112-security-tenant-organization-switch/LEDGER-PERFORMANCE-CONTROLS.md)

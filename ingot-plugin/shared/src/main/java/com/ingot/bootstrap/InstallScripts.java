@@ -27,7 +27,9 @@ public final class InstallScripts {
         return switch (database) {
             case "auth" -> List.of(
                     "databases/auth/migrations/001_security_ledger.sql",
-                    "databases/auth/migrations/002_security_ledger_retention_indexes.sql");
+                    "databases/auth/migrations/002_security_ledger_retention_indexes.sql",
+                    "databases/auth/migrations/003_security_outbox_channel.sql",
+                    "databases/auth/migrations/004_security_outbox_channel_indexes.sql");
             case "iam" -> List.of("databases/iam/migrations/039_security_mutation_result.sql");
             case "member", "security" -> List.of();
             default -> throw new IllegalArgumentException("未知初装库");

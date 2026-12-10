@@ -46,11 +46,22 @@ public final class JdbcSecurityLedger {
     private final LedgerStorageGuard guard;
     private final LedgerCryptography crypto;
     private final String incarnation;
+    static final String DUE_INDEX = "ix_outbox_channel_due";
+    static final String LEASE_INDEX = "ix_outbox_channel_lease";
+    final boolean clusterOutbox;
+    final LedgerOutboxSignals outboxSignals = new LedgerOutboxSignals();
     private final ThreadLocal<Object> verifiedConnection = new ThreadLocal<>();
 
     /** 所有依赖必须使用同一 Auth DataSource；实例标识由持久部署配置提供。 */
     public JdbcSecurityLedger(JdbcTemplate jdbc, PlatformTransactionManager manager, LedgerStorageGuard guard,
             LedgerCryptography crypto, String incarnation) {
+        this(jdbc, manager, guard, crypto, incarnation, false);
+    }
+
+    /** 集群领取仅在通道列及两个索引可读后启用。 */
+    public JdbcSecurityLedger(JdbcTemplate jdbc, PlatformTransactionManager manager, LedgerStorageGuard guard,
+            LedgerCryptography crypto, String incarnation, boolean clusterOutbox) {
+        this.clusterOutbox = clusterOutbox;
         if (incarnation == null || !incarnation.matches("[A-Za-z0-9_-]{16,64}"))
             throw new IllegalArgumentException("A durable ledger incarnation is required");
         this.jdbc = jdbc;
@@ -60,6 +71,8 @@ public final class JdbcSecurityLedger {
         this.transactions = new TransactionTemplate(manager);
         transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         transactions.setTimeout(TRANSACTION_TIMEOUT_SECONDS);
+        if (clusterOutbox) jdbc.queryForList("SELECT outbox_channel FROM auth_security_outbox USE INDEX (PRIMARY, "
+                + DUE_INDEX + ", " + LEASE_INDEX + ") WHERE id = ? AND authority_incarnation = ?", String.class, "", incarnation);
     }
 
     /** 执行本地原子单元；控制记录和一致性校验失败会回滚，不执行缓存回退。 */
@@ -197,17 +210,70 @@ public final class JdbcSecurityLedger {
 
     /** 安全任务与审计按既有非敏感索引分离，有界查询不能被另一通道积压遮挡。 */
     public List<LedgerEntry> dueOutbox(LedgerOutboxStatus status, int limit, LedgerOutboxQueue queue) {
+        return jdbc.query("SELECT *" + dueOutboxClause(status, queue, limit),
+                (rs, row) -> decode(LedgerTable.OUTBOX, rs), incarnation, status.getValue(), limit);
+    }
+
+    List<String> dueOutboxIds(LedgerOutboxStatus status, int limit, LedgerOutboxQueue queue) {
+        return jdbc.queryForList("SELECT id" + dueOutboxClause(status, queue, limit), String.class, incarnation, status.getValue(), limit);
+    }
+
+    private String dueOutboxClause(LedgerOutboxStatus status, LedgerOutboxQueue queue, int limit) {
         requireTransaction();
         if (limit < 1 || limit > MAX_QUERY_ROWS || status == LedgerOutboxStatus.DONE) throw new IllegalArgumentException("A bounded due task query is required");
         String clockColumn = status == LedgerOutboxStatus.RUNNING ? LedgerField.LEASE_UNTIL.getValue() : LedgerField.AVAILABLE_AT.getValue();
-        String channel = switch (queue) {
+        return " FROM " + LedgerTable.OUTBOX.getValue() + " WHERE authority_incarnation = ? AND status = ?" + channelFilter(queue)
+                + " AND " + clockColumn + " <= UTC_TIMESTAMP(6) ORDER BY " + clockColumn + ", id LIMIT ?";
+    }
+
+    record OutboxPosition(Instant dueAt, String id) {}
+    record LockedOutbox(OutboxPosition position, LedgerEntry entry) {}
+
+    List<LockedOutbox> lockOutbox(LedgerOutboxQueue queue, LedgerOutboxStatus state, Instant now,
+            OutboxPosition after, int limit) {
+        requireTransaction();
+        boolean pending = state == LedgerOutboxStatus.PENDING;
+        String clock = pending ? LedgerField.AVAILABLE_AT.getValue() : LedgerField.LEASE_UNTIL.getValue();
+        String index = pending ? DUE_INDEX : LEASE_INDEX;
+        var args = new ArrayList<Object>(List.of(incarnation, queue.getValue(), state.getValue(), timestamp(now)));
+        String resume = "";
+        if (after != null) {
+            resume = " AND (" + clock + " > ? OR (" + clock + " = ? AND id > ?))";
+            args.add(timestamp(after.dueAt())); args.add(timestamp(after.dueAt())); args.add(after.id());
+        }
+        args.add(limit);
+        return jdbc.query("SELECT * FROM auth_security_outbox FORCE INDEX (" + index + ")"
+                        + " WHERE authority_incarnation = ? AND outbox_channel = ? AND status = ? AND " + clock + " <= ?" + resume
+                        + " ORDER BY " + clock + ", id LIMIT ? FOR UPDATE SKIP LOCKED",
+                (rs, n) -> {
+                    var position = new OutboxPosition(rs.getObject(clock, LocalDateTime.class).toInstant(ZoneOffset.UTC), rs.getString("id"));
+                    try { return new LockedOutbox(position, decode(LedgerTable.OUTBOX, rs)); }
+                    catch (IllegalArgumentException | IllegalStateException invalid) { return new LockedOutbox(position, null); }
+                }, args.toArray());
+    }
+
+    // 时间仅用于唤醒；行内容与领取资格仍在账本事务内验证。
+    long nextOutboxDelayMillis(LedgerOutboxQueue queue, long horizonMillis) {
+        requireTransaction();
+        String filter = " WHERE authority_incarnation = ? AND status = ?" + channelFilter(queue);
+        String table = " FROM " + LedgerTable.OUTBOX.getValue();
+        String query = "SELECT TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(6), MIN(due_at)) FROM ("
+                + "(SELECT available_at AS due_at" + table + (clusterOutbox ? " FORCE INDEX (" + DUE_INDEX + ")" : "") + filter + " AND available_at <= TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(6)) ORDER BY available_at LIMIT 1)"
+                + " UNION ALL (SELECT lease_until AS due_at" + table + (clusterOutbox ? " FORCE INDEX (" + LEASE_INDEX + ")" : "") + filter + " AND lease_until <= TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(6)) ORDER BY lease_until LIMIT 1)) deadlines";
+        long horizonMicros = java.util.concurrent.TimeUnit.MILLISECONDS.toMicros(horizonMillis);
+        Long micros = jdbc.queryForObject(query, Long.class, incarnation, LedgerOutboxStatus.PENDING.getValue(), horizonMicros,
+                incarnation, LedgerOutboxStatus.RUNNING.getValue(), horizonMicros);
+        return micros == null ? horizonMillis : Math.clamp(Math.ceilDiv(micros, 1000L), 0L, horizonMillis);
+    }
+
+    private String channelFilter(LedgerOutboxQueue queue) {
+        if (clusterOutbox && queue != LedgerOutboxQueue.ALL) return " AND outbox_channel = '" + queue.getValue() + "'";
+        return switch (queue) {
             case ALL -> "";
             case SECURITY -> " AND (root_id IS NOT NULL OR operation_id IS NOT NULL) AND id NOT LIKE '" + LedgerProjections.OUTBOX_PREFIX + "%'";
             case PROJECTION -> " AND id LIKE '" + LedgerProjections.OUTBOX_PREFIX + "%'";
             case AUDIT -> " AND root_id IS NULL AND operation_id IS NULL";
         };
-        return jdbc.query("SELECT * FROM " + LedgerTable.OUTBOX.getValue() + " WHERE authority_incarnation = ? AND status = ?" + channel + " AND "
-                + clockColumn + " <= UTC_TIMESTAMP(6) ORDER BY " + clockColumn + ", id LIMIT ?", (rs, row) -> decode(LedgerTable.OUTBOX, rs), incarnation, status.getValue(), limit);
     }
 
     /** 服务端按主键游标读取下一批，避免集合接口静默截断为第一页。 */
@@ -307,6 +373,7 @@ public final class JdbcSecurityLedger {
         String placeholders = names.stream().map(name -> "?").collect(Collectors.joining(","));
         try {
             jdbc.update("INSERT INTO " + table.getValue() + " (" + String.join(",", names) + ") VALUES (" + placeholders + ")", values.toArray());
+            outboxSignals.afterWrite(table, entry);
             return true;
         } catch (DuplicateKeyException conflict) { return false; }
     }
@@ -327,8 +394,10 @@ public final class JdbcSecurityLedger {
             values.add(value == null ? null : bind(field, value));
         }
         values.add(replacement.id()); values.add(incarnation); values.add(expectedVersion);
-        return jdbc.update("UPDATE " + table.getValue() + " SET " + String.join(",", assignments)
+        boolean updated = jdbc.update("UPDATE " + table.getValue() + " SET " + String.join(",", assignments)
                 + " WHERE id = ? AND authority_incarnation = ? AND version = ?", values.toArray()) == 1;
+        if (updated) outboxSignals.afterWrite(table, replacement);
+        return updated;
     }
 
     /** 使用数据库 UTC 时钟，不从缓存或节点相对 TTL 推算权威截止。 */

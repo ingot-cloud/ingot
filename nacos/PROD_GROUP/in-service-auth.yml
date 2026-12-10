@@ -19,6 +19,9 @@ ingot:
   security:
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     ledger:
+      # 提交后按需消费 outbox；改为 false 恢复每秒扫描，重启 Auth 生效。
+      adaptive-outbox: ${AUTH_LEDGER_ADAPTIVE_OUTBOX:false}
+      cluster-outbox: ${AUTH_LEDGER_CLUSTER_OUTBOX:false}
       # 部署必填：改为已初始化控制记录中的原 incarnation；示例占位不可运行，不按启动生成。
       # 首次部署须先按账本手册独立初始化；本配置不自动执行 DDL 或启用测试绕过。
       incarnation: REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION
