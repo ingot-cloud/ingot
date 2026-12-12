@@ -2,6 +2,7 @@
   "environmentId": "iam-test-local",
   "registered": true,
   "independent": true,
+  "h2TrustedRoots": [],
   "gatewayBaseUrl": "http://localhost:7980",
   "authBaseUrl": "http://localhost:5100",
   "bffBaseUrl": "http://localhost:5400",

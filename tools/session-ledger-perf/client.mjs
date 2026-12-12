@@ -83,7 +83,8 @@ export function createBrowser(origin, account, version, crypto, transport) {
         headers: { accept: "application/jose", referer: `${origin}/`, "user-agent": "IngotLedgerPerf/1.0" },
         signal: keySignal,
       });
-      return typeof payload === "string" ? payload : payload?.data;
+      requireContract(typeof payload === "string" && payload.length > 0);
+      return payload;
     },
   });
   let keySignal;
@@ -146,7 +147,7 @@ export function createBrowser(origin, account, version, crypto, transport) {
         rawQuery: "",
         bffContextVersion: "",
         plaintext,
-      });
+      }, true);
       const delivered = await transport("login_submit", `${origin}${slug}/login`, {
         method: "POST",
         headers: {
@@ -159,21 +160,18 @@ export function createBrowser(origin, account, version, crypto, transport) {
           ...(csrf ? { [tokenHeader]: csrf } : {}),
           ...session.headers,
         },
-        body: session.body instanceof ArrayBuffer || ArrayBuffer.isView(session.body)
-          ? session.body
-          : JSON.stringify(session.body),
+        body: session.body,
         signal,
-      }, { envelope: true });
-      let payload = delivered.payload;
-      if (payload instanceof Uint8Array) {
-        const plain = await crypto.openEnvelope(session.context, {
-          status: delivered.response.status,
-          kid: delivered.response.headers.get("in-crypto-kv") ?? "",
-          hint: delivered.response.headers.get("in-crypto-nh") ?? "",
-          wire: payload,
-        });
-        payload = JSON.parse(new TextDecoder().decode(plain));
-      }
+      });
+      const { response, payload: wire } = delivered;
+      const headers = response.headers;
+      const kid = headers.get("in-crypto-kv");
+      requireContract(wire instanceof Uint8Array && headers.get("in-crypto-md") === "h2"
+        && kid === session.context.kid && !headers.has("in-crypto-al") && !headers.has("in-crypto-en"));
+      const plain = await crypto.openEnvelope(session.context, {
+        status: response.status, kid, hint: headers.get("in-crypto-nh") ?? "", wire,
+      });
+      const payload = JSON.parse(new TextDecoder().decode(plain));
       if (payload?.code !== "S0200") throw new Outcome("business_error", delivered.response.status);
       receiveCookies(delivered.response.headers);
       const result = payload?.data;

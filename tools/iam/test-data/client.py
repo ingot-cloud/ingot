@@ -23,9 +23,9 @@ class TransportError(RuntimeError):
 
 
 _ENCRYPTED = re.compile(
-    r"^/(?:iam/v1/(?:platform/accounts(?:/[^/]+/reset-password)?|platform/applications/[^/]+/purge"
-    r"|tenant/members|tenant/settings/owner-transfer|me/password)"
-    r"|member/v1/app/user|bff/auth/(?:platform|tenant)/login)$"
+    r"^POST /(?:iam/v1/(?:platform/accounts(?:/[^/]+/reset-password)?|platform/applications/[^/]+/purge"
+    r"|tenant/members|tenant/settings/owner-transfer)|bff/auth/(?:platform|tenant)/login)$"
+    r"|^GET /member/v1/app/user$|^PUT /iam/v1/me/password$"
 )
 
 
@@ -49,7 +49,7 @@ class HttpTransport:
         timeout: int = 30,
     ) -> dict:
         path = urlparse(url.removeprefix(self.gateway)).path
-        if _ENCRYPTED.fullmatch(path):
+        if _ENCRYPTED.fullmatch(f"{method.upper()} {path}"):
             parsed = self._hybrid(method, url, headers, json_body, timeout)
         else:
             parsed = self._send(method, url, headers, json_body, form, basic, timeout)
@@ -70,19 +70,28 @@ class HttpTransport:
             raise TransportError(status, self.key_url, raw.decode(errors="replace")[:300])
         try:
             kid, public_key = h2.active_key(raw.decode(), self.trusted_roots)
-            cek = secrets.token_bytes(32)
+            sm = isinstance(public_key, bytes)
+            cek = secrets.token_bytes(16 if sm else 32)
             nonce = secrets.token_bytes(16)
             timestamp = str(time_ns() // 1_000_000)
-            wrapped = h2.wrap_cek(public_key, cek)
-            parsed = urlparse(url)
+            parsed = urlparse(url.removeprefix(self.gateway))
             version = ""
             for name, value in (headers or {}).items():
                 if name.lower() == "in-bff-context-version":
                     version = value
-            context = h2.request_context(
-                kid, wrapped, nonce, timestamp, method.upper(), parsed.path, parsed.query, version)
             plaintext = b"" if json_body is None else json.dumps(json_body).encode()
-            wire = h2.seal(h2.derive(cek, kid, nonce, "req"), secrets.token_bytes(12), context, plaintext)
+            if method.upper() == "GET" and plaintext:
+                raise TransportError(0, url, "加密 GET 不接受业务正文")
+            if sm:
+                binding = dict(timestamp=timestamp, method=method.upper(), gatewayPath=parsed.path,
+                               rawQuery=parsed.query, bffContextVersion=version)
+                wrapped, context, wire = h2.sm_crypto("seal", kid=kid, point=public_key, cek=cek, nonce=nonce,
+                                                      iv=secrets.token_bytes(12), binding=binding, plaintext=plaintext)
+            else:
+                wrapped = h2.wrap_cek(public_key, cek)
+                context = h2.request_context(
+                    kid, wrapped, nonce, timestamp, method.upper(), parsed.path, parsed.query, version)
+                wire = h2.seal(h2.derive(cek, kid, nonce, "req"), secrets.token_bytes(12), context, plaintext)
         except (ValueError, TypeError) as exc:
             raise TransportError(0, self.key_url, "公钥清单不可用") from exc
         crypto_headers = dict(headers or {}) | {
@@ -90,29 +99,23 @@ class HttpTransport:
             "In-Crypto-Md": "h2", "In-Crypto-Kv": kid, "In-Crypto-Sk": h2.b64url(wrapped),
             "In-Crypto-No": h2.b64url(nonce), "In-Crypto-Ts": timestamp,
         }
+        if method.upper() == "GET":
+            crypto_headers["In-Crypto-Tag"] = h2.b64url(wire)
+            wire = None
         status, response_headers, raw = self._exchange(method, url, crypto_headers, wire, timeout)
-        content_type = ""
-        for name, value in response_headers.items():
-            if name.lower() == "content-type":
-                content_type = value.split(";", 1)[0].strip().lower()
-        if content_type != h2.CONTENT_TYPE:
-            try:
-                parsed_error = json.loads(raw) if raw else {}
-            except json.JSONDecodeError as exc:
-                raise TransportError(status, url, raw.decode(errors="replace")[:300]) from exc
-            if not isinstance(parsed_error, dict):
-                raise TransportError(status, url, "认证前的响应不是 JSON 对象")
-            return parsed_error
-        hint = ""
-        for name, value in response_headers.items():
-            if name.lower() == "in-crypto-nh":
-                hint = value
+        response = {name.lower(): value for name, value in response_headers.items()}
+        content_type = response.get("content-type", "").split(";", 1)[0].strip().lower()
+        if (content_type != h2.CONTENT_TYPE or response.get("in-crypto-md") != "h2"
+                or response.get("in-crypto-kv") != kid or "in-crypto-al" in response or "in-crypto-en" in response):
+            raise TransportError(status, url, "h2 响应未经认证，操作结果未知")
+        hint = response.get("in-crypto-nh", "")
         try:
-            opened = h2.open_wire(
-                h2.derive(cek, kid, nonce, "resp"),
-                h2.response_aad(context, status, kid, hint),
-                raw,
-            )
+            if sm:
+                opened, = h2.sm_crypto("open", kid=kid, cek=cek, nonce=nonce, context=context,
+                                       status=status, hint=hint, wire=raw)
+            else:
+                opened = h2.open_wire(h2.derive(cek, kid, nonce, "resp"),
+                                      h2.response_aad(context, status, kid, hint), raw)
             decoded = json.loads(opened) if opened else {}
         except (InvalidTag, ValueError, json.JSONDecodeError) as exc:
             raise TransportError(status, url, "h2 响应解密或解析失败") from exc

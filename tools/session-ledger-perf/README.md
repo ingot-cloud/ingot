@@ -11,6 +11,8 @@ node tools/session-ledger-perf/assess.mjs "$CAMPAIGN" > "$ASSESSMENT"
 node --test tools/session-ledger-perf/*.test.mjs
 ```
 
+h2 负载使用与目标实例匹配的内置清单根和最低世代。每次主动登录刷新清单，先认证并解密响应，再处理业务结果和会话。明文成功响应不计为登录成功。夹具测试只验证工具行为，正式压测单独记录制品及配置版本。
+
 每次调用可完成一档或一组连续档。用新的证据文件保存每组，按 P02 方案切换 A/B 环境、复位缓存及注入/恢复依赖故障。调用方通过 SIGINT 或 SIGTERM 中断当前压测，运行器记录停止原因并结束在途请求。旧版 A 只运行 `baseline`，新版 B 可运行全组。两版基线采用同一份操作速率和种子。通过预跑实测 HTTP 放大倍数后设置 `operationsPerSecond`。
 
 采用轮换策略的隔离机密客户端可以先用专用一次性夹具探测 Auth。探针通过正常 HTTPS 连续刷新两次，每次使用上一轮返回的 RT。生成器识别 Auth 的 `S0200` 信封、保留标准 OAuth 响应兼容，按档汇总成功响应中 RT 的轮换与复用次数。专用探针的夹具用后销毁。

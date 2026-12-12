@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -432,7 +433,12 @@ class TestDataToolTest(unittest.TestCase):
         root_spki = [b64encode(key.public_key().public_bytes(
             serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode() for key in roots]
         manifest = h2.sign_manifest(roots, "fixture", public_spki).encode()
-        transport = client.HttpTransport(gateway, root_spki)
+        single = manifest.decode().split("\n")[0]
+        self.assertEqual("fixture", h2.active_key(single, root_spki)[0])
+        with self.assertRaises(ValueError):
+            h2.active_key(single + "\n" + single, root_spki)
+        config = {"gatewayBaseUrl": gateway, "authBaseUrl": gateway, "h2TrustedRoots": root_spki}
+        transport = build.IamSession(config, None, os.getenv).transport
         checked = []
 
         def exchange(method, url, headers, body, timeout):
@@ -445,10 +451,22 @@ class TestDataToolTest(unittest.TestCase):
             nonce = h2.b64url_decode(headers["In-Crypto-No"])
             cek = transport_key.decrypt(wrapped, padding.OAEP(
                 mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+            parsed = urlparse(url)
             context = h2.request_context(
-                "fixture", wrapped, nonce, headers["In-Crypto-Ts"], method, url.removeprefix(gateway), "", "")
-            opened = json.loads(h2.open_wire(h2.derive(cek, "fixture", nonce, "req"), context, body))
-            if method == "PUT":
+                "fixture", wrapped, nonce, headers["In-Crypto-Ts"], method, parsed.path, parsed.query, "")
+            if method == "GET":
+                self.assertIsNone(body)
+                body = h2.b64url_decode(headers["In-Crypto-Tag"])
+                self.assertEqual(28, len(body))
+            else:
+                self.assertNotIn("In-Crypto-Tag", headers)
+            decrypted = h2.open_wire(h2.derive(cek, "fixture", nonce, "req"), context, body)
+            opened = json.loads(decrypted) if decrypted else None
+            if method == "GET":
+                self.assertEqual(b"", decrypted)
+                checked.append("encrypted GET")
+                plain = b'{"success":true}'
+            elif method == "PUT":
                 self.assertEqual({"newPassword": "fixture"}, opened)
                 checked.append("encrypted request")
                 plain = b'{"success":true}'
@@ -468,7 +486,54 @@ class TestDataToolTest(unittest.TestCase):
             changed = transport.request("PUT", gateway + "/iam/v1/me/password", headers=headers,
                                         json_body={"newPassword": "fixture"})
             self.assertTrue(changed["success"])
-        self.assertEqual(["encrypted response", "encrypted request"], checked)
+            result = transport.request("GET", gateway + "/member/v1/app/user?a=1&a=2", headers=headers)
+            self.assertTrue(result["success"])
+        self.assertEqual(["encrypted response", "encrypted request", "encrypted GET"], checked)
+
+        for bad in ({"content-type": "application/json"},
+                    {"content-type": h2.CONTENT_TYPE, "in-crypto-md": "h2", "in-crypto-kv": "wrong"}):
+            with patch.object(transport, "_exchange", side_effect=[
+                    (200, {"content-type": "application/jose"}, manifest), (200, bad, b'{"success":true}')]) as call:
+                with self.assertRaisesRegex(client.TransportError, "未经认证"):
+                    transport.request("PUT", gateway + "/iam/v1/me/password", json_body={"newPassword": "fixture"})
+                self.assertEqual(2, call.call_count)
+
+    @unittest.skipUnless(os.environ.get("INGOT_H2_CRYPTO_MODULE"), "需要本地共享包国密模块")
+    def test_sm_client_uses_shared_h2_vectors(self):
+        import h2
+        from base64 import b64encode
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        path = ROOT.parents[2] / "ingot-framework/ingot-security/ingot-security-crypto/src/test/resources/h2/vectors.json"
+        data = json.loads(path.read_text())
+        nonce = bytes(range(1, 17))
+        decode = h2.b64url_decode
+        for case in data["cases"]:
+            if case["suite"] != h2.SM_SUITE:
+                continue
+            params = dict(kid="k-vector", cek=decode(case["cek"]), nonce=nonce, context=decode(case["requestContext"]),
+                          hint="", wire=decode(case["responseWire"]))
+            self.assertEqual((b"" if case["empty"] else decode(case["plaintext"]),), h2.sm_crypto("open", status=200, **params))
+            with self.assertRaises(ValueError):
+                h2.sm_crypto("open", status=201, **params)
+
+        root = ec.generate_private_key(ec.SECP256R1())
+        spki = root.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        manifest = h2.sign_manifest([root], "k-vector", decode(data["keys"]["sm2Public"]), h2.SM_SUITE)
+        gateway = "http://localhost:7980/api"
+        transport = client.HttpTransport(gateway, [b64encode(spki).decode()])
+
+        def exchange(method, url, headers, body, timeout):
+            if url == transport.key_url:
+                return 200, {"content-type": "application/jose"}, manifest.encode()
+            self.assertIsNone(body)
+            self.assertEqual(28, len(decode(headers["In-Crypto-Tag"])))
+            self.assertEqual(113, len(decode(headers["In-Crypto-Sk"])))
+            return 200, {"content-type": "application/json"}, b'{"success":true}'
+
+        with patch.object(transport, "_exchange", side_effect=exchange):
+            with self.assertRaisesRegex(client.TransportError, "未经认证"):
+                transport.request("GET", gateway + "/member/v1/app/user?a=1&a=2")
 
 
 class FakeGateway:

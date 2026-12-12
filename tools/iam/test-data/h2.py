@@ -1,20 +1,42 @@
-"""h2 whole-body transport crypto for the IAM test client. RSA suite only."""
+"""h2 whole-body transport crypto for the IAM test client."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
+from pathlib import Path
+import re
+import subprocess
 import time
 from base64 import b64decode, b64encode, urlsafe_b64decode, urlsafe_b64encode
 
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, padding, utils
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 HEADER = b'{"alg":"ES256","typ":"ingot-keyset"}'
 CONTENT_TYPE = "application/vnd.ingot.crypto"
 SUITE = "RSA_AES256GCM"
+SM_SUITE = "SM2_SM4GCM"
+FORMATS = {SUITE: "SPKI_DER", SM_SUITE: "SM2_UNCOMPRESSED"}
+
+
+def sm_crypto(operation, **fields):
+    """Invoke the trusted local shared bundle only when the signed manifest selects SM2."""
+    module = os.environ.get("INGOT_H2_CRYPTO_MODULE")
+    if not module or not Path(module).is_absolute() or not Path(module).is_file():
+        raise ValueError("missing INGOT_H2_CRYPTO_MODULE")
+    data = {name: b64encode(value).decode() if isinstance(value, bytes) else value for name, value in fields.items()}
+    try:
+        result = subprocess.run(["node", str(Path(__file__).with_name("h2-sm.mjs"))],
+                                input=json.dumps(dict(data, operation=operation)).encode(),
+                                capture_output=True, timeout=15, check=True,
+                                env={"PATH": os.environ["PATH"], "INGOT_H2_CRYPTO_MODULE": module})
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("h2 SM operation failed") from None
+    return tuple(b64decode(value, validate=True) for value in json.loads(result.stdout))
 
 
 def b64url(data: bytes) -> str:
@@ -88,7 +110,7 @@ def response_aad(request_context_bytes: bytes, status: int, kid: str, hint: str)
     ))
 
 
-def _verify_jws(compact: str, public_keys) -> bytes:
+def _verify_jws(compact: str, public_keys):
     header, body, tail = compact.split(".")
     if b64url_decode(header) != HEADER:
         raise ValueError("unexpected JWS header")
@@ -102,13 +124,13 @@ def _verify_jws(compact: str, public_keys) -> bytes:
     for key in public_keys:
         try:
             key.verify(der, signed, ec.ECDSA(hashes.SHA256()))
-            return payload
+            return payload, key.public_numbers()
         except Exception:
             continue
     raise ValueError("manifest signature rejected")
 
 
-def sign_manifest(private_keys, kid: str, public_spki: bytes) -> str:
+def sign_manifest(private_keys, kid: str, public_spki: bytes, suite=SUITE) -> str:
     """Test helper. Two distinct roots sign the same payload."""
     not_before = int(time.time()) - 60
     payload = json.dumps({
@@ -116,7 +138,7 @@ def sign_manifest(private_keys, kid: str, public_spki: bytes) -> str:
         "issuedAt": not_before, "notBefore": not_before, "expiresAt": not_before + 14 * 24 * 3600,
         "activeKid": kid,
         "keys": [{
-            "kid": kid, "suite": SUITE, "keyFormat": "SPKI_DER",
+            "kid": kid, "suite": suite, "keyFormat": FORMATS[suite],
             "publicKey": b64url(public_spki), "status": "active",
         }],
     }, separators=(",", ":")).encode()
@@ -132,30 +154,57 @@ def _sign_jws(private_key, payload: bytes) -> str:
 
 
 def load_roots(encoded: list[str]):
-    return [serialization.load_der_public_key(b64decode(item, validate=True)) for item in encoded]
+    keys = [serialization.load_der_public_key(b64decode(item, validate=True)) for item in encoded]
+    if not all(isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1) for key in keys):
+        raise ValueError("unexpected root curve")
+    return keys
 
 
 def active_key(manifest: str, roots: list[str]) -> tuple[str, object]:
-    """Return the active kid and an RSA public key. Both signatures must verify."""
+    """验证单签清单或由两把不同可信根签名的同一份清单。"""
     lines = manifest.split("\n")
-    if len(lines) != 2 or not lines[0] or not lines[1]:
-        raise ValueError("manifest must be two JWS lines")
+    if len(lines) not in (1, 2) or not all(lines):
+        raise ValueError("manifest must be one or two JWS lines")
     keys = load_roots(roots)
-    first = _verify_jws(lines[0], keys)
-    second = _verify_jws(lines[1], keys)
-    if first != second:
-        raise ValueError("dual-signed payloads differ")
+    first, signer = _verify_jws(lines[0], keys)
+    if len(lines) == 2:
+        second, other = _verify_jws(lines[1], keys)
+        if first != second or signer == other:
+            raise ValueError("invalid dual signature")
     document = json.loads(first)
     now = int(time.time())
-    if document.get("purpose") != "transport-crypto" or document.get("audience") != "shared":
+    if (not isinstance(document, dict) or document.get("version") != 1
+            or document.get("purpose") != "transport-crypto" or document.get("audience") != "shared"):
         raise ValueError("unexpected manifest")
-    if not (int(document["notBefore"]) <= now < int(document["expiresAt"])):
-        raise ValueError("manifest is outside its validity window")
-    active = document["activeKid"]
-    chosen = next(item for item in document["keys"] if item["kid"] == active and item["status"] == "active")
-    if chosen["suite"] != SUITE:
-        raise ValueError("active suite is not RSA_AES256GCM")
-    public = serialization.load_der_public_key(b64url_decode(chosen["publicKey"]))
+    issued, start, end, generation = (document.get(k) for k in ("issuedAt", "notBefore", "expiresAt", "generation"))
+    if (any(type(n) is not int for n in (issued, start, end, generation)) or not 1 <= generation < 2**53
+            or not 0 <= issued <= start <= now < end or end - start > 2592000):
+        raise ValueError("invalid manifest time window or generation")
+    active, items = document.get("activeKid"), document.get("keys")
+    if not isinstance(items, list):
+        raise ValueError("missing manifest keys")
+    seen = set()
+    chosen = None
+    for item in items:
+        kid = item.get("kid") if isinstance(item, dict) else None
+        if (not isinstance(kid, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", kid)
+                or kid in seen or kid in ("k-2026-07", "k-2026-08")
+                or item.get("suite") not in FORMATS or item.get("keyFormat") != FORMATS[item["suite"]]
+                or item.get("status") != ("active" if kid == active else "accept")):
+            raise ValueError("invalid manifest key")
+        seen.add(kid)
+        if kid == active:
+            chosen = item
+    if chosen is None:
+        raise ValueError("missing active key")
+    raw = b64url_decode(chosen.get("publicKey"))
+    if chosen["suite"] == SM_SUITE:
+        if len(raw) != 65 or raw[0] != 4:
+            raise ValueError("invalid SM2 point")
+        return active, raw
+    public = serialization.load_der_public_key(raw)
+    if not isinstance(public, rsa.RSAPublicKey) or public.key_size != 2048:
+        raise ValueError("expected RSA 2048")
     return active, public
 
 

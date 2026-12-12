@@ -71,6 +71,7 @@ test("runner exercises both origins, validates identity transitions and records 
   const transactions = new Map();
   let sequence = 0;
   let loginChallenge = false;
+  let plainLogin = false;
   let reusableToken;
   const refreshInputs = [];
   const cookie = "__Host-IN_TEST_SESSION";
@@ -99,7 +100,7 @@ test("runner exercises both origins, validates identity transitions and records 
     assert.equal(headers.referer, endpoint.origin + "/");
     if (method !== "GET") assert.equal(headers.origin, endpoint.origin);
     if (path.endsWith("/csrf")) return json({ csrfToken: pass });
-    if (path.endsWith("/public-keys")) return json([]);
+    if (path.endsWith("/public-keys")) return new Response("fixture", { headers: { "Content-Type": "application/jose" } });
     if (method === "POST" && path.endsWith("/transactions")) {
       const transactionId = `tx-${++sequence}`;
       transactions.set(transactionId, { transactionId });
@@ -111,15 +112,21 @@ test("runner exercises both origins, validates identity transitions and records 
           code: "CHALLENGE_REQUIRED", data: { scope: "private-challenge-diagnostics" },
         }), { status: 412 });
       }
-      const login = JSON.parse(body);
+      assert.ok(body instanceof Uint8Array);
+      const login = JSON.parse(new TextDecoder().decode(body));
       assert.equal(login.password, pass);
       const transaction = transactions.get(login.transactionId);
       transaction.account = accounts.get(login.username);
       transaction.tenantId = transaction.account.tenants[0] ?? null;
-      if (transaction.account.entry === "tenant") {
-        return json({ stage: "SELECT_TENANT", allows: transaction.account.tenants.map((id) => ({ id })) });
+      const response = transaction.account.entry === "tenant"
+        ? json({ stage: "SELECT_TENANT", allows: transaction.account.tenants.map((id) => ({ id })) })
+        : authorize(transaction);
+      if (!plainLogin) {
+        response.headers.set("Content-Type", "application/vnd.ingot.crypto");
+        response.headers.set("In-Crypto-Md", "h2");
+        response.headers.set("In-Crypto-Kv", "fixture");
       }
-      return authorize(transaction);
+      return response;
     }
     if (path.endsWith("/tenant/select")) {
       const selection = JSON.parse(body);
@@ -171,8 +178,11 @@ test("runner exercises both origins, validates identity transitions and records 
   const cryptoModule = join(folder, "crypto.mjs");
   writeFileSync(cryptoModule, [
     "export class KeyStore { constructor(options) { this.fetcher = options.fetcher; } }",
-    "export async function createEnvelope(store, binding) { await store.fetcher(); return { headers: { \"Content-Type\": \"application/json\" }, body: JSON.parse(new TextDecoder().decode(binding.plaintext)) }; }",
-    "export function openEnvelope() { return new Uint8Array(); }",
+    'export async function createEnvelope(store, binding, refresh) {',
+    '  if (!refresh || await store.fetcher() !== "fixture") throw new Error("Missing login refresh");',
+    '  return { headers: { "Content-Type": "application/vnd.ingot.crypto" }, body: binding.plaintext, context: { kid: "fixture" } };',
+    '}',
+    'export function openEnvelope(context, response) { return response.wire; }',
   ].join("\n"));
   const input = join(folder, "input.json");
   const secrets = join(folder, "secrets.json");
@@ -239,6 +249,11 @@ test("runner exercises both origins, validates identity transitions and records 
   assert.ok(!rows.some((row) => row.type === "window") && !stopped.includes("private-challenge-diagnostics"));
 
   loginChallenge = false;
+  plainLogin = true;
+  const rejected = join(folder, "plain-login.jsonl");
+  assert.equal(await run(["--run", input, secrets, rejected]), 2);
+  assert.equal(JSON.parse(readFileSync(rejected, "utf8").trim().split("\n").at(-1)).result, "unexpected_response");
+  plainLogin = false;
   const resourceStopFile = join(folder, "resource-stop.json");
   const guardedEvidence = join(folder, "guarded.jsonl");
   const guardedPlan = JSON.parse(readFileSync(input, "utf8"));

@@ -71,7 +71,8 @@ class IamSession:
         self.getenv = getenv
         self.gateway = str(config["gatewayBaseUrl"]).rstrip("/")
         self.auth = str(config["authBaseUrl"]).rstrip("/")
-        self.transport = transport if transport is not None else HttpTransport(self.gateway)
+        self.transport = transport if transport is not None else HttpTransport(
+            self.gateway, config.get("h2TrustedRoots"))
 
     def _oauth_client(self) -> tuple[str, str]:
         names = self.config.get("oauth") or {}

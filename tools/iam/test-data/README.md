@@ -19,7 +19,24 @@ python3 tools/iam/test-data/iam_test_data.py reset   --config tools/iam/test-dat
 1. 在已登记的独立 MySQL 实例执行 [ingot_iam.sql](../../../databases/ingot_iam.sql)。脚本会重建固定名称的 `ingot_iam`。IAM 与联调配置须指向同一独立实例。
 2. 启动 Auth、BFF、Gateway、IAM 和两个管理台。用默认平台账号完成首次改密，将改密后的口令通过 `IAM_TEST_PASSWORD_PLATFORM_GOVERNOR` 提供给工具。
 3. 从 `config.example.json` 创建本地配置，填写独立服务地址、数据库、Redis 命名空间与两个管理台 origin。`registered` 与 `independent` 都须为 true。浏览器登录页位于各自 origin 的 `/login/`。
-4. 安装 Python `cryptography`。工具使用独立环境的 Auth password grant，走 Gateway 获取 HYBRID 公钥并调用 `/iam/v1`。浏览器另行验证同源登录。工具创建的所有者首次改密后，将新口令留在本地忽略的 secrets 文件。其他身份的一次性口令供后续验收。
+4. 安装 Python `cryptography`。工具使用独立环境的 Auth password grant，将本环境独立核对过的 `trusted-roots` 公钥列表（标准 Base64 的 P-256 SPKI）写入本地配置的 `h2TrustedRoots`。工具走 Gateway 获取并验签 h2 清单后调用 `/iam/v1`。浏览器另行验证同源登录。工具创建的所有者首次改密后，将新口令留在本地忽略的 secrets 文件。其他身份的一次性口令供后续验收。
+
+### 国密测试客户端
+
+RSA 路径只需要 Python cryptography。若活动套件为 `SM2_SM4GCM`，使用 Node 22 和已安装依赖的可信前端检出构建一次共享模块。以下命令在后端仓库根目录运行，`FRONTEND_CHECKOUT` 指向匹配的前端检出。测试结束后清理生成的模块。
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -f "$work/crypto.mjs"; rmdir "$work"' EXIT
+  export INGOT_H2_CRYPTO_MODULE="$work/crypto.mjs"
+  node tools/session-ledger-perf/bundle-crypto.mjs "$FRONTEND_CHECKOUT" "$INGOT_H2_CRYPTO_MODULE"
+  python3 tools/iam/test-data/test_iam_test_data.py
+)
+```
+
+实际联调时在同一子 Shell 内运行所需工具命令。模块路径应为绝对路径。国密封装与解密只通过匿名管道传递内容，不把 CEK、口令或响应明文放入命令参数。根缺失、模块不可用、清单验签失败时停止，收到未经认证的响应时不自动重发写请求。
 
 ## 行为
 
