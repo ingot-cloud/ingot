@@ -3,6 +3,7 @@ package com.ingot.cloud.member.identity;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.service.biz.BizUserService;
+import com.ingot.cloud.member.service.domain.MemberUserTenantService;
 import com.ingot.cloud.member.service.domain.MemberUserService;
 import com.ingot.framework.security.account.web.support.AuthContextSupport;
 import com.ingot.framework.commons.model.security.UserDetailsRequest;
@@ -24,6 +25,7 @@ public class UsernameIdentityResolver implements UserIdentityResolver {
     private final MemberUserService memberUserService;
 
     private final BizUserService bizUserService;
+    private final MemberUserTenantService tenants;
     private final AuthContextSupport authContextSupport;
 
     @Override
@@ -42,7 +44,7 @@ public class UsernameIdentityResolver implements UserIdentityResolver {
             user = memberUserService.getOne(Wrappers.<MemberUser>lambdaQuery()
                     .eq(MemberUser::getUsername, username));
         }
-        UserDetailsResponse response = IdentityUtil.map(user, request.getUserType(), bizUserService);
+        UserDetailsResponse response = IdentityUtil.map(user, request, bizUserService, tenants);
         // 用户名/密码登录：由账号域共享工具填充认证上下文
         // Member 当前 baseline 未启用锁定 / 密码过期策略，AuthContextSupport 会自动降级
         authContextSupport.fill(response, user.getId(), request.getUserType());

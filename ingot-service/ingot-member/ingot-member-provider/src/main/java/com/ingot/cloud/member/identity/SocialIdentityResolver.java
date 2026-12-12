@@ -1,6 +1,7 @@
 package com.ingot.cloud.member.identity;
 
 import com.ingot.cloud.member.service.biz.BizUserService;
+import com.ingot.cloud.member.service.domain.MemberUserTenantService;
 import com.ingot.framework.commons.model.enums.SocialTypeEnum;
 import com.ingot.framework.commons.model.security.UserDetailsRequest;
 import com.ingot.framework.commons.model.security.UserDetailsResponse;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 public class SocialIdentityResolver implements UserIdentityResolver {
     private final UserSocialService userSocialService;
     private final BizUserService bizUserService;
+    private final MemberUserTenantService tenants;
 
     @Override
     public boolean supports(UserIdentityTypeEnum type) {
@@ -35,7 +37,7 @@ public class SocialIdentityResolver implements UserIdentityResolver {
             String socialCode = request.getSocialCode();
             String uniqueID = userSocialService.getUniqueID(socialType, socialCode);
             return IdentityUtil.map(userSocialService.getUserInfo(socialType, uniqueID),
-                    request.getUserType(), bizUserService);
+                    request, bizUserService, tenants);
         });
     }
 }

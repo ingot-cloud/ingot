@@ -12,6 +12,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.cloud.iam.api.model.dto.authorization.AuthorizationSnapshotDTO;
+import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.data.mybatis.scope.error.AuthorizationSnapshotException;
 import com.ingot.framework.security.core.context.SecurityAuthContext;
@@ -58,8 +59,9 @@ public class AuthorizationSnapshotFilter extends OncePerRequestFilter {
             return;
         }
         InUser user = SecurityAuthContext.getUser();
-        // IAM 成员上下文由新引擎求值，禁止用旧账号/租户快照扩充权限。
-        if (user == null || user.getAuthorizationContext() != null
+        // IAM 成员由新引擎求值。App 会员与 IAM 账号的 ID 空间独立，不能按同号账号合并权限。
+        if (user == null || UserTypeEnum.APP.getValue().equals(user.getUserType())
+                || user.getAuthorizationContext() != null
                 || user.getId() == null || user.getTenantId() == null) {
             filterChain.doFilter(request, response);
             return;

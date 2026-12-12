@@ -10,14 +10,18 @@ import com.ingot.cloud.member.api.model.convert.MemberUserConvert;
 import com.ingot.cloud.member.api.model.domain.MemberRole;
 import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.service.biz.BizUserService;
+import com.ingot.cloud.member.service.domain.MemberUserTenantService;
 import com.ingot.framework.commons.constants.PermissionConstants;
+import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.iam.IamReasonCode;
+import com.ingot.framework.commons.model.security.UserDetailsRequest;
 import com.ingot.framework.commons.model.security.UserDetailsResponse;
-import com.ingot.framework.commons.model.security.UserTypeEnum;
+import com.ingot.framework.tenant.TenantEnv;
 
 /**
  * <p>把会员账号映射为认证 {@link UserDetailsResponse}。</p>
  *
- * <p>租户字段保留 Convert 映射结果；会员账号本身没有租户时保持 {@code null}，不再填入默认租户 ID。</p>
+ * <p>只绑定请求明确选择且会员已加入的租户。未选租户时保留空上下文。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -27,21 +31,26 @@ public class IdentityUtil {
      * 将会员账号转为登录所需的用户详情，并按账号状态填充权限。
      *
      * @param user          已查询到的会员账号
-     * @param userType      请求中的用户类型
+     * @param request       登录身份和所选租户
      * @param bizUserService 用于读取角色权限
-     * @return 认证用户详情；账号不可用或需改密时提前返回
+     * @param tenants       会员与租户的绑定关系
+     * @return 认证用户详情，账号不可用或需改密时提前返回
+     * @throws BizException 所选租户不属于该会员
      */
     public static UserDetailsResponse map(MemberUser user,
-                                          UserTypeEnum userType,
-                                          BizUserService bizUserService) {
-        // App用户简单处理，暂时不走复杂逻辑
+                                          UserDetailsRequest request,
+                                          BizUserService bizUserService,
+                                          MemberUserTenantService tenants) {
+        if (user == null) {
+            throw new BizException(IamReasonCode.ACTION_DENIED);
+        }
 
         // 账号维度：来自 member_user.enabled / member_user.locked
         boolean userEnabled = Boolean.TRUE.equals(user.getEnabled());
         boolean userLocked = Boolean.TRUE.equals(user.getLocked());
 
         UserDetailsResponse result = MemberUserConvert.INSTANCE.toUserDetails(user);
-        result.setUserType(userType.getValue());
+        result.setUserType(request.getUserType().getValue());
         result.setEnabled(userEnabled);
         result.setLocked(userLocked);
 
@@ -50,6 +59,12 @@ public class IdentityUtil {
             return result;
         }
 
+        Long tenant = request.getTenant();
+        if (tenant != null && (tenant <= 0 || tenants.getUserOrgs(user.getId()).stream()
+                .noneMatch(link -> user.getId().equals(link.getUserId()) && tenant.equals(link.getTenantId())))) {
+            throw new BizException(IamReasonCode.ACTION_DENIED);
+        }
+        result.setTenant(tenant);
         List<String> scopes = new ArrayList<>();
         // 强制修改密码：仅下发初始密码修改权限
         if (BooleanUtil.isTrue(user.getMustChangePwd())) {
@@ -58,7 +73,7 @@ public class IdentityUtil {
             return result;
         }
 
-        scopes.addAll(getScopes(user, bizUserService));
+        scopes.addAll(TenantEnv.applyAs(tenant, () -> getScopes(user, bizUserService)));
         result.setScopes(scopes);
         return result;
     }
