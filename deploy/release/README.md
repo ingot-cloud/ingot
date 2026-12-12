@@ -140,11 +140,15 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 
 ## 受保护的客户配置
 
-先按 [环境手册](../../services-env/README.md#test-和-prod) 准备对应的 TEST 或 PROD 环境，确认变量、快照和 `compose.env` 已通过 Setup 检查。以下以 TEST、X25519 公钥和已核验的标准包为例，环境位于缺省的环境根目录。`RECIPIENT_FILE` 是接收方的公钥文件。这些选项也可以写进 `release.delivery` 的 `includeEnvironment`、`recipientFile`。准备机需要可执行的 `ingot-age`，可用 Go 1.22 或更高版本从锁定依赖构建。
+先按 [环境手册](../../services-env/README.md#test-和-prod) 准备对应的 TEST 或 PROD 环境，确认变量、快照和 `compose.env` 已通过 Setup 检查。以下以 TEST、X25519 公钥和已核验的标准包为例，环境位于缺省的环境根目录。`RECIPIENT_FILE` 是接收方的公钥文件。这些选项也可以写进 `release.delivery` 的 `includeEnvironment`、`recipientFile`。准备机需要可执行的 `ingot-age`，从仓库锁定的依赖构建，最低 Go 1.26.0。建议准备机和 CI 与部署工具镜像使用相同的 Go 1.27.5。目标机无需安装 Go。
+
+接收方使用 age 1.4 创建新密钥时，执行 `age-keygen -pq=false -o identity.txt` 生成 X25519 身份，再执行 `age-keygen -y identity.txt > recipient.agepub` 导出公钥。交付方只接收并核对公钥。已有 X25519 身份可以继续使用。
+
+更新工具时，同时替换准备机和 CI 指向的可执行文件。为每个目标架构用新的构建编号重建标准包。使用预制工具镜像时核对新镜像摘要。REUSE 会沿用原标准包中的工具，不能用它更新包内的解密程序。
 
 ```sh
 ./services-env/setup.sh setup --env test
-(cd deploy/release/tool/age && go build -trimpath -o /path/to/bin/ingot-age .)
+(cd deploy/release/tool/age && go mod download && go mod verify && go build -mod=readonly -trimpath -o /path/to/bin/ingot-age .)
 ./gradlew ingotDeliverTest -PingotDeliveryMode=REUSE \
   "-PingotBasePackage=$APPLICATION_PACKAGE" "-PingotBasePackageSha256=$TRUSTED_PACKAGE_SHA256" \
   -PingotIncludeEnvironment=true \

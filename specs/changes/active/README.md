@@ -26,6 +26,8 @@
 
 本轮已验收归档：
 
+- [交付加密工具依赖升级](../archive/2026/20261212-framework-release-age-dependencies/README.md)（completed，2026-12-12）
+
 - [下线 Auth 独立登录页](../archive/2026/20261212-security-retire-auth-login/README.md)（completed，2026-12-12）
 
 - [Ingot 2.0.0 构建、交付与 Docker 部署](../archive/2026/20261205-framework-release-delivery/README.md)（completed，2026-12-07）

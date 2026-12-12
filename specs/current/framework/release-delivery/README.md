@@ -8,3 +8,4 @@
 - [目标机操作](../../../../deploy/release/TARGET.md)及[数据库、配置与账本维护](../../../../deploy/release/MAINTENANCE.md)
 - [CI 与运维交接](../../../../deploy/release/ci/README.md)
 - [归档变更与验收记录](../../../changes/archive/2026/20261205-framework-release-delivery/README.md)
+- [交付加密工具依赖升级与互操作验收](../../../changes/archive/2026/20261212-framework-release-age-dependencies/README.md)

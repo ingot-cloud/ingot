@@ -36,7 +36,11 @@ def verify(helper, age, keygen, directory):
     sealed = directory / "message.age"
     plain = directory / "test-message"
     restored = directory / "restored"
-    run([keygen, "-o", key])
+    # age 1.4 默认生成混合密钥，交付协议只接受 X25519。旧版不支持 -pq。
+    help_text = subprocess.run([keygen, "--help"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               check=True).stdout
+    generate = [keygen, "-pq=false"] if b"-pq" in help_text else [keygen]
+    run([*generate, "-o", key])
     pub.write_bytes(run([keygen, "-y", key]))
     password = "合成口令 " + secrets.token_urlsafe(32) + " "
     passfile.write_text(password + "\r\n")
@@ -59,7 +63,7 @@ def verify(helper, age, keygen, directory):
         run([helper, "decrypt", mode, identity], encoded[:-1], ok=False)
         wrong = directory / ("different-" + mode)
         if mode == "PUBLIC_KEY":
-            run([keygen, "-o", wrong])
+            run([*generate, "-o", wrong])
         else:
             wrong.write_text(secrets.token_urlsafe(40))
             wrong.chmod(0o600)

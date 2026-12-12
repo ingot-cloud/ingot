@@ -2,6 +2,8 @@
 
 发布人先选 TEST 或 PROD、在线或离线、标准包或客户包，再决定由谁部署。GitLab 示例默认结束于归档。构建机用 JDK 21、项目 Wrapper、Docker CLI 和 Buildx。构建器须支持所选架构。流水线辅助脚本使用 Python 3.11+。目标机沿用 Linux、Bash、GNU 基础工具和 Docker Compose v2，SSH 路径另需 OpenSSH 服务。[制品和组件选项](../README.md) · [目标机手册](../TARGET.md)
 
+带受保护配置的组装作业使用准备机上的 `ageTool`。按[构建与更新说明](../README.md#受保护的客户配置)核对该文件和标准包内解密工具的版本。
+
 ## 接入 GitLab
 
 在项目的 CI 配置中显式引入模板。模板使用 build、test、deploy 三个阶段，项目自定义 stages 时保留这三个阶段的顺序。普通提交执行无凭据的检查。通过 Run pipeline 或受控 API 发起发布，PROD 还要求受保护分支或标签以及 Gradle 的干净检出检查。项目管理员限制可设置任意流水线变量的人员。向普通发布人开放时，在项目入口把下表字段映射为受限的 pipeline inputs，或由受控 API 逐项校验后发起。执行器路径、凭据及 GitLab 预定义变量由管理员管理。[模板](./gitlab.yml) · [GitLab 作业配置](https://docs.gitlab.com/ci/yaml/) · [受保护环境](https://docs.gitlab.com/ci/environments/protected_environments/)

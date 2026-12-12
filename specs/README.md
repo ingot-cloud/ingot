@@ -192,6 +192,8 @@ current/<domain>/<capability>/
 
 - [环境初始化：数据库、Nacos 与账本](./changes/active/20261208-framework-environment-initialization/README.md)（implementing）。
 
+- [环境与交付入口精简](./changes/active/20261208-framework-delivery-workflow/README.md)（implementing，T7 离线交付演练待验）。
+
 - [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
 - [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（implementing，P01 和 P02 已确认，P03 本机验证已完成，正式压测挂起，环境和时间待确认，发布等待性能验收）。
@@ -201,6 +203,8 @@ current/<domain>/<capability>/
 已归档（2026）：
 
 ### 2026-12-12 归档
+
+- [交付加密工具依赖升级](./changes/archive/2026/20261212-framework-release-age-dependencies/README.md) · [当前能力](./current/framework/release-delivery/README.md)
 
 - [下线 Auth 独立登录页](./changes/archive/2026/20261212-security-retire-auth-login/README.md) · [当前能力](./current/security/same-origin-login/README.md)
 
