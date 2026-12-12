@@ -281,13 +281,14 @@ Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose
 | `setup --env <环境>`、`ingotSetupDev/Test/Prod` | 生成或更新对应环境的材料，并执行本地 Check。环境可选 `dev`、`test`、`prod`，脚本无参等同 `setup --env dev`。 |
 | `init --env <环境>`、`ingotInitDev/Test/Prod` | 读取该环境已经生成的运行文件和快照，按 [initialize](#initialize) 初装所选空库、发布 Nacos 或启用空账本。 |
 | `check --env <环境>`、`ingotCheckDev/Test/Prod` | 只读核对配置、已生成材料和清单。 |
+| `inventory --env <环境>`、`ingotSecretsInventoryDev/Test/Prod` | 只读检查后输出[脱敏盘点清单](../docs/guides/deployment/SECRETS-INVENTORY.md)，不连接远端。 |
 | `--env-root`、`-PingotEnvRoot` | 单次指定 TEST/PROD 的环境根目录，其下固定 `test`、`prod` 子目录。DEV 固定使用仓库内位置。 |
 | `check --compose-env <文件>` | 额外检查指定 Compose 插值文件中的 IAM 库名和运行目录。 |
 | `check --process-env --service <服务> --config-dir <Group目录>` | 对照已加载的进程变量和给定快照检查一个服务。需同时传 `--env`，具体示例见 [TEST 和 PROD](#test-和-prod)。 |
 
 ## 备份与中断恢复
 
-实例密钥只保存在环境目录的 `secrets.json`，丢失后无法重新生成同一套。请把 `env.gradle` 和整个环境目录作为一套受控备份，IMPORT 另外保留原始导出。恢复时整套放回原位置，再运行 Setup 核对。
+按[准备材料备份与恢复](../docs/guides/deployment/SECRETS-RECOVERY.md)成套备份 `env.gradle`、`secrets.json`、托管清单、输入、运行材料及快照，IMPORT 另外保留原始导出。恢复先核实独立吊销记录与备份，再在隔离目标按原路径还原并只读检查。丢失的原钥无法通过重新运行 NEW 找回。
 
 - 准备中断后重跑原准备命令，工具按恢复记录补完未写完的文件。只读检查发现未完成记录会停止。不要手工删除 `.pending.json`。
 - 提示「已有环境材料但本机配置丢失」「已有 secrets.json 但没有托管清单」或「缺少 secrets.json」时，目录里只剩一部分材料，工具不会在上面另起一套密钥。从同一次备份整套恢复。
@@ -443,3 +444,8 @@ python3 preflight.py --process-env --service gateway --group PROD_GROUP --config
 | 预检通过却没有新配置 | 核对 Nacos 实际 namespace、Group、发布内容和镜像 profile，按需重建进程 |
 | 账本未就绪 | Setup 不连接数据库。空账本在 `initialize.ledger = true` 后运行 init。已经是 REQUIRED 的账本不会被清空，按维护手册处理 |
 | 目录冲突或上次中断 | 停止并发准备，检查权限和恢复记录，重跑原入口。检查通过前不要使用混合文件 |
+
+
+## 受管站点的密钥操作
+
+[轮换、紧急吊销与恢复手册](../docs/guides/deployment/SECRETS-LIFECYCLE.md)列出签发目录、策略公钥、节点回执和分发步骤。使用 setup.sh 或 setup.bat 的 bootstrap、plan、rotate、revoke、status、resume、retire、restore、publish 动作。每个动作只接收 --env。Gradle 任务遵循 ingotSecrets 加动作及环境，如 ingotSecretsStatusTest。准备、初始化和只读盘点维持原入口。

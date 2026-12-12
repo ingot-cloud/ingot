@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.commons.utils.SecretPolicy;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -27,15 +28,24 @@ public final class LedgerCryptography {
     private static final int PARTS = 4;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final String currentKeyId;
+    private final boolean migration;
     private final Map<String, SecretKeySpec> keys;
     private final SecretKeySpec indexKey;
 
     /** 密钥必须为独立的 256 位 Base64 值；历史解密密钥保留至相关凭据到期。 */
     public LedgerCryptography(String currentKeyId, Map<String, String> encryptionKeys, String indexKeyBase64) {
+        this(currentKeyId, encryptionKeys, indexKeyBase64, false);
+    }
+
+    LedgerCryptography(String currentKeyId, Map<String, String> encryptionKeys, String indexKeyBase64, boolean migration) {
+        this.migration = migration;
         if (currentKeyId == null || !currentKeyId.matches("[A-Za-z0-9_-]{1,64}"))
             throw new IllegalArgumentException("Invalid ledger encryption key id");
         var copied = new java.util.HashMap<String, SecretKeySpec>();
         encryptionKeys.forEach((id, key) -> copied.put(id, new SecretKeySpec(decodeKey(key), AES)));
+        if (copied.keySet().stream().anyMatch(id -> !id.matches("[A-Za-z0-9_-]{1,64}"))
+                || new java.util.HashSet<>(copied.values()).size() != copied.size())
+            throw new IllegalArgumentException("Invalid or duplicate ledger key");
         if (!copied.containsKey(currentKeyId)) throw new IllegalArgumentException("Current ledger key missing");
         byte[] index = decodeKey(indexKeyBase64);
         if (copied.values().stream().anyMatch(key -> java.security.MessageDigest.isEqual(key.getEncoded(), index)))
@@ -56,22 +66,31 @@ public final class LedgerCryptography {
         } catch (GeneralSecurityException exception) { throw new IllegalStateException("Ledger HMAC unavailable", exception); }
     }
 
+    String writingKey() {
+        String id = SecretPolicy.active(SecretPolicy.LEDGER, currentKeyId);
+        if (!keys.containsKey(id)) throw new IllegalStateException("Current ledger key missing");
+        return id;
+    }
+
     /** 每次使用独立随机 IV，绑定表、主键、实例、版本和完整索引。 */
     public String encrypt(String plaintext, String aad) {
+        String writing = writingKey();
         byte[] iv = new byte[IV_BYTES];
         RANDOM.nextBytes(iv);
         try {
             Cipher cipher = Cipher.getInstance(CIPHER);
-            cipher.init(Cipher.ENCRYPT_MODE, keys.get(currentKeyId), new GCMParameterSpec(TAG_BITS, iv));
+            cipher.init(Cipher.ENCRYPT_MODE, keys.get(writing), new GCMParameterSpec(TAG_BITS, iv));
             cipher.updateAAD(aad.getBytes(StandardCharsets.UTF_8));
-            return String.join(":", FORMAT, currentKeyId, encode(iv), encode(cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8))));
+            return String.join(":", FORMAT, writing, encode(iv), encode(cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8))));
         } catch (GeneralSecurityException exception) { throw new IllegalStateException("Ledger encryption unavailable", exception); }
     }
 
     /** 未知密钥、格式或 AAD 不一致一律失败，不尝试明文或旧缓存。 */
     public String decrypt(String envelope, String aad) {
         String[] parts = envelope.split(":", -1);
-        if (parts.length != PARTS || !FORMAT.equals(parts[0]) || !keys.containsKey(parts[1]))
+        if (parts.length != PARTS || !FORMAT.equals(parts[0]) || !keys.containsKey(parts[1])
+                || !(SecretPolicy.allows(SecretPolicy.LEDGER, parts[1])
+                    || (migration && SecretPolicy.migrationSource(parts[1]))))
             throw new IllegalStateException("Invalid ledger encryption envelope");
         try {
             byte[] iv = Base64.getUrlDecoder().decode(parts[2]);

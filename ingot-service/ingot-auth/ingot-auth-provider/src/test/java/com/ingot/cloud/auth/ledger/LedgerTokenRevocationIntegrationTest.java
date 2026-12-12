@@ -58,6 +58,25 @@ class LedgerTokenRevocationIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void reconnectRetainsRefreshButSnapshotPromotionRejectsAllOldTokens() {
+        authorizations.save(authorization("old", "at", "rt"));
+        ledger = store(INCARNATION, true);
+        prepare();
+        assertTrue(authorizations.resolveAccessToken("at", "old").isPresent());
+        assertNotNull(authorizations.findByToken("rt", OAuth2TokenType.REFRESH_TOKEN));
+
+        ledger = store(java.util.UUID.randomUUID().toString(), true);
+        ledger.prepareRestoredIncarnation(INCARNATION);
+        ledger.promotePrepared();
+        prepare();
+        denied("old", List.of("at"), List.of("rt"));
+        authorizations.save(authorization("fresh", "fresh-at", "fresh-rt"));
+        assertNotNull(authorizations.findByToken("fresh-rt", OAuth2TokenType.REFRESH_TOKEN));
+        revoke("fresh-rt");
+        denied("fresh", List.of("fresh-at"), List.of("fresh-rt"));
+    }
+
+    @Test
     void standardRefreshRevocationClosesAllCredentialsWithoutSavingAnInactiveSnapshot() {
         authorizations.save(authorization("old", "at", "rt"));
         revoke("rt");

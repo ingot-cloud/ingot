@@ -13,7 +13,7 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.process.ExecOperations;
 
 /**
- * <p>在根项目注册显式的三环境准备、初始化和检查任务。仅子进程在执行时读取本地材料。</p>
+ * <p>在根项目注册显式的三环境准备、初始化、检查和脱敏盘点任务。仅子进程在执行时读取本地材料。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -28,6 +28,11 @@ public final class EnvironmentPlugin implements Plugin<Project> {
             String suffix = env.substring(0, 1).toUpperCase(Locale.ROOT) + env.substring(1);
             register(project, "ingotSetup" + suffix, "准备并检查 " + suffix + " 环境", "setup", env, true);
             register(project, "ingotInit" + suffix, "初始化 " + suffix + " 所选数据库、Nacos 或账本", "init", env, true);
+            register(project, "ingotSecretsInventory" + suffix, "只读盘点 " + suffix + " 环境凭据", "inventory", env, true);
+            for (String action : List.of("Plan", "Rotate", "Revoke", "Status", "Resume", "Retire", "Restore", "Publish", "Bootstrap")) {
+                register(project, "ingotSecrets" + action + suffix, "密钥操作 " + action + " " + suffix,
+                        action.toLowerCase(Locale.ROOT), env, true);
+            }
             // Setup 已包含检查。只读检查留给脚本和排查使用，不占常用分组。
             register(project, "ingotCheck" + suffix, "只读检查 " + suffix + " 环境", "check", env, false);
         }
@@ -80,7 +85,7 @@ public final class EnvironmentPlugin implements Plugin<Project> {
                 spec.executable(new File(System.getProperty("java.home"), "bin/java"));
                 spec.args("-cp", new File(libs, "*").getPath(), "com.ingot.env.Main", root.getAbsolutePath());
                 spec.args(action, "--env", env);
-                if (directory != null && !"dev".equals(env)) spec.args("--env-root", directory);
+                if (directory != null && !"dev".equals(env) && List.of("setup", "init", "check", "inventory").contains(action)) spec.args("--env-root", directory);
             });
         }
     }

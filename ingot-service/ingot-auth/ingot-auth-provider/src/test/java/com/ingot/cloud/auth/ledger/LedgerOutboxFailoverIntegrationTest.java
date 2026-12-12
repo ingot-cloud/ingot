@@ -212,7 +212,8 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
         env.put("REDIS_HOST", "127.0.0.1");
         env.put("REDIS_PORT", System.getenv("LEDGER_TEST_REDIS_PORT"));
         env.put("REDIS_PASSWORD", "");
-        env.put("AUTH_LEDGER_ENCRYPTION_KEY_V1", fixtureKey(1));
+        // 当前写入使用 test，旧 v1 不能与它共用同一把密钥。
+        env.put("AUTH_LEDGER_ENCRYPTION_KEY_V1", fixtureKey(3));
         env.put("AUTH_LEDGER_INDEX_KEY", fixtureKey(2));
         env.putAll(peerKeys);
         env.put("AUTH_LEDGER_ADAPTIVE_OUTBOX", "true");

@@ -18,6 +18,7 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 | 任务 | 作用 | 读取的配置 |
 |---|---|---|
 | `ingotSetupDev` / `Test` / `Prod` | 按 `env.gradle` 生成环境材料并做本地检查 | 该环境的 `env.gradle` |
+| `ingotSecretsInventoryDev` / `Test` / `Prod` | 只读盘点材料版本和服务持有关系 | [已通过检查的环境](../docs/guides/deployment/SECRETS-INVENTORY.md) |
 | `ingotInitDev` / `Test` / `Prod` | 初始化所选空库、Nacos 配置和空账本 | 该环境 `env.gradle` 的 `initialize` 分组 |
 | `ingotPushDev` / `Test` / `Prod` | 构建所选服务的镜像并推送到仓库 | 该环境 `env.gradle` 的 `release` 分组 |
 | `ingotDeliverTest` / `Prod` | 生成可以拿到服务器部署的交付包 | 该环境 `env.gradle` 的 `release` 分组 |

@@ -448,6 +448,64 @@ public final class JdbcSecurityLedger {
         return columns.stream().map(column -> alias + "." + column + " AS " + alias + "_" + column).collect(Collectors.joining(","));
     }
 
+    /** 统计各表所有实例的封装版本，不对外暴露业务行标识。 */
+    public Map<String, Long> references(LedgerTable table) {
+        guard.verify();
+        var result = new java.util.TreeMap<String, Long>();
+        jdbc.query("SELECT BINARY SUBSTRING_INDEX(payload, ':', 2) AS envelope, COUNT(*) AS total FROM "
+                        + table.getValue() + " GROUP BY envelope", rs -> {
+            String group = rs.getString("envelope");
+            String label = group != null && group.matches("1:[A-Za-z0-9_-]{1,64}") ? group : "invalid";
+            result.merge(label, rs.getLong("total"), Long::sum);
+        });
+        return result;
+    }
+
+    /**
+     * <p>一次有界换写的计数。未换写的旧密文自身就是下一批的持久待办。</p>
+     * @param changed 成功数
+     * @param conflicts 并发更新数
+     * @param invalid 无法认证的记录数
+     * @author jy
+     * @since 1.0.0
+     */
+    public record Migration(int changed, int conflicts, int invalid) { }
+
+    /** 只修改仍匹配原密文与代次的行，不改变业务版本、时间、索引或 AAD。 */
+    Migration rewrap(LedgerTable table, int batch, int approvedMax) {
+        return rewrap(table, batch, approvedMax, 0);
+    }
+
+    /** 跳过已报告的损坏记录后继续，最终退役必须重新扫描全部引用。 */
+    Migration rewrap(LedgerTable table, int batch, int approvedMax, int skipped) {
+        if (skipped < 0) throw new IllegalArgumentException("Invalid offset");
+        if (batch <= 0 || batch > approvedMax || batch > MAX_QUERY_ROWS) throw new IllegalArgumentException("Invalid batch");
+        return transaction(tx -> {
+            String target = crypto.writingKey();
+            var rows = jdbc.query("SELECT * FROM " + table.getValue()
+                            + " WHERE authority_incarnation = ? AND BINARY SUBSTRING_INDEX(payload, ':', 2) <> BINARY ? ORDER BY id LIMIT ? OFFSET ?",
+                    (rs, number) -> {
+                        LedgerEntry entry;
+                        try { entry = decode(table, rs); }
+                        catch (IllegalStateException | IllegalArgumentException corrupt) { return null; }
+                        return Map.entry(entry, rs.getString("payload"));
+                    }, incarnation, "1:" + target, batch, skipped);
+            int changed = 0;
+            int invalid = 0;
+            for (var row : rows) {
+                if (row == null) { invalid++; continue; }
+                if (!target.equals(crypto.writingKey())) throw unavailable();
+                var entry = row.getKey();
+                String fresh = crypto.encrypt(entry.payload(), aad(table, entry));
+                changed += jdbc.update("UPDATE " + table.getValue()
+                                + " SET payload = ?, updated_at = updated_at WHERE authority_incarnation = ? AND id = ?"
+                                + " AND version = ? AND BINARY payload = BINARY ?",
+                        fresh, incarnation, entry.id(), entry.version(), row.getValue());
+            }
+            return new Migration(changed, rows.size() - changed - invalid, invalid);
+        });
+    }
+
     private String aad(LedgerTable table, LedgerEntry entry) {
         StringBuilder value = new StringBuilder();
         for (String part : List.of(table.getValue(), entry.id(), incarnation, Long.toString(entry.version()),

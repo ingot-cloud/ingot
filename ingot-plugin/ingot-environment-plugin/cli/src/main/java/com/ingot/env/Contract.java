@@ -21,6 +21,7 @@ final class Contract {
     static final String MODE = "INGOT_SECURITY_LEDGER_STORAGE_MODE", DATABASE = "IAM_DATABASE";
     static final String MYSQL_DATABASE = "MYSQL_DATABASE";
     static final String GROUP = "NACOS_GROUP", NAMESPACE = "NACOS_NAMESPACE", ADDRESS = "NACOS_SERVER_ADDR";
+    static final String CURRENT_KEY = "current-key-id";
     static final String INDEX = "AUTH_LEDGER_INDEX_KEY", ENCRYPTION = "AUTH_LEDGER_ENCRYPTION_KEY_";
     static final String PRIVATE = "CRYPTO_HYBRID_PRIVATE_KEY_", PAIRS = "key-pairs", RING = "encryption-keys";
     static final String ACTIVE_KID = "active-kid", TRUSTED_ROOTS = "trusted-roots", KEY_SET = "key-set";
@@ -95,7 +96,7 @@ final class Contract {
             pairs.put(kid, variable(pair.get(PRIVATE_KEY), PRIVATE));
             suites.put(kid, TransportSuite.parse(pair.get(SUITE)));
         });
-        require(ring.containsKey(ledger.get("current-key-id")) && pairs.containsKey(hybrid.get(ACTIVE_KID)),
+        require(ring.containsKey(ledger.get(CURRENT_KEY)) && pairs.containsKey(hybrid.get(ACTIVE_KID)),
                 "请核对 current-key-id、active-kid 和历史版本");
         require(ref(INDEX).equals(ledger.get("index-key")), "请核对账本索引引用");
         keys.addAll(List.of(INDEX, mutation(AUTH), mutation(IAM)));

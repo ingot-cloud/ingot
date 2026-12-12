@@ -16,10 +16,12 @@ import static com.ingot.env.Store.*;
  * @since 1.0.0
  */
 public final class Main {
-    static final String CHECK = "check", SETUP = "setup", INIT = "init";
+    static final String CHECK = "check", SETUP = "setup", INIT = "init", INVENTORY = "inventory";
     static final String CONFIG = "--config-dir", COMPOSE = "--compose-env";
     private static final String ROOT = "--root", ENV = "--env", SERVICE = "--service", PROCESS = "--process-env";
     static final String STATUS = "远端 Nacos 发布、账本就绪、真实服务启动均未验证。";
+    private static final Set<String> LIFECYCLE = Set.of("plan", "rotate", "revoke", "status", "resume",
+            "retire", "restore", "publish", "bootstrap");
     private final Path root;
 
     Main(Path root) {
@@ -54,8 +56,8 @@ public final class Main {
         }
         require(!old.contains(EnvironmentDirectories.LEGACY_OPTION),
                 "--env-dir 已停用。请改用 --env-root <环境根目录>，其下固定 test、prod 子目录；缺省为仓库同级的 ingot-env");
-        require(SETUP.equals(action) || CHECK.equals(action) || INIT.equals(action),
-                "请使用 setup、init 或 check。新建和导入请配置 env.gradle 后运行 setup。");
+        require(SETUP.equals(action) || CHECK.equals(action) || INIT.equals(action) || INVENTORY.equals(action) || LIFECYCLE.contains(action),
+                "请通过 --help 查看环境与密钥操作。新建和导入请配置 env.gradle 后运行 setup。");
         var allowed = new HashSet<>(Set.of(ENV, EnvironmentDirectories.OPTION));
         if (CHECK.equals(action)) allowed.addAll(List.of(CONFIG, COMPOSE, SERVICE, PROCESS));
         var values = new HashMap<String, String>();
@@ -75,6 +77,10 @@ public final class Main {
         return Path.of(value).toAbsolutePath().normalize();
     }
 
+    private Path config(Store store) {
+        return (store.dev ? root.resolve("services-env") : store.base).resolve(DevSettings.FILE);
+    }
+
     private void run(String[] args) throws Exception {
         String action = args[0];
         Map<String, String> options;
@@ -86,12 +92,35 @@ public final class Main {
             return;
         }
         String env = options.get(ENV);
+        if (LIFECYCLE.contains(action)) {
+            require(options.size() == 1, "密钥操作仅接受 --env，使用受控签发目录");
+            String python = File.separatorChar == '/' ? "python3" : "python";
+            int result = new ProcessBuilder(python, "-B", root.resolve("services-env/lifecycle.py").toString(),
+                    action, env).inheritIO().start().waitFor();
+            require(result == 0, "请检查 Python、cryptography、签发目录与授权");
+            return;
+        }
         if (options.containsKey(PROCESS)) {
             require(options.keySet().equals(Set.of(ENV, PROCESS, SERVICE, CONFIG)) && SERVICES.contains(options.get(SERVICE)),
                     "直注需要 --env、--service、--config-dir");
             var contract = new Contract(root, env, absolute(options.get(CONFIG)).toRealPath());
             new Environment(contract).process(options.get(SERVICE), System.getenv());
             System.out.println("单进程检查通过。跨服务配对仍需核对。" + STATUS);
+            return;
+        }
+        if (INVENTORY.equals(action)) {
+            String report;
+            try {
+                Path base = EnvironmentDirectories.resolve(root, env, options.get(EnvironmentDirectories.OPTION), System.getenv(), true);
+                var store = new Store(root, base, env);
+                try (var ignored = store.session(true)) {
+                    report = new Preparation(store, env).inventory(config(store));
+                }
+            } catch (Exception failure) {
+                // Check 的提示可能包含私有路径、来源摘要或输入字段，不转发到可归档的清单。
+                throw new Problem("盘点未通过。请在受控准备机运行 check 并核对签发根及备份，未生成清单。");
+            }
+            System.out.print(report);
             return;
         }
         Path base = EnvironmentDirectories.resolve(root, env, options.get(EnvironmentDirectories.OPTION), System.getenv());
@@ -111,8 +140,7 @@ public final class Main {
             throw new Problem("尚未准备环境。请先运行 ingotSetup" + suffix + " 或 setup.sh setup --env " + env);
         DevSettings prepared;
         try (var ignored = store.session(checking)) {
-            Path config = (store.dev ? root.resolve("services-env") : base).resolve(DevSettings.FILE);
-            prepared = new Preparation(store, env).configured(config, checking, options);
+            prepared = new Preparation(store, env).configured(config(store), checking, options);
         }
         if (checking) return;
         if (prepared.initialize().apply()) {

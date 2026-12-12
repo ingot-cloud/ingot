@@ -10,6 +10,7 @@
 |---|---|
 | `ingotSetupDev` | 读取 services-env/env.gradle，生成并核对运行文件。默认生成六个独立 Spring Boot 配置 |
 | `ingotInitDev` | 按 `initialize` 初装所选空库、发布 DEV 快照或启用空账本。先完成 Setup |
+| `ingotSecretsInventoryDev`、`ingotSecretsInventoryTest`、`ingotSecretsInventoryProd` | 在只读检查后输出[密钥和凭据清单](../../docs/guides/deployment/SECRETS-INVENTORY.md)，CLI 用 `inventory --env dev` |
 | `ingotCheckDev` | 已有 DEV 时只读核对本机输入和生成文件 |
 | `ingotSetupTest`、`ingotSetupProd` | 从环境根目录的 `test`、`prod` 子目录读取 env.gradle，生成运行文件、编排输入、分组快照并自检。环境根目录缺省是仓库同级的 `../ingot-env` |
 | `ingotInitTest`、`ingotInitProd` | 对已经 Setup 的 TEST 或 PROD 目录执行同一套初始化。TEST、PROD 初装 IAM 必须填写 `platformPassword` |
@@ -44,3 +45,7 @@ java ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java
 脚本会构建六个后端制品并运行定向测试。[环境测试](../../services-env/test_setup.py)调用 [Spring 绑定检查](./integration-tests/SpringConfigCheck.java)验证打包后的配置。使用带 Java 和 Spring Boot 支持的 IDEA 并设置 `IDEA_HOME` 后，还会调用 [IDEA 配置检查](./integration-tests/IdeaConfigCheck.java)读取六个运行项。macOS 可将该变量设为 IDEA 应用包的 `Contents` 目录。
 
 完整覆盖需要 Bash、已缓存的 Gradle 依赖、Python 3.9+、PyYAML、cryptography、支持 SM2 的 OpenSSL、Docker CLI 和 Compose 插件。核对测试输出中的跳过项。原生 Windows 使用上面的跨平台演练和插件单测。
+
+## 受管站点
+
+[密钥生命周期运维手册](../../docs/guides/deployment/SECRETS-LIFECYCLE.md)列出 Bootstrap、Plan、Rotate、Revoke、Status、Resume、Retire、Restore、Publish 的授权和签发条件。每项注册 Dev、Test、Prod 三个 Gradle 任务，如 `ingotSecretsStatusTest`。运行环境提供 Python 和 cryptography，签发私钥不进入 Gradle 参数或普通交付包。

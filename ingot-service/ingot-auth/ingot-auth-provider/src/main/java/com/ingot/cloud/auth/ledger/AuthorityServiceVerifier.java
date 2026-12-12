@@ -27,8 +27,8 @@ public final class AuthorityServiceVerifier {
             Instant at = Instant.parse(signedAt), now = Instant.now();
             if (at.isBefore(now.minusSeconds(SessionAuthorityConstants.SIGNATURE_WINDOW_SECONDS))
                     || at.isAfter(now.plusSeconds(SessionAuthorityConstants.SIGNATURE_WINDOW_SECONDS))) throw denied();
-            String expected = SessionAuthoritySignature.sign(caller.secret(), id, signedAt, request.getMethod(), request.getRequestURI(), body);
-            if (!SessionAuthoritySignature.matches(expected, request.getHeader(SessionAuthorityConstants.SIGNATURE_HEADER))) throw denied();
+            if (!SessionAuthoritySignature.verify(caller.secret(), id, signedAt, request.getMethod(), request.getRequestURI(), body,
+                    request.getHeader(SessionAuthorityConstants.SIGNATURE_HEADER))) throw denied();
         } catch (IllegalArgumentException exception) { throw denied(); }
         return caller.role();
     }

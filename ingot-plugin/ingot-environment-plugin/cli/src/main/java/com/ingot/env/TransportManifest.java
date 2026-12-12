@@ -31,7 +31,7 @@ final class TransportManifest {
                 "status", kid.equals(c.hybrid.get(ACTIVE_KID)) ? "active" : "accept");
     }
 
-    static void verify(Contract c, Map<String, Object> hybrid) {
+    static Map<String, Object> verify(Contract c, Map<String, Object> hybrid) {
         try {
             var roots = new HashSet<PublicKey>();
             var factory = KeyFactory.getInstance("EC");
@@ -85,6 +85,7 @@ final class TransportManifest {
                 String pub = (String) map(pairs.remove(kid)).get(PUBLIC_KEY);
                 require(entry(c, kid, pub).equals(key), INVALID);
             }
+            return doc;
         } catch (GeneralSecurityException | IllegalArgumentException | ClassCastException e) {
             throw new Problem(INVALID);
         }

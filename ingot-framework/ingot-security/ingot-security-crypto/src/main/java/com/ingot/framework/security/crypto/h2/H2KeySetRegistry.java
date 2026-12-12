@@ -1,5 +1,6 @@
 package com.ingot.framework.security.crypto.h2;
 
+import com.ingot.framework.commons.utils.SecretPolicy;
 import java.security.PublicKey;
 import java.time.Duration;
 import java.time.Instant;
@@ -63,7 +64,8 @@ public class H2KeySetRegistry implements ApplicationListener<EnvironmentChangeEv
     /** 过期后不再下发清单或轮换提示，已认证的响应仍由原请求密钥加密。 */
     public Optional<H2KeySnapshot> available() {
         H2KeySnapshot value = snapshot;
-        return nowSeconds.getAsLong() < value.expiresAt() ? Optional.of(value) : Optional.empty();
+        return nowSeconds.getAsLong() < value.expiresAt() && SecretPolicy.manifest(value.activeKid(), value.generation())
+                ? Optional.of(value) : Optional.empty();
     }
 
     /** 每代清单进入七天、一天和已过期区间时分别告警一次，停用判断独立于调度。 */

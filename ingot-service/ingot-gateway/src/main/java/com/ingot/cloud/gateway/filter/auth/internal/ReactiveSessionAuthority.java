@@ -1,6 +1,7 @@
 package com.ingot.cloud.gateway.filter.auth.internal;
 
 import java.time.Instant;
+import com.ingot.framework.commons.utils.SecretPolicy;
 import com.ingot.framework.commons.constants.*;
 import com.ingot.framework.commons.model.bff.*;
 import com.ingot.framework.commons.model.support.R;
@@ -37,7 +38,14 @@ public class ReactiveSessionAuthority {
     /** 实际Cookie、应用及指纹由Auth核对后才能中继。 */
     public Mono<BffLedgerResult> bff(BffLedgerCommand command) { return post(SessionAuthorityConstants.BFF_COMMAND, command, BFF); }
     /** 只有实际登记的AT才能返回当前身份，签名和sid都由Auth验证。 */
-    public Mono<AuthorityIdentity> access(String token, String sid) { return post(SessionAuthorityConstants.RESOLVE_ACCESS, new AuthorityAccessProof(token, sid), ACCESS); }
+    public Mono<AuthorityIdentity> access(String token, String sid) {
+        return Mono.defer(() -> {
+            if (!SecretPolicy.permittedHeader(token)) return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+            return post(SessionAuthorityConstants.RESOLVE_ACCESS, new AuthorityAccessProof(token, sid), ACCESS)
+                    .filter(identity -> SecretPolicy.permittedHeader(token))
+                    .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED)));
+        }).onErrorMap(IllegalStateException.class, failure -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
+    }
     private <T> Mono<T> post(String path, Object body, ParameterizedTypeReference<R<T>> type) {
         return Mono.defer(() -> {
             String at = Instant.now().toString();

@@ -18,6 +18,27 @@ import static org.junit.jupiter.api.Assertions.*;
 class AuthorityServiceVerifierTest {
     private final String secret = Base64.getEncoder().encodeToString(new byte[32]);
     private final AuthorityServiceVerifier verifier = verifier();
+    @Test void rolesAreBoundToAuthenticatedCaller() {
+        var roles = Map.of("bff", AuthorityServiceRole.BFF, "gateway", AuthorityServiceRole.GATEWAY,
+                "iam", AuthorityServiceRole.RESOURCE, "member", AuthorityServiceRole.RESOURCE,
+                "security", AuthorityServiceRole.RESOURCE);
+        var properties = new AuthorityServiceProperties();
+        var callers = new java.util.HashMap<String, AuthorityServiceProperties.Caller>();
+        roles.forEach((name, role) -> callers.put(name, new AuthorityServiceProperties.Caller(secret, role)));
+        properties.setCallers(callers);
+        var verifier = new AuthorityServiceVerifier(properties);
+        roles.forEach((name, role) -> {
+            var body = Map.of("probe", name);
+            var request = new MockHttpServletRequest("POST", SessionAuthorityConstants.RESOLVE_ACCESS);
+            String at = Instant.now().toString();
+            request.addHeader(SessionAuthorityConstants.KEY_ID_HEADER, name);
+            request.addHeader(SessionAuthorityConstants.SIGNED_AT_HEADER, at);
+            request.addHeader(SessionAuthorityConstants.SIGNATURE_HEADER, SessionAuthoritySignature.sign(
+                    secret, name, at, "POST", SessionAuthorityConstants.RESOLVE_ACCESS, body));
+            assertEquals(role, verifier.verify(request, body));
+        });
+    }
+
     @Test void insideHeaderAloneCannotAuthorize() { assertThrows(BizException.class, () -> verifier.verify(new MockHttpServletRequest(), Map.of())); }
     @Test void signatureBindsMethodPathTimeAndPayload() {
         var proof = new AuthorityAccessProof("actual-token", "sid"); var request = signed(proof, Instant.now());

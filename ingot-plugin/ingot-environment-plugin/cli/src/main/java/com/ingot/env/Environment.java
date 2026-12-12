@@ -145,7 +145,7 @@ final class Environment {
     record Imported(Map<String, String> inputs, Map<String, Object> material, String sourceDigest) {
     }
 
-    Imported merge(Path folder, Map<String, String> inputs) throws IOException {
+    Imported merge(Path folder, Map<String, String> inputs, boolean quiet) throws IOException {
         var filled = new TreeMap<>(inputs);
         filled.values().removeIf(v -> v.isEmpty() || PLACEHOLDER.matcher(v).find());
         var rows = assign(filled);
@@ -165,7 +165,7 @@ final class Environment {
                 expected.removeIf(k -> !values.getOrDefault(k, "").isBlank() && !PLACEHOLDER.matcher(values.get(k)).find());
                 require(expected.isEmpty(), path.getFileName() + " 缺少配套材料 " + expected);
             }
-            System.out.println(path.getFileName() + " " + values.keySet());
+            if (!quiet) System.out.println(path.getFileName() + " " + values.keySet());
             for (var entry : values.entrySet()) {
                 String name = entry.getKey(), value = entry.getValue();
                 var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)

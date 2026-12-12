@@ -1,5 +1,6 @@
 package com.ingot.framework.security.crypto.h2;
 
+import com.ingot.framework.commons.utils.SecretPolicy;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -58,11 +59,11 @@ public final class H2KeySnapshot {
     }
 
     public boolean contains(String kid) {
-        return entries.containsKey(kid);
+        return entries.containsKey(kid) && SecretPolicy.allows(SecretPolicy.TRANSPORT, kid);
     }
 
     public SuiteId suiteOf(String kid) {
-        Entry entry = entries.get(kid);
+        Entry entry = contains(kid) ? entries.get(kid) : null;
         if (entry == null) {
             throw new H2Exception(H2Exception.Kind.UNWRAP, "未知 kid");
         }
@@ -70,7 +71,7 @@ public final class H2KeySnapshot {
     }
 
     public byte[] unwrap(String kid, byte[] wrappedKey) {
-        Entry entry = entries.get(kid);
+        Entry entry = contains(kid) ? entries.get(kid) : null;
         if (entry == null) {
             throw new H2Exception(H2Exception.Kind.UNWRAP, "未知 kid");
         }

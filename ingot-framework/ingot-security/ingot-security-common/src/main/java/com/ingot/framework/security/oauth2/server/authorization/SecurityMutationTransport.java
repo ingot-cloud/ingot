@@ -28,7 +28,7 @@ public final class SecurityMutationTransport {
     public SecurityMutationTransport(SecurityMutationPeerProperties properties) {
         properties.validate();
         if (properties.getCallers().isEmpty()) throw new IllegalArgumentException("Mutation peer capabilities are required");
-        properties.getCallers().forEach((id, key) -> SessionAuthoritySignature.sign(key, id, Instant.EPOCH.toString(), "POST", RESULT_PATH, java.util.Map.of()));
+        properties.getCallers().forEach((id, key) -> SessionAuthoritySignature.validate(key));
         this.properties = properties;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.getConnectTimeout()); factory.setReadTimeout(properties.getReadTimeout());
@@ -64,7 +64,7 @@ public final class SecurityMutationTransport {
             Instant signed = Instant.parse(time), now = Instant.now();
             if (signed.isBefore(now.minusSeconds(SessionAuthorityConstants.SIGNATURE_WINDOW_SECONDS))
                     || signed.isAfter(now.plusSeconds(SessionAuthorityConstants.SIGNATURE_WINDOW_SECONDS))) throw denied();
-            if (!SessionAuthoritySignature.matches(SessionAuthoritySignature.sign(key, id, time, servlet.getMethod(), servlet.getRequestURI(), request),
+            if (!SessionAuthoritySignature.verify(key, id, time, servlet.getMethod(), servlet.getRequestURI(), request,
                     servlet.getHeader(SessionAuthorityConstants.SIGNATURE_HEADER))) throw denied();
         } catch (IllegalArgumentException invalid) { throw denied(); }
     }

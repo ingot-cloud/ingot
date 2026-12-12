@@ -22,6 +22,14 @@ import static com.ingot.env.Store.*;
 final class Preparation {
     private static final String IDENTITY = "identity", FILES = "files", ORIGIN = "origin", CONTENT = "content";
     private static final String INPUT_HASH = "inputHash", MODE_KEY = "mode", IDEA_TYPE = "idea";
+    /**
+     * <p>区分本地写入、一致性检查和检查后的脱敏输出。只有 PREPARE 可以保存文件。</p>
+     *
+     * @author jy
+     * @since 1.0.0
+     */
+    private enum Operation { PREPARE, CHECK, INVENTORY }
+
     private final String retry;
     private final Store store;
     private final String env;
@@ -51,13 +59,13 @@ final class Preparation {
         DevSettings settings;
         try {
             settings = DevSettings.parse(path, text, env);
-            execute(checking, options, settings);
+            execute(checking ? Operation.CHECK : Operation.PREPARE, options, settings);
         } catch (Problem e) {
             throw new Problem(e.getMessage() + "\n请核对 " + path + "。" + retry);
         }
         if (!checking) {
             require(text.equals(OS.read(path)), "准备期间配置已变化，请重新运行 Setup");
-            execute(true, options, settings);
+            execute(Operation.CHECK, options, settings);
             System.out.println("[已完成] " + env.toUpperCase(Locale.ROOT) + " 已通过本地检查，运行文件 " + store.base.resolve(RUNTIME));
             if (!store.dev) System.out.println("编排输入 " + store.base.resolve(ComposeInput.FILE));
             if (settings.idea() != Idea.DISABLED) {
@@ -76,7 +84,15 @@ final class Preparation {
             require(Files.notExists(store.base.resolve(name)), "已有环境请恢复或导入原材料");
     }
 
-    private void execute(boolean checking, Map<String, String> options, DevSettings settings) throws Exception {
+    String inventory(Path path) throws Exception {
+        String text = OS.read(path);
+        require(text != null, "缺少环境配置");
+        return execute(Operation.INVENTORY, Map.of(), DevSettings.parse(path, text, env));
+    }
+
+    private String execute(Operation action, Map<String, String> options, DevSettings settings) throws Exception {
+        boolean inventory = action == Operation.INVENTORY;
+        boolean checking = action != Operation.PREPARE;
         var manifest = store.inspect();
         require(manifest.isEmpty() || manifest.containsKey(STATE), "托管清单缺少配置记录，请从成套备份恢复");
         var previous = manifest.isEmpty() ? Map.<String, String>of() : strings(manifest.get(STATE));
@@ -118,7 +134,7 @@ final class Preparation {
         if (importing) {
             folder = folder.toRealPath();
             require(!folder.startsWith(store.base) && !store.base.startsWith(folder), "运行来源必须与托管目录隔离");
-            imported = environment.merge(folder, inputs);
+            imported = environment.merge(folder, inputs, inventory);
             inputs = imported.inputs();
         }
         inputs = environment.databaseInputs(inputs, original, settings.mode() == Mode.NEW && previous.isEmpty());
@@ -155,8 +171,9 @@ final class Preparation {
             for (var e : files.entrySet())
                 require(e.getValue().equals(OS.read(store.path(e.getKey()))), e.getKey() + " 缺失或已过期，请重新准备");
             if (options.containsKey(COMPOSE)) environment.compose(store.base, absolute(options.get(COMPOSE)), rows);
+            if (inventory) return SecretInventory.report(c, snapshot, material, rows, settings);
             System.out.println("[检查通过] 输入与实际文件一致。" + STATUS);
-            return;
+            return "";
         }
         var updates = new TreeMap<String, String>();
         updates.put(MATERIAL, dump(material));
@@ -171,6 +188,7 @@ final class Preparation {
         next.put(FILES, hashes);
         updates.put(MANIFEST, dump(next));
         store.save(updates);
+        return "";
     }
 
     private static void checkOwnership(DevSettings settings, Map<String, String> previous, String original,

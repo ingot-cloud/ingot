@@ -51,6 +51,11 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
 
     @BeforeEach
     void prepareBff() {
+        connectBff();
+        newBinding();
+    }
+
+    private void connectBff() {
         client = RegisteredClient.withId("registered").clientId("client").scope("system")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.NONE).authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri("https://example.test/callback").build();
@@ -84,9 +89,31 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         switches = new LedgerSwitchIssuance(ledger, authorizations, verifier, iam, issuer);
         settings = new LedgerBffSettings(Map.of(BffConstants.APP_TENANT, new LedgerBffSettings.App("client", AuthorizationDomain.TENANT)), 5, 600, 60, 120);
         bff = new LedgerBffTransactions(ledger, authorizations, switches, verifier, iam, settings);
-        binding = new AuthBinding(); binding.setAppId(BffConstants.APP_TENANT); binding.setBindingId(random()); binding.setCsrfToken(random());
-        var command = command(BffLedgerAction.CREATE_BINDING); command.setBinding(binding);
-        assertTrue(bff.execute(command).isAccepted());
+    }
+
+    @Test
+    void reconnectPreservesCookieButRestoredIncarnationRequiresNewLogin() {
+        var original = login("2", "1");
+        ledger = store(INCARNATION, true);
+        connectBff();
+        assertEquals(original.getSid(), readCookie(original).getSid());
+        assertTrue(authorizations.resolveAccessToken(original.getAccessToken(), original.getSid()).isPresent());
+
+        var old = ledger;
+        ledger = store(UUID.randomUUID().toString(), true);
+        ledger.prepareRestoredIncarnation(INCARNATION);
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> old.transaction(tx -> null));
+        ledger.promotePrepared();
+        connectBff();
+        assertNull(readCookie(original));
+        assertTrue(authorizations.resolveAccessToken(original.getAccessToken(), original.getSid()).isEmpty());
+        newBinding();
+        var fresh = login("2", "1");
+        assertNotNull(readCookie(fresh));
+        assertTrue(authorizations.resolveAccessToken(fresh.getAccessToken(), fresh.getSid()).isPresent());
+        assertTrue(logout(fresh).isAccepted());
+        assertNull(readCookie(fresh));
+        assertTrue(authorizations.resolveAccessToken(fresh.getAccessToken(), fresh.getSid()).isEmpty());
     }
 
     @Test

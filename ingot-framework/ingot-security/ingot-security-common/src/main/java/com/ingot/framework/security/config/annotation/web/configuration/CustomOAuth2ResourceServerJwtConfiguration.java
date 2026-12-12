@@ -66,7 +66,7 @@ public class CustomOAuth2ResourceServerJwtConfiguration {
         var source = localKeys.getIfAvailable();
         if (source != null) {
             var processor = new DefaultJWTProcessor<SecurityContext>();
-            processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.Family.RSA, source));
+            processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, source));
             processor.setJWTClaimsSetVerifier((claims, context) -> { });
             decoder = new NimbusJwtDecoder(processor);
         } else {

@@ -35,6 +35,6 @@ public class SessionAuthorityClientProperties {
                 || !(baseUrl.getPath().isEmpty() || "/".equals(baseUrl.getPath())) || clientId == null || clientId.isBlank()
                 || clientSecret == null || connectTimeout.isNegative() || connectTimeout.isZero() || readTimeout.isNegative() || readTimeout.isZero())
             throw new IllegalArgumentException("Explicit session authority configuration is required");
-        com.ingot.framework.commons.utils.SessionAuthoritySignature.sign(clientSecret, clientId, java.time.Instant.EPOCH.toString(), "POST", "/", java.util.Map.of());
+        com.ingot.framework.commons.utils.SessionAuthoritySignature.validate(clientSecret);
     }
 }

@@ -31,8 +31,15 @@ public class AuthServerJwkConfiguration {
             var key = keys.forSigning(parameters.getClaims().getExpiresAt());
             var encoder = new NimbusJwtEncoder((selector, context) -> selector.select(new JWKSet(key)));
             var headers = JwsHeader.with(SignatureAlgorithm.RS256);
-            if (parameters.getJwsHeader() != null) headers.headers(values -> values.putAll(parameters.getJwsHeader().getHeaders()));
-            return encoder.encode(JwtEncoderParameters.from(headers.keyId(key.getKeyID()).build(), parameters.getClaims()));
+            if (parameters.getJwsHeader() != null) {
+                if (!SignatureAlgorithm.RS256.equals(parameters.getJwsHeader().getAlgorithm()))
+                    throw new JwtEncodingException("Unsupported signing algorithm");
+                headers.headers(values -> values.putAll(parameters.getJwsHeader().getHeaders()));
+            }
+            var jwt = encoder.encode(JwtEncoderParameters.from(headers.keyId(key.getKeyID()).build(), parameters.getClaims()));
+            if (keys.publicKeys(java.util.Set.of(key.getKeyID())).getKeys().isEmpty())
+                throw new JwtEncodingException("Signing key unavailable");
+            return jwt;
         };
     }
 

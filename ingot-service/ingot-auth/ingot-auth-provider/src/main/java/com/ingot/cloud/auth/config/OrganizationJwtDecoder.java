@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.config;
 
+import com.ingot.framework.commons.utils.SecretPolicy;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
@@ -21,7 +22,7 @@ public class OrganizationJwtDecoder {
     /** 必须显式初始化 Nimbus 验签器，不能复用带在线态降级策略的通用 decoder。 */
     public OrganizationJwtDecoder(JWKSource<SecurityContext> keys, AuthorizationServerSettings settings) {
         var processor = new DefaultJWTProcessor<SecurityContext>();
-        processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.Family.SIGNATURE, keys));
+        processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
         processor.setJWTClaimsSetVerifier((claims, context) -> { });
         var nimbus = new NimbusJwtDecoder(processor);
         nimbus.setJwtValidator(JwtValidators.createDefaultWithIssuer(settings.getIssuer()));
@@ -29,5 +30,10 @@ public class OrganizationJwtDecoder {
     }
 
     /** 验签并验证标准 JWT 时间与 issuer，失败不输出原 token。 */
-    public Jwt decode(String token) { return decoder.decode(token); }
+    public Jwt decode(String token) {
+        Jwt jwt = decoder.decode(token);
+        if (!SecretPolicy.allows(SecretPolicy.JWT, jwt.getHeaders().get("kid") instanceof String id ? id : null))
+            throw new BadJwtException("Signing key unavailable");
+        return jwt;
+    }
 }

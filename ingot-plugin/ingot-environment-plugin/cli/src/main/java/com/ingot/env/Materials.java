@@ -16,6 +16,7 @@ import static com.ingot.env.Formats.*;
  */
 final class Materials {
     static final String KEYS = "keys", SOURCE = "config_dir", DIGEST = "digest";
+    static final String ROOT_KEYS = "h2_roots";
     private static final String RING_VERSIONS = "ledger_versions", PAIR_VERSIONS = "hybrid_versions";
     private static final String PLACE = "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION";
     private static final String GENERATED = "generated", TEMPLATE = "template_public";
@@ -161,18 +162,18 @@ final class Materials {
     private static Signed reuseOrSign(Map<String, Object> material, Contract c, Map<String, String> publics) {
         if (publics.equals(material.get("h2_public")) && material.get("h2_wire") instanceof String wire
                 && material.get("h2_root_public") instanceof List<?> roots
-                && material.get("h2_roots") instanceof List<?> privateRoots
+                && material.get(ROOT_KEYS) instanceof List<?> privateRoots
                 && roots.size() == 2 && privateRoots.size() == 2) {
             return new Signed(wire, List.of(String.valueOf(roots.get(0)), String.valueOf(roots.get(1))),
                     List.of(String.valueOf(privateRoots.get(0)), String.valueOf(privateRoots.get(1))));
         }
-        require(Collections.disjoint(material.keySet(), Set.of("h2_public", "h2_wire", "h2_root_public", "h2_roots")),
+        require(Collections.disjoint(material.keySet(), Set.of("h2_public", "h2_wire", "h2_root_public", ROOT_KEYS)),
                 "已有清单材料不完整或公钥变化，请恢复匹配材料");
         Signed signed = signManifest(c, publics);
         material.put("h2_public", new TreeMap<>(publics));
         material.put("h2_wire", signed.wire());
         material.put("h2_root_public", signed.roots());
-        material.put("h2_roots", signed.privateRoots());
+        material.put(ROOT_KEYS, signed.privateRoots());
         return signed;
     }
 

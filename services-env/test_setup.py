@@ -1,6 +1,7 @@
 """Offline acceptance fixtures. No live environment directory, IDE workspace or database is used."""
 import base64
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -265,6 +266,76 @@ class SetupTest(unittest.TestCase):
         self.assertIn("suite", self.cmd("setup", "--env", "dev", ok=False))
         self.assertFalse((self.dev / "secrets.json").exists())
 
+    def test_inventory_is_redacted_readonly_and_complete(self):
+        self.dual_template()
+        auth = self.root / "nacos/DEV_GROUP/in-service-auth.yml"
+        auth.write_text(auth.read_text().replace("encryption-keys:", "encryption-keys:\n        old: ${AUTH_LEDGER_ENCRYPTION_KEY_OLD}"))
+        self.configure("mode = 'NEW'; initialize { adminPassword = 'private-admin'; platformPassword = 'private-platform' }",
+                       dict(INPUT, IAM__DRUID_STAT_VIEW_ENABLED="true", DRUID_USERNAME="console",
+                            DRUID_PASSWORD="private-console"))
+        self.cmd("setup", "--env", "dev")
+        saved = json.loads((self.dev / "secrets.json").read_text())
+        before = {p: p.stat().st_mtime_ns for p in self.dev.rglob("*")}
+        output = self.cmd("inventory", "--env", "dev")
+        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.dev.rglob("*")})
+        report = json.loads(output)
+        self.assertEqual(saved["incarnation"], report["incarnation"])
+        self.assertEqual({"platformPassword": True, "nacosAdmin": True}, report["initializationInputs"])
+        self.assertEqual(saved["ledger_versions"], report["ledger"]["encryption-keys"])
+        self.assertEqual("local-verified", report["h2"]["signingRoots"])
+        self.assertEqual("k-h2-dev-sm2", report["h2"]["active-kid"])
+        self.assertEqual(1, report["h2"]["generation"])
+        self.assertEqual([hashlib.sha256(base64.b64decode(key)).hexdigest() for key in saved["h2_root_public"]],
+                         report["h2"]["rootSpkiSha256"])
+        self.assertEqual(7, len(report["hmacFromTo"]))
+        declared = set().union(*Contract("dev", self.dev / "nacos/DEV_GROUP").allowed.values())
+        protected = {key for key in declared if re.search("PASSWORD|USERNAME|SECRET|_KEY($|_)", key)}
+        self.assertEqual(protected, set(report["holders"]))
+        for service in set(SERVICES) - {"auth"}:
+            self.assertEqual([service, "auth"], report["hmacFromTo"][service.upper() + "_AUTHORITY_HMAC_KEY"])
+        self.assertEqual(["iam", "auth"], report["hmacFromTo"]["IAM_MUTATION_HMAC_KEY"])
+        self.assertEqual(["auth", "iam"], report["hmacFromTo"]["AUTH_MUTATION_HMAC_KEY"])
+        self.assertEqual(["iam"], report["holders"]["DRUID_PASSWORD"])
+        self.assertEqual([], report["holders"]["INITIAL_PASSWORD_FIXED_VALUE"])
+        self.assertEqual(["auth"], report["holders"]["AUTH_LEDGER_INDEX_KEY"])
+        for name in saved["hybrid_versions"].values():
+            self.assertEqual(["bff", "iam", "member"], report["holders"][name])
+        for service in SERVICES:
+            values = {**read_env(self.dev / "runtime/common.env"), **read_env(self.dev / f"runtime/{service}.env")}
+            for name in report["holders"]:
+                self.assertEqual(name in values, service in report["holders"][name], name)
+        for value in [*saved["keys"].values(), *saved["h2_roots"], saved["h2_wire"], str(self.root),
+                      "private-admin", "private-platform", "private-console", "only-in-fixture"]:
+            self.assertFalse(value in output or hashlib.sha256(value.encode()).hexdigest() in output)
+
+    def test_inventory_rejects_invalid_or_incomplete_state_without_partial_output(self):
+        args = ["inventory", "--env", "dev"]
+        self.cmd(*args, ok=False)
+        self.assertFalse(self.dev.exists())
+        self.fresh()
+        path = self.dev / "secrets.json"
+        original = path.read_bytes()
+        data = json.loads(original)
+        data["h2_roots"].reverse()
+        path.write_text(json.dumps(data))
+        failure = self.cmd(*args, ok=False)
+        self.assertIn("未生成清单", failure)
+        self.assertNotIn(data["incarnation"], failure)
+        self.assertNotIn(str(self.root), failure)
+        path.write_bytes(original)
+        path.chmod(0o644)
+        self.assertEqual(failure, self.cmd(*args, ok=False))
+        path.chmod(0o600)
+        journal = self.dev / ".pending.json"
+        journal.write_text("private-content")
+        journal.chmod(0o600)
+        self.assertEqual(failure, self.cmd(*args, ok=False))
+        self.assertTrue(journal.is_file())
+        journal.unlink()
+        (self.dev / "runtime/bff.env").unlink()
+        self.assertEqual(failure, self.cmd(*args, ok=False))
+        self.assertFalse((self.dev / "runtime/bff.env").exists())
+
     def test_dev_distribution_idea_and_readonly(self):
         self.idea.mkdir(parents=True, mode=0o700)
         custom = self.idea / "custom.xml"
@@ -470,6 +541,9 @@ class SetupTest(unittest.TestCase):
         self.configure(f"mode = 'IMPORT'; importDir = {groovy_literal(exported)}")
         self.cmd("setup", "--env", "dev")
         self.assertEqual("iam", read_env(self.dev / "runtime/iam.env")["MYSQL_USERNAME"])
+        report = json.loads(self.cmd("inventory", "--env", "dev"))
+        self.assertEqual("external-unverified", report["h2"]["signingRoots"])
+        self.assertEqual(["iam"], report["holders"]["DRUID_PASSWORD"])
 
     @unittest.skipUnless(os.environ.get("IDEA_HOME"), "Set IDEA_HOME to verify with IntelliJ serializers")
     def test_intellij_reads_all_configurations_twice(self):
@@ -615,6 +689,9 @@ class SetupTest(unittest.TestCase):
             self.cmd("setup", *options)
             self.assertFalse(self.idea.exists())
             self.assertEqual(fixture["keys"], json.loads(saved.read_text())["keys"])
+            report = json.loads(self.cmd("inventory", *options))
+            self.assertEqual(env, report["environment"])
+            self.assertEqual("local-verified", report["h2"]["signingRoots"])
             self.assertEqual("fixture_iam", read_env(base / "compose.env")["IAM_DATABASE"])
             self.cmd("check", *options)
             compose = external / "compose.env"

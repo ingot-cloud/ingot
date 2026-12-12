@@ -149,6 +149,9 @@ public final class SetupSmoke {
         require(!Files.readString(base.resolve("inputs.env")).contains("linux/arm64"), "release options reached runtime inputs");
         checkDatabaseDefaults(base, "TEST_GROUP");
         gradle(root, true, "ingotCheckTest");
+        String inventory = gradle(root, true, "ingotSecretsInventoryTest");
+        require(inventory.contains("local-verified") && inventory.contains("rootSpkiSha256")
+                && !inventory.contains(base.toString()), "invalid TEST inventory");
         // 调整发布选项不影响已准备好的环境。未定义的字段会被指出。
         Files.writeString(config, release.replace("redis {", delivery.replace("linux/arm64", "linux/amd64")));
         gradle(root, true, "ingotCheckTest");

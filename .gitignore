@@ -30,6 +30,7 @@ __pycache__/
 # Only source, tests and the blank template belong in the environment toolkit.
 /services-env/*
 !/services-env/*.py
+!/services-env/PolicyProbe.java
 !/services-env/setup.sh
 !/services-env/setup.bat
 !/services-env/README.md

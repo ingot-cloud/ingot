@@ -31,6 +31,9 @@ class LedgerCryptographyTest {
         assertEquals("credential", after.decrypt(saved, "aad"));
         String next = after.encrypt("new", "aad");
         assertThrows(IllegalStateException.class, () -> before.decrypt(next, "aad"));
+        var partial = new LedgerCryptography("next", Map.of("next", key(3)), key(2));
+        assertThrows(IllegalStateException.class, () -> partial.decrypt(saved, "aad"));
+        assertEquals("new", partial.decrypt(next, "aad"));
         assertThrows(IllegalStateException.class, () -> after.decrypt("credential", "aad"));
     }
 

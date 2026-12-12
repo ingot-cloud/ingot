@@ -100,6 +100,10 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
     }
 
     @Override
+    @org.springframework.cache.annotation.Caching(evict = {
+            @org.springframework.cache.annotation.CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#p0.id"),
+            @org.springframework.cache.annotation.CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#p0.clientId")
+    })
     public void save(RegisteredClient registeredClient) {
         Assert.notNull(registeredClient, "registeredClient cannot be null");
         RegisteredClient existingRegisteredClient = findBy(PK_FILTER,

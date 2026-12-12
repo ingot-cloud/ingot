@@ -169,6 +169,10 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#id"),
+            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey)
+    })
     public AppSecretVO resetSecret(String id) {
         Oauth2RegisteredClient current = getById(id);
         String secret = StrUtil.uuid().replaceAll("-", "");
@@ -178,7 +182,7 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
 
         current.setClientSecret(passwordEncoder.encode(secret));
         current.setUpdatedAt(DateUtil.utc());
-        current.updateById();
+        assertI18nService.checkOperation(current.updateById(), "Oauth2RegisteredClientServiceImpl.UpdateFailed");
         return result;
     }
 

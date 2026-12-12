@@ -21,6 +21,10 @@ final class EnvironmentDirectories {
     private EnvironmentDirectories() {}
 
     static Path resolve(Path root, String env, String override, Map<String, String> variables) throws IOException {
+        return resolve(root, env, override, variables, false);
+    }
+
+    static Path resolve(Path root, String env, String override, Map<String, String> variables, boolean quiet) throws IOException {
         if (Contract.DEV.equals(env)) {
             require(override == null, "DEV 固定使用 services-env/env.gradle，请移除 " + OPTION);
             return Workspace.environmentDirectory(root, env, null);
@@ -35,7 +39,7 @@ final class EnvironmentDirectories {
         OS.safe(declared);
         require(Files.notExists(declared) || Files.isDirectory(declared), "环境目录需要目录 " + declared);
         Path base = Workspace.environmentDirectory(root, env, selected.path());
-        System.out.println(env.toUpperCase(Locale.ROOT) + " 环境目录 " + base + "（环境根目录来自 " + selected.source() + "）");
+        if (!quiet) System.out.println(env.toUpperCase(Locale.ROOT) + " 环境目录 " + base + "（环境根目录来自 " + selected.source() + "）");
         return base;
     }
 }
