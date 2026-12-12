@@ -3,6 +3,7 @@ package com.ingot.framework.security.crypto.web;
 import com.ingot.framework.commons.constants.SecurityConstants;
 import com.ingot.framework.security.crypto.h2.H2KeySetRegistry;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,11 +21,13 @@ public class HybridPublicKeyController {
         this.registry = registry;
     }
 
+    /** 仅发布有效清单，等待续签时返回不可缓存的 503。 */
     @GetMapping(SecurityConstants.HYBRID_PUBLIC_KEYS_PATH)
     public ResponseEntity<String> publicKeys() {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .contentType(MediaType.parseMediaType("application/jose"))
-                .body(registry.current().wire());
+        return registry.available()
+                .map(snapshot -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .contentType(MediaType.parseMediaType("application/jose")).body(snapshot.wire()))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .cacheControl(CacheControl.noStore()).build());
     }
 }

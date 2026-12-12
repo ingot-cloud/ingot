@@ -178,13 +178,13 @@ class AppUserEncryptionTest {
     }
 
     private MvcResult send(String query, byte[] body, Wire wire) throws Exception {
-        return mvc.perform(get(PATH).contentType(RequestContext.CONTENT_TYPE)
+        return mvc.perform(get(PATH)
                 .header(H2RequestAuthenticator.HEADER_MODE, "h2")
                 .header(H2RequestAuthenticator.HEADER_KID, KID)
                 .header(H2RequestAuthenticator.HEADER_WRAPPED, wire.wrappedHeader())
                 .header(H2RequestAuthenticator.HEADER_NONCE, wire.nonceHeader())
                 .header(H2RequestAuthenticator.HEADER_TIMESTAMP, wire.timestamp())
-                .content(body)
+                .header(H2RequestAuthenticator.HEADER_TAG, Base64Url.encode(body))
                 .with(request -> {
                     request.setQueryString(query);
                     return request;

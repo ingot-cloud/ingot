@@ -40,8 +40,9 @@ public final class H2KeyMaterial implements H2RequestAuthenticator.CekSource {
         }
     }
 
+    /** 仅用于响应轮换提示，过期后不提示下一把密钥。 */
     public String activeKid() {
-        return registry.current().activeKid();
+        return registry.available().map(H2KeySnapshot::activeKid).orElse(null);
     }
 
     private static String requireUsable(String kid) {

@@ -4,10 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicLong;
 
+import com.ingot.framework.commons.error.BizException;
 import com.ingot.framework.security.crypto.InCryptoProperties;
+import com.ingot.framework.security.crypto.web.HybridPublicKeyController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class H2KeySetRegistryTest {
 
@@ -61,5 +68,47 @@ class H2KeySetRegistryTest {
                 .setPrivateKey(Base64.getEncoder().encodeToString(other));
         assertThrows(H2Exception.class, () -> H2KeySnapshot.load(material.properties,
                 H2KeySnapshot.roots(material.properties.getHybrid().getTrustedRoots()), now));
+    }
+
+    @Test
+    void expiryBlocksKeyUseAndPublicationUntilValidRenewal() {
+        AtomicLong clock = new AtomicLong(1_700_000_000L);
+        long now = clock.get();
+        H2TestMaterial material = H2TestMaterial.sm2(now);
+        var registry = new H2KeySetRegistry(material.properties, clock::get);
+        var keys = new H2KeyMaterial(registry);
+        var controller = new HybridPublicKeyController(registry);
+        clock.set(now + 3599);
+        assertEquals(SuiteId.SM2_SM4GCM, keys.suiteOf("k-test"));
+        clock.incrementAndGet();
+        assertThrows(BizException.class, () -> keys.suiteOf("k-test"));
+        assertThrows(BizException.class, () -> keys.unwrap("k-test", new byte[113]));
+        assertEquals(503, controller.publicKeys().getStatusCode().value());
+        material.sign(1, now, now, now + 7200);
+        registry.refresh();
+        assertThrows(BizException.class, () -> keys.suiteOf("k-test"));
+        material.sign(2, now, now, now + 7200);
+        registry.refresh();
+        assertEquals(SuiteId.SM2_SM4GCM, keys.suiteOf("k-test"));
+        assertEquals(200, controller.publicKeys().getStatusCode().value());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void warnsOnceWhenCrossingEachExpiryThreshold(CapturedOutput output) {
+        long now = 1_700_000_000L;
+        long end = now + Duration.ofDays(10).toSeconds();
+        var clock = new AtomicLong(now);
+        var material = H2TestMaterial.sm2(now);
+        material.sign(1, now, now, end);
+        var registry = new H2KeySetRegistry(material.properties, clock::get);
+        for (long days : new long[]{7, 1, 0}) {
+            long threshold = Duration.ofDays(days).toSeconds();
+            clock.set(end - threshold);
+            registry.checkExpiry();
+            registry.checkExpiry();
+            String marker = "阈值秒数=" + threshold + "，";
+            assertEquals(1L, output.getAll().lines().filter(line -> line.contains(marker)).count());
+        }
     }
 }

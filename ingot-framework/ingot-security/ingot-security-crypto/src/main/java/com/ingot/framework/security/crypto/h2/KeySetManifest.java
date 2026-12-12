@@ -51,6 +51,10 @@ public final class KeySetManifest {
         return generation;
     }
 
+    long expiresAt() {
+        return expiresAt;
+    }
+
     public String activeKid() {
         return activeKid;
     }
@@ -73,25 +77,32 @@ public final class KeySetManifest {
 
     private static byte[] verifySignatures(String body, List<PublicKey> roots) {
         if (body.indexOf('\n') < 0) {
-            return verifyOne(body, roots);
+            return verifyOne(body, roots).payload();
         }
         int split = body.indexOf('\n');
         if (split == 0 || split != body.lastIndexOf('\n') || split == body.length() - 1) {
             throw new H2Exception(H2Exception.Kind.MALFORMED, "双签清单格式不正确");
         }
-        byte[] first = verifyOne(body.substring(0, split), roots);
-        byte[] second = verifyOne(body.substring(split + 1), roots);
-        if (!Canonical.equal(first, second)) {
+        Verified first = verifyOne(body.substring(0, split), roots);
+        Verified second = verifyOne(body.substring(split + 1), roots);
+        if (first.root().equals(second.root())) {
+            throw new H2Exception(H2Exception.Kind.INTEGRITY, "双签必须来自不同根");
+        }
+        if (!Canonical.equal(first.payload(), second.payload())) {
             throw new H2Exception(H2Exception.Kind.INTEGRITY, "双签清单的 payload 不一致");
         }
-        return first;
+        return first.payload();
     }
 
-    private static byte[] verifyOne(String compact, List<PublicKey> roots) {
+    /** 保留验签所用的根，防止同一根的两个签名被当成轮换双签。 */
+    private record Verified(PublicKey root, byte[] payload) {
+    }
+
+    private static Verified verifyOne(String compact, List<PublicKey> roots) {
         H2Exception last = null;
         for (PublicKey root : roots) {
             try {
-                return CompactJws.verify(root, compact);
+                return new Verified(root, CompactJws.verify(root, compact));
             } catch (H2Exception ex) {
                 last = ex;
             }

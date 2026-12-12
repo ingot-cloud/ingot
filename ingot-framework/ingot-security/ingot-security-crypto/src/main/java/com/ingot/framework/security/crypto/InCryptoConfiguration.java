@@ -2,6 +2,7 @@ package com.ingot.framework.security.crypto;
 
 import com.ingot.framework.security.crypto.h2.H2KeyMaterial;
 import com.ingot.framework.security.crypto.h2.H2KeySetRegistry;
+import com.ingot.framework.security.crypto.h2.H2MappingValidator;
 import com.ingot.framework.security.crypto.h2.H2TransportFilter;
 import com.ingot.framework.security.crypto.web.HybridPublicKeyController;
 import com.ingot.framework.security.replay.ReplayGuard;
@@ -13,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -24,10 +26,18 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @EnableConfigurationProperties(InCryptoProperties.class)
 public class InCryptoConfiguration {
 
+    /** 从 Spring 环境加载清单，并在配置生效后原子替换。 */
     @Bean
     @ConditionalOnMissingBean(H2KeySetRegistry.class)
-    public H2KeySetRegistry h2KeySetRegistry(InCryptoProperties properties) {
-        return new H2KeySetRegistry(properties);
+    public H2KeySetRegistry h2KeySetRegistry(Environment environment) {
+        return H2KeySetRegistry.fromEnvironment(environment);
+    }
+
+    /** MVC 完成映射注册后检查所有标记接口。 */
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    public H2MappingValidator h2MappingValidator(ObjectProvider<RequestMappingHandlerMapping> mappings) {
+        return new H2MappingValidator(mappings);
     }
 
     @Bean

@@ -22,17 +22,23 @@ import com.ingot.framework.security.crypto.InCryptoProperties;
 public final class H2KeySnapshot {
 
     private final long generation;
+    private final long expiresAt;
     private final byte[] payload;
     private final String wire;
     private final String activeKid;
     private final Map<String, Entry> entries;
 
-    private H2KeySnapshot(long generation, byte[] payload, String wire, String activeKid, Map<String, Entry> entries) {
-        this.generation = generation;
-        this.payload = payload;
+    private H2KeySnapshot(KeySetManifest manifest, String wire, Map<String, Entry> entries) {
+        this.generation = manifest.generation();
+        this.expiresAt = manifest.expiresAt();
+        this.payload = manifest.payload();
         this.wire = wire;
-        this.activeKid = activeKid;
+        this.activeKid = manifest.activeKid();
         this.entries = entries;
+    }
+
+    long expiresAt() {
+        return expiresAt;
     }
 
     public long generation() {
@@ -101,7 +107,7 @@ public final class H2KeySnapshot {
             }
             entries.put(key.kid(), entry(key.suite(), configuredPublic, standardBase64(pair.getPrivateKey())));
         }
-        return new H2KeySnapshot(manifest.generation(), manifest.payload(), hybrid.getKeySet(), manifest.activeKid(), Map.copyOf(entries));
+        return new H2KeySnapshot(manifest, hybrid.getKeySet(), Map.copyOf(entries));
     }
 
     public static List<PublicKey> roots(List<String> encoded) {

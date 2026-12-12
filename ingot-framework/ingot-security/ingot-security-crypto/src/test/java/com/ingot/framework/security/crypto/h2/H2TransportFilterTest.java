@@ -4,13 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
 import com.ingot.framework.security.crypto.model.CryptoErrorCode;
@@ -25,6 +29,33 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
 
 class H2TransportFilterTest {
+
+    @Test
+    void refusesFreshRequestWithExpiredManifestBeforeNonceOrBusiness() throws Exception {
+        long now = System.currentTimeMillis();
+        AtomicLong clock = new AtomicLong(now / 1000L);
+        H2TestMaterial material = H2TestMaterial.sm2(clock.get());
+        var keys = new H2KeyMaterial(new H2KeySetRegistry(material.properties, clock::get));
+        CapturingStore store = new CapturingStore();
+        var replay = new ReplayProperties();
+        var handler = new HandlerMethod(new Sample(), Sample.class.getDeclaredMethod("marked"));
+        var filter = new H2TransportFilter(material.properties, keys, new DefaultReplayGuard(replay, store),
+                replay, ignored -> handler);
+        byte[] cek = new byte[16];
+        byte[] nonce = new byte[16];
+        byte[] wrapped = Sm2Envelope.wrap(material.sm2Public, cek, new SecureRandom());
+        String timestamp = Long.toString(now);
+        byte[] context = RequestContext.build(SuiteId.SM2_SM4GCM, "k-test", wrapped, nonce, timestamp,
+                "POST", "/v1/me/password", "a=1", "1");
+        byte[] wire = ContentCrypto.sealRequest(SuiteId.SM2_SM4GCM, cek, "k-test", nonce, context,
+                new byte[12], new byte[0]);
+        clock.addAndGet(Duration.ofHours(1).toSeconds());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request(wire, nonce, timestamp, wrapped), response, (req, res) -> fail("expired"));
+        assertTrue(response.getContentAsString().contains(CryptoErrorCode.CRYPTO_UNAVAILABLE.getCode()));
+        assertNull(response.getHeader(H2RequestAuthenticator.HEADER_MODE));
+        assertTrue(store.seen.isEmpty());
+    }
 
     @Test
     void encryptsBothDirectionsAndRejectsReplayWithoutConsumingABrokenRequest() throws Exception {
@@ -54,8 +85,18 @@ class H2TransportFilterTest {
                 (req, res) -> res.getWriter().write("should-not-run"));
         assertEquals(500, rejected.getStatus());
         assertNull(rejected.getHeader(H2RequestAuthenticator.HEADER_MODE));
-        org.junit.jupiter.api.Assertions.assertTrue(rejected.getContentAsString().contains(CryptoErrorCode.CRYPTO_INTEGRITY_ERROR.getCode()));
+        assertTrue(rejected.getContentAsString().contains(CryptoErrorCode.CRYPTO_INTEGRITY_ERROR.getCode()));
         assertEquals(0, store.seen.size());
+
+        H2TransportFilter unavailable = filter(material, replay, (key, ttl) -> {
+            throw new IllegalStateException("store offline");
+        }, true);
+        MockHttpServletResponse denied = new MockHttpServletResponse();
+        unavailable.doFilter(request(wire, nonce, timestamp, wrapped), denied,
+                (req, res) -> fail("nonce store failure must stop the request"));
+        assertEquals(500, denied.getStatus());
+        assertNull(denied.getHeader(H2RequestAuthenticator.HEADER_MODE));
+        assertTrue(denied.getContentAsString().contains(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE.getCode()));
 
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(request(wire, nonce, timestamp, wrapped), response, (req, res) -> {
@@ -79,7 +120,7 @@ class H2TransportFilterTest {
                 (req, res) -> res.getWriter().write("again"));
         assertEquals(500, replayed.getStatus());
         assertNull(replayed.getHeader(H2RequestAuthenticator.HEADER_MODE));
-        org.junit.jupiter.api.Assertions.assertTrue(replayed.getContentAsString().contains(ReplayErrorCode.REPLAY_NONCE_DUPLICATE.getCode()));
+        assertTrue(replayed.getContentAsString().contains(ReplayErrorCode.REPLAY_NONCE_DUPLICATE.getCode()));
     }
 
     @Test
@@ -105,6 +146,47 @@ class H2TransportFilterTest {
         byte[] responseAad = RequestContext.responseAad(SuiteId.SM2_SM4GCM, context, 200, "k-test", "");
         assertArrayEquals(new byte[0], ContentCrypto.openResponse(SuiteId.SM2_SM4GCM, cek, "k-test", nonce,
                 responseAad, response.getContentAsByteArray()));
+    }
+
+    @Test
+    void rejectsTagAloneOnAnUnmarkedRoute() throws Exception {
+        H2TransportFilter filter = filter(H2TestMaterial.sm2(System.currentTimeMillis() / 1000L),
+                new ReplayProperties(), new CapturingStore(), false);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/open");
+        request.addHeader("in-crypto-tag", Base64Url.encode(new byte[28]));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, (req, res) -> fail("unexpected controller call"));
+        assertEquals(500, response.getStatus());
+        assertNull(response.getHeader(H2RequestAuthenticator.HEADER_MODE));
+        assertTrue(response.getContentAsString().contains(CryptoErrorCode.CRYPTO_MALFORMED.getCode()));
+    }
+
+    @Test
+    void rejectsAmbiguousOrMalformedGetBeforeAcquiringNonce() throws Exception {
+        CapturingStore store = new CapturingStore();
+        H2TransportFilter filter = filter(H2TestMaterial.sm2(System.currentTimeMillis() / 1000L),
+                new ReplayProperties(), store, true);
+        String tag = Base64Url.encode(new byte[28]);
+        for (String variant : List.of("missing", "duplicate", "body", "length", "encoding", "post")) {
+            MockHttpServletRequest request = request(new byte[0], new byte[16],
+                    Long.toString(System.currentTimeMillis()), new byte[113]);
+            if (!"post".equals(variant)) request.setMethod("GET");
+            if ("body".equals(variant)) request.setContent(new byte[1]);
+            if (!"missing".equals(variant)) {
+                request.addHeader(H2RequestAuthenticator.HEADER_TAG, switch (variant) {
+                    case "length" -> tag.substring(1);
+                    case "encoding" -> tag.substring(1) + "=";
+                    default -> tag;
+                });
+            }
+            if ("duplicate".equals(variant)) request.addHeader(H2RequestAuthenticator.HEADER_TAG, tag);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> fail(variant));
+            CryptoErrorCode code = "missing".equals(variant)
+                    ? CryptoErrorCode.CRYPTO_HEADER_MISSING : CryptoErrorCode.CRYPTO_MALFORMED;
+            assertTrue(response.getContentAsString().contains(code.getCode()), variant);
+        }
+        assertEquals(0, store.seen.size());
     }
 
     private static H2TransportFilter filter(H2TestMaterial material, ReplayProperties replay, NonceStore store, boolean marked)

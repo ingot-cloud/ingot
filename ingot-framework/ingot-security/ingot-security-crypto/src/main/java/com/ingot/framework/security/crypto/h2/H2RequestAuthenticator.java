@@ -25,6 +25,8 @@ public final class H2RequestAuthenticator {
     public static final String HEADER_TIMESTAMP = "In-Crypto-Ts";
     public static final String HEADER_ALG = "In-Crypto-Al";
     public static final String HEADER_ENC = "In-Crypto-En";
+    /** GET 的空明文信封，携带 IV 与认证标签。 */
+    public static final String HEADER_TAG = "In-Crypto-Tag";
     public static final String HEADER_NEXT = "In-Crypto-Nh";
     public static final int HARD_BODY_LIMIT = 1024 * 1024;
 

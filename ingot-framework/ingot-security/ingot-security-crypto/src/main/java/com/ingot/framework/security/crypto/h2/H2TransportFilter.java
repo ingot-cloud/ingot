@@ -32,6 +32,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.method.HandlerMethod;
 
@@ -41,6 +42,10 @@ import org.springframework.web.method.HandlerMethod;
 public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
 
     public static final String AUTHENTICATED = "ingot.h2.authenticated";
+
+    private static final String CRYPTO_PREFIX = "In-Crypto-";
+    private static final int GET_TAG_BYTES = 28;
+    private static final int GET_TAG_CHARS = 38;
 
     private final InCryptoProperties properties;
     private final H2RequestAuthenticator authenticator;
@@ -71,8 +76,7 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
             throws ServletException, IOException {
         HandlerMethod handler = handler(request);
         boolean marked = handler != null && isMarked(handler);
-        boolean hasCryptoHeader = request.getHeader(H2RequestAuthenticator.HEADER_MODE) != null;
-        if (!marked && !hasCryptoHeader) {
+        if (!marked && !hasCryptoHeader(request)) {
             chain.doFilter(request, response);
             return;
         }
@@ -91,10 +95,7 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
                     contentType = contentType.substring(0, separator).trim();
                 }
             }
-            if (!RequestContext.CONTENT_TYPE.equalsIgnoreCase(contentType)) {
-                CryptoUtils.throwError(CryptoErrorCode.CRYPTO_MALFORMED);
-            }
-            byte[] body = request.getInputStream().readNBytes(authenticator.maxBodyBytes() + 1);
+            byte[] body = requestWire(request, contentType);
             opened = authenticator.open(
                     request.getMethod(),
                     gatewayPath(request),
@@ -141,6 +142,46 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
         }
     }
 
+    private static boolean hasCryptoHeader(HttpServletRequest request) {
+        Enumeration<String> names = request.getHeaderNames();
+        while (names != null && names.hasMoreElements()) {
+            if (names.nextElement().regionMatches(true, 0, CRYPTO_PREFIX, 0, CRYPTO_PREFIX.length())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private byte[] requestWire(HttpServletRequest request, String contentType) throws IOException {
+        boolean get = HttpMethod.GET.matches(request.getMethod());
+        if ((!get || contentType != null) && !RequestContext.CONTENT_TYPE.equalsIgnoreCase(contentType)) {
+            throw new BizException(CryptoErrorCode.CRYPTO_MALFORMED);
+        }
+        Enumeration<String> tags = request.getHeaders(H2RequestAuthenticator.HEADER_TAG);
+        if (!get) {
+            if (tags.hasMoreElements()) {
+                throw new BizException(CryptoErrorCode.CRYPTO_MALFORMED);
+            }
+            return request.getInputStream().readNBytes(authenticator.maxBodyBytes() + 1);
+        }
+        if (!tags.hasMoreElements()) {
+            throw new BizException(CryptoErrorCode.CRYPTO_HEADER_MISSING);
+        }
+        String tag = tags.nextElement();
+        if (tags.hasMoreElements() || tag.length() != GET_TAG_CHARS || request.getInputStream().read() != -1) {
+            throw new BizException(CryptoErrorCode.CRYPTO_MALFORMED);
+        }
+        try {
+            byte[] wire = Base64Url.decode(tag);
+            if (wire.length != GET_TAG_BYTES) {
+                throw new BizException(CryptoErrorCode.CRYPTO_MALFORMED);
+            }
+            return wire;
+        } catch (H2Exception ex) {
+            throw new BizException(CryptoErrorCode.CRYPTO_MALFORMED);
+        }
+    }
+
     private void writePlain(HttpServletResponse response, BizException ex) throws IOException {
         response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         response.setContentType("application/json");
@@ -149,8 +190,9 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
 
     private void writeEncrypted(HttpServletResponse response, H2RequestAuthenticator.Opened opened, BufferedResponse buffered)
             throws IOException {
+        String next = hint(opened.kid());
         byte[] responseAad = RequestContext.responseAad(opened.suite(), opened.requestContext(), buffered.status(),
-                opened.kid(), hint(opened.kid()));
+                opened.kid(), next);
         byte[] iv = new byte[12];
         new java.security.SecureRandom().nextBytes(iv);
         byte[] wire;
@@ -164,7 +206,6 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
         response.setContentType(RequestContext.CONTENT_TYPE);
         response.setHeader(H2RequestAuthenticator.HEADER_MODE, "h2");
         response.setHeader(H2RequestAuthenticator.HEADER_KID, opened.kid());
-        String next = hint(opened.kid());
         if (!next.isEmpty()) {
             response.setHeader(H2RequestAuthenticator.HEADER_NEXT, next);
         }
@@ -199,7 +240,7 @@ public class H2TransportFilter extends OncePerRequestFilter implements Ordered {
         }
     }
 
-    private static boolean isMarked(HandlerMethod handler) {
+    static boolean isMarked(HandlerMethod handler) {
         return AnnotatedElementUtils.hasAnnotation(handler.getMethod(), InCryptoHybridContext.class)
                 || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), InCryptoHybridContext.class);
     }

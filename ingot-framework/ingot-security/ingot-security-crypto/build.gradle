@@ -5,7 +5,7 @@ dependencies {
     api project(ingot.framework_security_replay)
     implementation deps.bouncycastle
 
-    compileOnly(deps.alibaba.nacos_config)
+    compileOnly(deps.spring.spring_cloud.context)
     compileOnly(deps.spring.spring_boot.spring_boot_autoconfigure)
     compileOnly(deps.spring.framework_webmvc)
     compileOnly(deps.jakarta_servlet_api)
@@ -13,7 +13,7 @@ dependencies {
     testImplementation(deps.spring.spring_boot.test)
     testImplementation(deps.spring.framework_webmvc)
     testImplementation(deps.jakarta_servlet_api)
-    testRuntimeOnly(deps.alibaba.nacos_config)
+    testImplementation(deps.spring.spring_cloud.context)
 }
 
 test {

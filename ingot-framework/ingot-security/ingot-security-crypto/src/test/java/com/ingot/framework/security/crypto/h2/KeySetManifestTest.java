@@ -47,6 +47,12 @@ class KeySetManifestTest {
                 + "\n" + CompactJws.sign(other.getPrivate(), payload.getBytes(StandardCharsets.UTF_8));
         assertEquals(1, KeySetManifest.verify(matched, List.of(material.root.getPublic(), other.getPublic()), now).generation());
 
+        String repeated = matched.split("\n")[0] + "\n" + CompactJws.sign(material.root.getPrivate(),
+                payload.getBytes(StandardCharsets.UTF_8));
+        assertThrows(H2Exception.class, () -> KeySetManifest.verify(repeated,
+                List.of(material.root.getPublic(), other.getPublic()), now));
+        assertThrows(H2Exception.class, () -> KeySetManifest.verify(matched, List.of(material.root.getPublic()), now));
+
         String tooLong = H2TestMaterial.payload("k-test", SuiteId.SM2_SM4GCM, Base64Url.encode(material.sm2Public),
                 "active", 1, now, now, now + KeySetManifest.MAX_LIFETIME_SECONDS + 1);
         String signed = CompactJws.sign(material.root.getPrivate(), tooLong.getBytes(StandardCharsets.UTF_8));
