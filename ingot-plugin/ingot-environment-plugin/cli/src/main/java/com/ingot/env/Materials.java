@@ -1,9 +1,7 @@
 package com.ingot.env;
 
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.*;
 import java.util.*;
 
@@ -26,7 +24,7 @@ final class Materials {
             "k-h2-dev", "e315789740f7ebb4698abf16ed7e43654aaea26255e8ce291e24e5d43e48cafd",
             "k-h2-test", "f91fcefecc9e9e94b5ad0b0b3161244150b8e263c7a27898273dffeaadeb34c1",
             "k-h2-prod", "9912f2b67a8e35f8c4e2ca4955aa0c44a68ad1e99bb40c4c248acafc088a11dd");
-    private static final int KEY_BYTES = 32, RSA_BITS = 2048;
+    private static final int KEY_BYTES = 32;
     private static final Base64.Encoder B64 = Base64.getEncoder();
 
     static String identity(Map<String, Object> material) {
@@ -49,12 +47,12 @@ final class Materials {
                     "初装快照含已有公钥，请导入原材料");
         }
         var random = new SecureRandom();
-        var rsa = KeyPairGenerator.getInstance("RSA");
-        rsa.initialize(RSA_BITS, random);
+        var suites = new HashMap<String, TransportSuite>();
+        c.pairs.forEach((kid, name) -> suites.put(name, c.suites.get(kid)));
         var keys = new TreeMap<String, String>();
         for (String name : c.keys) {
             byte[] data;
-            if (c.pairs.containsValue(name)) data = rsa.generateKeyPair().getPrivate().getEncoded();
+            if (suites.containsKey(name)) data = suites.get(name).generate(random);
             else {
                 data = new byte[KEY_BYTES];
                 random.nextBytes(data);
@@ -83,30 +81,6 @@ final class Materials {
         }
     }
 
-    private static String publicKey(String name, byte[] encoded) {
-        try {
-            var factory = KeyFactory.getInstance("RSA");
-            var key = (RSAPrivateCrtKey) factory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
-            var pub = factory.generatePublic(new RSAPublicKeySpec(key.getModulus(), key.getPublicExponent()));
-            var p = key.getPrimeP();
-            var q = key.getPrimeQ();
-            var d = key.getPrivateExponent();
-            var one = java.math.BigInteger.ONE;
-            require(Arrays.equals(encoded, key.getEncoded()) && p.multiply(q).equals(key.getModulus())
-                    && d.mod(p.subtract(one)).equals(key.getPrimeExponentP())
-                    && d.mod(q.subtract(one)).equals(key.getPrimeExponentQ())
-                    && q.modInverse(p).equals(key.getCrtCoefficient()), name + " RSA 参数不匹配");
-            var signature = Signature.getInstance("SHA256withRSA");
-            signature.initSign(key);
-            byte[] proof = signature.sign();
-            signature.initVerify(pub);
-            require(signature.verify(proof), name + " RSA 配对失败");
-            return B64.encodeToString(pub.getEncoded());
-        } catch (GeneralSecurityException | ClassCastException | ArithmeticException e) {
-            throw new Problem(name + " 请核对 RSA PKCS8 材料");
-        }
-    }
-
     static void checkKeys(Contract c, Map<String, String> keys, Set<String> expected) {
         var seen = new HashSet<String>();
         for (String name : expected) {
@@ -126,9 +100,10 @@ final class Materials {
 
     static void checkProcessPairs(Contract c, Map<String, String> row, Set<String> expected) {
         checkKeys(c, row, expected);
+        if (!Collections.disjoint(c.pairs.values(), expected)) TransportManifest.verify(c, c.hybrid);
         c.pairs.forEach((kid, name) -> {
             if (expected.contains(name))
-                require(publicKey(name, decode(name, row.get(name))).equals(publicValue(c, kid)),
+                require(c.suites.get(kid).publicKey(name, decode(name, row.get(name))).equals(publicValue(c, kid)),
                         name + " 与公钥不匹配");
         });
     }
@@ -154,7 +129,7 @@ final class Materials {
         var publics = new TreeMap<String, String>();
         c.pairs.forEach((kid, name) -> {
             String current = publicValue(c, kid);
-            String actual = publicKey(name, decode(name, keys.get(name)));
+            String actual = c.suites.get(kid).publicKey(name, decode(name, keys.get(name)));
             publics.put(kid, actual);
             if (actual.equals(current)) return;
             require((fresh && hash(current).equals(map(material.get(TEMPLATE)).get(kid)))
@@ -162,20 +137,28 @@ final class Materials {
             edits.put(List.of("ingot", "security", "crypto", "hybrid", PAIRS, kid, PUBLIC_KEY), actual);
         });
         if (!edits.isEmpty()) {
-            Signed signed = reuseOrSign(material, String.valueOf(c.hybrid.get("active-kid")), publics);
-            edits.put(List.of("ingot", "security", "crypto", "hybrid", "key-set"), signed.wire());
-            edits.put(List.of("ingot", "security", "crypto", "hybrid", "trusted-roots", "0"), signed.roots().get(0));
-            edits.put(List.of("ingot", "security", "crypto", "hybrid", "trusted-roots", "1"), signed.roots().get(1));
+            Signed signed = reuseOrSign(material, c, publics);
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", KEY_SET), signed.wire());
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", TRUSTED_ROOTS, "0"), signed.roots().get(0));
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", TRUSTED_ROOTS, "1"), signed.roots().get(1));
             output.put(CRYPTO_FILE, replace(c.text.get(CRYPTO_FILE), edits));
         }
+        var rendered = yaml(output.get(CRYPTO_FILE), CRYPTO_FILE);
+        TransportManifest.verify(c, map(at(rendered, HYBRID)));
         return output;
     }
 
+    /**
+     * <p>初装清单及两份签发材料。只将清单和公钥写入 Nacos 快照。</p>
+     *
+     * @author jy
+     * @since 1.0.0
+     */
     private record Signed(String wire, List<String> roots, List<String> privateRoots) {
     }
 
     /** 同一把传输公钥重复准备时复用已签清单，避免检查阶段每次得到不同签名。 */
-    private static Signed reuseOrSign(Map<String, Object> material, String activeKid, Map<String, String> publics) {
+    private static Signed reuseOrSign(Map<String, Object> material, Contract c, Map<String, String> publics) {
         if (publics.equals(material.get("h2_public")) && material.get("h2_wire") instanceof String wire
                 && material.get("h2_root_public") instanceof List<?> roots
                 && material.get("h2_roots") instanceof List<?> privateRoots
@@ -183,7 +166,9 @@ final class Materials {
             return new Signed(wire, List.of(String.valueOf(roots.get(0)), String.valueOf(roots.get(1))),
                     List.of(String.valueOf(privateRoots.get(0)), String.valueOf(privateRoots.get(1))));
         }
-        Signed signed = signManifest(activeKid, publics);
+        require(Collections.disjoint(material.keySet(), Set.of("h2_public", "h2_wire", "h2_root_public", "h2_roots")),
+                "已有清单材料不完整或公钥变化，请恢复匹配材料");
+        Signed signed = signManifest(c, publics);
         material.put("h2_public", new TreeMap<>(publics));
         material.put("h2_wire", signed.wire());
         material.put("h2_root_public", signed.roots());
@@ -192,27 +177,20 @@ final class Materials {
     }
 
     /** 给新生成的传输公钥另签一份清单。根私钥只留在调用方的材料里，不写进配置。 */
-    private static Signed signManifest(String activeKid, Map<String, String> publics) {
+    private static Signed signManifest(Contract c, Map<String, String> publics) {
         try {
             var generator = KeyPairGenerator.getInstance("EC");
-            generator.initialize(new ECGenParameterSpec("secp256r1"));
+            generator.initialize(new ECGenParameterSpec(TransportManifest.CURVE));
             var first = generator.generateKeyPair();
             var second = generator.generateKeyPair();
             long notBefore = System.currentTimeMillis() / 1000 - 60;
-            var body = new StringBuilder();
-            for (var entry : publics.entrySet()) {
-                if (!body.isEmpty()) body.append(',');
-                String status = entry.getKey().equals(activeKid) ? "active" : "accept";
-                String url = Base64.getUrlEncoder().withoutPadding()
-                        .encodeToString(Base64.getDecoder().decode(entry.getValue()));
-                body.append("{\"kid\":\"").append(entry.getKey())
-                        .append("\",\"suite\":\"RSA_AES256GCM\",\"keyFormat\":\"SPKI_DER\",\"publicKey\":\"")
-                        .append(url).append("\",\"status\":\"").append(status).append("\"}");
-            }
-            String json = "{\"version\":1,\"purpose\":\"transport-crypto\",\"audience\":\"shared\",\"generation\":1,"
-                    + "\"issuedAt\":" + notBefore + ",\"notBefore\":" + notBefore + ",\"expiresAt\":"
-                    + (notBefore + 14L * 24 * 3600) + ",\"activeKid\":\"" + activeKid + "\",\"keys\":[" + body + "]}";
-            byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+            String active = (String) c.hybrid.get(ACTIVE_KID);
+            var entries = publics.entrySet().stream()
+                    .map(entry -> TransportManifest.entry(c, entry.getKey(), entry.getValue())).toList();
+            byte[] payload = dump(Map.of("version", 1, "purpose", TransportManifest.PURPOSE, "audience", TransportManifest.AUDIENCE,
+                    "generation", 1, "issuedAt", notBefore, "notBefore", notBefore,
+                    "expiresAt", notBefore + 14L * 24 * 3600, "activeKid", active, "keys", entries))
+                    .strip().getBytes(StandardCharsets.UTF_8);
             String wire = jws(first.getPrivate(), payload) + "\n" + jws(second.getPrivate(), payload);
             return new Signed(wire, List.of(B64.encodeToString(first.getPublic().getEncoded()),
                     B64.encodeToString(second.getPublic().getEncoded())),
@@ -224,38 +202,15 @@ final class Materials {
     }
 
     private static String jws(PrivateKey key, byte[] payload) throws GeneralSecurityException {
-        String header = url("{\"alg\":\"ES256\",\"typ\":\"ingot-keyset\"}".getBytes(StandardCharsets.UTF_8));
+        String header = TransportManifest.HEADER;
         String encoded = url(payload);
-        var signature = Signature.getInstance("SHA256withECDSA");
+        var signature = Signature.getInstance(TransportManifest.SIGNATURE);
         signature.initSign(key);
         signature.update((header + "." + encoded).getBytes(StandardCharsets.UTF_8));
-        return header + "." + encoded + "." + url(derToP1363(signature.sign()));
+        return header + "." + encoded + "." + url(signature.sign());
     }
 
     private static String url(byte[] value) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
-    }
-
-    private static byte[] derToP1363(byte[] der) {
-        int offset = 2;
-        if (der[offset] != 0x02) throw new Problem("清单签名失败");
-        offset++;
-        int rLength = der[offset++] & 0xff;
-        byte[] r = Arrays.copyOfRange(der, offset, offset + rLength);
-        offset += rLength;
-        if (der[offset] != 0x02) throw new Problem("清单签名失败");
-        offset++;
-        int sLength = der[offset++] & 0xff;
-        byte[] s = Arrays.copyOfRange(der, offset, offset + sLength);
-        byte[] out = new byte[64];
-        copyUnsigned(r, out, 0);
-        copyUnsigned(s, out, 32);
-        return out;
-    }
-
-    private static void copyUnsigned(byte[] value, byte[] dest, int destOffset) {
-        byte[] trimmed = new BigInteger(1, value).toByteArray();
-        int copyLength = Math.min(32, trimmed.length);
-        System.arraycopy(trimmed, trimmed.length - copyLength, dest, destOffset + (32 - copyLength), copyLength);
     }
 }

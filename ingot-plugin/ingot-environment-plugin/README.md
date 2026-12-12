@@ -43,4 +43,4 @@ java ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java
 
 脚本会构建六个后端制品并运行定向测试。[环境测试](../../services-env/test_setup.py)调用 [Spring 绑定检查](./integration-tests/SpringConfigCheck.java)验证打包后的配置。使用带 Java 和 Spring Boot 支持的 IDEA 并设置 `IDEA_HOME` 后，还会调用 [IDEA 配置检查](./integration-tests/IdeaConfigCheck.java)读取六个运行项。macOS 可将该变量设为 IDEA 应用包的 `Contents` 目录。
 
-完整覆盖需要 Bash、已缓存的 Gradle 依赖、Python 3.9+、PyYAML、OpenSSL、Docker CLI 和 Compose 插件。核对测试输出中的跳过项。原生 Windows 使用上面的跨平台演练和插件单测。
+完整覆盖需要 Bash、已缓存的 Gradle 依赖、Python 3.9+、PyYAML、cryptography、支持 SM2 的 OpenSSL、Docker CLI 和 Compose 插件。核对测试输出中的跳过项。原生 Windows 使用上面的跨平台演练和插件单测。

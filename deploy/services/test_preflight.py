@@ -4,6 +4,8 @@ import base64
 from contextlib import redirect_stderr
 import importlib.util
 import io
+import json
+import time
 from pathlib import Path
 import shutil
 import subprocess
@@ -30,6 +32,58 @@ class EnvironmentPreflightTest(unittest.TestCase):
             "NACOS_USERNAME=fixture-user\nNACOS_PASSWORD=fixture-nacos-password\nREDIS_PASSWORD=fixture-redis-password\n")
         self.key = base64.b64encode(bytes(range(32))).decode()
         (self.env / "gateway.env").write_text("GATEWAY_AUTHORITY_HMAC_KEY=" + self.key + "\n")
+
+    def test_sm2_pairing_checks_the_point_not_only_lengths(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        # SM2 的标准基点对应标量 1，换成标量 2 后长度不变。
+        point = bytes.fromhex("04" "32c4ae2c1f1981195f9904466a39c9948fe30bbff2660be1715a4589334c74c7"
+                              "bc3736a2f4f6779c59bdcee36b692153d0a9877cc62a474002df32e52139f0a0")
+        root = ec.generate_private_key(ec.SECP256R1())
+        public = root.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        now = int(time.time())
+        payload = {"version": 1, "purpose": "transport-crypto", "audience": "shared", "generation": 1,
+                   "issuedAt": now, "notBefore": now, "expiresAt": now + 3600, "activeKid": "sm",
+                   "keys": [{"kid": "sm", "suite": "SM2_SM4GCM", "keyFormat": "SM2_UNCOMPRESSED",
+                             "publicKey": preflight._b64url(point), "status": "active"}]}
+        name = "CRYPTO_HYBRID_PRIVATE_KEY_H2"
+        pair = {"private-key": "${" + name + "}", "public-key": base64.b64encode(point).decode(), "suite": "SM2_SM4GCM"}
+        hybrid = {"key-pairs": {"sm": pair}, "active-kid": "sm", "trusted-roots": [base64.b64encode(public).decode()],
+                  "key-set": preflight._sign_jws(root, json.dumps(payload).encode())}
+        doc = {"ingot": {"security": {"crypto": {"hybrid": hybrid}}}}
+        values = preflight.read_env(self.env / "common.env")
+
+        def validate(scalar):
+            values[name] = base64.b64encode(scalar.to_bytes(32, "big")).decode()
+            return preflight.validate({"bff": (json.dumps(doc), [doc])}, {"bff": values}, "DEV_GROUP")
+
+        for scalar in (2, 0, 2 ** 256 - 1):
+            errors = validate(scalar)
+            self.assertTrue(errors)
+            self.assertNotIn(values[name], str(errors))
+        supported = subprocess.run(["openssl", "ecparam", "-name", "SM2", "-noout"], capture_output=True).returncode == 0
+        if supported:
+            self.assertEqual([], validate(1))
+        else:
+            self.assertTrue(validate(1))
+
+    def test_signed_manifest_requires_exact_suite_status_and_generation(self):
+        from cryptography.hazmat.primitives import serialization
+        standard = preflight.ROOT / "nacos/DEV_GROUP/in-security-crypto.yml"
+        hybrid = preflight.yaml.safe_load(standard.read_text())["ingot"]["security"]["crypto"]["hybrid"]
+        kid = hybrid["active-kid"]
+        pair = hybrid["key-pairs"][kid]
+        wire, roots, private = preflight.issue_manifest(kid, {kid: pair["public-key"]}, {kid: pair["suite"]})
+        hybrid.update({"trusted-roots": roots, "key-set": wire})
+        self.assertEqual([], preflight.manifest_issues("iam", hybrid))
+        signer = serialization.load_der_private_key(base64.b64decode(private[0]), password=None)
+        doc = json.loads(preflight._b64url_decode(wire.split(".")[1]))
+        key = doc["keys"][0]
+        for patch in ({"generation": 0}, {"generation": 2**53}, {"generation": 1.5}, {"keys": [key, key]},
+                      {"keys": [dict(key, keyFormat="SM2_UNCOMPRESSED")]}, {"keys": [dict(key, status="accept")]},
+                      {"keys": [dict(key, suite="SM2_SM4GCM")]}, {"extra": 1}):
+            hybrid["key-set"] = preflight._sign_jws(signer, json.dumps(dict(doc, **patch)).encode())
+            self.assertTrue(preflight.manifest_issues("iam", hybrid))
 
     def test_gateway_does_not_require_database_or_crypto_secrets(self):
         issues = preflight.check(preflight.ROOT / "nacos/DEV_GROUP", self.env, None, ["gateway"])
@@ -97,8 +151,19 @@ class EnvironmentPreflightTest(unittest.TestCase):
                                 input=private, capture_output=True, check=True).stdout
         crypto_file = config / "in-security-crypto.yml"
         crypto = preflight.yaml.safe_load(crypto_file.read_text())
-        for pair in crypto["ingot"]["security"]["crypto"]["hybrid"]["key-pairs"].values():
+        hybrid = crypto["ingot"]["security"]["crypto"]["hybrid"]
+        for pair in hybrid["key-pairs"].values():
             pair["public-key"] = base64.b64encode(public).decode()
+        wire, roots, _ = preflight.issue_manifest(hybrid["active-kid"], {
+            kid: pair["public-key"] for kid, pair in hybrid["key-pairs"].items()
+        }, {kid: pair["suite"] for kid, pair in hybrid["key-pairs"].items()})
+        hybrid["trusted-roots"] = roots
+        first, _ = wire.split("\n")
+        hybrid["key-set"] = first
+        self.assertEqual([], preflight.manifest_issues("bff", hybrid))
+        hybrid["key-set"] = first + "\n" + first
+        self.assertTrue(preflight.manifest_issues("bff", hybrid))
+        hybrid["key-set"] = wire
         crypto_file.write_text(preflight.yaml.safe_dump(crypto))
         for service in preflight.SERVICES:
             text, _ = preflight.configuration(config, service)

@@ -23,6 +23,8 @@ final class Contract {
     static final String GROUP = "NACOS_GROUP", NAMESPACE = "NACOS_NAMESPACE", ADDRESS = "NACOS_SERVER_ADDR";
     static final String INDEX = "AUTH_LEDGER_INDEX_KEY", ENCRYPTION = "AUTH_LEDGER_ENCRYPTION_KEY_";
     static final String PRIVATE = "CRYPTO_HYBRID_PRIVATE_KEY_", PAIRS = "key-pairs", RING = "encryption-keys";
+    static final String ACTIVE_KID = "active-kid", TRUSTED_ROOTS = "trusted-roots", KEY_SET = "key-set";
+    static final String SUITE = "suite", PRIVATE_KEY = "private-key";
     static final String PUBLIC_KEY = "public-key", INCARNATION = "incarnation";
     static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, SECURITY_SERVICE);
     static final Set<String> ENVS = Set.of(DEV, "test", "prod");
@@ -36,6 +38,7 @@ final class Contract {
     final Map<String, List<String>> imports = new HashMap<>();
     final Map<String, Set<String>> allowed = new HashMap<>(), required = new HashMap<>();
     final Map<String, Object> ledger, hybrid;
+    final Map<String, TransportSuite> suites = new TreeMap<>();
     final Set<String> keys = new TreeSet<>();
 
     static String group(String env) {
@@ -85,8 +88,14 @@ final class Contract {
         ledger = map(at(docs.get(AUTH_FILE), LEDGER));
         hybrid = map(at(docs.get(CRYPTO_FILE), HYBRID));
         map(ledger.get(RING)).forEach((k, v) -> ring.put(k, variable(v, ENCRYPTION)));
-        map(hybrid.get(PAIRS)).forEach((k, v) -> pairs.put(k, variable(map(v).get("private-key"), PRIVATE)));
-        require(ring.containsKey(ledger.get("current-key-id")) && pairs.containsKey(hybrid.get("active-kid")),
+        map(hybrid.get(PAIRS)).forEach((kid, value) -> {
+            var pair = map(value);
+            require(kid.matches("[A-Za-z0-9._-]{1,64}") && !Set.of("k-2026-07", "k-2026-08").contains(kid),
+                    "请核对传输密钥 kid");
+            pairs.put(kid, variable(pair.get(PRIVATE_KEY), PRIVATE));
+            suites.put(kid, TransportSuite.parse(pair.get(SUITE)));
+        });
+        require(ring.containsKey(ledger.get("current-key-id")) && pairs.containsKey(hybrid.get(ACTIVE_KID)),
                 "请核对 current-key-id、active-kid 和历史版本");
         require(ref(INDEX).equals(ledger.get("index-key")), "请核对账本索引引用");
         keys.addAll(List.of(INDEX, mutation(AUTH), mutation(IAM)));

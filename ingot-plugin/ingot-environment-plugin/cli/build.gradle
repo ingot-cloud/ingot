@@ -8,6 +8,7 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 application { mainClass = 'com.ingot.env.Main' }
 dependencies {
     implementation localGroovy()
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
     implementation 'org.apache.commons:commons-compress:1.27.1'
     implementation 'org.yaml:snakeyaml:2.4'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.19.2'

@@ -23,7 +23,7 @@
 
 在仓库根目录运行 `./deploy/services/package.sh /path/to/new-services.tar.gz`。目标父目录须已存在，脚本拒绝覆盖同名文件。压缩包只包含列明的部署脚本、两份编排、三份资源模板、Python 工具和部署说明。解压到独立目录。实际 .env、运行目录和目标快照通过受控渠道另行提供。包内指向上级目录的手册链接在完整仓库中查看。
 
-部署机需要 Bash、Python 3 和对应 Docker CLI。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，将内存预留限制在对应的 `*_MEMORY` 内，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML 和 OpenSSL。不要将展开后的编排内容写入日志。
+部署机需要 Bash、Python 3 和对应 Docker CLI。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，将内存预留限制在对应的 `*_MEMORY` 内，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML、cryptography 和支持所选套件的 OpenSSL。不要将展开后的编排内容写入日志。
 
 IAM 库名可沿用编排 .env 的显式值。若已在统一入口核实过，只需在同一个部署 Shell 中执行下面的命令，再运行预检和部署。仅从工具生成并检查过的 iam.env 提取库名，不执行文件。切换或回退时同步更新或取消两个导出值。
 
@@ -71,7 +71,7 @@ Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保�
 2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。六服务资源总量和并发容量按目标规格验证。
 3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 13 文件中核对。
 4. 在本Group的in-database.yml显式设置ingot.security.ledger.storage-mode=standalone或group-replication，DEV/TEST/PROD均支持两者；编排的standalone/Swarm不决定数据库拓扑。核对Auth/IAM的表、控制实例、落盘/UTC/时钟与秘密；GR模式另核对集群条件。配置整理不执行迁移/初始化，既有增量脚本及独立维护步骤见Nacos总入口。
-5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3/PyYAML；不会证明远端服务已就绪。
+5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3、PyYAML、cryptography 和 OpenSSL。使用 SM2 时，PATH 中的 openssl 必须能从 SM2 私钥导出公钥，否则预检拒绝放行。预检不会证明远端服务已就绪。
 
 ```bash
 # 在完整仓库根目录，使用与部署机一致的编排输入和运行目录

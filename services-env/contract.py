@@ -98,6 +98,8 @@ class Contract:
                 "请核对 current-key-id、active-kid 与历史版本")
         self.ring = {k: reference(v, "AUTH_LEDGER_ENCRYPTION_KEY_") for k, v in ring.items()}
         self.pairs = {k: reference(v["private-key"], "CRYPTO_HYBRID_PRIVATE_KEY_") for k, v in pairs.items()}
+        self.suites = {k: v.get("suite") for k, v in pairs.items()}
+        require(all(suite in pf.KEY_FORMATS for suite in self.suites.values()), "请核对传输密钥 suite")
         self.keys = HMAC | {"AUTH_LEDGER_INDEX_KEY"} | set(self.ring.values()) | set(self.pairs.values())
         require(len(self.keys) == len(HMAC) + 1 + len(ring) + len(pairs), "不同版本须独立引用")
         require(reference(self.ledger["index-key"], "AUTH_LEDGER_INDEX_KEY") == "AUTH_LEDGER_INDEX_KEY",
@@ -184,8 +186,11 @@ class Contract:
     def generate(self):
         require(self.env == "dev" and self.ledger["incarnation"] == PLACE, "只允许从未指定实例的独立 DEV 模板新建")
         keys = {}
+        suites = {name: self.suites[kid] for kid, name in self.pairs.items()}
         for name in sorted(self.keys):
-            if name in self.pairs.values():
+            if suites.get(name) == "SM2_SM4GCM":
+                raw = (1 + secrets.randbelow(pf._SM2_ORDER - 1)).to_bytes(32, "big")
+            elif suites.get(name) == "RSA_AES256GCM":
                 pem = pf.openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048")
                 raw = pf.openssl("pkcs8", "-topk8", "-nocrypt", "-outform", "DER", data=pem)
             else:
@@ -221,7 +226,8 @@ class Contract:
         updates = {}
         publics = {}
         for kid, name in self.pairs.items():
-            public = base64.b64encode(pf.rsa_public(base64.b64decode(keys[name], validate=True))).decode()
+            derive = pf.PUBLIC_DERIVERS[self.suites[kid]]
+            public = base64.b64encode(derive(base64.b64decode(keys[name], validate=True))).decode()
             publics[kid] = public
             old = self.hybrid["key-pairs"][kid]["public-key"]
             if old != public:
@@ -233,7 +239,7 @@ class Contract:
             if material.get("h2_public") == publics and isinstance(material.get("h2_wire"), str):
                 wire, roots = material["h2_wire"], material["h2_root_public"]
             else:
-                wire, roots, private_roots = pf.issue_manifest(self.hybrid["active-kid"], publics)
+                wire, roots, private_roots = pf.issue_manifest(self.hybrid["active-kid"], publics, self.suites)
                 material["h2_public"] = dict(publics)
                 material["h2_wire"] = wire
                 material["h2_root_public"] = roots
@@ -243,6 +249,8 @@ class Contract:
             updates[(*HYBRID, "trusted-roots", 1)] = roots[1]
         name = "in-security-crypto.yml"
         text[name] = replace_scalars(text[name], updates)
+        issues = pf.manifest_issues("HYBRID", at(load(text[name], name), HYBRID))
+        require(not issues, ", ".join(issues))
         return text
 
     def validate(self, text, environments):

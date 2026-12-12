@@ -152,7 +152,7 @@ def openssl(*args, data=b""):
         raise Problem("HYBRID 配对需要 OpenSSL，请安装后重试")
     result = subprocess.run([binary, *args], input=data, capture_output=True, timeout=30)
     if result.returncode:
-        raise Problem("请核对 OpenSSL 与 RSA PKCS8 材料")
+        raise Problem("请核对 OpenSSL 支持与传输密钥材料")
     return result.stdout
 
 
@@ -163,9 +163,35 @@ def rsa_public(raw):
     if not hmac.compare_digest(raw, canonical):
         raise Problem("HYBRID 需要未加密 PKCS8 DER")
     openssl("rsa", "-check", "-noout", data=pem)
-    return openssl("rsa", "-pubout", "-outform", "DER", data=pem)
+    public = openssl("rsa", "-pubout", "-outform", "DER", data=pem)
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = serialization.load_der_public_key(public)
+    if not isinstance(key, rsa.RSAPublicKey) or key.key_size != 2048:
+        raise Problem("HYBRID 需要 RSA 2048")
+    return public
 
 
+# SEC1 ECPrivateKey 仅编码标量和 SM2 曲线 OID，强制 OpenSSL 重新推导公钥。
+_SM2_ORDER = int("FFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFF7203DF6B21C6052B53BBF40939D54123", 16)
+_SM2_SEC1_PREFIX = bytes.fromhex("30310201010420")
+_SM2_PARAMETERS = bytes.fromhex("a00a06082a811ccf5501822d")
+_SM2_SPKI_PREFIX = bytes.fromhex("3059301306072a8648ce3d020106082a811ccf5501822d034200")
+
+
+def sm2_public(private):
+    """Derive the uncompressed SM2 point without trusting an embedded public key."""
+    if len(private) != 32 or not 0 < int.from_bytes(private, "big") < _SM2_ORDER:
+        raise Problem("HYBRID SM2 标量越界")
+    derived = openssl("pkey", "-inform", "DER", "-pubout", "-outform", "DER",
+                      data=_SM2_SEC1_PREFIX + private + _SM2_PARAMETERS)
+    if len(derived) != len(_SM2_SPKI_PREFIX) + 65 or not derived.startswith(_SM2_SPKI_PREFIX + b"\x04"):
+        raise Problem("HYBRID 需要 SM2 未压缩公钥")
+    return derived[len(_SM2_SPKI_PREFIX):]
+
+
+KEY_FORMATS = {"RSA_AES256GCM": "SPKI_DER", "SM2_SM4GCM": "SM2_UNCOMPRESSED"}
+PUBLIC_DERIVERS = {"RSA_AES256GCM": rsa_public, "SM2_SM4GCM": sm2_public}
 _JWS_HEADER = b'{"alg":"ES256","typ":"ingot-keyset"}'
 _RETIRED_KIDS = {"k-2026-07", "k-2026-08"}
 
@@ -183,17 +209,22 @@ def _b64url_decode(value):
     return raw
 
 
-def issue_manifest(active_kid, public_by_kid):
-    """Sign a fresh shared manifest for a newly generated RSA key. Root private keys stay with the caller."""
-    from cryptography.hazmat.primitives import hashes, serialization
+def issue_manifest(active_kid, public_by_kid, suites):
+    """Sign a fresh shared manifest for a new environment. Root private keys stay with the caller."""
+    from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
+    if active_kid not in public_by_kid or set(suites) != set(public_by_kid):
+        raise Problem("HYBRID 活动密钥或套件映射错误")
     roots = [ec.generate_private_key(ec.SECP256R1()) for _ in range(2)]
     not_before = int(time.time()) - 60
     keys = []
     for kid, public_b64 in public_by_kid.items():
+        suite = suites[kid]
+        if suite not in KEY_FORMATS or kid in _RETIRED_KIDS or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", kid):
+            raise Problem("HYBRID kid 或套件无效")
         raw = base64.b64decode(public_b64, validate=True)
         keys.append({
-            "kid": kid, "suite": "RSA_AES256GCM", "keyFormat": "SPKI_DER",
+            "kid": kid, "suite": suite, "keyFormat": KEY_FORMATS[suite],
             "publicKey": _b64url(raw), "status": "active" if kid == active_kid else "accept",
         })
     payload = json.dumps({
@@ -221,13 +252,20 @@ def _sign_jws(private_key, payload):
     return f"{header}.{body}.{_b64url(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
 
 
+def _unique_fields(fields):
+    values = dict(fields)
+    if len(values) != len(fields):
+        raise ValueError("duplicate key-set field")
+    return values
+
+
 def manifest_issues(service, hybrid):
     """Return redacted reasons. A document without a key-set is not a manifest."""
     if not hybrid or ("key-set" not in hybrid and "key-pairs" not in hybrid):
         return []
     key_set = hybrid.get("key-set")
-    if not isinstance(key_set, str) or key_set.count("\n") != 1 or key_set.startswith("\n") or key_set.endswith("\n"):
-        return [f"{service}: key-set must be two compact JWS lines"]
+    if not isinstance(key_set, str) or key_set.count("\n") > 1 or key_set.startswith("\n") or key_set.endswith("\n"):
+        return [f"{service}: key-set must be one or two compact JWS lines"]
     try:
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec, utils
@@ -237,30 +275,45 @@ def manifest_issues(service, hybrid):
     pubs = []
     for root in hybrid.get("trusted-roots") or []:
         try:
-            pubs.append(serialization.load_der_public_key(base64.b64decode(str(root), validate=True)))
+            pub = serialization.load_der_public_key(base64.b64decode(str(root), validate=True))
+            if not isinstance(pub, ec.EllipticCurvePublicKey) or not isinstance(pub.curve, ec.SECP256R1):
+                return [f"{service}: trusted root must be P-256"]
+            pubs.append(pub)
         except (ValueError, TypeError, binascii.Error):
             return [f"{service}: trusted root is not an EC SPKI"]
     if not pubs:
         return [f"{service}: trusted-roots missing"]
     payloads = []
+    signers = set()
     for compact in key_set.split("\n"):
-        payload = _verify_jws(compact, pubs, hashes, ec, utils)
-        if payload is None:
+        verified = _verify_jws(compact, pubs, hashes, ec, utils)
+        if verified is None:
             return [f"{service}: key-set signature does not match trusted-roots"]
+        payload, signer = verified
+        if signer in signers:
+            return [f"{service}: dual signatures require different roots"]
+        signers.add(signer)
         payloads.append(payload)
-    if payloads[0] != payloads[1]:
+    if payloads[0] != payloads[-1]:
         return [f"{service}: dual-signed payloads differ"]
     try:
-        document = json.loads(payloads[0])
-    except json.JSONDecodeError:
+        document = json.loads(payloads[0].decode("utf-8"), object_pairs_hook=_unique_fields)
+    except ValueError:
         return [f"{service}: key-set payload is not JSON"]
+    fields = {"version", "purpose", "audience", "generation", "issuedAt", "notBefore", "expiresAt", "activeKid", "keys"}
+    if not isinstance(document, dict) or set(document) != fields or not isinstance(document["activeKid"], str):
+        return [f"{service}: invalid key-set fields"]
     issues = []
     now = int(time.time())
     try:
-        issued, start, end = int(document["issuedAt"]), int(document["notBefore"]), int(document["expiresAt"])
-        if not (issued <= start < end) or end - start > 2_592_000 or not (start <= now < end):
+        issued, start, end = document["issuedAt"], document["notBefore"], document["expiresAt"]
+        generation = document["generation"]
+        if any(type(v) is not int for v in (issued, start, end, generation)) or not 1 <= generation < 2**53:
+            return [f"{service}: invalid key-set generation or timestamps"]
+        if not (0 <= issued <= start < end) or end - start > 2_592_000 or not (start <= now < end):
             issues.append(f"{service}: key-set time window is not acceptable")
-        if document.get("version") != 1 or document.get("purpose") != "transport-crypto" or document.get("audience") != "shared":
+        if (type(document["version"]) is not int or document["version"] != 1
+                or document["purpose"] != "transport-crypto" or document["audience"] != "shared"):
             issues.append(f"{service}: key-set identity fields are not h2")
         if document.get("activeKid") != hybrid.get("active-kid"):
             issues.append(f"{service}: active-kid does not match the key-set")
@@ -268,7 +321,13 @@ def manifest_issues(service, hybrid):
     except (KeyError, TypeError, ValueError):
         return issues or [f"{service}: key-set payload is incomplete"]
     pairs = hybrid.get("key-pairs") or {}
-    if set(pairs) != {item.get("kid") for item in items}:
+    key_fields = {"kid", "suite", "keyFormat", "publicKey", "status"}
+    if not isinstance(items, list) or not all(
+            isinstance(i, dict) and set(i) == key_fields and isinstance(i["kid"], str)
+            and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", i["kid"]) for i in items):
+        return [f"{service}: invalid key-set entries"]
+    if (len(items) != len(pairs) or set(pairs) != {item["kid"] for item in items}
+            or document["activeKid"] not in pairs):
         issues.append(f"{service}: key-pairs do not match the key-set")
     for item in items:
         kid = item.get("kid")
@@ -276,8 +335,12 @@ def manifest_issues(service, hybrid):
             issues.append(f"{service}: HYBRID {kid}: retired")
             continue
         pair = pairs.get(kid) or {}
-        if str(pair.get("suite") or "RSA_AES256GCM") != item.get("suite"):
+        suite = str(pair.get("suite"))
+        if (suite not in KEY_FORMATS or suite != item.get("suite")
+                or KEY_FORMATS[suite] != item.get("keyFormat")):
             issues.append(f"{service}: HYBRID {kid}: suite does not match the key-set")
+        if item.get("status") != ("active" if kid == document["activeKid"] else "accept"):
+            issues.append(f"{service}: HYBRID {kid}: invalid key status")
         try:
             configured = base64.b64decode(str(pair.get("public-key", "")), validate=True)
             published = _b64url_decode(item["publicKey"])
@@ -307,7 +370,7 @@ def _verify_jws(compact, pubs, hashes, ec, utils):
     for pub in pubs:
         try:
             pub.verify(der, signed, ec.ECDSA(hashes.SHA256()))
-            return payload
+            return payload, pub.public_numbers()
         except Exception:
             continue
     return None
@@ -388,26 +451,22 @@ def validate(configs, environments, group):
                     continue
                 if checked(name, values.get(name, "")):
                     continue
-                identity = (values[name], str(pair.get("public-key", "")))
+                suite = str(pair.get("suite"))
+                identity = (suite, values[name], str(pair.get("public-key", "")))
                 if identity in pairs:
                     continue
                 private = base64.b64decode(values[name], validate=True)
-                suite = str(pair.get("suite") or "RSA_AES256GCM")
-                if suite == "SM2_SM4GCM":
-                    try:
-                        public = base64.b64decode(pair.get("public-key", ""), validate=True)
-                        matches = len(private) == 32 and len(public) == 65 and public[:1] == b"\x04"
-                    except (ValueError, TypeError, binascii.Error):
-                        matches = False
-                elif suite != "RSA_AES256GCM":
+                if suite not in PUBLIC_DERIVERS:
                     issues.append(f"{service}: HYBRID {kid}: unknown suite")
                     continue
-                else:
-                    try:
-                        public = base64.b64decode(pair.get("public-key", ""), validate=True)
-                        matches = hmac.compare_digest(rsa_public(private), public)
-                    except (ValueError, TypeError, binascii.Error):
-                        matches = False
+                try:
+                    public = base64.b64decode(pair.get("public-key", ""), validate=True)
+                    matches = hmac.compare_digest(PUBLIC_DERIVERS[suite](private), public)
+                except (Problem, subprocess.TimeoutExpired, OSError, ImportError):
+                    issues.append(f"{service}: HYBRID {kid}: check {suite} key material and OpenSSL support")
+                    continue
+                except (ValueError, TypeError, binascii.Error):
+                    matches = False
                 if not matches:
                     issues.append(f"{service}: HYBRID {kid}: public/private key pair does not match")
                 else:

@@ -11,7 +11,7 @@ java "$tests/SetupSmoke.java"
     :ingot-framework:ingot-commons:test --tests '*LedgerStorageModeTest' --rerun \
     :ingot-framework:ingot-feign:test --tests '*FeignTimeContractTest' --tests '*ReactiveOAuth2FeignRequestInterceptorTest' --tests '*FeignCredentialLoggingTest' --tests '*OAuth2FeignRequestInterceptorTest' --tests '*NacosFeignConfigurationTest' --tests '*FeignReactiveHttpMessageConvertersTest' --rerun \
     :ingot-framework:ingot-sentinel:test --tests '*SentinelConfigurationSwitchTest' --tests '*SentinelFeignBuilderTest' --rerun \
-    :ingot-framework:ingot-security:ingot-security-crypto:test --tests '*HybridFieldCryptoTest' --tests '*HybridCryptoRoundTripTest' --tests '*HybridCryptoInterceptorTest' --tests '*InCryptoConfigurationTest' --tests '*InDecryptParamResolverTest' --tests '*HybridProtocolVersionTest' --rerun \
+    :ingot-framework:ingot-security:ingot-security-crypto:test --tests '*H2*Test' --tests '*KeySet*Test' --tests '*InCryptoConfigurationTest' --rerun \
     :ingot-framework:ingot-security:ingot-security-common:test --tests '*RemoteSessionAuthorityHttpTest' --tests '*SecurityLedgerStorageConfigurationTest' --rerun \
     :ingot-service:ingot-auth:ingot-auth-provider:test --tests '*AuthorityServiceVerifierTest' --tests '*LedgerStorageWiringTest' --tests '*LedgerStorageGuardTest' --tests '*LedgerAdministrationStorageModeTest' --rerun \
     :ingot-service:ingot-iam:ingot-iam-provider:test --tests '*NacosMybatisBindingTest' --tests '*IamStorageWiringTest' --tests '*IamMutationStorageGuardTest' --rerun \

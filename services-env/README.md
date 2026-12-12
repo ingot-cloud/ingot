@@ -397,7 +397,18 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
 }
 ```
 
-实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。每个 HYBRID 版本提供匹配的 RSA PKCS8 DER Base64 私钥。新建环境会按这把私钥重签清单，并把根私钥留在本机 `secrets.json` 的 `h2_roots`，不注入服务进程。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
+实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。HYBRID 按 `key-pairs.<kid>.suite` 生成或核对材料。RSA 使用 2048 位 PKCS8 DER 私钥，SM2 使用 32 字节大端标量，环境变量均采用标准 Base64。初装时为生成的公钥签发清单，根私钥只保存在签发机受限目录的 `secrets.json` 的 `h2_roots` 中，不注入进程，不把该文件交付给服务。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
+
+**双套件初装示例**。仓库三组模板默认使用 RSA。若全新独立实例需要同时生成两套材料，在签发机的独立初装副本中，运行 NEW 之前把以下条目与 `in-security-crypto.yml` 的现有 RSA 条目并列放在 `ingot.security.crypto.hybrid.key-pairs` 下。示例按 DEV 命名，其他环境使用独立的 `kid` 和材料。
+
+```yaml
+k-h2-dev-sm2:
+  suite: SM2_SM4GCM
+  public-key: REPLACE_WITH_PUBLIC_KEY
+  private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_H2_SM2}
+```
+
+设置唯一的 `active-kid`。初装选择国密时设为 `k-h2-dev-sm2`，RSA 在同一清单中为 `accept`。私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。重复准备复用已签清单，过期需离线续签，不能用 NEW 给已有实例换钥。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。
 
 在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
 

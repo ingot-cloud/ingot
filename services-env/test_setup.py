@@ -188,6 +188,83 @@ class SetupTest(unittest.TestCase):
         self.assertIn("INITIAL_PASSWORD_FIXED_VALUE", self.cmd(ok=False))
         self.assertFalse((self.dev / "secrets.json").exists())
 
+    def dual_template(self):
+        source = self.root / "nacos/DEV_GROUP"
+        crypto = source / "in-security-crypto.yml"
+        text = crypto.read_text().replace("active-kid: k-h2-dev", "active-kid: k-h2-dev-sm2")
+        crypto.write_text(text.rstrip() + """
+          k-h2-dev-sm2:
+            suite: SM2_SM4GCM
+            public-key: REPLACE_WITH_PUBLIC_KEY
+            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_H2_SM2}
+""")
+        return source
+
+    def test_java_dual_suite_and_preflight(self):
+        import preflight as pf
+        self.dual_template()
+        snapshot = self.fresh()
+        c = Contract("dev", snapshot)
+        name = c.pairs["k-h2-dev-sm2"]
+        saved = self.dev / "secrets.json"
+        before = saved.read_bytes()
+        material = json.loads(before)
+        self.assertEqual(32, len(base64.b64decode(material["keys"][name])))
+        self.assertEqual(65, len(base64.b64decode(c.hybrid["key-pairs"]["k-h2-dev-sm2"]["public-key"])))
+        self.assertEqual([], pf.manifest_issues("bff", c.hybrid))
+        for service in SERVICES:
+            row = read_env(self.dev / f"runtime/{service}.env")
+            self.assertEqual(service in ("bff", "iam", "member"), name in row)
+            self.assertNotIn("h2_roots", row)
+        if subprocess.run(["openssl", "ecparam", "-name", "SM2", "-noout"], capture_output=True).returncode == 0:
+            compose = self.root / "fixture.env"
+            compose.write_text("IAM_DATABASE=fixture_iam\n")
+            self.assertEqual([], pf.check(snapshot, self.dev / "runtime", compose, list(SERVICES)))
+            self.assertEqual(c.text, c.render(material))
+            material["keys"][name] = base64.b64encode((1).to_bytes(32, "big")).decode()
+            with self.assertRaisesRegex(Problem, "公钥"):
+                c.render(material)
+        self.cmd("setup", "--env", "dev")
+        self.assertTrue(saved.read_bytes() == before)
+        self.cmd("check", "--env", "dev")
+        env = {**self.env, **read_env(self.dev / "runtime/common.env"), **read_env(self.dev / "runtime/bff.env")}
+        args = ["check", "--env", "dev", "--service", "bff", "--process-env", "--config-dir", snapshot]
+        self.cmd(*args, env=env)
+        for scalar in (0, 1, 2**256 - 1):
+            private = base64.b64encode(scalar.to_bytes(32, "big")).decode()
+            failure = self.cmd(*args, env=dict(env, **{name: private}), ok=False)
+            self.assertNotIn(private, failure)
+        crypto = snapshot / "in-security-crypto.yml"
+        source = crypto.read_text()
+        for change in (source.replace("active-kid: k-h2-dev-sm2", "active-kid: k-h2-dev"),
+                       source.replace("key-set: \"ey", "key-set: \"xy")):
+            self.assertNotEqual(source, change)
+            crypto.write_text(change)
+            self.assertIn("清单", self.cmd(*args, env=env, ok=False))
+
+    def test_python_dual_suite_and_wrong_suite(self):
+        import preflight as pf
+        source = self.dual_template()
+        c = Contract("dev", source)
+        material = c.generate()
+        if subprocess.run(["openssl", "ecparam", "-name", "SM2", "-noout"], capture_output=True).returncode == 0:
+            from unittest.mock import patch
+            with patch("contract.ROOT", self.root):
+                rendered = c.render(material)
+                self.assertEqual(rendered, c.render(material))
+            hybrid = yaml.safe_load(rendered["in-security-crypto.yml"])["ingot"]["security"]["crypto"]["hybrid"]
+            self.assertEqual([], pf.manifest_issues("bff", hybrid))
+            self.assertEqual("k-h2-dev-sm2", hybrid["active-kid"])
+            hybrid["key-pairs"]["k-h2-dev-sm2"]["suite"] = "RSA_AES256GCM"
+            self.assertTrue(pf.manifest_issues("bff", hybrid))
+        crypto = source / "in-security-crypto.yml"
+        crypto.write_text(crypto.read_text().replace("SM2_SM4GCM", "unknown"))
+        with self.assertRaisesRegex(Problem, "suite"):
+            Contract("dev", source)
+        self.configure("mode = 'NEW'", INPUT)
+        self.assertIn("suite", self.cmd("setup", "--env", "dev", ok=False))
+        self.assertFalse((self.dev / "secrets.json").exists())
+
     def test_dev_distribution_idea_and_readonly(self):
         self.idea.mkdir(parents=True, mode=0o700)
         custom = self.idea / "custom.xml"
