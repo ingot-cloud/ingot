@@ -9,3 +9,5 @@
 - [已验收变更](../../../changes/archive/2026/20261018-iam-tenant-member-onboarding/README.md)
 - [已移出成员重新加入](../../../changes/archive/2026/20261020-iam-tenant-member-rejoin/README.md)
 - [成员表格导入导出](../../../changes/archive/2026/20261020-iam-member-batch/README.md)
+
+传输契约于 2026-12-12 切换为 [h2 双向整包加密](../../../changes/archive/2026/20261211-security-transport-crypto-h2/README.md)。

@@ -4,7 +4,7 @@
 
 `POST /v1/tenant/members` 权限为 `iam-tenant:member:create`。请求体是 `TenantMemberCreateInput`：`displayName`、`phone`、可选 `email`、`departments`。`phone` 为 11 位大陆手机号，不含国家码。`departments` 必须出现，允许空数组；第一项为主部门。未知字段拒绝。格式错误返回「手机号格式不正确」，不向调用方暴露正则。
 
-响应是 `TenantMemberCreated`：`id`、`version`、`accountCreated`、`rejoined`，以及仅在新建账号时出现的 `initialPassword`。含密码的响应与平台创建账号相同，使用 data_only 信封加密。重新加入时 `accountCreated=false`、`rejoined=true`、不返回密码。
+响应是 `TenantMemberCreated`：`id`、`version`、`accountCreated`、`rejoined`，以及仅在新建账号时出现的 `initialPassword`。与平台创建账号相同，请求和响应均使用 [h2 整包认证加密](../../security/transport-crypto/SPEC.md)。重新加入时 `accountCreated=false`、`rejoined=true`、不返回密码。
 
 平台 `POST /v1/platform/members` 仍接收 `MemberCreateInput`，按已有账号 ID 关联。
 

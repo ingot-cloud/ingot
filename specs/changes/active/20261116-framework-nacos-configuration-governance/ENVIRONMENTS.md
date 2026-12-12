@@ -89,14 +89,15 @@ ID 固定写在服务 Nacos 文件中，值与 callers 的 map key 完全一致�
 | 变量 | 消费范围 | 必填条件/格式 |
 |---|---|---|
 | `CRYPTO_HYBRID_PRIVATE_KEY_H2` | BFF/IAM/Member | 三个环境变量名相同，材料必须不同。PKCS8 Base64，匹配本环境 `k-h2-dev`、`k-h2-test` 或 `k-h2-prod`。`k-2026-07`、`k-2026-08` 已停用 |
+| `CRYPTO_HYBRID_PRIVATE_KEY_H2_SM2`（初装示例） | BFF/IAM/Member | 仅在对应 `kid` 配置 `SM2_SM4GCM` 并引用此变量时提供。标准 Base64 编码 32 字节标量，配对 65 字节未压缩公钥。不同 `kid` 使用不同变量和材料 |
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | IAM/Member | 使用当前 MinIO provider 时必填；地址和 bucket 在服务配置中核对 |
 | `DRUID_USERNAME` / `DRUID_PASSWORD` | 开启 Druid 控制台的数据库服务 | TEST/PROD 默认关闭控制台；启用时专门配置凭据/访问范围，不能用已知默认密码 |
 
 `CRYPTO_HYBRID_PRIVATE_KEY_H2` 三个环境同名，值必须各自生成，不写入 Nacos。清单里的 kid 要和这把私钥配对。`CRYPTO_AES_KEY`、`CRYPTO_AES_GCM_KEY` 和 `k-2026-07`、`k-2026-08` 已从模板删除。根私钥不进服务进程。
 
-仓库当前相同的公开密钥不证明目标环境也应共用私钥。首次部署由部署者准备独立且匹配的公私钥；已有环境保留实际在用的每组匹配值。若核对发现既有跨环境共享秘密，需要另行确认轮换/切换方案，不能在本次搬配置时静默换值或以模板私钥补齐。
+仓库三组示例公钥不能替代实例实际公钥。首次部署由部署者准备独立且匹配的公私钥；已有环境保留实际在用的每组匹配值。若核对发现既有跨环境共享秘密，需要另行确认轮换/切换方案，不能在本次搬配置时静默换值或以模板私钥补齐。
 
-目前没有应用层传统 AES 调用的静态证据；实施时核对实际消费者后，将传统秘密设置保持为条件配置。Security 不因曾导入 Crypto 而被强制注入私钥；RUSTFS_* 不再作为当前 MinIO 运行部署的必填项。不得因这里列了凭据而安装新 provider。
+h2 移除传统固定密钥配置。预检按每个 `kid` 的套件核对私钥、公钥、签名清单与活动状态。Security 不因曾导入 Crypto 而被强制注入私钥；RUSTFS_* 不再作为当前 MinIO 运行部署的必填项。不得因这里列了凭据而安装新 provider。
 
 ## 5. DEV：IDE 保存一次，按服务启动
 
@@ -121,7 +122,7 @@ REDIS_PASSWORD=<DEV_REDIS_PASSWORD>
 | 服务入口 | 在通用接入项之外注入 |
 |---|---|
 | InAuthApplication | MYSQL 凭据；五个 AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；AUTH_LEDGER_ENCRYPTION_KEY_V1、AUTH_LEDGER_INDEX_KEY，及目标历史账本版本 |
-| InBffApplication | BFF_AUTHORITY_HMAC_KEY；保留 kid 的 HYBRID 私钥；实际使用的传统秘密 |
+| InBffApplication | BFF_AUTHORITY_HMAC_KEY；保留 kid 的 HYBRID 私钥 |
 | InGatewayApplication | GATEWAY_AUTHORITY_HMAC_KEY |
 | InIamApplication | MYSQL 凭据、IAM_DATABASE；IAM_AUTHORITY_HMAC_KEY、两把 MUTATION_HMAC_KEY；HYBRID 私钥；MinIO 凭据 |
 | InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥；MinIO 凭据 |

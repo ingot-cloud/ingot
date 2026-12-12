@@ -6,7 +6,7 @@
 |---|---|---|
 | 账本载荷 | 文本封装 `1:<keyId>:<iv>:<ciphertextWithTag>`，AES-256-GCM，原格式和行上下文决定 AAD | 用格式 1 的固有规则读历史数据。同一算法下换钥可沿用此格式及独立的密钥版本。改变算法、AAD 结构或编码时引入新格式描述 |
 | JWT | Auth 当前默认使用 RS256，公钥按 `kid` 通过 JWKS 发布，私有 JWK 加密存在账本 | 按签发方策略、用途、`kid`、密钥类型和 JWS `alg` 精确匹配。已有兼容期内的 RS256 令牌继续按原约束验签。请求头不能覆盖签发策略 |
-| HYBRID | 线协议由[传输加密 h2](../20261211-security-transport-crypto-h2/PROTOCOL.md)定义。框架未上线，不保留 `h1`，也不保留固定传输密钥。`kid` 只标识密钥材料，套件绑定在 `kid` 上 | 轮换和吊销沿用本变更的版本操作。协议、套件和报文语义不在本变更里另定。`h1` 报文直接拒绝 |
+| HYBRID | 线协议由[传输加密 h2](../../archive/2026/20261211-security-transport-crypto-h2/PROTOCOL.md)定义。框架未上线，不保留 `h1`，也不保留固定传输密钥。`kid` 只标识密钥材料，套件绑定在 `kid` 上 | 轮换和吊销沿用本变更的版本操作。协议、套件和报文语义不在本变更里另定。`h1` 报文直接拒绝 |
 | 服务认证与索引 | 请求认证和账本凭据索引都使用 HMAC-SHA256，各有独立用途、材料及输入 | 请求认证可随新协议增加密钥版本。索引算法变化会改变既有记录的定位方式，按实例维护或另行设计索引迁移，不能随 JWT/传输套件切换 |
 
 依据为[账本封装](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerCryptography.java)、[JWT 签发与验签接线](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)、[传输协议](../../../current/security/transport-crypto/SPEC.md)及[服务签名](../../../../ingot-framework/ingot-commons/src/main/java/com/ingot/framework/commons/utils/SessionAuthoritySignature.java)。
@@ -25,7 +25,7 @@
 | 候选用途 | 该用途另行批准时须明确 | 必验路径 |
 |---|---|---|
 | **SM2 签名** | 签名方案、摘要、曲线、用户标识及其编码、签名字节格式、公钥/私钥表示。若用于 JWT，还须选定 JOSE 生态与依赖实际支持的标识和 JWK/JWKS 表达 | Auth 签发与全部验签方使用同一测试向量，跨实现互验。不同用户标识、错误编码、已有 RSA 公钥与错误算法组合均拒绝 |
-| **SM2 公钥加密或密钥保护** | 若 HYBRID 选择 SM2 保护内容密钥，单独评审公钥加密方案、点与密文编码、参数、输入校验、新协议及 AAD。用途独立分配密钥，签名钥和解封钥不能互用 | 浏览器或受支持客户端封装，服务端解封并完成请求/响应。篡改密文、无效公钥、签名/加密用途互换或旧客户端误选新公钥均须被识别 |
+| **SM2 公钥加密或密钥保护** | HYBRID 的 `SM2_SM4GCM` 已由 h2 定义。其他用途或新增格式另行评审公钥加密方案、点与密文编码、参数、输入校验及 AAD。用途独立分配密钥，签名钥和解封钥不能互用 | 浏览器或受支持客户端封装，服务端解封并完成请求/响应。篡改密文、无效公钥、签名/加密用途互换或旧客户端误选新公钥均须被识别 |
 | **SM4 认证加密** | SM4 为 128 位密钥的分组密码。AEAD 用途须明确具体工作模式，例如候选 SM4-GCM，并定义密钥长度、nonce 唯一性规则、认证标签、AAD 与封装格式。账本和传输各自分配用途、材料和格式 | 使用权威已知答案向量及两端互操作验证。错误标签、错误 AAD、错版本和参数长度不符须失败。迁移演练同时验证历史 AES 密文可读，新写仅使用已启用的套件 |
 
 协议评审需核对所选用途对应的标准及库支持。例如 RFC 8998 定义的是 TLS 1.3 的 SM 套件，附有 SM4-GCM/CCM 向量。应用账本格式、HYBRID 和 JOSE 各自仍须有互通契约。实现提供方、合规要求以及硬件服务依部署场景确认。[RFC 8998 及测试向量](https://www.rfc-editor.org/rfc/rfc8998.html#appendix-A)

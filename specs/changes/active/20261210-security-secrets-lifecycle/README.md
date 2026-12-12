@@ -14,7 +14,7 @@
 
 环境负责人能查出某项秘密由谁保管、哪些服务正在使用、怎样单独更换，以及丢失或泄露后哪些数据和身份受影响。一次操作选定环境、用途和版本。计划轮换、紧急吊销、灾备恢复与强制重置各有业务结果及验收证据。
 
-用户已确认交付顺序，本次交付规格供评审。首期覆盖资产清单、保管和恢复。第二期覆盖现有业务的按需轮换、泄露处置和算法扩展契约。第三期业务数据库字段加密独立立项。此前已处理的 Setup 初始化故障排除在范围外。传输层的 SM2、SM4 套件由[传输加密 h2](../20261211-security-transport-crypto-h2/README.md)定义并验证。其他用途仍按本变更的算法契约另行评审。
+用户已确认交付顺序，本次交付规格供评审。首期覆盖资产清单、保管和恢复。第二期覆盖现有业务的按需轮换、泄露处置和算法扩展契约。第三期业务数据库字段加密独立立项。此前已处理的 Setup 初始化故障排除在范围外。传输层的 SM2、SM4 套件由[传输加密 h2](../../archive/2026/20261211-security-transport-crypto-h2/README.md)定义并验证。其他用途仍按本变更的算法契约另行评审。
 
 ## 工件
 
@@ -29,7 +29,7 @@
 ## 与现有规范的分工
 
 - Auth 拥有账本、JWT 签发及凭据撤销语义。验收后校正 JWK 基线里的 Redis 旧路径，注明框架与当前 Auth 各自的适用范围。[会话账本](../../../current/security/session-ledger/SPEC.md) · [JWK](../../../current/security/jwk-management/SPEC.md)
-- HYBRID 的轮换和吊销沿用本变更。线协议、套件和 `h1` 退役由[传输加密 h2](../20261211-security-transport-crypto-h2/README.md)定义，本变更不保留 `h1` 或固定传输密钥。浏览器行为与 `ingot-admin` 的 `20261211-packages-transport-crypto-h2` 一起验收。验收前的当前说明仍是[传输协议](../../../current/security/transport-crypto/SPEC.md)。
+- HYBRID 的轮换和吊销沿用本变更。线协议、套件和 `h1` 退役由[传输加密 h2](../../archive/2026/20261211-security-transport-crypto-h2/README.md)定义，本变更不保留 `h1` 或固定传输密钥。浏览器行为已随 `ingot-admin` 的 `20261211-packages-transport-crypto-h2` 验收，现行约束见[传输协议](../../../current/security/transport-crypto/SPEC.md)。
 - 环境和部署工具承担材料接入、按服务分发与部署回退。现有初装、配置治理、交付和账本性能各有独立变更，本项通过其公开契约衔接。[环境初始化](../20261208-framework-environment-initialization/README.md) · [配置治理](../20261116-framework-nacos-configuration-governance/README.md) · [交付工作流](../20261208-framework-delivery-workflow/README.md) · [发布基线](../../../current/framework/release-delivery/SPEC.md) · [账本性能专项](../20261115-security-session-ledger-performance/README.md)
 
 ## 完成记录

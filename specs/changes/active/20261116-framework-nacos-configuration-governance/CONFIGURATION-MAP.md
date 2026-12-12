@@ -11,7 +11,7 @@
 | `in-common.yml` | 共享运行默认与连接 | Redis；Servlet 通用参数；Jackson/UTC；Sentinel 运行目录；OpenFeign 有效配置；Actuator；公共日志/Swagger 默认；session-authority 地址/超时；事件 delivery/mysql 通用默认。不放调用服务 ID、callers、真实秘密或服务业务策略 |
 | `in-database.yml` | 数据库访问与持久化拓扑基础 | JDBC driver、Druid 连接池/监控/Wall、MyBatis-Plus、数据库用户名/密码引用；新增 ingot.security.ledger.storage-mode，由Auth/IAM消费。仅数据库消费者加载，不放某个业务库 URL、DDL或初始化命令 |
 | `in-bff-apps.yml` | 浏览器应用与入口注册 | `ingot.bff.apps`、require-https、origin、OAuth client ID/scope/redirect URI；仅 BFF/Gateway 共享。不放会话权威 HMAC 身份或账本密钥 |
-| `in-security-crypto.yml` | h2 传输加密清单 | `ingot.security.crypto.hybrid` 的 active-kid、suite、公钥、私钥环境引用、trusted-roots、key-set、replay-namespace、max-body-bytes。三个服务共用这一份。服务文件只覆盖 `gateway-prefix`：BFF 为空，IAM 为 `/iam`，Member 为 `/member`。不再有 response-wrap、public-key-endpoint-enabled、secretKeys。Auth/Gateway/Security 不加载 |
+| `in-security-crypto.yml` | h2 传输加密清单 | `ingot.security.crypto.hybrid` 的 `active-kid`、`key-pairs.<kid>.{suite,public-key,private-key}`（私钥仅引用环境变量）、`trusted-roots`、`key-set`、replay-namespace、max-body-bytes。三个服务共用这一份。服务文件只覆盖 `gateway-prefix`：BFF 为空，IAM 为 `/iam`，Member 为 `/member`。不再有 response-wrap、public-key-endpoint-enabled、secretKeys。Auth/Gateway/Security 不加载 |
 | `in-security-policy.yml` | 跨服务安全规则/地板 | replay、credential、account.signal、既有租户校验豁免角色。移出 event.delivery/mysql；不放事件目标、锁定执行开关或网关规则 |
 | `in-security-gateway.yml` | Gateway 规则/地板 | ratelimit groups/rules、blacklist items、violation-escalation 阈值、challenge groups/policies；不放域级 enabled/mode |
 | `in-security-messages.yml` | 用户可见安全文案 | `ingot.security.login.messages`；纯文本、允许缺省回退；当前消费者 Auth |

@@ -17,7 +17,7 @@
 | F07 | 部署/环境说明仍要求 AUTH_JWK_MASTER_KEY 用于 Redis JWK，实际 AuthServerJwkConfiguration 使用 LedgerSigningKeys | 更新当前运行文档与环境示例，列清账本 AEAD/索引密钥；核查 Auth jwk 字段，仅保留被现有路径消费的设置 | JWT 使用持久账本签名/验签，原密钥与期限保留；历史记录不改写，不回退 Redis |
 | F08 | TEST/PROD 网关仍包含 /auth/token/**；session-safety current 已说明 TokenEndpoint 删除 | 三组移除该过时路由谓词，只保留当前存在且原已暴露的 /auth/client/** | 路由集合一致，旧端点不复活，不扩大匿名接口，现有登录/会话管理正常 |
 | F09 | common 与服务配置混用公共参数和身份；新必填变量未进入 deploy 示例 | 按配置地图拆分公共连接、服务身份、Auth 登记和 mutation-peer；完整接入按服务的环境变量 | 身份签名成功/错误密钥/未知 ID/角色越权/依赖 503；无通用共享秘密 |
-| F10 | 三组 Crypto 有相同明文 RSA 私钥，AES/OSS/Nacos 等存在已知秘密默认值；实际 *.env 被跟踪 | 将秘密外置并建立无秘密示例；停止跟踪实际文件，保留本地内容；普通配置迁移不生成或更换密钥 | 当前变更不新增秘密；新模板无可用默认秘密；缺少必需值或遗留示例占位由预检/绑定阻止使用；历史 kid/匹配公钥保留 |
+| F10 | 三组 Crypto 有相同明文 RSA 私钥，AES/OSS/Nacos 等存在已知秘密默认值；实际 *.env 被跟踪 | 将秘密外置并建立无秘密示例；停止跟踪实际文件，保留本地内容；普通配置迁移不生成或更换密钥 | 当前变更不新增秘密；新模板无可用默认秘密；缺少必需值或遗留示例占位由预检/绑定阻止使用；只保留获准使用的历史 kid 和匹配公钥，已作废 kid 不得恢复 |
 | F11 | Compose 缺 Security；BFF Dockerfile 使用 7980、Security 使用 5200/6200；Gateway Compose 管理端口与 classpath 默认不同 | 加入 Security，统一端口/探针/示例。Security 沿用当前构建的 ingot/credential 镜像名，版本变量 SECURITY_VERSION，不顺带重命名制品 | 六服务的业务/管理端口和容器健康检查一致；Security 5050/6050、BFF 5400/6400、Gateway 7980/8798 |
 | F12 | 环境模板主动写满调优变量，服务 env_file 在 common 之前，且 BFF/Gateway profiles 带无消费的 datasource 凭据 | common 在前、专属在后；普通调优覆盖默认注释；数据库凭据移至 database，由四个数据库服务持有 | 进程最终来源/值与说明一致；BFF/Gateway 无需 MYSQL 凭据；IAM_DATABASE 的 Compose 与进程传递完整 |
 | F13 | event.delivery/mysql 放在 policy，Auth/Gateway 不加载；JavaDoc/基线仍描述旧归属；日志/Swagger 多份复制 | 通用事件运行默认和日志/Swagger 移到 common，服务仅留特例和事件执行配置；更新实际代码说明和最终 current | 同服务有效配置保持原值，DURABLE 与身份 outbox 不混淆，来源/目标/保留/优先级不变，日志不泄露凭据 |
@@ -35,7 +35,7 @@ F01 的默认 transport 以当前依赖及装配证据复核为 JDK；若实际�
 | B03 | Auth jwk.max-active-keys/cache-refresh-interval 及旧环境变量 | 核对持久签名与资源验签路径；字段实际有消费者则按用途保留，无消费者则移除配置和当前说明；不删除共享框架能力，不改变历史签名保留期限 |
 | B04 | MYBATIS_PLUS_PERFORMANCE 等只出现在环境模板的变量 | 生成全部环境引用与消费者目录，零消费者项从运行示例清除；条件消费项注明条件，禁止按名字猜功能 |
 | B05 | 三组 credential.cache、mapper-locations 差异 | 对齐相同功能字段，缺省值以绑定类有效值为准；Mapper 路径保留所有实际需要的 classpath/classpath*/SDK 模式并做打包资源验证；不调缓存 TTL 换性能 |
-| B06 | 传统 AES 密钥配置和公钥端点消费者 | 核对应用端注解/实际模式；HYBRID 只要求对应 RSA 私钥，传统模式仅条件需要 AES。保留框架传统协议能力，不把移除默认秘密等同删除算法 |
+| B06 | 传统 AES 密钥配置和公钥端点消费者 | 2026-12-12 按 h2 更新。固定传输密钥与 h1 已删除。BFF、IAM、Member 按清单核对每个 kid 的套件、格式和配对材料，不再要求全部为 RSA |
 
 2026-11-16 B04/F13 实施核对补充：六服务 Logback 的 maxFileSize 读取 `logging.logback.rollingpolicy.max-size`，而 YAML 和 Boot 有效字段是 `max-file-size`。修正 XML 到已存在的标准字段，保留 100MB 默认值，使既有 LOG_FILE_MAX_SIZE 覆盖真正生效；不改日志格式、路径或保留期。该项属于已批准的配置消费核查与修复范围。
 
@@ -84,6 +84,6 @@ F01 的默认 transport 以当前依赖及装配证据复核为 JDK；若实际�
 | F13 | 公共运行参数/日志归位、Logback滚动大小源修复，文档和模块示例同步；现有规则对照及Nacos两服务启动通过 |
 | B01/B02 | 删除无消费MyBatis/forwarding键；真实H2 SqlSessionFactory确认原有效默认，server.forward-headers-strategy保留 |
 | B03/B04 | 按真实JWK装配/变量图清理无消费配置与示例；旧框架历史能力保留；Logback错键已修复 |
-| B05/B06 | 三组显式对齐相同缓存默认及所需mapper匹配；传统秘密仅条件引用，HYBRID实际两服务路径通过 |
+| B05/B06 | 三组显式对齐相同缓存默认及所需mapper匹配；原验收时传统秘密仅条件引用，HYBRID 两服务路径通过。h2 后的现行条件见 B06 |
 
 配置绑定、运行和回退的证据已由 V06 核对。实际 PROD 和原生 Windows 继续按 V05/V14 登记，C01 在用户验收后同步 current。[初次验证](./VALIDATION.md) · [机器可读结果](./VERIFICATION.json) · [收尾审查](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)

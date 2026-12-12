@@ -12,8 +12,6 @@
 
 当前变更：
 
-- [传输加密协议 h2](./20261211-security-transport-crypto-h2/README.md)（implementing）。
-
 - [密钥与敏感凭据生命周期](./20261210-security-secrets-lifecycle/README.md)（review）。
 
 - [环境初始化：数据库、Nacos 与账本](./20261208-framework-environment-initialization/README.md)（implementing）。
