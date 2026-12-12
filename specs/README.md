@@ -202,6 +202,10 @@ current/<domain>/<capability>/
 
 已归档（2026）：
 
+### 2026-12-12 归档
+
+- [平台和租户密码登录失败提示](./changes/archive/2026/20261212-security-login-credentials-message/README.md) · [当前能力](./current/security/credential-security/README.md)
+
 ### 2026-12-07 归档
 
 - [Ingot 2.0.0 构建、交付与 Docker 部署](./changes/archive/2026/20261205-framework-release-delivery/README.md) · [当前能力](./current/framework/release-delivery/README.md)

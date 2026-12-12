@@ -11,6 +11,7 @@ import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.commons.utils.DateUtil;
 import com.ingot.framework.commons.utils.WebUtil;
 import com.ingot.framework.core.context.SpringContextHolder;
+import com.ingot.framework.security.core.credential.InvalidLoginCredentialsException;
 import com.ingot.framework.security.core.userdetails.UserFacingCredentialsExpiredException;
 import com.ingot.framework.security.oauth2.server.authorization.http.converter.CustomOAuth2ErrorConverter;
 import com.ingot.framework.security.oauth2.server.authorization.http.converter.CustomOAuth2ErrorParametersConverter;
@@ -35,13 +36,14 @@ import org.springframework.security.oauth2.core.http.converter.OAuth2ErrorHttpMe
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 /**
- * <p>将认证失败转换为公开错误响应，保留框架过期提示并隐藏内部异常消息。</p>
+ * <p>将认证失败转换为公开错误响应，统一账号和密码错误提示，隐藏内部异常消息。</p>
  *
  * @author wangchao
  * @since 1.0.0
  */
 @Slf4j
 public class DefaultAuthenticationFailureHandler implements AuthenticationFailureHandler {
+    private static final String INVALID_LOGIN_CREDENTIALS_MESSAGE = "账号或密码不正确，请重新输入";
     private static final String CREDENTIALS_EXPIRED_MESSAGE = "登录凭证已过期，请更新凭证后重试";
     private final OAuth2ErrorHttpMessageConverter errorHttpResponseConverter;
 
@@ -71,6 +73,7 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
         } else {
             String message = switch (exception) {
                 case AuthenticationServiceException ignored -> BaseErrorCode.INTERNAL_SERVER_ERROR.getText();
+                case InvalidLoginCredentialsException ignored -> INVALID_LOGIN_CREDENTIALS_MESSAGE;
                 case LockedException ignored -> "账号已锁定，请稍后重试或联系管理员";
                 case DisabledException ignored -> "账号已停用，请联系管理员";
                 case AccountExpiredException ignored -> "账号已过期，请联系管理员";

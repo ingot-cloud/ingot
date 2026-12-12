@@ -22,17 +22,8 @@ import org.springframework.util.Assert;
  * （如密码过期、强制改密等），注册为 Spring Bean 后框架会自动替换本默认实现。
  * </p>
  *
- * <p>
- * 密码错误时，会根据 {@link InUser#getMeta()} 中的
- * {@link InUserMetaKeys#FAILED_LOGIN_COUNT}、
- * {@link InUserMetaKeys#MAX_FAILED_ATTEMPTS}、
- * {@link InUserMetaKeys#HINT_AFTER_ATTEMPTS} 分级返回消息：
- * </p>
- * <ul>
- *   <li>前几次：返回通用"用户名或密码错误"，避免暴露用户存在性</li>
- *   <li>从第 {@code hintAfterAttempts} 次（含本次）开始：返回"再错 X 次将锁定"的具体提示</li>
- *   <li>若 meta 中缺失上述任一字段：退回通用提示</li>
- * </ul>
+ * <p>密码不匹配时，异常可按失败次数携带内部诊断信息。认证失败处理器统一生成公开提示，
+ * 避免泄露账号是否存在或剩余尝试次数。</p>
  *
  * @author jymot
  * @see UserCredentialChecker
@@ -88,7 +79,7 @@ public class DefaultUserCredentialChecker implements UserCredentialChecker {
         String presentedPassword = token.getCredentials().toString();
         if (!this.passwordEncoder.matches(presentedPassword, user.getPassword())) {
             log.debug("Failed to authenticate since password does not match stored value");
-            throw new BadCredentialsException(resolveBadCredentialsMessage(user));
+            throw new InvalidLoginCredentialsException(resolveBadCredentialsMessage(user));
         }
     }
 

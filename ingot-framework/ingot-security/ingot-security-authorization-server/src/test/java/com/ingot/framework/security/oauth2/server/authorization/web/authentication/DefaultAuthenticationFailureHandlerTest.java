@@ -23,9 +23,12 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AccountExpiredException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -84,6 +87,13 @@ class DefaultAuthenticationFailureHandlerTest {
         assertEquals(BaseErrorCode.INTERNAL_SERVER_ERROR.getText(), message(new OAuth2AuthenticationException(
                 new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR, INTERNAL_DETAILS, null))));
         assertEquals("认证未通过，请检查登录信息后重试", message(new BadCredentialsException(INTERNAL_DETAILS)));
+    }
+
+    @Test
+    void accountStatusFailuresKeepTheirSpecificMessages() throws Exception {
+        assertEquals("账号已锁定，请稍后重试或联系管理员", message(new LockedException(INTERNAL_DETAILS)));
+        assertEquals("账号已停用，请联系管理员", message(new DisabledException(INTERNAL_DETAILS)));
+        assertEquals("账号已过期，请联系管理员", message(new AccountExpiredException(INTERNAL_DETAILS)));
     }
 
     @Test

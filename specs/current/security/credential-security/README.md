@@ -6,6 +6,7 @@
 
 框架层密码引擎（强度 / 历史 / 过期）与账号域用例（注册 / 创建 / 改密 / 重置 / 登录）已收口为完整闭环，覆盖 ADMIN 与 Member 全部用户类型：
 
+- 平台与租户密码登录时，账号不存在或密码不匹配均提示“账号或密码不正确，请重新输入”。
 - 登录成功后，处于宽限期的软过期账号消费一次宽限次数；宽限耗尽的硬过期账号在认证阶段被拒。
 - 初始密码由统一策略生成（随机 / 固定），支持有效期与首登强制改密。
 - 密码硬过期登录提示区分初始／重置、普通、未知原因；平台与租户共用 Auth 文案配置，集中在独立 `in-security-messages.yml`，支持动态修改及缺省、空白、删除后默认回退。
@@ -50,7 +51,7 @@
 
 ## 文档索引
 
-- [SPEC](./SPEC.md)：策略配置、数据模型、宽限 / 强制改密 / 初始密码数据流、来源与弹性降级、可观测、Nacos 刷新及场景化过期提示
+- [SPEC](./SPEC.md)：策略配置、数据模型、宽限 / 强制改密 / 初始密码数据流、来源与弹性降级、可观测、Nacos 刷新、场景化过期及账号密码错误提示
 - 配置落点：[config-governance](../config-governance/SPEC.md)
 - 模块说明：`ingot-framework/ingot-security/ingot-security-credential/README.md`
 - 来源变更：
@@ -58,5 +59,6 @@
   - `specs/changes/archive/2026/20260717-security-credential-resilience/`（弹性降级兜底与初始密码收口对齐）
   - `specs/changes/archive/2026/20260730-framework-layered-cache/`（内部实现迁入 `ingot-cache`，对外契约不变）
   - [密码过期场景化提示与独立 Nacos 文案配置](../../../changes/archive/2026/20261011-security-credential-expiry-messages/README.md)（2026-10-12 用户确认验收）
+  - [平台和租户密码登录失败提示](../../../changes/archive/2026/20261212-security-login-credentials-message/README.md)
 
 - [已验收的安全中心管理面与精确权限](../../iam/platform-capabilities/SPEC.md)

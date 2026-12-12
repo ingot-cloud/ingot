@@ -1,22 +1,31 @@
 package com.ingot.framework.security.oauth2.server.authorization.authentication;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.framework.commons.constants.InOAuth2ParameterNames;
 import com.ingot.framework.commons.model.enums.CommonStatusEnum;
+import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.security.TokenAuthTypeEnum;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
+import com.ingot.framework.commons.model.status.BaseErrorCode;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.oauth2.core.InAuthorizationGrantType;
 import com.ingot.framework.security.oauth2.server.authorization.settings.ExtConfigurationSettingNames;
+import com.ingot.framework.security.oauth2.server.authorization.web.authentication.DefaultAuthenticationFailureHandler;
 import com.ingot.framework.security.oauth2.server.authorization.web.authentication.OAuth2PreAuthorizationCodeRequestUserDetailsAuthenticationConverter;
 import com.ingot.framework.security.oauth2.server.authorization.web.authentication.OAuth2UserDetailsPasswordAuthenticationConverter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -59,12 +68,31 @@ class PreAuthorizationCredentialAdmissionTest {
         assertEquals(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT, failure.getError().getErrorCode());
     }
 
-    @Test
-    void preAuthorizationStillRejectsIncorrectPassword() throws Exception {
+    @ParameterizedTest
+    @EnumSource(AuthorizationDomain.class)
+    void unknownAccountAndIncorrectPasswordShareOnePublicMessage(AuthorizationDomain domain) throws Exception {
+        var provider = provider();
+        assertInvalidLogin(provider, domain);
+        provider.setUserDetailsServiceManager(token -> {
+            throw new UsernameNotFoundException("internal details");
+        });
+        assertInvalidLogin(provider, domain);
+    }
+
+    private void assertInvalidLogin(OAuth2UserDetailsAuthenticationProvider provider,
+                                    AuthorizationDomain domain) throws Exception {
         SecurityContextHolder.getContext().setAuthentication(new OAuth2ClientAuthenticationToken(
                 client(InAuthorizationGrantType.PRE_AUTHORIZATION_CODE), ClientAuthenticationMethod.NONE, null));
-        var token = new OAuth2PreAuthorizationCodeRequestUserDetailsAuthenticationConverter().convert(request("wrong-password"));
-        assertThrows(BadCredentialsException.class, () -> provider().authenticate(token));
+        var request = request("wrong-password");
+        request.setParameter(InOAuth2ParameterNames.DOMAIN, domain.getValue());
+        var token = new OAuth2PreAuthorizationCodeRequestUserDetailsAuthenticationConverter().convert(request);
+        var failure = assertThrows(BadCredentialsException.class, () -> provider.authenticate(token));
+        var response = new MockHttpServletResponse();
+        new DefaultAuthenticationFailureHandler().onAuthenticationFailure(request, response, failure);
+        var body = new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(400, response.getStatus());
+        assertEquals(BaseErrorCode.BAD_REQUEST.getCode(), body.path("code").asText());
+        assertEquals("账号或密码不正确，请重新输入", body.path("message").asText());
     }
 
     @Test

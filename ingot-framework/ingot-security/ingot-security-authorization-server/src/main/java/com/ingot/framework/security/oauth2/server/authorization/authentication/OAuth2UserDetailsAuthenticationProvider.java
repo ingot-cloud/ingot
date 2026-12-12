@@ -5,6 +5,7 @@ import com.ingot.framework.commons.model.security.TokenAuthTypeEnum;
 import com.ingot.framework.security.config.annotation.web.configuration.PasswordEncoderConfiguration;
 import com.ingot.framework.security.core.InSecurityMessageSource;
 import com.ingot.framework.security.core.credential.DefaultUserCredentialChecker;
+import com.ingot.framework.security.core.credential.InvalidLoginCredentialsException;
 import com.ingot.framework.security.core.credential.UserCredentialChecker;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.core.userdetails.InUserDetailsChecker;
@@ -148,8 +149,12 @@ public class OAuth2UserDetailsAuthenticationProvider extends AbstractUserDetails
             if (!this.hideUserNotFoundExceptions) {
                 throw ex;
             }
-            throw new BadCredentialsException(this.messages
-                    .getMessage("AbstractUserDetailsAuthenticationProvider.badCredentials", "Bad credentials"));
+            String message = this.messages.getMessage(
+                    "AbstractUserDetailsAuthenticationProvider.badCredentials", "Bad credentials");
+            if (InAuthorizationGrantType.PASSWORD.equals(authentication.getGrantType())) {
+                throw new InvalidLoginCredentialsException(message);
+            }
+            throw new BadCredentialsException(message);
         }
     }
 

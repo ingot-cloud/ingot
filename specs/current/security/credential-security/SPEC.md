@@ -158,7 +158,13 @@ Auth 各环境使用 `optional:nacos:in-security-messages.yml?refreshEnabled=tru
 
 该文件集中管理面向用户的认证与安全提示，当前接入三类密码过期消息；其他服务仅在实际成为文案消费者时按需导入。
 
-## 10. 已知限制 / 后续跟踪
+## 10. 账号或密码错误提示
+
+平台与租户密码登录时，账号不存在和密码不匹配共用“账号或密码不正确，请重新输入”。Auth 返回 HTTP 400、错误码 `S0400`，沿用 `code/message` 结构。BFF 透传提示，登录页直接展示。
+
+这两种失败由 `InvalidLoginCredentialsException` 标记。失败处理器使用固定文案，不公开内部诊断信息或剩余尝试次数。其他认证错误、账号状态和凭证过期提示保持各自的处理逻辑。失败计数、锁定及验证码策略不变。
+
+## 11. 已知限制 / 后续跟踪
 
 1. Member 完整凭证持久化未落地：Member provider 未依赖 `ingot-security-credential-data`，`ingot_member` 未建 `fw_security_password_history` / `fw_security_password_expiration`；当前 Member 为域级对齐 + NoOp 持久化。
 2. 安全中心 `INITIAL_PASSWORD` 本期仅**预留类型 + 远程可读**，可视化管理台后续 change。
