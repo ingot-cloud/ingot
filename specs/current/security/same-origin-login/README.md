@@ -4,6 +4,7 @@
 
 2026-10-31 用户确认平台、租户的登录、退出、切换组织和多标签页本地验收通过，本能力作为已验收开发基线收口。该确认不表示生产已经发布。
 
+- [下线 Auth 独立登录页及验证记录](../../../changes/archive/2026/20261212-security-retire-auth-login/README.md)
 - [当前规格](./SPEC.md)：入口、接口、状态、Cookie、并发与安全约束。
 - [归档变更](../../../changes/archive/2026/20261031-security-same-origin-login/README.md)。
 - [原登录接口定义（未修改部分）](../../../changes/archive/2026/20261031-security-same-origin-login/API.md)。

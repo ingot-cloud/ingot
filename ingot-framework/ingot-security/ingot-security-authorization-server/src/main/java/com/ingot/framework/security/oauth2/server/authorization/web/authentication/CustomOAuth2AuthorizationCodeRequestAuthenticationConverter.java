@@ -63,9 +63,13 @@ public class CustomOAuth2AuthorizationCodeRequestAuthenticationConverter impleme
         this.memberBinder = memberBinder;
     }
 
+    /** 未建立预授权时沿用协议的匿名主体，交给安全链处理登录要求。 */
     @Override
     public Authentication convert(HttpServletRequest request) {
         Authentication principal = SecurityContextHolder.getContext().getAuthentication();
+        if (principal == null) {
+            return converter.convert(request);
+        }
         if (principal instanceof OAuth2PreAuthorizationCodeRequestAuthenticationToken token) {
             principal = requiredCheck(request, token);
         }

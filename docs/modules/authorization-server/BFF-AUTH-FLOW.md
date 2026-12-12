@@ -105,4 +105,4 @@ Redis 使用 `in:bff:v2:{platform-admin}:` 与 `in:bff:v2:{tenant-admin}:`，每
 
 旧 `/auth/start`、`/auth/complete`、`/oauth2/challenge` 仅作为页面链接兼容：清空参数后进入本域 `/login/`。旧 complete API、READY/ticket 交接协议和独立登录站不再运行。退役登录域如保留静态引导，目标必须固定，不能由 query 控制。历史发布回滚说明和旧状态只读盘点仍保留，详见发布指南。
 
-外部 OAuth2/OIDC 接入属于独立能力，不复用内部管理台的 `/login/` 作为通用授权页面。本轮不删除后端 Auth 服务或 OAuth2 协议接口。
+外部 OAuth2/OIDC 接入属于独立能力，不复用内部管理台的 `/login/` 作为通用授权页面。Auth 已下线独立的 `GET /oauth2/login` 页面和 `POST /oauth2/form` 表单。BFF 继续通过内部预授权、授权码和 PKCE 流程获取令牌。有效的授权请求缺少预授权身份时返回 HTTP 401，不再跳转到登录页。

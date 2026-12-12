@@ -229,3 +229,7 @@
 - [ ] REQUIREMENTS 的 A01–A27 全部满足。A14 仅覆盖规格层的账本说明。
 - [x] 2026-12-07 已登记本机 DEV、IDEA 和独立 amd64 TEST 证据。归档前复核各场次的脱敏记录、环境操作授权及关联提交。
 - [ ] current 已在验收后更新，change 完整归档。
+
+## 2026-12-12 Auth 配置交接
+
+- [ ] 在剩余环境验收时，核对实际发布的 `in-service-auth.yml` 已与[独立登录页下线](../../archive/2026/20261212-security-retire-auth-login/README.md)同步。移除旧 Thymeleaf、登录资源映射和 `/static/**`、`/favicon.ico` 放行条目，保留退出和错误处理规则。旧环境的回读记录不能证明本次配置已生效。

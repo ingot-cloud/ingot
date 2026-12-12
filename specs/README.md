@@ -202,6 +202,8 @@ current/<domain>/<capability>/
 
 ### 2026-12-12 归档
 
+- [下线 Auth 独立登录页](./changes/archive/2026/20261212-security-retire-auth-login/README.md) · [当前能力](./current/security/same-origin-login/README.md)
+
 - [传输加密协议 h2](./changes/archive/2026/20261211-security-transport-crypto-h2/README.md)（completed，2026-12-12 两仓验收通过）。[当前协议](./current/security/transport-crypto/SPEC.md) · [验证记录](./changes/archive/2026/20261211-security-transport-crypto-h2/VALIDATION.md)
 
 - [平台和租户密码登录失败提示](./changes/archive/2026/20261212-security-login-credentials-message/README.md) · [当前能力](./current/security/credential-security/README.md)

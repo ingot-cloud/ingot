@@ -2,15 +2,6 @@
 # 职责与必填环境变量见 nacos/README.md；公共日志/Swagger/投递运行默认在 in-common.yml。
 # 秘密由本进程环境注入；客户端/目录/条件开关修改后重启。策略刷新能力按使用手册逐项确认。
 spring:
-  mvc:
-    static-path-pattern: /static/**
-  thymeleaf:
-    cache: false
-    prefix: classpath:/templates/
-    suffix: .html
-    encoding: UTF-8
-    servlet:
-      content-type: text/html
   # 本服务目标 JDBC URL；共用连接池/凭据在 in-database.yml。UTC 参数不可移除；目标库必须核对。
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ingot_auth}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
@@ -70,8 +61,6 @@ ingot:
         issuer: http://${SERVICE_AUTH_HOST:localhost:5100}
       resource:
         publicUrls:
-          - /favicon.ico,GET
-          - /static/**,GET
           - /logout,*
           - /error,*
     # 当前签名密钥由持久账本管理；这里只配置仍被消费的生命周期/验签宽限，不使用 Redis JWK 主密钥。

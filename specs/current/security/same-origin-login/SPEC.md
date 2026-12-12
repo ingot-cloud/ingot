@@ -6,6 +6,8 @@
 
 浏览器只部署 `apps/admin-platform` 与 `apps/admin`。旧 `/auth/start`、`/auth/complete`、`/oauth2/challenge` 页面仅在当前 origin 清理参数并引导至 `/login/`。不提供旧浏览器 ticket 兑换、四站兼容、跨域准备、对外 OAuth2/OIDC 或 SSO。BFF 内部授权码与 PKCE 保留。
 
+Auth 不提供独立登录页、默认登录表单或表单认证。原 `GET /oauth2/login`、`POST /oauth2/form` 和专用静态资源均已下线，旧地址按普通受保护路径处理。合法的内部授权码请求缺少预授权身份时返回 401，不保存登录回跳请求。参数错误走 OAuth 协议错误处理。Auth 自身退出成功时清理会话和 Cookie 并直接返回 200，管理台仍使用下表的 BFF 退出接口。
+
 Gateway 按可信 Host、scheme、端口匹配注册表；剥离外部应用身份与旧主机角色头，只注入当前 `In-Inner-Bff-App-Id`。BFF 不采纳浏览器提交的 appId/domain/clientId 或回跳 URL，未知入口及应用不匹配拒绝。
 
 ## 接口与正常流程
