@@ -59,7 +59,8 @@ export function createBrowser(origin, account, version, crypto, transport) {
       ...options.headers,
     };
     if (options.method) headers.origin = origin;
-    if (options.body !== undefined) headers["content-type"] = "application/json";
+    const rawBody = options.body instanceof ArrayBuffer || ArrayBuffer.isView(options.body);
+    if (options.body !== undefined && !rawBody) headers["content-type"] = "application/json";
     if (csrf) headers[tokenHeader] = csrf;
     if (identity?.contextVersion && (account.entry === "tenant" || step === "logout")) {
       headers[contextHeader] = identity.contextVersion;
@@ -67,16 +68,23 @@ export function createBrowser(origin, account, version, crypto, transport) {
     const { payload, response } = await transport(step, origin + path, {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : rawBody ? options.body : JSON.stringify(options.body),
       signal,
     }, { expectedStatus: options.expectedStatus, envelope: true });
     if (options.cookies === undefined) receiveCookies(response.headers);
     return payload?.data;
   }
 
-  const keyStore = new crypto.KeyStore(async () => {
-    // The active key fetch is scoped to this operation, including its timeout and counters.
-    return call("public_key", "/api/crypto/public-keys", keySignal);
+  const keyStore = new crypto.KeyStore({
+    fetcher: async () => {
+      // The active key fetch is scoped to this operation, including its timeout and counters.
+      const { payload } = await transport("public_key", `${origin}/api/crypto/public-keys`, {
+        method: "GET",
+        headers: { accept: "application/jose", referer: `${origin}/`, "user-agent": "IngotLedgerPerf/1.0" },
+        signal: keySignal,
+      });
+      return typeof payload === "string" ? payload : payload?.data;
+    },
   });
   let keySignal;
 
@@ -129,13 +137,46 @@ export function createBrowser(origin, account, version, crypto, transport) {
       const tx = await call("login_prepare", `${slug}/transactions`, signal, { method: "POST", body: {} });
       requireContract(typeof tx?.transactionId === "string" && tx.transactionId);
       keySignal = signal;
-      const { headers: envelopeHeaders, context } = await crypto.createEnvelopeSession(keyStore);
-      const body = await crypto.encryptRequestContent({
+      const plaintext = new TextEncoder().encode(JSON.stringify({
         username: account.username, password: account.password, transactionId: tx.transactionId,
-      }, { mode: "whole" }, context);
-      const result = await call("login_submit", `${slug}/login`, signal, {
-        method: "POST", body, headers: envelopeHeaders,
+      }));
+      const session = await crypto.createEnvelope(keyStore, {
+        method: "POST",
+        gatewayPath: `${slug}/login`.replace(/^\/api/, ""),
+        rawQuery: "",
+        bffContextVersion: "",
+        plaintext,
       });
+      const delivered = await transport("login_submit", `${origin}${slug}/login`, {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          referer: `${origin}/`,
+          "user-agent": "IngotLedgerPerf/1.0",
+          "in-ca-sig": fingerprint,
+          cookie: cookieHeader(),
+          origin,
+          ...(csrf ? { [tokenHeader]: csrf } : {}),
+          ...session.headers,
+        },
+        body: session.body instanceof ArrayBuffer || ArrayBuffer.isView(session.body)
+          ? session.body
+          : JSON.stringify(session.body),
+        signal,
+      }, { envelope: true });
+      let payload = delivered.payload;
+      if (payload instanceof Uint8Array) {
+        const plain = await crypto.openEnvelope(session.context, {
+          status: delivered.response.status,
+          kid: delivered.response.headers.get("in-crypto-kv") ?? "",
+          hint: delivered.response.headers.get("in-crypto-nh") ?? "",
+          wire: payload,
+        });
+        payload = JSON.parse(new TextDecoder().decode(plain));
+      }
+      if (payload?.code !== "S0200") throw new Outcome("business_error", delivered.response.status);
+      receiveCookies(delivered.response.headers);
+      const result = payload?.data;
       if (result?.stage === "SELECT_TENANT") {
         const tenantId = account.tenants[0];
         requireContract(result.allows?.some((tenant) => tenant.id === tenantId));

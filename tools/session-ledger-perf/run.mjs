@@ -221,7 +221,7 @@ export async function run(argv) {
   const { config, windows, secrets, concentratedRefreshes, fixture, cryptoModule, artifact } = configuration(file, secretFile);
   Object.defineProperty(globalThis, "isSecureContext", { value: true, configurable: true });
   const crypto = await import(pathToFileURL(cryptoModule));
-  check([crypto.KeyStore, crypto.createEnvelopeSession, crypto.encryptRequestContent].every((value) =>
+  check([crypto.KeyStore, crypto.createEnvelope, crypto.openEnvelope].every((value) =>
     typeof value === "function"), "committed front-end crypto exports");
 
   if (mode === "--check") {
@@ -309,13 +309,18 @@ export async function run(argv) {
           throw new Outcome("unexpected_response", status);
         }
         let payload;
+        const contentType = response.headers.get("content-type") ?? "";
         try {
-          payload = await response.json();
+          if (contentType.includes("application/jose")) payload = await response.text();
+          else if (contentType.includes("application/vnd.ingot.crypto")) payload = new Uint8Array(await response.arrayBuffer());
+          else payload = await response.json();
         } catch (error) {
           if (["TimeoutError", "AbortError"].includes(error?.name)) throw error;
           throw new Outcome("unexpected_response", status);
         }
-        if (expectation.envelope && payload?.code !== "S0200") throw new Outcome("business_error", status);
+        if (expectation.envelope && !(payload instanceof Uint8Array) && payload?.code !== "S0200") {
+          throw new Outcome("business_error", status);
+        }
         return { response, payload };
       } catch (error) {
         result = describe(error).result;

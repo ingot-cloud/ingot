@@ -213,7 +213,8 @@ class SetupTest(unittest.TestCase):
             self.assertEqual(s in ("auth", "iam", "member", "security"), "MYSQL_PASSWORD" in row)
             self.assertEqual(s in ("member", "iam"), "MINIO_SECRET_KEY" in row)
             self.assertEqual(s == "auth", "AUTH_LEDGER_INDEX_KEY" in row)
-            self.assertEqual(s in ("bff", "iam", "member"), "CRYPTO_HYBRID_PRIVATE_KEY_K202607" in row)
+            self.assertEqual(s in ("bff", "iam", "member"),
+                    any(name.startswith("CRYPTO_HYBRID_PRIVATE_KEY_") for name in row))
         files = [p for tree in (self.dev, self.idea) for p in tree.rglob("*") if p.is_file() and p != custom]
         before = {p: p.stat().st_mtime_ns for p in files}
         self.assertTrue(all(p.stat().st_mode & 0o077 == 0 for p in files))
@@ -784,12 +785,18 @@ esac
         self.assertEqual('<project><configuration name="My debugging"/></project>', workspace.read_text())
         c = Contract("dev", snapshot)
         material = json.loads((self.dev / "secrets.json").read_text())
-        left, right = c.pairs.values()
+        import preflight as pf
+        name = next(iter(c.pairs.values()))
         keys = material["keys"]
-        keys[left], keys[right] = keys[right], keys[left]
+        pem = pf.openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048")
+        raw = pf.openssl("pkcs8", "-topk8", "-nocrypt", "-outform", "DER", data=pem)
+        original = keys[name]
+        keys[name] = base64.b64encode(raw).decode()
         with self.assertRaisesRegex(Problem, "公钥"):
             c.render(material)
-        keys[left] = keys[right]
+        keys[name] = original
+        hmac_names = [key for key in keys if key.endswith("_HMAC_KEY")]
+        keys[hmac_names[0]] = keys[hmac_names[1]]
         with self.assertRaisesRegex(Problem, "复用"):
             c.render(material)
 
@@ -847,9 +854,8 @@ esac
                 if name == "in-service-auth.yml":
                     text = text.replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", material["incarnation"])
                 if name == "in-security-crypto.yml":
-                    public = re.findall(r"public-key: (\S+)", (dev / name).read_text())
-                    for key in public:
-                        text = re.sub(r"public-key: [A-Za-z0-9+/=]+", "public-key: " + key, text, count=1)
+                    # 运行材料来自 DEV，清单、根和公钥必须整份换成 DEV，不能只换 public-key。
+                    text = (dev / name).read_text()
                 (source / name).write_text(text)
             for path in (self.dev / "runtime").glob("*.env"):
                 row = read_env(path)

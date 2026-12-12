@@ -11,7 +11,6 @@ import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.model.support.RShortcuts;
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
-import com.ingot.framework.security.crypto.annotation.InDecrypt;
 import com.ingot.framework.security.config.annotation.web.configuration.Permit;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -97,7 +96,6 @@ public class BffAuthAPI implements RShortcuts {
     /** 整包解密的平台认证，无租户选择。 */
     @Permit
     @InCryptoHybridContext
-    @InDecrypt
     @PostMapping(BffConstants.PLATFORM_LOGIN)
     public R<?> platformLogin(@RequestBody BffLoginDTO body, HttpServletRequest request, HttpServletResponse response) {
         return auth.login(BffConstants.ENTRY_PLATFORM, body, request, response);
@@ -106,7 +104,6 @@ public class BffAuthAPI implements RShortcuts {
     /** 整包解密的租户认证，多候选留在本页选择。 */
     @Permit
     @InCryptoHybridContext
-    @InDecrypt
     @PostMapping(BffConstants.TENANT_LOGIN)
     public R<?> tenantLogin(@RequestBody BffLoginDTO body, HttpServletRequest request, HttpServletResponse response) {
         return auth.login(BffConstants.ENTRY_TENANT, body, request, response);

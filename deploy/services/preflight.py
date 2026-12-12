@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -165,6 +166,153 @@ def rsa_public(raw):
     return openssl("rsa", "-pubout", "-outform", "DER", data=pem)
 
 
+_JWS_HEADER = b'{"alg":"ES256","typ":"ingot-keyset"}'
+_RETIRED_KIDS = {"k-2026-07", "k-2026-08"}
+
+
+def _b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(value):
+    if not value or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for ch in value):
+        raise ValueError("non-canonical base64url")
+    raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    if _b64url(raw) != value:
+        raise ValueError("non-canonical base64url")
+    return raw
+
+
+def issue_manifest(active_kid, public_by_kid):
+    """Sign a fresh shared manifest for a newly generated RSA key. Root private keys stay with the caller."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    roots = [ec.generate_private_key(ec.SECP256R1()) for _ in range(2)]
+    not_before = int(time.time()) - 60
+    keys = []
+    for kid, public_b64 in public_by_kid.items():
+        raw = base64.b64decode(public_b64, validate=True)
+        keys.append({
+            "kid": kid, "suite": "RSA_AES256GCM", "keyFormat": "SPKI_DER",
+            "publicKey": _b64url(raw), "status": "active" if kid == active_kid else "accept",
+        })
+    payload = json.dumps({
+        "version": 1, "purpose": "transport-crypto", "audience": "shared", "generation": 1,
+        "issuedAt": not_before, "notBefore": not_before, "expiresAt": not_before + 14 * 24 * 3600,
+        "activeKid": active_kid, "keys": keys,
+    }, separators=(",", ":")).encode()
+    wire = "\n".join(_sign_jws(key, payload) for key in roots)
+    pubs, privs = [], []
+    for key in roots:
+        pubs.append(base64.b64encode(key.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode())
+        privs.append(base64.b64encode(key.private_bytes(
+            serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())).decode())
+    return wire, pubs, privs
+
+
+def _sign_jws(private_key, payload):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+    header = _b64url(_JWS_HEADER)
+    body = _b64url(payload)
+    der = private_key.sign(f"{header}.{body}".encode(), ec.ECDSA(hashes.SHA256()))
+    r, s = utils.decode_dss_signature(der)
+    return f"{header}.{body}.{_b64url(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
+
+
+def manifest_issues(service, hybrid):
+    """Return redacted reasons. A document without a key-set is not a manifest."""
+    if not hybrid or ("key-set" not in hybrid and "key-pairs" not in hybrid):
+        return []
+    key_set = hybrid.get("key-set")
+    if not isinstance(key_set, str) or key_set.count("\n") != 1 or key_set.startswith("\n") or key_set.endswith("\n"):
+        return [f"{service}: key-set must be two compact JWS lines"]
+    try:
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        from cryptography.hazmat.primitives import serialization
+    except ImportError:
+        return [f"{service}: cryptography is required to verify the key-set"]
+    pubs = []
+    for root in hybrid.get("trusted-roots") or []:
+        try:
+            pubs.append(serialization.load_der_public_key(base64.b64decode(str(root), validate=True)))
+        except (ValueError, TypeError, binascii.Error):
+            return [f"{service}: trusted root is not an EC SPKI"]
+    if not pubs:
+        return [f"{service}: trusted-roots missing"]
+    payloads = []
+    for compact in key_set.split("\n"):
+        payload = _verify_jws(compact, pubs, hashes, ec, utils)
+        if payload is None:
+            return [f"{service}: key-set signature does not match trusted-roots"]
+        payloads.append(payload)
+    if payloads[0] != payloads[1]:
+        return [f"{service}: dual-signed payloads differ"]
+    try:
+        document = json.loads(payloads[0])
+    except json.JSONDecodeError:
+        return [f"{service}: key-set payload is not JSON"]
+    issues = []
+    now = int(time.time())
+    try:
+        issued, start, end = int(document["issuedAt"]), int(document["notBefore"]), int(document["expiresAt"])
+        if not (issued <= start < end) or end - start > 2_592_000 or not (start <= now < end):
+            issues.append(f"{service}: key-set time window is not acceptable")
+        if document.get("version") != 1 or document.get("purpose") != "transport-crypto" or document.get("audience") != "shared":
+            issues.append(f"{service}: key-set identity fields are not h2")
+        if document.get("activeKid") != hybrid.get("active-kid"):
+            issues.append(f"{service}: active-kid does not match the key-set")
+        items = document["keys"]
+    except (KeyError, TypeError, ValueError):
+        return issues or [f"{service}: key-set payload is incomplete"]
+    pairs = hybrid.get("key-pairs") or {}
+    if set(pairs) != {item.get("kid") for item in items}:
+        issues.append(f"{service}: key-pairs do not match the key-set")
+    for item in items:
+        kid = item.get("kid")
+        if kid in _RETIRED_KIDS:
+            issues.append(f"{service}: HYBRID {kid}: retired")
+            continue
+        pair = pairs.get(kid) or {}
+        if str(pair.get("suite") or "RSA_AES256GCM") != item.get("suite"):
+            issues.append(f"{service}: HYBRID {kid}: suite does not match the key-set")
+        try:
+            configured = base64.b64decode(str(pair.get("public-key", "")), validate=True)
+            published = _b64url_decode(item["publicKey"])
+        except (ValueError, TypeError, binascii.Error, KeyError):
+            issues.append(f"{service}: HYBRID {kid}: public key is not canonical")
+            continue
+        if not hmac.compare_digest(configured, published):
+            issues.append(f"{service}: HYBRID {kid}: manifest public key does not match")
+    return issues
+
+
+def _verify_jws(compact, pubs, hashes, ec, utils):
+    parts = compact.split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        if _b64url_decode(parts[0]) != _JWS_HEADER:
+            return None
+        signature = _b64url_decode(parts[2])
+        payload = _b64url_decode(parts[1])
+    except ValueError:
+        return None
+    if len(signature) != 64:
+        return None
+    der = utils.encode_dss_signature(int.from_bytes(signature[:32], "big"), int.from_bytes(signature[32:], "big"))
+    signed = f"{parts[0]}.{parts[1]}".encode()
+    for pub in pubs:
+        try:
+            pub.verify(der, signed, ec.ECDSA(hashes.SHA256()))
+            return payload
+        except Exception:
+            continue
+    return None
+
+
 def validate_value(name, value):
     """Validate secret formats by purpose; diagnostics return reasons and never include input values."""
     if not value or PLACEHOLDER.search(value):
@@ -182,8 +330,8 @@ def validate_value(name, value):
             key = base64.b64decode(value, validate=True)
         except (ValueError, binascii.Error):
             return "expected PKCS8 Base64"
-        if not key.startswith(b"\x30"):
-            return "expected DER private key"
+        if not key.startswith(b"\x30") and len(key) != 32:
+            return "expected PKCS8 or a 32-byte scalar"
     return None
 
 
@@ -244,15 +392,27 @@ def validate(configs, environments, group):
                 if identity in pairs:
                     continue
                 private = base64.b64decode(values[name], validate=True)
-                try:
-                    public = base64.b64decode(pair.get("public-key", ""), validate=True)
-                    matches = hmac.compare_digest(rsa_public(private), public)
-                except (ValueError, TypeError, binascii.Error):
-                    matches = False
+                suite = str(pair.get("suite") or "RSA_AES256GCM")
+                if suite == "SM2_SM4GCM":
+                    try:
+                        public = base64.b64decode(pair.get("public-key", ""), validate=True)
+                        matches = len(private) == 32 and len(public) == 65 and public[:1] == b"\x04"
+                    except (ValueError, TypeError, binascii.Error):
+                        matches = False
+                elif suite != "RSA_AES256GCM":
+                    issues.append(f"{service}: HYBRID {kid}: unknown suite")
+                    continue
+                else:
+                    try:
+                        public = base64.b64decode(pair.get("public-key", ""), validate=True)
+                        matches = hmac.compare_digest(rsa_public(private), public)
+                    except (ValueError, TypeError, binascii.Error):
+                        matches = False
                 if not matches:
                     issues.append(f"{service}: HYBRID {kid}: public/private key pair does not match")
                 else:
                     pairs.add(identity)
+            issues.extend(manifest_issues(service, hybrid))
     if "auth" in environments:
         for service in services:
             if service == "auth":
@@ -288,8 +448,6 @@ def catalog():
         "DRUID_USERNAME": "启用控制台时必填",
         "DRUID_PASSWORD": "启用控制台时必填",
         "INITIAL_PASSWORD_FIXED_VALUE": "FIXED 时必填",
-        "CRYPTO_AES_KEY": "使用传统 AES 时提供",
-        "CRYPTO_AES_GCM_KEY": "使用传统 AES_GCM 时提供",
         STORAGE_MODE_ENV: "可选实例覆盖，默认读对应 Group 的显式拓扑",
     }
     print("| 变量 | 消费服务 | 条件 |")

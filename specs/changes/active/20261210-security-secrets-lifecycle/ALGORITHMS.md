@@ -6,7 +6,7 @@
 |---|---|---|
 | 账本载荷 | 文本封装 `1:<keyId>:<iv>:<ciphertextWithTag>`，AES-256-GCM，原格式和行上下文决定 AAD | 用格式 1 的固有规则读历史数据。同一算法下换钥可沿用此格式及独立的密钥版本。改变算法、AAD 结构或编码时引入新格式描述 |
 | JWT | Auth 当前默认使用 RS256，公钥按 `kid` 通过 JWKS 发布，私有 JWK 加密存在账本 | 按签发方策略、用途、`kid`、密钥类型和 JWS `alg` 精确匹配。已有兼容期内的 RS256 令牌继续按原约束验签。请求头不能覆盖签发策略 |
-| HYBRID | `h1` 规定 RSA-OAEP-256 包裹随机内容密钥、A256GCM 加密请求和响应，双方使用既有头部和 AAD | 保留 `h1` 的既有输入输出及允许省略的头部。更换算法组合、材料编码或报文语义时定义新的协议版本。现有客户端只取得自己能正确处理的公钥及格式 |
+| HYBRID | 线协议由[传输加密 h2](../20261211-security-transport-crypto-h2/PROTOCOL.md)定义。框架未上线，不保留 `h1`，也不保留固定传输密钥。`kid` 只标识密钥材料，套件绑定在 `kid` 上 | 轮换和吊销沿用本变更的版本操作。协议、套件和报文语义不在本变更里另定。`h1` 报文直接拒绝 |
 | 服务认证与索引 | 请求认证和账本凭据索引都使用 HMAC-SHA256，各有独立用途、材料及输入 | 请求认证可随新协议增加密钥版本。索引算法变化会改变既有记录的定位方式，按实例维护或另行设计索引迁移，不能随 JWT/传输套件切换 |
 
 依据为[账本封装](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerCryptography.java)、[JWT 签发与验签接线](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)、[传输协议](../../../current/security/transport-crypto/SPEC.md)及[服务签名](../../../../ingot-framework/ingot-commons/src/main/java/com/ingot/framework/commons/utils/SessionAuthoritySignature.java)。
@@ -32,6 +32,6 @@
 
 ## 本变更如何证明可扩展
 
-- 用变更前制品生成的兼容样本验证格式 1、`h1` 和 RS256。测试一个旧消费者遇到新格式或新套件时的失败路径，确保只支持旧协议的站点不会被静默切换。
+- 用变更前制品生成的兼容样本验证格式 1 和 RS256。传输加密的 `h1` 不作为兼容样本。测试一个旧消费者遇到新格式或新套件时的失败路径，确保只支持旧协议的站点不会被静默切换。
 - 在隔离注册表中，用现有库提供的替代套件演练接入与退出。例如用 AES-128-GCM 检验对称密钥长度能由套件声明，用 ECDSA 签名测试项检验导入和公钥输出不会写死为 RSA。样本只用于验证接入契约。增加新套件只增加该用途的描述、实现和协议绑定。资产登记、轮换、吊销、审计和恢复状态机无需加入算法名称分支。生产构建和缺省配置不能激活测试项。
 - 阶段验收区分“生命周期契约可承载 SM2/SM4”和“某个产品链路已完成 SM2/SM4 互操作并获准启用”。后者须有该用途的正式协议、正反向量、端到端和旧版迁移证据。

@@ -10,6 +10,10 @@ spring:
 # Ingot业务配置
 ingot:
   security:
+    crypto:
+      hybrid:
+        # 浏览器路径去掉前端 /api 后，本服务再拼上的网关入口前缀。
+        gateway-prefix: "/member"
     # 仅本进程执行配置；IAM/Member 的锁定规则可不同。remote 时安全中心为主，本地是既有地板。
     account:
       # local 或 remote；remote 时下方 lockout 仅作 Nacos 地板

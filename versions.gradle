@@ -30,6 +30,7 @@ versions.xxl_job = "3.3.2"
 versions.logback = "1.5.20"
 versions.logstash_logback_encoder = "9.0"
 versions.caffeine = "3.2.3"
+versions.bouncycastle = "1.80"
 
 versions.ingot_plugin_mybatis = "0.2.4"
 
@@ -216,6 +217,7 @@ deps.useragent_parse = "nl.basjes.parse.useragent:yauaa:7.26.1"
 deps.amazon_awssdk = "software.amazon.awssdk:s3:${versions.amazon_awssdk}"
 deps.xxl_job = "com.xuxueli:xxl-job-core:${versions.xxl_job}"
 deps.caffeine = "com.github.ben-manes.caffeine:caffeine:${versions.caffeine}"
+deps.bouncycastle = "org.bouncycastle:bcprov-jdk18on:${versions.bouncycastle}"
 
 def plugins = [:]
 plugins.ingot_mybatis = "com.ingot:ingot-mybatisplus-plugin:${versions.ingot_plugin_mybatis}"

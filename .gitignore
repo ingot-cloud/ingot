@@ -20,6 +20,9 @@
 /deploy/services/.env
 /deploy/services/services-env/*.env
 
+# Local h2 transport private keys and offline manifest roots. Never commit.
+/nacos/local-h2-secrets/
+
 # Local Python tooling caches.
 __pycache__/
 *.py[cod]

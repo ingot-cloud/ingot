@@ -18,7 +18,6 @@ import com.ingot.cloud.iam.domain.shared.VersionInput;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.model.support.RShortcuts;
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
-import com.ingot.framework.security.crypto.annotation.InEncrypt;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -74,7 +73,6 @@ public class PlatformAccountAPI implements RShortcuts {
     @PostMapping
     @AdminOrHasAnyAuthority(IamAction.VALUE_PLATFORM_ACCOUNT_CREATE)
     @InCryptoHybridContext
-    @InEncrypt
     public R<AccountSecret> create(@Valid @RequestBody AccountCreateInput input) {
         return ok(accounts.create(input));
     }
@@ -201,7 +199,6 @@ public class PlatformAccountAPI implements RShortcuts {
     @PostMapping("/{id}/reset-password")
     @AdminOrHasAnyAuthority(IamAction.VALUE_PLATFORM_ACCOUNT_RESET_PASSWORD)
     @InCryptoHybridContext
-    @InEncrypt
     public R<AccountSecret> resetPassword(@PathVariable String id, @Valid @RequestBody VersionInput input) {
         return ok(accounts.resetPassword(id, input));
     }

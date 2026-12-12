@@ -3,6 +3,10 @@
 # 秘密由本进程环境注入；客户端/目录/条件开关修改后重启。策略刷新能力按使用手册逐项确认。
 ingot:
   security:
+    crypto:
+      hybrid:
+        # 浏览器路径去掉前端 /api 后，本服务再拼上的网关入口前缀。
+        gateway-prefix: ""
     oauth2:
       resource:
         public-urls:

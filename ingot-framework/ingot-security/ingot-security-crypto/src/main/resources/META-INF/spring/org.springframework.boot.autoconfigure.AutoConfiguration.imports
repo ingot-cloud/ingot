@@ -1,4 +1,1 @@
 com.ingot.framework.security.crypto.InCryptoConfiguration
-com.ingot.framework.security.crypto.InArgumentConfiguration
-com.ingot.framework.security.crypto.web.InEncryptResponseBodyAdvice
-com.ingot.framework.security.crypto.web.InDecryptRequestBodyAdvice

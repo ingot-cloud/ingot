@@ -1,5 +1,7 @@
 package com.ingot.framework.security.replay;
 
+import java.time.Duration;
+
 /**
  * <p>防重放校验器，以"时间戳窗口 + nonce 去重"两步校验判定请求是否为重放。</p>
  *
@@ -20,4 +22,10 @@ public interface ReplayGuard {
      * @param timestamp 请求时间戳（epoch millis）
      */
     void check(String namespace, String nonce, long timestamp);
+
+    /**
+     * 在调用方已经完成时间窗和报文认证之后占用 nonce。
+     * 保留时间由调用方传入，存储失败或重复都拒绝，不跟随 fail-open。
+     */
+    void acquire(String namespace, String nonce, Duration ttl);
 }

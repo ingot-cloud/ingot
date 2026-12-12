@@ -3,7 +3,6 @@ package com.ingot.cloud.iam.interfaces.http.platform;
 import com.ingot.cloud.iam.application.catalog.model.ApplicationPurgeInput;
 import com.ingot.cloud.iam.application.shared.model.SensitiveConfirmation;
 import com.ingot.cloud.iam.domain.shared.SensitiveConfirmationKind;
-import com.ingot.framework.security.crypto.annotation.InDecryptField;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -65,11 +64,10 @@ public class ApplicationPurgeRequest {
         private SensitiveConfirmationKind kind;
 
         /**
-         * 口令密文；Jackson 按 HYBRID 字段解密为明文后再交给验密。
+         * 口令。整个请求体由 h2 加密。
          */
         @NotBlank
-        @InDecryptField
-        @Schema(description = "口令明文；传输由 HYBRID 信封保护", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "口令明文；传输由 h2 整体加密保护", requiredMode = Schema.RequiredMode.REQUIRED)
         private String secret;
     }
 }

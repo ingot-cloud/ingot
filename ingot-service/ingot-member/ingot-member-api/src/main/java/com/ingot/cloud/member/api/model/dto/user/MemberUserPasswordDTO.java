@@ -2,7 +2,6 @@ package com.ingot.cloud.member.api.model.dto.user;
 
 import java.io.Serializable;
 
-import com.ingot.framework.security.crypto.annotation.InDecryptField;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -18,14 +17,12 @@ public class MemberUserPasswordDTO implements Serializable {
      * 旧密码
      */
     @Schema(description = "旧密码")
-    @InDecryptField
     private String password;
 
     /**
      * 新密码
      */
     @Schema(description = "新密码")
-    @InDecryptField
     private String newPassword;
 }
 

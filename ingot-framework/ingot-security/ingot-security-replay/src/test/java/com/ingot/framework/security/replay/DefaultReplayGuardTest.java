@@ -99,4 +99,20 @@ class DefaultReplayGuardTest {
         DefaultReplayGuard guard = guard(properties, failing);
         assertDoesNotThrow(() -> guard.check("crypto", "n1", System.currentTimeMillis()));
     }
+
+    @Test
+    void acquireKeepsNonceForCallerTtlAndRejectsStoreFailureEvenWhenFailOpen() {
+        ReplayProperties properties = new ReplayProperties();
+        properties.setFailOpen(true);
+        InMemoryNonceStore store = new InMemoryNonceStore();
+        DefaultReplayGuard guard = guard(properties, store);
+        assertDoesNotThrow(() -> guard.acquire("crypto", "nonce-a", Duration.ofMinutes(10)));
+        assertThrows(BizException.class, () -> guard.acquire("crypto", "nonce-a", Duration.ofMinutes(10)));
+        NonceStore failing = (key, ttl) -> {
+            throw new IllegalStateException("down");
+        };
+        BizException ex = assertThrows(BizException.class,
+                () -> guard(properties, failing).acquire("crypto", "nonce-b", Duration.ofMinutes(10)));
+        assertEquals(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE.getCode(), ex.getCode());
+    }
 }

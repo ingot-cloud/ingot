@@ -10,7 +10,7 @@
 |---|---|---|---|
 | F01 | common 的主体使用 feign.client/okhttp/httpclient/compression/circuitbreaker；本地 OpenFeign 4.3.0 配置元数据使用 spring.cloud.openfeign.* | 使用当前有效前缀；显式配置普通 Feign 连接 5s、读取 10s；默认日志 NONE。保留现有默认 JDK transport，不为清理而启用 OkHttp/HC5、压缩或第二套熔断。删除不适用于该 transport 的池参数和示例 | 实际客户端/Options/Logger.Level、连接/读取超时、特殊客户端覆盖；超时变化属于明确行为修复 |
 | F02 | common 的 feign.sentinel.enabled 与本仓库 SentinelAutoConfiguration 读取的 spring.cloud.openfeign.sentinel.enabled 不同 | 使用后者，保留默认 true 和 FEIGN_SENTINEL_ENABLED 可选覆盖；不再宣称旧键有效 | true/false 均能控制自有 Sentinel Feign.Builder 装配；禁用时不能误装另一 Sentinel builder |
-| F03 | InCryptoProperties 使用 ingot.security.crypto；公钥控制器条件读取 ingot.crypto.hybrid | 条件和文档统一为 ingot.security.crypto.hybrid.public-key-endpoint-enabled；不保留双前缀；默认 true，三组保持现有公开端点默认行为 | true 有控制器、false 无控制器；BFF 的公开路由及 HYBRID 解密继续有效；开关重启生效 |
+| F03 | InCryptoProperties 使用 ingot.security.crypto；公钥控制器条件读取 ingot.crypto.hybrid | 条件统一到 `ingot.security.crypto.hybrid`，不保留双前缀。2026-12-11 的 h2 删除了 `public-key-endpoint-enabled`：`GET /crypto/public-keys` 随 crypto 自动配置提供，不能再关掉 | BFF 匿名路由仍放行该端点；响应是 `application/jose` 的签名清单，不是 `R<>` |
 | F04 | Security 导入 crypto，但当前 Gradle 运行依赖没有 ingot-security-crypto | 移除六服务中 Security 的无消费者导入及私钥要求；不新增运行依赖；依赖证据纳入验证 | Security 启动不需要 Crypto 私钥；BFF/IAM/Member 的导入不丢失 |
 | F05 | IAM 的 DEV/PROD 有 rustfs 段，TEST 无；当前实际依赖为 MinIO | 删除未消费 RustFS 配置和运行示例，保留 MinIO、下载桶和对象存储契约 | IAM/Member 实际 OssService 仍为原 MinIO；上传/下载链不变；不切 provider |
 | F06 | common 有 jasypt.encryptor.password，版本表仅声明依赖字符串，运行依赖未接入 | 移除无效段和 JASYPT_PASSWORD 必填宣传；不引入 Jasypt；密钥仍经环境引用 | 六服务无需 JASYPT_PASSWORD；文档不承诺 ENC(...)；现有明文公开配置读取不变 |

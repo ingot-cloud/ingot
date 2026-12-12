@@ -50,7 +50,10 @@ def replace_scalars(text, updates):
     for path, value in updates.items():
         node = root
         for key in path:
-            node = next(v for k, v in node.value if k.value == key)
+            if isinstance(key, int):
+                node = node.value[key]
+            else:
+                node = next(v for k, v in node.value if k.value == key)
         require(isinstance(node, yaml.ScalarNode), "目标 YAML 字段必须是标量")
         edits.append((node.start_mark.index, node.end_mark.index, json.dumps(value)))
     for start, end, value in sorted(edits, reverse=True):
@@ -120,7 +123,13 @@ class Contract:
             security = self.docs[f"in-service-{s}.yml"]["ingot"]["security"]
             if s != "auth":
                 require(set(security.get("ledger", {})) <= {"storage-mode"}, f"{s} 请核对额外账本覆盖")
-            require("hybrid" not in security.get("crypto", {}), f"{s} HYBRID 版本请统一在 in-security-crypto.yml 配置")
+            hybrid = security.get("crypto", {}).get("hybrid", {})
+            if s in ("bff", "iam", "member"):
+                require(set(hybrid) == {"gateway-prefix"}, f"{s} 服务文件只允许覆盖 gateway-prefix")
+                expected = {"iam": "/iam", "member": "/member", "bff": ""}[s]
+                require(hybrid["gateway-prefix"] == expected, f"{s} gateway-prefix 与网关入口不符")
+            else:
+                require(not hybrid, f"{s} 请勿覆盖 HYBRID")
         self.check_roles()
         self.names = set.union(*self.allowed.values())
 
@@ -210,14 +219,28 @@ class Contract:
             name = "in-service-auth.yml"
             text[name] = replace_scalars(text[name], {(*LEDGER, "incarnation"): incarnation})
         updates = {}
+        publics = {}
         for kid, name in self.pairs.items():
             public = base64.b64encode(pf.rsa_public(base64.b64decode(keys[name], validate=True))).decode()
+            publics[kid] = public
             old = self.hybrid["key-pairs"][kid]["public-key"]
             if old != public:
                 original_template = fresh and material.get("template_public", {}).get(kid) == digest(old)
                 require(original_template or material.get("provision", False) and old == "REPLACE_WITH_PUBLIC_KEY",
                         f"{name} 与已有公钥不匹配，请恢复配套材料")
                 updates[(*HYBRID, "key-pairs", kid, "public-key")] = public
+        if updates:
+            if material.get("h2_public") == publics and isinstance(material.get("h2_wire"), str):
+                wire, roots = material["h2_wire"], material["h2_root_public"]
+            else:
+                wire, roots, private_roots = pf.issue_manifest(self.hybrid["active-kid"], publics)
+                material["h2_public"] = dict(publics)
+                material["h2_wire"] = wire
+                material["h2_root_public"] = roots
+                material["h2_roots"] = private_roots
+            updates[(*HYBRID, "key-set")] = wire
+            updates[(*HYBRID, "trusted-roots", 0)] = roots[0]
+            updates[(*HYBRID, "trusted-roots", 1)] = roots[1]
         name = "in-security-crypto.yml"
         text[name] = replace_scalars(text[name], updates)
         return text

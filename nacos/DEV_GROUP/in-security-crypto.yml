@@ -1,25 +1,20 @@
-# 传输加密协议：BFF / IAM / Member 加载；Auth / Gateway / Security 不加载。
-# 公钥可公开，私钥按 kid 从各进程环境注入（PKCS8 Base64），不得使用模板私钥或跨环境复用。
-# 保留实际在用的当前/历史 kid 与匹配密钥；Nacos 可重载配置，进程环境秘密变更仍须重建或重启。
+# 传输加密协议 h2：BFF / IAM / Member 加载；Auth / Gateway / Security 不加载。
+# 公钥和已签名清单可公开。私钥只从进程环境注入，不写入本文件。
+# 清单有效期不超过 30 天，离线每 14 天重签。根私钥不进仓库、Nacos 和运行进程。
 ingot:
   security:
     crypto:
       hybrid:
-        response-wrap: DATA_ONLY          # DATA_ONLY:只加密 R.data, FULL:加密所有
-        active-kid: k-2026-08             # 当前激活 kid，响应头 In-Crypto-Kv 会回这个值
-        public-key-endpoint-enabled: true # 仅公钥下发服务开 true，其它服务可 false
+        active-kid: k-h2-dev
         replay-namespace: crypto
+        max-body-bytes: 1048576
+        trusted-roots:
+          - MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEANI6G9+bMuhgbz4wcM/D4Urcq6J1r1MqHZfsultdagp5H+bq7HmsNvlg++SP6LWDreyD8MrDBpP/31Xju1xxJA==
+          - MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYeolZn/xqHKuav29qTIT5mr0wKEeLEs9YRAkpSIrUvRnTQBD9YNcQw070Q8Dyy0IIJSr3E0dT8x7BA3x9ys3oA==
+        key-set: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImluZ290LWtleXNldCJ9.eyJ2ZXJzaW9uIjoxLCJwdXJwb3NlIjoidHJhbnNwb3J0LWNyeXB0byIsImF1ZGllbmNlIjoic2hhcmVkIiwiZ2VuZXJhdGlvbiI6MSwiaXNzdWVkQXQiOjE3OTY5NjA1ODIsIm5vdEJlZm9yZSI6MTc5Njk2MDU4MiwiZXhwaXJlc0F0IjoxNzk4MTcwMTgyLCJhY3RpdmVLaWQiOiJrLWgyLWRldiIsImtleXMiOlt7ImtpZCI6ImstaDItZGV2Iiwic3VpdGUiOiJSU0FfQUVTMjU2R0NNIiwia2V5Rm9ybWF0IjoiU1BLSV9ERVIiLCJwdWJsaWNLZXkiOiJNSUlCSWpBTkJna3Foa2lHOXcwQkFRRUZBQU9DQVE4QU1JSUJDZ0tDQVFFQXJRWUhtTzlZZWlQUkdvQmh3OUJhWjRmRXNxWkxMUmJfVnlleC0za05odWRuWjdDMlVkWkFNejN6Mlg4TjlhVkNPd2xKd2VFOER6Nl82QUcyQWFaSFdiZi1kZUdwQXR4Yl9FN3M1LUtreHh2U1JUdG1ySm5nblQzaXJqbkZJVVRWTkJ4OW04YTBQR0RvX25vRHgtQ3JpTUZPYjd4NEQ2dUJib0ZHYURQOFVYQl9jV1ZQYnpJYUNOdnVleTNWRS1qcGJIbWNJbFFHbDZnRUk4TkpKM1E5akFxNjRoX1Y4T2xUSjFzcXc2RldFLU1oN3QwTHFRdG5XVmdCV0pMVGd5MzdYVTNDeU4xRm1OSmxyU01heHBONlR2dUZ2Y2JBUTByUlRyUHNrQnVsZWVSMFV6ZFdKbWRIdnNBb01CMDQwQ1F2by1zbTIweXRDMGFvZEFfWU1EX3pZUUlEQVFBQiIsInN0YXR1cyI6ImFjdGl2ZSJ9XX0._0KhUz8ot2vF6xBVBJOUfRxbklDz5z0WeSbbYoeVbZMHrR6iD8kV48ESmX_NhzRvdjA02lcNPhagU1nLT6puPw\neyJhbGciOiJFUzI1NiIsInR5cCI6ImluZ290LWtleXNldCJ9.eyJ2ZXJzaW9uIjoxLCJwdXJwb3NlIjoidHJhbnNwb3J0LWNyeXB0byIsImF1ZGllbmNlIjoic2hhcmVkIiwiZ2VuZXJhdGlvbiI6MSwiaXNzdWVkQXQiOjE3OTY5NjA1ODIsIm5vdEJlZm9yZSI6MTc5Njk2MDU4MiwiZXhwaXJlc0F0IjoxNzk4MTcwMTgyLCJhY3RpdmVLaWQiOiJrLWgyLWRldiIsImtleXMiOlt7ImtpZCI6ImstaDItZGV2Iiwic3VpdGUiOiJSU0FfQUVTMjU2R0NNIiwia2V5Rm9ybWF0IjoiU1BLSV9ERVIiLCJwdWJsaWNLZXkiOiJNSUlCSWpBTkJna3Foa2lHOXcwQkFRRUZBQU9DQVE4QU1JSUJDZ0tDQVFFQXJRWUhtTzlZZWlQUkdvQmh3OUJhWjRmRXNxWkxMUmJfVnlleC0za05odWRuWjdDMlVkWkFNejN6Mlg4TjlhVkNPd2xKd2VFOER6Nl82QUcyQWFaSFdiZi1kZUdwQXR4Yl9FN3M1LUtreHh2U1JUdG1ySm5nblQzaXJqbkZJVVRWTkJ4OW04YTBQR0RvX25vRHgtQ3JpTUZPYjd4NEQ2dUJib0ZHYURQOFVYQl9jV1ZQYnpJYUNOdnVleTNWRS1qcGJIbWNJbFFHbDZnRUk4TkpKM1E5akFxNjRoX1Y4T2xUSjFzcXc2RldFLU1oN3QwTHFRdG5XVmdCV0pMVGd5MzdYVTNDeU4xRm1OSmxyU01heHBONlR2dUZ2Y2JBUTByUlRyUHNrQnVsZWVSMFV6ZFdKbWRIdnNBb01CMDQwQ1F2by1zbTIweXRDMGFvZEFfWU1EX3pZUUlEQVFBQiIsInN0YXR1cyI6ImFjdGl2ZSJ9XX0.YxMz-54fBTaYbRsylbbtkO27lKL-Sk0fn3DWTUN94eYy_awESUVJWCxAIC1IyKMFWcEIZqyeqIrk6sDgjhoKmA"
         key-pairs:
-          k-2026-07:                      # kid 自定义，与前端请求头 In-Crypto-Kv 对应
-            public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtT+qSECawCIr4zxu8NnONfByHIGFx7GfOgMHV/5egCm4UKmAXDlOsILqH7QFecBufIiOLtZrC+KGfPLjft7bp+POS5V4VhkW9+zl2xTAfK17LiH7FnRxu9pTVn28SHByI2fFdkhyxtRMdfI+AqxLXQXex0LPHR2gIfrylgvnakwj2G0PToGfk5iS1A+hdQLosrG35ES1D5PaF1zpnogVBLTBjwfwW6N7Jmq4xNS2ISKukJo5uvEMVJ3+twlhGj4G+4oTxayX269QJneUnQODxX8uJ0LAQbMQBHP2irp1/MqapmMa46oWsd/kxnu29r9njcvjs2t2zyFpEO8gn4TcqwIDAQAB
-            # 本 kid 的 PKCS8 Base64 私钥；与本环境公钥配对，禁止使用仓库历史示例私钥补齐。
-            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_K202607}
-          k-2026-08:
-            public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAndaldp75Al2mklPmcf1jLRX4LZKRFyCYOLf5uZiJfnlspJi9hy+NYdlztPgO7WwQwlufT6ejYZlpN3agT+3Kj3g/xN7eBJHTc+u892RrLz6ismgbqNEhBA57x9j0PGUuFfpzRZYoHTbrkzNlM23nDHqj2esRqwchV27nMSBUSZ2CTwH80Fx6pX6UX1av2n9piU6tLO1Zdy9qkBzoVWvJ8YUKi029qIrUg0s3TLiHdKZMZykrOm9qxbPnSojpi8NHn3LzCtiX7dQMb0nE5Df1D1sVNdsFzqA/a1Bp9yQpuR5Q5yYTWoTYg7mUOgKyCy52qqoIpI2qGrvxpYpRqyGAcwIDAQAB
-            # 本 kid 的 PKCS8 Base64 私钥；与本环境公钥配对，禁止使用仓库历史示例私钥补齐。
-            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_K202608}
-      # 传统 AES/AES_GCM 模式才需要，保持算法原有密钥格式；只使用 HYBRID 时可不设置，无可用默认秘密。
-      secretKeys:
-        # 加密密钥 - 生产环境必须通过环境变量配置
-        aes: ${CRYPTO_AES_KEY:}
-        aes_gcm: ${CRYPTO_AES_GCM_KEY:}
+          k-h2-dev:
+            suite: RSA_AES256GCM
+            public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArQYHmO9YeiPRGoBhw9BaZ4fEsqZLLRb/Vyex+3kNhudnZ7C2UdZAMz3z2X8N9aVCOwlJweE8Dz6/6AG2AaZHWbf+deGpAtxb/E7s5+KkxxvSRTtmrJngnT3irjnFIUTVNBx9m8a0PGDo/noDx+CriMFOb7x4D6uBboFGaDP8UXB/cWVPbzIaCNvuey3VE+jpbHmcIlQGl6gEI8NJJ3Q9jAq64h/V8OlTJ1sqw6FWE+Mh7t0LqQtnWVgBWJLTgy37XU3CyN1FmNJlrSMaxpN6TvuFvcbAQ0rRTrPskBuleeR0UzdWJmdHvsAoMB040CQvo+sm20ytC0aodA/YMD/zYQIDAQAB
+            # 本 kid 的 PKCS8 Base64 私钥；只从进程环境注入，禁止写入本文件。
+            private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_H2}

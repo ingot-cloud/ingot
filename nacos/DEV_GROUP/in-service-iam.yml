@@ -10,6 +10,10 @@ spring:
 # Ingot业务配置
 ingot:
   security:
+    crypto:
+      hybrid:
+        # 浏览器路径去掉前端 /api 后，本服务再拼上的网关入口前缀。
+        gateway-prefix: "/iam"
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     # IAM → Auth 安全变更通道复用公共 Auth 地址；此通道双向密钥与普通资源查询密钥隔离。
     mutation-peer:

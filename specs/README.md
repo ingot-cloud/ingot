@@ -188,6 +188,8 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [传输加密协议 h2](./changes/active/20261211-security-transport-crypto-h2/README.md)（implementing。整体认证加密、RSA 与国密套件、公钥清单签名。前端对应 `ingot-admin` 的 `20261211-packages-transport-crypto-h2`）。
+
 - [密钥与敏感凭据生命周期](./changes/active/20261210-security-secrets-lifecycle/README.md)（review，覆盖轮换、紧急吊销、灾备与算法扩展）。
 
 - [环境初始化：数据库、Nacos 与账本](./changes/active/20261208-framework-environment-initialization/README.md)（implementing）。

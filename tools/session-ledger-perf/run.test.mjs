@@ -170,9 +170,9 @@ test("runner exercises both origins, validates identity transitions and records 
 
   const cryptoModule = join(folder, "crypto.mjs");
   writeFileSync(cryptoModule, [
-    "export class KeyStore { constructor(fetcher) { this.fetcher = fetcher; } }",
-    "export async function createEnvelopeSession(store) { await store.fetcher(); return { headers: {} }; }",
-    "export function encryptRequestContent(value) { return value; }",
+    "export class KeyStore { constructor(options) { this.fetcher = options.fetcher; } }",
+    "export async function createEnvelope(store, binding) { await store.fetcher(); return { headers: { \"Content-Type\": \"application/json\" }, body: JSON.parse(new TextDecoder().decode(binding.plaintext)) }; }",
+    "export function openEnvelope() { return new Uint8Array(); }",
   ].join("\n"));
   const input = join(folder, "input.json");
   const secrets = join(folder, "secrets.json");
@@ -312,7 +312,7 @@ test("P02 fixture check verifies the agreed browser scale and rejects a short or
   const plan = join(folder, "plan.json");
   const fixture = join(folder, "fixture.json");
   const cryptoModule = join(folder, "crypto.mjs");
-  writeFileSync(cryptoModule, "export class KeyStore {};\nexport function createEnvelopeSession() {};\nexport function encryptRequestContent() {};\n");
+  writeFileSync(cryptoModule, "export class KeyStore {};\nexport function createEnvelope() {};\nexport function openEnvelope() {};\n");
   writeFileSync(plan, JSON.stringify({
     version: "B", scenario: "refresh", fixtureProfile: "p02", seed: 1, warmupSeconds: 300, cryptoModule,
     windows: [

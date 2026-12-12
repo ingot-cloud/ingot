@@ -184,6 +184,10 @@ final class Formats {
         for (var edit : edits.entrySet()) {
             Node node = root;
             for (String key : edit.getKey()) {
+                if (node instanceof SequenceNode sequence && key.matches("[0-9]+")) {
+                    node = sequence.getValue().get(Integer.parseInt(key));
+                    continue;
+                }
                 node = ((MappingNode) node).getValue().stream()
                         .filter(t -> ((ScalarNode) t.getKeyNode()).getValue().equals(key))
                         .findFirst().orElseThrow().getValueNode();

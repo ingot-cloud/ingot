@@ -22,12 +22,20 @@ class TransportError(RuntimeError):
         super().__init__(f"HTTP {status} {urlparse(url).path}: {body[:300]}")
 
 
-class HttpTransport:
-    """基于 urllib 的 JSON/表单传输，敏感 IAM 接口使用当前 HYBRID 信封。"""
+_ENCRYPTED = re.compile(
+    r"^/(?:iam/v1/(?:platform/accounts(?:/[^/]+/reset-password)?|platform/applications/[^/]+/purge"
+    r"|tenant/members|tenant/settings/owner-transfer|me/password)"
+    r"|member/v1/app/user|bff/auth/(?:platform|tenant)/login)$"
+)
 
-    def __init__(self, gateway: str):
+
+class HttpTransport:
+    """基于 urllib 的 JSON/表单传输。标记过的接口走 h2 整包加密。"""
+
+    def __init__(self, gateway: str, trusted_roots: list[str] | None = None):
         self.gateway = gateway
         self.key_url = f"{gateway}/crypto/public-keys"
+        self.trusted_roots = list(trusted_roots or [])
 
     def request(
         self,
@@ -41,59 +49,87 @@ class HttpTransport:
         timeout: int = 30,
     ) -> dict:
         path = urlparse(url.removeprefix(self.gateway)).path
-        encrypted_response = method == "POST" and bool(re.fullmatch(
-            r"/iam/v1/(?:platform/accounts(?:/[^/]+/reset-password)?|tenant/members)", path
-        ))
-        encrypted_request = method == "PUT" and path == "/iam/v1/me/password"
-        if encrypted_response or encrypted_request:
-            parsed = self._hybrid(method, url, headers, json_body, timeout, encrypted_request)
+        if _ENCRYPTED.fullmatch(path):
+            parsed = self._hybrid(method, url, headers, json_body, timeout)
         else:
             parsed = self._send(method, url, headers, json_body, form, basic, timeout)
         if not isinstance(parsed, dict):
             raise TransportError(0, url, "响应不是 JSON 对象")
         return parsed
 
-    def _hybrid(self, method, url, headers, json_body, timeout, encrypted_request):
+    def _hybrid(self, method, url, headers, json_body, timeout):
         try:
             from cryptography.exceptions import InvalidTag
-            from cryptography.hazmat.primitives import hashes, serialization
-            from cryptography.hazmat.primitives.asymmetric import padding
-            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            import h2
         except ImportError as exc:
             raise TransportError(0, url, "IAM 凭证接口需要 Python cryptography 依赖") from exc
-
-        keys = self.request("GET", self.key_url, timeout=timeout).get("data")
-        key = next((item for item in keys if item.get("active")), None) if isinstance(keys, list) else None
-        if not key or key.get("alg") != "RSA-OAEP-256":
-            raise TransportError(0, self.key_url, "未返回可用的 HYBRID 活跃公钥")
-        cek = secrets.token_bytes(32)
-        nonce = b64encode(secrets.token_bytes(16)).decode()
-        timestamp = str(time_ns() // 1_000_000)
-        kid = key["kid"]
-        aad = f"h1|{kid}|{nonce}|{timestamp}".encode()
-        public_key = serialization.load_der_public_key(b64decode(key["publicKey"], validate=True))
-        wrapped = public_key.encrypt(cek, padding.OAEP(
-            mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None
-        ))
-        crypto_headers = dict(headers or {}) | {
-            "In-Crypto-Md": "h1", "In-Crypto-Kv": kid, "In-Crypto-Sk": b64encode(wrapped).decode(),
-            "In-Crypto-No": nonce, "In-Crypto-Ts": timestamp,
-        }
-        aes = AESGCM(cek)
-        if encrypted_request:
-            iv = secrets.token_bytes(12)
-            encoded = iv + aes.encrypt(iv, json.dumps(json_body).encode(), aad)
-            json_body = {"data": b64encode(encoded).decode()}
-        result = self._send(method, url, crypto_headers, json_body, None, None, timeout)
-        if encrypted_request or (isinstance(result, dict) and result.get("success") is False):
-            return result
+        if not self.trusted_roots:
+            raise TransportError(0, self.key_url, "缺少验清单用的根公钥")
+        status, response_headers, raw = self._exchange("GET", self.key_url, None, None, timeout)
+        if status != 200:
+            raise TransportError(status, self.key_url, raw.decode(errors="replace")[:300])
         try:
-            ciphertext = result["data"] if isinstance(result, dict) else result
-            encoded = b64decode(ciphertext, validate=True)
-            decoded = json.loads(aes.decrypt(encoded[:12], encoded[12:], aad))
-        except (InvalidTag, KeyError, TypeError, ValueError) as exc:
-            raise TransportError(0, url, "HYBRID 响应解密或解析失败") from exc
-        return result | {"data": decoded} if isinstance(result, dict) else decoded
+            kid, public_key = h2.active_key(raw.decode(), self.trusted_roots)
+            cek = secrets.token_bytes(32)
+            nonce = secrets.token_bytes(16)
+            timestamp = str(time_ns() // 1_000_000)
+            wrapped = h2.wrap_cek(public_key, cek)
+            parsed = urlparse(url)
+            version = ""
+            for name, value in (headers or {}).items():
+                if name.lower() == "in-bff-context-version":
+                    version = value
+            context = h2.request_context(
+                kid, wrapped, nonce, timestamp, method.upper(), parsed.path, parsed.query, version)
+            plaintext = b"" if json_body is None else json.dumps(json_body).encode()
+            wire = h2.seal(h2.derive(cek, kid, nonce, "req"), secrets.token_bytes(12), context, plaintext)
+        except (ValueError, TypeError) as exc:
+            raise TransportError(0, self.key_url, "公钥清单不可用") from exc
+        crypto_headers = dict(headers or {}) | {
+            "Content-Type": h2.CONTENT_TYPE,
+            "In-Crypto-Md": "h2", "In-Crypto-Kv": kid, "In-Crypto-Sk": h2.b64url(wrapped),
+            "In-Crypto-No": h2.b64url(nonce), "In-Crypto-Ts": timestamp,
+        }
+        status, response_headers, raw = self._exchange(method, url, crypto_headers, wire, timeout)
+        content_type = ""
+        for name, value in response_headers.items():
+            if name.lower() == "content-type":
+                content_type = value.split(";", 1)[0].strip().lower()
+        if content_type != h2.CONTENT_TYPE:
+            try:
+                parsed_error = json.loads(raw) if raw else {}
+            except json.JSONDecodeError as exc:
+                raise TransportError(status, url, raw.decode(errors="replace")[:300]) from exc
+            if not isinstance(parsed_error, dict):
+                raise TransportError(status, url, "认证前的响应不是 JSON 对象")
+            return parsed_error
+        hint = ""
+        for name, value in response_headers.items():
+            if name.lower() == "in-crypto-nh":
+                hint = value
+        try:
+            opened = h2.open_wire(
+                h2.derive(cek, kid, nonce, "resp"),
+                h2.response_aad(context, status, kid, hint),
+                raw,
+            )
+            decoded = json.loads(opened) if opened else {}
+        except (InvalidTag, ValueError, json.JSONDecodeError) as exc:
+            raise TransportError(status, url, "h2 响应解密或解析失败") from exc
+        if not isinstance(decoded, dict):
+            raise TransportError(status, url, "h2 明文不是 JSON 对象")
+        return decoded
+
+    def _exchange(self, method, url, headers, body, timeout):
+        request = Request(url, data=body, headers=dict(headers or {}), method=method)
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return response.status, {key.lower(): value for key, value in response.headers.items()}, response.read()
+        except HTTPError as exc:
+            raw = exc.read() if exc.fp else b""
+            return exc.code, {key.lower(): value for key, value in exc.headers.items()}, raw
+        except URLError as exc:
+            raise TransportError(0, url, str(exc.reason)) from exc
 
     def _send(self, method, url, headers, json_body, form, basic, timeout):
         payload = None

@@ -11,8 +11,6 @@ import com.ingot.cloud.iam.application.account.model.PasswordChangeState;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.model.support.RShortcuts;
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
-import com.ingot.framework.security.crypto.annotation.InDecrypt;
-import com.ingot.framework.security.crypto.model.CryptoType;
 import com.ingot.framework.security.config.annotation.web.configuration.PasswordChangeAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -105,7 +103,6 @@ public class CurrentSessionAPI implements RShortcuts {
     @PutMapping(PASSWORD_PATH)
     @PasswordChangeAccess
     @InCryptoHybridContext
-    @InDecrypt(CryptoType.HYBRID)
     public R<Void> updatePassword(@Valid @RequestBody CurrentPasswordInput input) {
         accounts.updatePassword(input);
         return ok();

@@ -53,7 +53,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
-import com.ingot.framework.security.crypto.annotation.InEncrypt;
 
 /**
  * <p>提供租户成员列表、创建、重新加入、资料、暂停、移出、任职替换与表格导入导出，跨租户引用由服务端拒绝。</p>
@@ -132,7 +131,6 @@ public class TenantMemberCommandAPI implements RShortcuts {
     @Operation(summary = "添加成员")
     @PostMapping
     @InCryptoHybridContext
-    @InEncrypt
     @FieldControl(domain = AuthorizationDomain.TENANT, applicationCode = MemberResources.TENANT_APPLICATION, resourceCode = MemberResources.MEMBER, action = IamAction.VALUE_TENANT_MEMBER_CREATE, use = FieldUse.WRITE, valueType = TenantMemberCreateInput.class)
     public R<TenantMemberCreated> create(@Valid @RequestBody TenantMemberCreateInput input) {
         return ok(onboarding.create(input));

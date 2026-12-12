@@ -60,6 +60,27 @@ public class DefaultReplayGuard implements ReplayGuard {
         }
     }
 
+    @Override
+    public void acquire(String namespace, String nonce, Duration ttl) {
+        if (StrUtil.isBlank(nonce)) {
+            throw new BizException(ReplayErrorCode.REPLAY_NONCE_DUPLICATE);
+        }
+        if (ttl == null || ttl.isNegative() || ttl.isZero()) {
+            throw new BizException(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE);
+        }
+        String key = buildKey(namespace, nonce);
+        boolean acquired;
+        try {
+            acquired = nonceStore.tryAcquire(key, ttl);
+        } catch (Exception e) {
+            log.error("[ingot-replay] 存储不可用，拒绝占用 - namespace={}", namespace, e);
+            throw new BizException(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE);
+        }
+        if (!acquired) {
+            throw new BizException(ReplayErrorCode.REPLAY_NONCE_DUPLICATE);
+        }
+    }
+
     private String buildKey(String namespace, String nonce) {
         return properties.getKeyPrefix() + namespace + ":" + nonce;
     }

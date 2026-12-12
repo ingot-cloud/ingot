@@ -1,5 +1,7 @@
 package com.ingot.env;
 
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.*;
@@ -19,10 +21,11 @@ final class Materials {
     private static final String RING_VERSIONS = "ledger_versions", PAIR_VERSIONS = "hybrid_versions";
     private static final String PLACE = "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION";
     private static final String GENERATED = "generated", TEMPLATE = "template_public";
-    // 仓库初装快照随附的两把演示公钥。其他实值视为已有实例材料。
+    // 仓库三个环境初装快照的传输公钥摘要。其他实值视为已有实例材料。
     private static final Map<String, String> INITIAL_PUBLIC = Map.of(
-            "k-2026-07", "411066ec89accbdb00022432d7459f233370a09c7e47be54b3c9d6f1be954075",
-            "k-2026-08", "ef9beb2400573d8e29960dd8f9a24a526abd60f2715745ca9e5073f29ec440eb");
+            "k-h2-dev", "e315789740f7ebb4698abf16ed7e43654aaea26255e8ce291e24e5d43e48cafd",
+            "k-h2-test", "f91fcefecc9e9e94b5ad0b0b3161244150b8e263c7a27898273dffeaadeb34c1",
+            "k-h2-prod", "9912f2b67a8e35f8c4e2ca4955aa0c44a68ad1e99bb40c4c248acafc088a11dd");
     private static final int KEY_BYTES = 32, RSA_BITS = 2048;
     private static final Base64.Encoder B64 = Base64.getEncoder();
 
@@ -148,15 +151,111 @@ final class Materials {
             output.put(AUTH_FILE, replace(c.text.get(AUTH_FILE), Map.of(List.of("ingot", "security", "ledger", INCARNATION), id)));
         }
         var edits = new HashMap<List<String>, String>();
+        var publics = new TreeMap<String, String>();
         c.pairs.forEach((kid, name) -> {
             String current = publicValue(c, kid);
             String actual = publicKey(name, decode(name, keys.get(name)));
+            publics.put(kid, actual);
             if (actual.equals(current)) return;
             require((fresh && hash(current).equals(map(material.get(TEMPLATE)).get(kid)))
                     || (provision && "REPLACE_WITH_PUBLIC_KEY".equals(current)), name + " 与已有公钥不匹配");
             edits.put(List.of("ingot", "security", "crypto", "hybrid", PAIRS, kid, PUBLIC_KEY), actual);
         });
-        if (!edits.isEmpty()) output.put(CRYPTO_FILE, replace(c.text.get(CRYPTO_FILE), edits));
+        if (!edits.isEmpty()) {
+            Signed signed = reuseOrSign(material, String.valueOf(c.hybrid.get("active-kid")), publics);
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", "key-set"), signed.wire());
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", "trusted-roots", "0"), signed.roots().get(0));
+            edits.put(List.of("ingot", "security", "crypto", "hybrid", "trusted-roots", "1"), signed.roots().get(1));
+            output.put(CRYPTO_FILE, replace(c.text.get(CRYPTO_FILE), edits));
+        }
         return output;
+    }
+
+    private record Signed(String wire, List<String> roots, List<String> privateRoots) {
+    }
+
+    /** 同一把传输公钥重复准备时复用已签清单，避免检查阶段每次得到不同签名。 */
+    private static Signed reuseOrSign(Map<String, Object> material, String activeKid, Map<String, String> publics) {
+        if (publics.equals(material.get("h2_public")) && material.get("h2_wire") instanceof String wire
+                && material.get("h2_root_public") instanceof List<?> roots
+                && material.get("h2_roots") instanceof List<?> privateRoots
+                && roots.size() == 2 && privateRoots.size() == 2) {
+            return new Signed(wire, List.of(String.valueOf(roots.get(0)), String.valueOf(roots.get(1))),
+                    List.of(String.valueOf(privateRoots.get(0)), String.valueOf(privateRoots.get(1))));
+        }
+        Signed signed = signManifest(activeKid, publics);
+        material.put("h2_public", new TreeMap<>(publics));
+        material.put("h2_wire", signed.wire());
+        material.put("h2_root_public", signed.roots());
+        material.put("h2_roots", signed.privateRoots());
+        return signed;
+    }
+
+    /** 给新生成的传输公钥另签一份清单。根私钥只留在调用方的材料里，不写进配置。 */
+    private static Signed signManifest(String activeKid, Map<String, String> publics) {
+        try {
+            var generator = KeyPairGenerator.getInstance("EC");
+            generator.initialize(new ECGenParameterSpec("secp256r1"));
+            var first = generator.generateKeyPair();
+            var second = generator.generateKeyPair();
+            long notBefore = System.currentTimeMillis() / 1000 - 60;
+            var body = new StringBuilder();
+            for (var entry : publics.entrySet()) {
+                if (!body.isEmpty()) body.append(',');
+                String status = entry.getKey().equals(activeKid) ? "active" : "accept";
+                String url = Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(Base64.getDecoder().decode(entry.getValue()));
+                body.append("{\"kid\":\"").append(entry.getKey())
+                        .append("\",\"suite\":\"RSA_AES256GCM\",\"keyFormat\":\"SPKI_DER\",\"publicKey\":\"")
+                        .append(url).append("\",\"status\":\"").append(status).append("\"}");
+            }
+            String json = "{\"version\":1,\"purpose\":\"transport-crypto\",\"audience\":\"shared\",\"generation\":1,"
+                    + "\"issuedAt\":" + notBefore + ",\"notBefore\":" + notBefore + ",\"expiresAt\":"
+                    + (notBefore + 14L * 24 * 3600) + ",\"activeKid\":\"" + activeKid + "\",\"keys\":[" + body + "]}";
+            byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+            String wire = jws(first.getPrivate(), payload) + "\n" + jws(second.getPrivate(), payload);
+            return new Signed(wire, List.of(B64.encodeToString(first.getPublic().getEncoded()),
+                    B64.encodeToString(second.getPublic().getEncoded())),
+                    List.of(B64.encodeToString(first.getPrivate().getEncoded()),
+                            B64.encodeToString(second.getPrivate().getEncoded())));
+        } catch (GeneralSecurityException ex) {
+            throw new Problem("清单签名失败");
+        }
+    }
+
+    private static String jws(PrivateKey key, byte[] payload) throws GeneralSecurityException {
+        String header = url("{\"alg\":\"ES256\",\"typ\":\"ingot-keyset\"}".getBytes(StandardCharsets.UTF_8));
+        String encoded = url(payload);
+        var signature = Signature.getInstance("SHA256withECDSA");
+        signature.initSign(key);
+        signature.update((header + "." + encoded).getBytes(StandardCharsets.UTF_8));
+        return header + "." + encoded + "." + url(derToP1363(signature.sign()));
+    }
+
+    private static String url(byte[] value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
+    }
+
+    private static byte[] derToP1363(byte[] der) {
+        int offset = 2;
+        if (der[offset] != 0x02) throw new Problem("清单签名失败");
+        offset++;
+        int rLength = der[offset++] & 0xff;
+        byte[] r = Arrays.copyOfRange(der, offset, offset + rLength);
+        offset += rLength;
+        if (der[offset] != 0x02) throw new Problem("清单签名失败");
+        offset++;
+        int sLength = der[offset++] & 0xff;
+        byte[] s = Arrays.copyOfRange(der, offset, offset + sLength);
+        byte[] out = new byte[64];
+        copyUnsigned(r, out, 0);
+        copyUnsigned(s, out, 32);
+        return out;
+    }
+
+    private static void copyUnsigned(byte[] value, byte[] dest, int destOffset) {
+        byte[] trimmed = new BigInteger(1, value).toByteArray();
+        int copyLength = Math.min(32, trimmed.length);
+        System.arraycopy(trimmed, trimmed.length - copyLength, dest, destOffset + (32 - copyLength), copyLength);
     }
 }

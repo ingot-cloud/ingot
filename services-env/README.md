@@ -386,18 +386,18 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
   "incarnation": "",
   "provision": true,
   "ledger_versions": {"v1": "AUTH_LEDGER_ENCRYPTION_KEY_V1"},
-  "hybrid_versions": {"k-2026-07": "CRYPTO_HYBRID_PRIVATE_KEY_K202607", "k-2026-08": "CRYPTO_HYBRID_PRIVATE_KEY_K202608"},
+  "hybrid_versions": {"k-h2-dev": "CRYPTO_HYBRID_PRIVATE_KEY_H2"},
   "keys": {
     "BFF_AUTHORITY_HMAC_KEY": "", "GATEWAY_AUTHORITY_HMAC_KEY": "",
     "IAM_AUTHORITY_HMAC_KEY": "", "MEMBER_AUTHORITY_HMAC_KEY": "", "SECURITY_AUTHORITY_HMAC_KEY": "",
     "AUTH_MUTATION_HMAC_KEY": "", "IAM_MUTATION_HMAC_KEY": "",
     "AUTH_LEDGER_ENCRYPTION_KEY_V1": "", "AUTH_LEDGER_INDEX_KEY": "",
-    "CRYPTO_HYBRID_PRIVATE_KEY_K202607": "", "CRYPTO_HYBRID_PRIVATE_KEY_K202608": ""
+    "CRYPTO_HYBRID_PRIVATE_KEY_H2": ""
   }
 }
 ```
 
-实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。每个 HYBRID 版本提供匹配的 RSA PKCS8 DER Base64 私钥。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
+实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。每个 HYBRID 版本提供匹配的 RSA PKCS8 DER Base64 私钥。新建环境会按这把私钥重签清单，并把根私钥留在本机 `secrets.json` 的 `h2_roots`，不注入服务进程。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
 
 在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
 

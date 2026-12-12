@@ -61,8 +61,7 @@
 |---|---|---|
 | AUTH_MUTATION_HMAC_KEY、IAM_MUTATION_HMAC_KEY | Auth、IAM | 两个方向分别认证，Base64 至少 32 字节；不与资源查询密钥复用 |
 | AUTH_LEDGER_ENCRYPTION_KEY_V1、AUTH_LEDGER_INDEX_KEY | Auth | 各自独立 Base64 32 字节；所有 Auth 节点同版本同值 |
-| CRYPTO_HYBRID_PRIVATE_KEY_K202607 / K202608 | BFF、IAM、Member | 分别匹配 k-2026-07 / k-2026-08 的 PKCS8 Base64 私钥；目标保留其他 kid 时同步增加稳定映射 |
-| CRYPTO_AES_KEY、CRYPTO_AES_GCM_KEY | 仅传统模式消费者 | 保留原算法密钥格式；仅 HYBRID 时无需设置，不套用 HMAC Base64 格式 |
+| CRYPTO_HYBRID_PRIVATE_KEY_H2 | BFF、IAM、Member | PKCS8 Base64，匹配本环境 `k-h2-*` 公钥。三个环境的变量名相同、材料不同。本机未提交的材料在 `nacos/local-h2-secrets/`。不把根私钥放进进程环境 |
 | MINIO_ACCESS_KEY、MINIO_SECRET_KEY | IAM、Member | 当前 MinIO 的实际凭据，不向其他服务下发 |
 | DRUID_USERNAME、DRUID_PASSWORD | 主动开启控制台的数据库服务 | 默认关闭；启用时必填并限制访问范围 |
 | INITIAL_PASSWORD_FIXED_VALUE | 主动采用 FIXED 初始密码模式的消费者 | RANDOM 默认不消费；FIXED 时必须明确注入，不使用历史默认密码 |
@@ -210,6 +209,8 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | 变量 | 消费服务 | 条件 |
 |---|---|---|
 | `ACCOUNT_LOCKOUT_ENABLED` | iam, member | 可选覆盖 |
+| `AUTH_LEDGER_ADAPTIVE_OUTBOX` | auth | 可选覆盖 |
+| `AUTH_LEDGER_CLUSTER_OUTBOX` | auth | 可选覆盖 |
 | `AUTH_LEDGER_ENCRYPTION_KEY_V1` | auth | 必填 |
 | `AUTH_LEDGER_INDEX_KEY` | auth | 必填 |
 | `AUTH_MUTATION_HMAC_KEY` | auth, iam | 必填 |
@@ -219,10 +220,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `BFF_SECURITY_SPOOL_DIRECTORY` | bff | 可选覆盖 |
 | `BFF_SESSION_TTL` | auth, bff | 可选覆盖 |
 | `CREDENTIAL_MODE` | bff, iam, member, security | 可选覆盖 |
-| `CRYPTO_AES_GCM_KEY` | bff, iam, member | 使用传统 AES_GCM 时提供 |
-| `CRYPTO_AES_KEY` | bff, iam, member | 使用传统 AES 时提供 |
-| `CRYPTO_HYBRID_PRIVATE_KEY_K202607` | bff, iam, member | 必填 |
-| `CRYPTO_HYBRID_PRIVATE_KEY_K202608` | bff, iam, member | 必填 |
+| `CRYPTO_HYBRID_PRIVATE_KEY_H2` | bff, iam, member | 必填 |
 | `DB_FILTERS` | auth, iam, member, security | 可选覆盖 |
 | `DB_KEEP_ALIVE` | auth, iam, member, security | 可选覆盖 |
 | `DB_LOG_ABANDONED` | auth, iam, member, security | 可选覆盖 |

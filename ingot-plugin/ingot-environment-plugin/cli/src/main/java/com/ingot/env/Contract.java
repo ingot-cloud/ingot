@@ -175,7 +175,15 @@ final class Contract {
         if (!AUTH.equals(s))
             require(Set.of("storage-mode").containsAll(map(security.getOrDefault("ledger", Map.of())).keySet()),
                     s + " 额外账本覆盖");
-        require(at(security, "crypto.hybrid") == null, s + " 请统一配置 HYBRID");
+        Object hybrid = at(security, "crypto.hybrid");
+        if (Set.of(IAM, MEMBER, BFF).contains(s)) {
+            var prefix = map(hybrid);
+            require(prefix.keySet().equals(Set.of("gateway-prefix")), s + " 服务文件只允许覆盖 gateway-prefix");
+            String gatewayPrefix = IAM.equals(s) ? "/iam" : MEMBER.equals(s) ? "/member" : "";
+            require(gatewayPrefix.equals(prefix.get("gateway-prefix")), s + " gateway-prefix 与网关入口不符");
+        } else {
+            require(hybrid == null, s + " 请勿覆盖 HYBRID");
+        }
     }
 
     private Map<String, Object> security(String s) {

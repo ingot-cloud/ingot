@@ -11,7 +11,7 @@
 | `in-common.yml` | 共享运行默认与连接 | Redis；Servlet 通用参数；Jackson/UTC；Sentinel 运行目录；OpenFeign 有效配置；Actuator；公共日志/Swagger 默认；session-authority 地址/超时；事件 delivery/mysql 通用默认。不放调用服务 ID、callers、真实秘密或服务业务策略 |
 | `in-database.yml` | 数据库访问与持久化拓扑基础 | JDBC driver、Druid 连接池/监控/Wall、MyBatis-Plus、数据库用户名/密码引用；新增 ingot.security.ledger.storage-mode，由Auth/IAM消费。仅数据库消费者加载，不放某个业务库 URL、DDL或初始化命令 |
 | `in-bff-apps.yml` | 浏览器应用与入口注册 | `ingot.bff.apps`、require-https、origin、OAuth client ID/scope/redirect URI；仅 BFF/Gateway 共享。不放会话权威 HMAC 身份或账本密钥 |
-| `in-security-crypto.yml` | 加密协议与密钥版本映射 | `ingot.security.crypto` 的包装方式、active-kid、公钥、私钥环境引用、传统模式秘密引用；服务是否开放公钥端点可在服务文件覆盖。Auth/Gateway 不加载；Security 按当前依赖移除无消费者导入 |
+| `in-security-crypto.yml` | h2 传输加密清单 | `ingot.security.crypto.hybrid` 的 active-kid、suite、公钥、私钥环境引用、trusted-roots、key-set、replay-namespace、max-body-bytes。三个服务共用这一份。服务文件只覆盖 `gateway-prefix`：BFF 为空，IAM 为 `/iam`，Member 为 `/member`。不再有 response-wrap、public-key-endpoint-enabled、secretKeys。Auth/Gateway/Security 不加载 |
 | `in-security-policy.yml` | 跨服务安全规则/地板 | replay、credential、account.signal、既有租户校验豁免角色。移出 event.delivery/mysql；不放事件目标、锁定执行开关或网关规则 |
 | `in-security-gateway.yml` | Gateway 规则/地板 | ratelimit groups/rules、blacklist items、violation-escalation 阈值、challenge groups/policies；不放域级 enabled/mode |
 | `in-security-messages.yml` | 用户可见安全文案 | `ingot.security.login.messages`；纯文本、允许缺省回退；当前消费者 Auth |
@@ -54,7 +54,7 @@ BFF 因 replay/account.signal 需要 policy，仍可能看到其中未执行的 
 | 改 IAM/Auth 安全变更通道 | 两端 service 的 mutation-peer | 双向密钥独立；Auth 的目标是 IAM，IAM 的目标是 Auth |
 | 改账本实例/密钥版本 | Auth 的 ledger | 必须匹配持久控制记录；密钥历史、离线初始化、维护要求见运行手册 |
 | 查账本表增长、保留及本机补表 | 本change的 LEDGER-STORAGE.md | 当前30/365天、100条为代码规则，不是Nacos参数；迁移/初始化不由配置推送执行，归档回收仅列后续待办 |
-| 改请求/响应加密 | crypto | kid 与环境私钥匹配；开启公钥端点的服务负责下发，不改变浏览器协议 |
+| 改请求/响应加密 | crypto | 清单签名、kid 与环境私钥匹配；公钥端点固定为 `GET /crypto/public-keys`。网关入口前缀只写在对应服务文件 |
 | 改密码策略 | policy 的 credential | mode=remote 时远端策略源为主，本地为既有地板 |
 | 改账号锁定 | IAM/Member 的 account | 两套用户体系允许不同值；BFF/Gateway 只有各自执行/排除路径 |
 | 改网关限流/挑战 | gateway-policy | service-gateway 控制 enabled/mode；remote 规则需在远端配置 |
@@ -77,7 +77,7 @@ BFF 因 replay/account.signal 需要 policy，仍可能看到其中未执行的 
 |---|---|
 | profile、Nacos 接入、环境秘密、端口、Bean 条件开关、HTTP 客户端/池、目录、账本storage-mode | 修改后重建或重启相应进程；容器 env_file 修改后不能只执行保留旧环境的 restart；模式不能通过热推送切换运行事务 |
 | 用户安全文案 | 延续现有 Environment 重绑定机制；测试 Nacos 刷新后后续登录读取新值 |
-| Crypto 配置源重载 | 保留 HybridKeyManager 的 Nacos 事件重载；环境变量中的私钥本身改变仍需替换进程环境，不宣称 Nacos 推送能改 OS 环境 |
+| Crypto 配置源重载 | `H2KeySetRegistry` 监听 `in-security-crypto.yml` 的 Nacos 刷新。刷新失败保留上一份完整快照。私钥仍在进程环境，推送不能改 OS 环境 |
 | 其他策略、缓存失效、路由与事件运行参数 | 逐项依据现有消费/重建机制验证；未有证据的项标注重启生效，不统一承诺热刷新 |
 
 ## 6. 注释格式

@@ -417,53 +417,57 @@ class TestDataToolTest(unittest.TestCase):
 
     def test_transport_uses_hybrid_for_credential_endpoints(self):
         try:
+            from base64 import b64encode
             from cryptography.hazmat.primitives import hashes, serialization
-            from cryptography.hazmat.primitives.asymmetric import padding, rsa
-            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+            import h2
         except ImportError:
             self.skipTest("需要 cryptography")
-        from base64 import b64decode, b64encode
-        from unittest.mock import patch
 
         gateway = "http://localhost:7980"
-        transport = client.HttpTransport(gateway)
-        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        public_key = private_key.public_key().public_bytes(
-            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
-        )
+        transport_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        public_spki = transport_key.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        roots = [ec.generate_private_key(ec.SECP256R1()) for _ in range(2)]
+        root_spki = [b64encode(key.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode() for key in roots]
+        manifest = h2.sign_manifest(roots, "fixture", public_spki).encode()
+        transport = client.HttpTransport(gateway, root_spki)
         checked = []
 
-        def send(method, url, headers, body, form, basic, timeout):
+        def exchange(method, url, headers, body, timeout):
             if url == gateway + "/crypto/public-keys":
-                return {"data": [{"kid": "fixture", "active": True, "alg": "RSA-OAEP-256",
-                                  "publicKey": b64encode(public_key).decode()}]}
+                return 200, {"content-type": "application/jose"}, manifest
             self.assertEqual("Bearer test", headers["Authorization"])
-            self.assertEqual("h1", headers["In-Crypto-Md"])
-            aad = "|".join(headers[f"In-Crypto-{part}"] for part in ("Md", "Kv", "No", "Ts")).encode()
-            cek = private_key.decrypt(b64decode(headers["In-Crypto-Sk"]), padding.OAEP(
-                mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None
-            ))
-            aes = AESGCM(cek)
+            self.assertEqual("h2", headers["In-Crypto-Md"])
+            self.assertNotIn("In-Crypto-Al", headers)
+            wrapped = h2.b64url_decode(headers["In-Crypto-Sk"])
+            nonce = h2.b64url_decode(headers["In-Crypto-No"])
+            cek = transport_key.decrypt(wrapped, padding.OAEP(
+                mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+            context = h2.request_context(
+                "fixture", wrapped, nonce, headers["In-Crypto-Ts"], method, url.removeprefix(gateway), "", "")
+            opened = json.loads(h2.open_wire(h2.derive(cek, "fixture", nonce, "req"), context, body))
             if method == "PUT":
-                encoded = b64decode(body["data"])
-                self.assertEqual({"newPassword": "fixture"}, json.loads(aes.decrypt(
-                    encoded[:12], encoded[12:], aad
-                )))
+                self.assertEqual({"newPassword": "fixture"}, opened)
                 checked.append("encrypted request")
-                return {"success": True}
-            self.assertEqual({"username": "fixture"}, body)
-            iv = bytes(12)
-            encrypted = aes.encrypt(iv, b'{"password":"fixture"}', aad)
-            checked.append("encrypted response")
-            return {"success": True, "data": b64encode(iv + encrypted).decode()}
+                plain = b'{"success":true}'
+            else:
+                self.assertEqual({"username": "fixture"}, opened)
+                checked.append("encrypted response")
+                plain = b'{"success":true,"data":{"password":"fixture"}}'
+            wire = h2.seal(h2.derive(cek, "fixture", nonce, "resp"), bytes(12),
+                           h2.response_aad(context, 200, "fixture", ""), plain)
+            return 200, {"content-type": h2.CONTENT_TYPE, "in-crypto-md": "h2", "in-crypto-kv": "fixture"}, wire
 
-        with patch.object(transport, "_send", side_effect=send):
+        with patch.object(transport, "_exchange", side_effect=exchange):
             headers = {"Authorization": "Bearer test"}
             created = transport.request("POST", gateway + "/iam/v1/platform/accounts", headers=headers,
                                         json_body={"username": "fixture"})
             self.assertEqual({"password": "fixture"}, created["data"])
-            transport.request("PUT", gateway + "/iam/v1/me/password", headers=headers,
-                              json_body={"newPassword": "fixture"})
+            changed = transport.request("PUT", gateway + "/iam/v1/me/password", headers=headers,
+                                        json_body={"newPassword": "fixture"})
+            self.assertTrue(changed["success"])
         self.assertEqual(["encrypted response", "encrypted request"], checked)
 
 

@@ -88,13 +88,11 @@ ID 固定写在服务 Nacos 文件中，值与 callers 的 map key 完全一致�
 
 | 变量 | 消费范围 | 必填条件/格式 |
 |---|---|---|
-| `CRYPTO_HYBRID_PRIVATE_KEY_K202607` | BFF/IAM/Member 的对应 kid 消费者 | 模板保留 k-2026-07 时必填；PKCS8 Base64，匹配该 kid 的 X509 公钥 |
-| `CRYPTO_HYBRID_PRIVATE_KEY_K202608` | 同上 | 模板保留 k-2026-08 时必填；当前 active kid；格式同上 |
-| `CRYPTO_AES_KEY` / `CRYPTO_AES_GCM_KEY` | 真正使用传统 AES/AES_GCM 模式的服务 | 按现有算法要求的原始密钥格式，不套用 HMAC Base64 规则；仅 HYBRID 时不列为必填，不保留可用默认秘密 |
+| `CRYPTO_HYBRID_PRIVATE_KEY_H2` | BFF/IAM/Member | 三个环境变量名相同，材料必须不同。PKCS8 Base64，匹配本环境 `k-h2-dev`、`k-h2-test` 或 `k-h2-prod`。`k-2026-07`、`k-2026-08` 已停用 |
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | IAM/Member | 使用当前 MinIO provider 时必填；地址和 bucket 在服务配置中核对 |
 | `DRUID_USERNAME` / `DRUID_PASSWORD` | 开启 Druid 控制台的数据库服务 | TEST/PROD 默认关闭控制台；启用时专门配置凭据/访问范围，不能用已知默认密码 |
 
-上面两项 Crypto 私钥变量已在原T06接线；实际值仍须由运行环境提供。新 kid 采用稳定、可辨识的独立变量名并记录映射；不使用“CURRENT”别名让旧 kid 静默切换私钥。目标实际保留的每个 kid 都必须在清单中展开，不复用环境间私钥；现有环境只搬移配置载体，不自动生成替换值。
+`CRYPTO_HYBRID_PRIVATE_KEY_H2` 三个环境同名，值必须各自生成，不写入 Nacos。清单里的 kid 要和这把私钥配对。`CRYPTO_AES_KEY`、`CRYPTO_AES_GCM_KEY` 和 `k-2026-07`、`k-2026-08` 已从模板删除。根私钥不进服务进程。
 
 仓库当前相同的公开密钥不证明目标环境也应共用私钥。首次部署由部署者准备独立且匹配的公私钥；已有环境保留实际在用的每组匹配值。若核对发现既有跨环境共享秘密，需要另行确认轮换/切换方案，不能在本次搬配置时静默换值或以模板私钥补齐。
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import com.ingot.cloud.bff.error.BffAuthException;
 import com.ingot.framework.commons.constants.BffConstants;
 import com.ingot.framework.commons.model.bff.BffErrorCode;
+import com.ingot.framework.security.crypto.h2.RequestContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,9 +31,15 @@ public class BffOriginFilter extends OncePerRequestFilter {
 
     private final BffAppRegistry registry;
 
-    private boolean json(String contentType) {
+    private boolean body(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
         try {
-            return MediaType.APPLICATION_JSON.isCompatibleWith(MediaType.parseMediaType(contentType));
+            MediaType type = MediaType.parseMediaType(contentType);
+            String wire = type.getType() + "/" + type.getSubtype();
+            return MediaType.APPLICATION_JSON.isCompatibleWith(type)
+                    || RequestContext.CONTENT_TYPE.equalsIgnoreCase(wire);
         }
         catch (IllegalArgumentException exception) {
             return false;
@@ -51,8 +58,7 @@ public class BffOriginFilter extends OncePerRequestFilter {
             registry.requireSource(request, registry.requireFromRequest(request));
             if (!request.getParameterMap().isEmpty())
                 throw new BffAuthException(BffErrorCode.INVALID_REQUEST);
-            if ("POST".equals(request.getMethod())
-                    && (request.getContentType() == null || !json(request.getContentType())))
+            if ("POST".equals(request.getMethod()) && !body(request.getContentType()))
                 throw new BffAuthException(BffErrorCode.INVALID_REQUEST);
             chain.doFilter(request, response);
         }

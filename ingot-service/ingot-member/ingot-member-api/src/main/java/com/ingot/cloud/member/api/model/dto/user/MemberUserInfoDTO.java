@@ -4,7 +4,6 @@ import java.io.Serializable;
 import java.util.List;
 
 import com.ingot.framework.commons.model.common.TenantMainDTO;
-import com.ingot.framework.security.crypto.annotation.InEncryptField;
 import lombok.Data;
 
 /**
@@ -20,9 +19,8 @@ public class MemberUserInfoDTO implements Serializable {
      */
     private MemberUserBaseInfoDTO user;
     /**
-     * 拥有角色
+     * 拥有角色。整个响应由 h2 加密，不再单独加密这个字段。
      */
-    @InEncryptField
     private List<String> roles;
     /**
      * 可以访问的租户
