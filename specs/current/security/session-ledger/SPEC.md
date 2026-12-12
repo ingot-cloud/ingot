@@ -51,3 +51,7 @@ root绝对截止在原登录确定。派生会话取来源BFF与Auth凭据链较
 各Auth共享持久实例、AEAD密钥环和独立HMAC索引密钥；不得按节点随机生成。密钥轮换覆盖存量密文/备份和已签凭据截止；备份恢复使用新的实例并隔离旧节点，旧身份不能被备份复活。正常GR追赶不重置应用GTID或实例。控制/撤销代次与未知跨库结果不自动删除；有界保留作业按关联截止与保留期清理，具体规则见运行手册。
 
 Gateway/BFF/Auth/IAM与前端协调部署，不混跑旧Redis权威包或缺少contextVersion的旧前端。关闭新切换不能关闭撤销/权威验证；仅可回退已验收且无已知安全缺陷的账本兼容版本，已撤销身份不恢复。独立[性能专项](../../../changes/active/20261115-security-session-ledger-performance/README.md)和[目标环境验收](../../../changes/active/20261031-security-same-origin-release-acceptance/README.md)未通过时正式发布继续阻断。
+
+## 受管站点的密钥策略
+
+受管站点的签名、加密密钥轮换和索引重置按[生命周期规则](../secrets-lifecycle/SPEC.md)执行。账本维护支持 references、rewrap、jwt-rotate 和 jwt-revoke。换写只更新仍匹配原始代次和密文的行，冲突重读，损坏行单列。后台工作者受同一策略租期约束。

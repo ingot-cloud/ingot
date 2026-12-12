@@ -6,10 +6,10 @@
 |---|---|---|
 | 账本载荷 | 文本封装 `1:<keyId>:<iv>:<ciphertextWithTag>`，AES-256-GCM，原格式和行上下文决定 AAD | 用格式 1 的固有规则读历史数据。同一算法下换钥可沿用此格式及独立的密钥版本。改变算法、AAD 结构或编码时引入新格式描述 |
 | JWT | Auth 当前默认使用 RS256，公钥按 `kid` 通过 JWKS 发布，私有 JWK 加密存在账本 | 按签发方策略、用途、`kid`、密钥类型和 JWS `alg` 精确匹配。已有兼容期内的 RS256 令牌继续按原约束验签。请求头不能覆盖签发策略 |
-| HYBRID | 线协议由[传输加密 h2](../../archive/2026/20261211-security-transport-crypto-h2/PROTOCOL.md)定义。框架未上线，不保留 `h1`，也不保留固定传输密钥。`kid` 只标识密钥材料，套件绑定在 `kid` 上 | 轮换和吊销沿用本变更的版本操作。协议、套件和报文语义不在本变更里另定。`h1` 报文直接拒绝 |
+| HYBRID | 线协议由[传输加密 h2](../20261211-security-transport-crypto-h2/PROTOCOL.md)定义。框架未上线，不保留 `h1`，也不保留固定传输密钥。`kid` 只标识密钥材料，套件绑定在 `kid` 上 | 轮换和吊销沿用本变更的版本操作。协议、套件和报文语义不在本变更里另定。`h1` 报文直接拒绝 |
 | 服务认证与索引 | 请求认证和账本凭据索引都使用 HMAC-SHA256，各有独立用途、材料及输入 | 请求认证可随新协议增加密钥版本。索引算法变化会改变既有记录的定位方式，按实例维护或另行设计索引迁移，不能随 JWT/传输套件切换 |
 
-依据为[账本封装](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerCryptography.java)、[JWT 签发与验签接线](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)、[传输协议](../../../current/security/transport-crypto/SPEC.md)及[服务签名](../../../../ingot-framework/ingot-commons/src/main/java/com/ingot/framework/commons/utils/SessionAuthoritySignature.java)。
+依据为[账本封装](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerCryptography.java)、[JWT 签发与验签接线](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)、[传输协议](../../../../current/security/transport-crypto/SPEC.md)及[服务签名](../../../../../ingot-framework/ingot-commons/src/main/java/com/ingot/framework/commons/utils/SessionAuthoritySignature.java)。
 
 ## 套件注册与选择
 

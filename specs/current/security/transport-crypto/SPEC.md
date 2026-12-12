@@ -49,3 +49,7 @@ Member 的 App 会员登录只绑定明确选择且已加入的租户，未指�
 - BFF、IAM、Member 共用 `in-security-crypto.yml` 的 `ingot.security.crypto.hybrid`，配置 `active-kid`、`trusted-roots`、`key-set`、`key-pairs`、`replay-namespace` 和 `max-body-bytes`。三个服务的 `gateway-prefix` 分别为空、`/iam`、`/member`。
 - 按 kid 独立注入对应私钥。RSA 私钥为 PKCS8 DER，SM2 私钥为 32 字节标量，均使用标准 Base64。根私钥只留在签发端，不写入服务或 Nacos。
 - 初次加载核对清单和密钥配对，失败时拒绝启动。配置刷新后原子替换完整快照，失败时保留上一份有效快照。剩余 7 天、1 天和到期时告警。过期后拒绝新的标记请求，清单端点返回不可缓存的 503。恢复需发布有效的更高世代清单。
+
+## 受管站点的密钥策略
+
+[密钥生命周期](../secrets-lifecycle/SPEC.md)管理 h2 活动 kid、最低世代及紧急拒绝。三服务预装后切换，14 天续签，最长 30 天，原活动清单过期后再保留 300 秒。正常换根双签至少 30 天。泄露处置立即更换根与传输版本并提高客户端最低世代。

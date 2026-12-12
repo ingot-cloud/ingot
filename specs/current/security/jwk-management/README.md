@@ -4,14 +4,13 @@
 
 ## 摘要
 
-授权服务器使用 Redis 存储 RSA JWK，支持密钥轮换与多密钥并存；资源服务器从 Redis 加载公钥验证 JWT。密钥轮换后，签发端通过 `JwkSelector` 固定选择 `current-key-id` 对应私钥，验签端通过 `kid` 匹配多把公钥。
+当前 Auth 在持久安全账本中加密保存 RSA JWK，控制行只引用一个签名版本，历史版本按已签令牌截止保留验签职责。资源服务缓存公钥后仍检查实际 kid。框架旧 Redis 模式只适用于明确使用该装配的应用。
 
 ## 边界
 
-- 授权服务器持有私钥并负责签发；资源服务器只读公钥。
-- Redis 私钥可经 `AUTH_JWK_MASTER_KEY` AES-256-GCM 加密存储。
-- 多活跃密钥是正常状态（当前密钥 + 宽限期内历史密钥），不是异常。
-- 集群跨节点 `rotateKey()` 竞态（可能产生 3+ 密钥）本期未治理。
+- 主动换钥与到期换钥在同一控制行串行处理。历史公钥不会取得签发权限。
+- 按 kid 吊销后 JWKS 与验签路径均拒绝。外部缓存需取得处置证明。
+- [受管站点的部署和离线约束](../secrets-lifecycle/SPEC.md)适用于接入策略的应用。
 
 ## 所有者
 
@@ -25,12 +24,12 @@
 | 授权服务器密钥供应（私钥、轮换） | `ingot-security-common/.../AuthServerJwkSupplier.java` |
 | 资源服务器密钥供应（公钥、缓存） | `ingot-security-common/.../ResourceServerJwkSupplier.java` |
 | 授权服务器 JWK/JwtEncoder 装配 | `ingot-auth/.../AuthServerJwkConfiguration.java` |
-| JwtEncoder 签名选择器 | `ingot-security-authorization-server/.../AuthServerJwtEncoderConfiguration.java` |
+| 持久签名密钥 | `ingot-auth/.../LedgerSigningKeys.java` |
 | JWKS 端点 | `ingot-auth/.../JwksEndpoint.java` |
 | 资源服务器 JwtDecoder | `ingot-security-common/.../CustomOAuth2ResourceServerJwtConfiguration.java` |
 
 ## 文档索引
 
-- [SPEC](./SPEC.md)：Redis 键、轮换规则、签名/验签数据流
+- [SPEC](./SPEC.md)：账本签发、历史公钥、吊销与旧装配边界
 - 运维配置：[JWK-CONFIGURATION.md](../../../../docs/modules/authorization-server/JWK-CONFIGURATION.md)
 - 来源变更：`specs/changes/archive/2026/20260713-security-jwk-signing-selector/`

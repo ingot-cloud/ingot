@@ -70,3 +70,7 @@
 2. Auth / BFF 经 `account-core` 传递依赖 `ingot-security-credential`；Auth 不 import policy yaml，避免把生产凭证策略绑到不执行该能力的进程。彻底拆掉该 `api` 依赖是后续可选 change。
 3. Member `lockout.lockDurationMinutes` 现网仍可能为 30，与 account-protection SPEC 推荐的 15 分钟漂移，本能力不改数值。
 4. `databases/ingot_nacos_config.sql` 是历史 dump，不以它为 Nacos 真源。
+
+## 受管站点的密钥策略
+
+策略公钥、作用域、运行时策略与独立检查点通过可信部署输入固定。签发私钥与审批身份不得由普通 Nacos 配置分发。见[密钥生命周期](../secrets-lifecycle/SPEC.md)。

@@ -15,6 +15,7 @@
 
 - [framework / release-delivery](./framework/release-delivery/README.md) 涵盖环境准备、六服务交付、客户包及目标机部署与回退。
 - [framework / time-contract](./framework/time-contract/README.md)：API 带时区 ISO-8601、UTC 存储与截止判断、存储编码隔离及业务 Cron 时区。
+- [security / secrets-lifecycle](./security/secrets-lifecycle/README.md) 记录盘点、轮换、吊销、退役和恢复。
 - [security / jwk-management](./security/jwk-management/README.md)：JWK 密钥轮换、JWT 签名选择器与多密钥验签。
 - [security / transport-crypto](./security/transport-crypto/README.md)：h2 双向整包认证加密、签名清单与防重放。
 - [security / credential-security](./security/credential-security/README.md)：凭证（密码）安全引擎与登录/改密闭环。

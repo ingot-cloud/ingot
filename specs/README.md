@@ -188,8 +188,6 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [密钥与敏感凭据生命周期](./changes/active/20261210-security-secrets-lifecycle/README.md)（review，覆盖轮换、紧急吊销、灾备与算法扩展）。
-
 - [环境初始化：数据库、Nacos 与账本](./changes/active/20261208-framework-environment-initialization/README.md)（implementing）。
 
 - [环境与交付入口精简](./changes/active/20261208-framework-delivery-workflow/README.md)（implementing，T7 离线交付演练待验）。
@@ -331,6 +329,7 @@ current/<domain>/<capability>/
 - [security/session-safety](./current/security/session-safety/README.md)
 - [security/security-event-center](./current/security/security-event-center/README.md)
 - [security/credential-security](./current/security/credential-security/README.md)
+- [security/secrets-lifecycle](./current/security/secrets-lifecycle/README.md)
 - [security/jwk-management](./current/security/jwk-management/README.md)
 - [security/transport-crypto](./current/security/transport-crypto/README.md)
 - [iam/identity-access-management](./current/iam/identity-access-management/README.md)
@@ -353,3 +352,7 @@ current/<domain>/<capability>/
 - [租户直接切换组织与持久会话账本](./changes/archive/2026/20261112-security-tenant-organization-switch/README.md)（completed；已更新current，F14功能安全收口；性能与目标发布仍独立阻断，未提交）。
 
 - 当前基线：[直接组织切换](./current/security/tenant-organization-switch/README.md)、[会话账本](./current/security/session-ledger/README.md)。
+
+## 2026-12-12 密钥生命周期归档
+
+- [密钥与敏感凭据生命周期](./changes/archive/2026/20261210-security-secrets-lifecycle/README.md)（completed，开发及隔离模拟验收）。[当前开发基线](./current/security/secrets-lifecycle/README.md)

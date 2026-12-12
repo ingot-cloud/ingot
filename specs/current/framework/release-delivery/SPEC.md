@@ -33,3 +33,7 @@ TEST 与 PROD 可以构建全部六个服务，也可以通过根任务参数或
 ## 验收边界
 
 本次以 macOS DEV、已有的本机隔离证据及保留主机网络和缓存的独立 Linux amd64 测试服务器为验收依据。GitLab 与 Registry 相关待验项、要求干净 VM 或专用空机的场景、独立 arm64 目标机和原生 Windows 按用户确认免验。各阶段的测试条件及实测结果见[最终验收矩阵](../../../changes/archive/2026/20261205-framework-release-delivery/phases/P6.md)。
+
+## 受管站点的密钥策略
+
+受管站点在业务包外独立核验签名检查点、受信镜像摘要及各用途能力。Compose 和 Swarm 使用经核对的只读目录覆盖文件。回退、扩容和重新接流均需当前投递件及业务回执。见[密钥生命周期](../../security/secrets-lifecycle/SPEC.md)。

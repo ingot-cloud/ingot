@@ -32,7 +32,7 @@
 不包含：
 
 - nginx 之后内网链路的保护（内网 TLS 或服务间认证）。它是会话凭据安全的前提，作为发布门禁在目标环境验收中确认，不在本变更实现。
-- 数据库字段加密。它属于[密钥生命周期](../../../active/20261210-security-secrets-lifecycle/README.md)的第三期，密钥只在后端，不复用本协议的模块和密钥。
+- 数据库字段加密。它属于[密钥生命周期](../20261210-security-secrets-lifecycle/README.md)的第三期，密钥只在后端，不复用本协议的模块和密钥。
 - 业务幂等、按服务拆分密钥（清单结构已预留受众字段）、前向保密。
 
 ## 工件
@@ -48,7 +48,7 @@
 
 ## 与其他变更的关系
 
-- [密钥与敏感凭据生命周期](../../../active/20261210-security-secrets-lifecycle/README.md)（review）原来要求保留 `h1` 兼容和传统模式。交叉评审时已统一为 h2。协议和套件在这里定义，对方只负责 `h2` 密钥的轮换和吊销。用途、套件、协议、`kid` 分离，以及向量门槛，继续按对方的算法契约执行。
+- [密钥与敏感凭据生命周期](../20261210-security-secrets-lifecycle/README.md)（completed）原来要求保留 `h1` 兼容和传统模式。交叉评审时已统一为 h2。协议和套件在这里定义，对方只负责 `h2` 密钥的轮换和吊销。用途、套件、协议、`kid` 分离，以及向量门槛，继续按对方的算法契约执行。
 - [环境初始化](../../../active/20261208-framework-environment-initialization/README.md)（implementing）的环境工具已在 T06 支持 RSA 2048、SM2、混合清单和按套件校验。真实环境首次发布、重跑和恢复由该变更验收。
 - [Nacos 配置治理](../../../active/20261116-framework-nacos-configuration-governance/README.md)（validating）登记了 `in-security-crypto.yml` 的现有键。本变更增删的键已在 T09 写入该变更的配置地图、环境变量表和无效配置说明，不改变它的验收状态。
 - [交付流程](../../../active/20261208-framework-delivery-workflow/TASKS.md)跟踪成品的目标根和最低世代。[同源发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md)跟踪内网保护、实际证书和滑块挑战。
