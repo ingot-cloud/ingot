@@ -63,9 +63,9 @@ ingotPush<Env>
    └─ dockerVerify<Env> ─ dockerBuild<Env> ─ shiftDockerfile<Env> ─ ingotAssemble ─ assemble（bootJar）
 
 ingotDeliver<Env>
-├─ ingotExportMiddleware<Env>      选了 middleware 且没有填 middlewareDir 时
 ├─ ingotPrepareDeliveryInputs<Env> includeEnvironment = true 时构建环境工具
-├─ ingotPrepareRelease<Env>        输入检查，早于任何镜像操作
+├─ ingotPrepareRelease<Env>        确定服务和平台，检查前端和环境，早于镜像操作
+├─ ingotExportMiddleware<Env>      选了 middleware 且没有填 middlewareDir 时，预检后按需导出
 └─ 按 delivery.mode 三选一
    ├─ OFFLINE → ingotPackage<Env>
    │            └─ 每个所选服务：dockerSave<Env> ─ dockerBuild<Env> ─ …（同上）
@@ -73,6 +73,8 @@ ingotDeliver<Env>
    │            └─ 每个所选服务：dockerPush<Env> ─ dockerVerify<Env> ─ …（同上）
    └─ REUSE   → 不构建镜像，直接使用 basePackage 指定的标准包
 ```
+
+中间件导出后先验证组件，再准备工具与服务镜像。本机镜像存储可能返回 manifest 摘要作为 ID。构建记录用 `localId` 核对本机标签，交付清单中的 `imageId` 绑定镜像配置摘要，分别与离线 TAR 或仓库 manifest 核对。
 
 `services = []` 时不会有任何服务的构建任务入图。执行前加 `--dry-run` 可以看到本次实际的任务清单。
 

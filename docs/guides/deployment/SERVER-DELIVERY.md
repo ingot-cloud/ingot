@@ -158,7 +158,7 @@ cd /srv/incoming/ingot-…/
 | 更新 IAM 和 Gateway | `services = ['iam', 'gateway']` | 两个服务镜像 |
 | 只更新 MySQL | `services = []`；`middleware = ['mysql']` | 一个中间件，不构建任何服务 |
 | 服务和中间件一起更新 | `services = ['iam']`；`middleware = ['mysql']` | 两者都有 |
-| 带上前端 | 加 `platformDist`、`tenantDist`、`proxyDir` | 前端构建产物和代理模板 |
+| 带上前端 | 按[目标前端构建](../../../deploy/release/README.md#目标前端构建)准备一端或两端 dist、`proxyDir` 和 `frontendTrust` | 前端构建产物和代理模板 |
 
 不想改文件时，可以在命令行临时覆盖：
 
@@ -175,7 +175,7 @@ cd /srv/incoming/ingot-…/
 ./deploy.sh upgrade --install-dir "$INSTALL_DIR" --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
 ```
 
-没有包含在更新包里的服务和中间件保持原版本。只含中间件或前端的包要求服务器上已有验证过的安装。升级中间件版本时，改 [deploy/middleware/components.json](../../../deploy/middleware/components.json) 里的版本和镜像，提交后再出包；服务器上已有组件的版本替换会单独列成计划，审批后才执行。
+没有包含在更新包里的服务和中间件保持原版本。只含中间件或前端的包要求服务器上已有验证过的安装。准备时关闭 `includeEnvironment`，选择 OFFLINE 或 ONLINE，升级时省略配置和解密参数。升级中间件版本时，改 [deploy/middleware/components.json](../../../deploy/middleware/components.json) 里的版本和镜像，提交后再出包；服务器上已有组件的版本替换会单独列成计划，审批后才执行。
 
 ## 推送到镜像仓库
 
@@ -190,6 +190,6 @@ cd /srv/incoming/ingot-…/
 | `--env-dir`、`-PingotEnvDir`、`ingotRelease` 已停用 | 按[迁移表](../../../services-env/README.md#test-和-prod)改成环境根目录的写法 |
 | 无法读取中间件的仓库清单 | 先 `docker login docker-registry.ingotcloud.top`，并确认该版本的镜像存在 |
 | `没有 linux/arm64 的镜像` | 仓库里的中间件镜像缺少这个架构，需要先把对应架构的镜像推到仓库 |
-| PROD 提示需要干净的 Git 检出 | 提交或暂存改动后重试 |
+| PROD 提示需要干净的 Git 检出 | 使用已提交且工作区干净的检出，暂存的改动也会触发拒绝 |
 | 推送提示需要标签不可变保护 | 在仓库开启标签不可变后，在 `release` 里填 `immutableTags = true` |
 | IDEA 的 ingot 分组里找不到某个任务 | 分组只放常用入口。其余任务在 **Tasks → other**，清单见[任务说明](../../../ingot-plugin/README.md#任务一览) |

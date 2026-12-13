@@ -14,7 +14,7 @@
 
 - [持久会话账本性能专项](./20261115-security-session-ledger-performance/README.md)（implementing，正式压测挂起，发布等待性能验收）。
 
-- [环境与交付入口精简](./20261208-framework-delivery-workflow/README.md)（implementing）。
+- [交付 Runner 发布前核验](./20261213-framework-delivery-runner-verification/README.md)（draft，受保护发布前待验）。
 
 - [Nacos 配置归属、有效性与环境使用治理](./20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
@@ -23,6 +23,8 @@
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
 
 本轮已验收归档：
+
+- [环境与交付入口精简](../archive/2026/20261208-framework-delivery-workflow/README.md) · [验证记录](../archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)（completed，2026-12-13，远端 Runner 核验单列）。
 
 - [环境初始化](../archive/2026/20261208-framework-environment-initialization/README.md)（completed，2026-12-13）
 

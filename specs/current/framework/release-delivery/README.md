@@ -10,3 +10,4 @@
 - [归档变更与验收记录](../../../changes/archive/2026/20261205-framework-release-delivery/README.md)
 - [交付加密工具依赖升级与互操作验收](../../../changes/archive/2026/20261212-framework-release-age-dependencies/README.md)
 - [环境初始化与离线实例验收](../../../changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md)
+- [环境与交付入口精简及单组件验收](../../../changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)

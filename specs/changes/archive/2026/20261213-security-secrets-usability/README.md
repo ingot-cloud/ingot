@@ -3,7 +3,7 @@
 > 状态：completed
 
 - Change ID 为 `20261213-security-secrets-usability`，领域为 security，负责人为环境插件和安全维护者。
-- 2026-12-13 创建。用户确认按三期推荐方案执行。沿用[密钥生命周期](../../../../current/security/secrets-lifecycle/SPEC.md)及[交付入口精简](../../../active/20261208-framework-delivery-workflow/README.md)，不修改应用协议、数据库或前端。
+- 2026-12-13 创建。用户确认按三期推荐方案执行。沿用[密钥生命周期](../../../../current/security/secrets-lifecycle/SPEC.md)及[交付入口精简](../20261208-framework-delivery-workflow/README.md)，不修改应用协议、数据库或前端。
 - 目标是把日常提醒放到 Setup，个人 DEV 一次配置后自动维护，受管站点保留独立审批及可追溯的签发与回执。
 - [需求与验收](./REQUIREMENTS.md) · [设计](./DESIGN.md) · [任务](./TASKS.md)
 

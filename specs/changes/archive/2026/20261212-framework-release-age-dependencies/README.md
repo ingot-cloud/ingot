@@ -20,7 +20,7 @@
 - 官方 age 1.2.1、1.4.0 均通过 `verify-age.py` 的 X25519、口令、损坏密文、错误凭据、格式和权限测试。新版 keygen 默认生成混合密钥，测试按工具支持情况显式选择 X25519。两个模式均与旧依赖编译的工具双向读写通过。
 - 交付脚本测试依赖 Python 3.11+、Linux、Bash 及 GNU 工具。首次在 macOS 的 Python 3.9 和 BSD 工具下运行不满足条件。在临时 ARM64 部署工具容器中补齐 Bash、GNU tar 和 coreutils，以 Python 3.12.16 重跑 `deploy/release/tests/test_*.py`，21 项全部通过。
 - Docker Buildx 从本次 Dockerfile 构建 linux/arm64 和 linux/amd64 镜像。逐个从镜像读取二进制，核对 Go 版本、架构和 x/crypto。容器断网运行，两种凭据均通过与旧工具的双向互读检查。临时镜像、容器、测试凭据和工作目录按本次验证范围清理。
-- [目标机离线演练](../../../active/20261208-framework-delivery-workflow/TASKS.md)仍由 T7 跟踪。未向客户发包或更改已有交付物。
+- [目标机离线演练](../20261208-framework-delivery-workflow/TASKS.md)仍由 T7 跟踪。未向客户发包或更改已有交付物。
 
 ## 完成记录
 

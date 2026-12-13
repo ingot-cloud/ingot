@@ -85,18 +85,44 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 | `-PingotBasePackage`、`-PingotBasePackageSha256` | `basePackage`、`basePackageSha256` | REUSE 需要同时提供标准包原件与独立登记的完整摘要。选择同一环境任务，省略服务范围时沿用原包。 |
 | `-PingotEnvRoot`、`-PingotIncludeEnvironment=true` | —、`delivery.includeEnvironment` | 前者单次指定环境根目录，后者启用受保护材料。先运行该环境 Setup。加密参数与示例见[受保护的客户配置](#受保护的客户配置)。 |
 | `-PingotMiddleware=mysql,redis`、`-PingotMiddlewareDir` | `delivery.middleware`、`delivery.middlewareDir` | 选择随包中间件。不填目录时自动导出，见下节。 |
-| `-PingotPlatformDist`、`-PingotTenantDist`、`-PingotProxyDir` | `delivery` 下的同名字段，如 `platformDist` | 选配前端发布目录和同源代理模板。见下节。 |
+| `-PingotPlatformDist`、`-PingotTenantDist`、`-PingotProxyDir`、`-PingotFrontendTrust` | `delivery` 下的同名字段，如 `platformDist` | 选配前端发布目录和同源代理模板。见下节。 |
 | `-PingotToolImage.arm64`、`-PingotToolImage.amd64` | — | 选用已核实的工具镜像 ID 或固定仓库摘要。默认由构建机按实际平台构建。 |
 
 ## 附加组件
 
-在 `release.delivery` 填写所需选项，也可以通过同名的 Gradle 属性覆盖，例如 `-PingotTenantDist`、`-PingotProxyDir` 和 `-PingotMiddleware=mysql,redis`。前端填入一端或两端 dist，并提供同源代理模板目录。版本取 dist 旁的 `package.json` 或显式的 `-PingotPlatformVersion`、`-PingotTenantVersion`。带源映射的公开制品同样接受内容扫描。证书私钥由目标机提供。
+在 `release.delivery` 填写所需选项，也可以通过同名的 Gradle 属性覆盖，例如 `-PingotTenantDist`、`-PingotProxyDir` 和 `-PingotMiddleware=mysql,redis`。前端填入一端或两端 dist，并提供同源代理模板目录与 `frontendTrust` 策略文件。版本取 dist 旁的 `package.json` 或显式的 `-PingotPlatformVersion`、`-PingotTenantVersion`。带源映射的公开制品同样接受内容扫描。证书私钥由目标机提供。
+
+### 目标前端构建
+
+1. 从独立的可信渠道核对目标环境、最低可接受清单世代及一至两把 P-256 根公钥的 SHA-256。把公钥按约定顺序写入独立 JSON 文件。下例占位符替换为标准 Base64 编码的 SPKI，禁止加入私钥。最低世代不得低于站点已确认的下限。
+2. 在临时的前端检出内生成 `packages/shared/src/crypto/trust.ts`，对照独立记录核对命令输出的公钥指纹。先重建共享包与主题，再构建需要交付的应用。丢弃临时检出，不把客户输入提交到前端仓库。
+3. 在后端 `release.delivery` 指定 `frontendTrust`、`proxyDir` 以及所需的 `platformDist` 或 `tenantDist`。交付预检从暂存副本逐端检查 JS 中的运行时常量、根集合、环境和世代。含受保护配置时，在同一个环境快照内复核根集合及签名清单世代。仅交付前端时，发布方需要另行核对在用后端清单。
+4. 交接时对照 `manifest.json` 的 `components.<端>.h2` 与前端来源、目录摘要。目标环境仍需用全新站点存储验证签名、跨环境拒绝和最低世代，回退时沿用同一安全下限。静态检查不能替代目标环境验证。
+
+```json
+{
+  "environment": "test",
+  "minimumGeneration": 1,
+  "roots": ["<目标根公钥的标准 Base64 SPKI>"]
+}
+```
+
+在后端仓库根目录执行以下命令，`FRONTEND` 指向已安装锁定依赖的临时前端检出，`POLICY` 指向已核对的策略文件。
+
+```bash
+python3 deploy/release/frontend-trust.py "${POLICY:?}" > "${FRONTEND:?}/packages/shared/src/crypto/trust.ts" &&
+(
+  cd "$FRONTEND" &&
+  pnpm build:packages && pnpm build:themes &&
+  pnpm --filter @ingot/admin-app --filter @ingot/admin-platform-app build
+)
+```
 
 ### 随仓库提供的中间件
 
 `mysql`、`redis`、`minio`、`nacos` 的版本和镜像登记在 [deploy/middleware/components.json](../middleware/components.json)，编排、变量模板和初始化文件在 [deploy/middleware](../middleware) 下的同名目录。在 `delivery.middleware` 里选中后，交付任务自动完成导出：
 
-1. 按 `release.platform` 从镜像仓库拉取对应架构的镜像。准备机架构可以和目标不同。需要先 `docker login`。
+1. 按所选服务的实际平台集合拉取镜像。REUSE 沿用可信标准包内的平台，只交付组件时使用本次通用平台。准备机架构可以和目标不同。需要先 `docker login`。
 2. 导出镜像 TAR，记录镜像 ID、TAR 摘要和仓库摘要，放到 `<发布输出>/components/<组件>/`。
 3. 同一版本、同一平台已经导出且摘要一致时跳过，所以只有第一次和版本变化后会重新拉取。
 

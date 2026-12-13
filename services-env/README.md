@@ -244,11 +244,12 @@ release {
 
 | 字段 | `-P` 参数 | 缺省 | 说明 |
 |---|---|---|---|
-| `services` | `ingotServices` | 全部六个服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`。 |
+| `services` | `ingotServices` | 全部六个服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`，关闭 `includeEnvironment` 并选择 OFFLINE 或 ONLINE。REUSE 省略此项时继承标准包范围。 |
 | `middleware` | `ingotMiddleware` | 不带 | 本次随包带上的中间件：`mysql`、`redis`、`minio`、`nacos`、`xxl-job`。前四个由交付任务按 `platform` 自动导出，`xxl-job` 需要 `middlewareDir`。 |
 | `mode` | `ingotDeliveryMode` | `OFFLINE` | `OFFLINE` 生成带镜像 TAR 的离线包。`ONLINE` 先推送再交付仓库摘要。`REUSE` 复用已有标准包。 |
 | `customer`、`batch` | `ingotCustomer`、`ingotDeliveryBatch` | `generic`、随机 | 交付对象和批次，进入包名和输出路径。 |
-| `platformDist`、`tenantDist`、`proxyDir` | `ingotPlatformDist`、`ingotTenantDist`、`ingotProxyDir` | 不带 | 前端构建目录和同源代理模板目录。带任一端前端时必须有 `proxyDir`。 |
+| `platformDist`、`tenantDist`、`proxyDir` | `ingotPlatformDist`、`ingotTenantDist`、`ingotProxyDir` | 不带 | 前端构建目录和同源代理模板目录。带任一端前端时必须有 `proxyDir` 和 `frontendTrust`。 |
+| `frontendTrust` | `ingotFrontendTrust` | 不带 | [目标前端构建](../deploy/release/README.md#目标前端构建)使用的独立策略 JSON，含环境、最低世代和公开根。 |
 | `platformVersion`、`tenantVersion` | 同名加 `ingot` 前缀 | 取 dist 上级 `package.json` | 前端版本。 |
 | `middlewareDir` | `ingotMiddlewareDir` | 自动导出 | 使用自行准备的组件目录。填写后不再自动导出。 |
 | `includeEnvironment` | `ingotIncludeEnvironment` | `false` | 把本环境的运行材料加密后随包交付。需要先完成该环境的 Setup。 |

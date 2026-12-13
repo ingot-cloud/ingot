@@ -190,7 +190,7 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [环境与交付入口精简](./changes/active/20261208-framework-delivery-workflow/README.md)（implementing，T7 离线交付演练已通过，远端 CI 工具待核对）。
+- [交付 Runner 发布前核验](./changes/active/20261213-framework-delivery-runner-verification/README.md)（draft，受保护发布前待验）。
 
 - [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
@@ -201,6 +201,8 @@ current/<domain>/<capability>/
 已归档（2026）：
 
 ### 2026-12-13 归档
+
+- [环境与交付入口精简](./changes/archive/2026/20261208-framework-delivery-workflow/README.md) · [验证记录](./changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)（completed，2026-12-13，远端 Runner 核验单列）。
 
 - [环境初始化](./changes/archive/2026/20261208-framework-environment-initialization/README.md) · [实例验收](./changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md) · [当前能力](./current/framework/release-delivery/SPEC.md)
 

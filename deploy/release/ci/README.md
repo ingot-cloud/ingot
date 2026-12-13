@@ -47,11 +47,13 @@ include:
   "customer": "alpha",
   "deliveryBatch": "alpha-001",
   "includeEnvironment": true,
-  "envDir": "/materials/alpha/test",
+  "envRoot": "/materials/alpha",
   "recipientFile": "/materials/alpha/recipient.agepub",
   "ageTool": "/opt/ingot/ingot-age"
 }
 ```
+
+`envRoot` 必须是环境根目录的绝对路径，示例读取 `/materials/alpha/test/env.gradle`。旧的 `envDir` 会在调用 Wrapper 前被拒绝。受保护组装须在 Runner 配置里显式启用 `includeEnvironment`。构建作业解析指定的 `ageTool` 或 PATH 中的 `ingot-age`，把实际绝对路径交给 Wrapper，在构建前后核对 SHA-256，摘要记在 `output/ci-build.json` 的 `ageToolSha256`。发布前在目标 Runner 按[实机核验清单](../../../specs/changes/active/20261213-framework-delivery-runner-verification/TASKS.md)复核版本、依赖及摘要。仅含组件的包由准备机生成，CI 不接受空服务交付。
 
 Package、Publish 可配置 platform、registry、immutableTags。客户组装可追加 middleware、middlewareDir 和 frontend。口令模式使用 encryptionMode=PASSPHRASE 及 passphraseFile。环境文件、私钥和口令只通过对应准备机或目标机受限文件提供。跨准备机搬移配置时，将 env.gradle 的 importDir 等受控来源映射到该机可读的挂载点。迁移来源时按环境手册核对来源确认值，对准备副本运行 Setup，再用组装账户运行只读 Check。把需要长期留存的输入放在受控目录，临时凭据随作业回收。示例只上传发布目录中的指定文件。
 
@@ -62,6 +64,8 @@ Package、Publish 可配置 platform、registry、immutableTags。客户组装�
 ```sh
 python3 deploy/release/ci/build.py tree-sha256 /materials/frontend/job-317/dist
 ```
+
+前端发布方先按[目标前端构建](../README.md#目标前端构建)生成对应环境的公开信任输入。组装账户从独立渠道取得策略 JSON，在客户配置顶层填写 `"frontendTrust": "/materials/alpha/frontend-trust.json"`。通用构建产物不能直接用于目标交付。
 
 在客户配置的 frontend 对象中以 platform、tenant 指定一端或两端，再指定 proxy。每项均含 directory、version、source、sha256。source 可使用项目、提交和作业组合标识，如 admin-job317-a54ef83。组装作业先复制到私有快照，核对独立摘要后传给 Gradle。release.json 同时记录所选来源和摘要。已选作业过期或目录缺失时，恢复确切版本或取得新版本并重新登记。
 
