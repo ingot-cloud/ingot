@@ -24,7 +24,7 @@ public final class GatewayProbe {
             check(lazy.block(WAIT).userId() == 900001L, "first HTTP result changed");
             check(lazy.block(WAIT).userId() == 900001L, "second subscription result changed");
             server.empty();
-            check(authority.access(ACCESS_TOKEN, SID).block(WAIT) == null, "empty HTTP result changed");
+            expectStatus(authority.access(ACCESS_TOKEN, SID), 401);
             server.reply(401);
             expectStatus(authority.access(ACCESS_TOKEN, SID), 401);
 

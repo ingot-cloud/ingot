@@ -72,6 +72,8 @@ test("runner exercises both origins, validates identity transitions and records 
   let sequence = 0;
   let loginChallenge = false;
   let plainLogin = false;
+  let corruptLogin = false;
+  let historical = false;
   let reusableToken;
   const refreshInputs = [];
   const cookie = "__Host-IN_TEST_SESSION";
@@ -100,7 +102,8 @@ test("runner exercises both origins, validates identity transitions and records 
     assert.equal(headers.referer, endpoint.origin + "/");
     if (method !== "GET") assert.equal(headers.origin, endpoint.origin);
     if (path.endsWith("/csrf")) return json({ csrfToken: pass });
-    if (path.endsWith("/public-keys")) return new Response("fixture", { headers: { "Content-Type": "application/jose" } });
+    if (path.endsWith("/public-keys")) return historical ? json([{ kid: "old-fixture" }])
+      : new Response("fixture", { headers: { "Content-Type": "application/jose" } });
     if (method === "POST" && path.endsWith("/transactions")) {
       const transactionId = `tx-${++sequence}`;
       transactions.set(transactionId, { transactionId });
@@ -112,16 +115,17 @@ test("runner exercises both origins, validates identity transitions and records 
           code: "CHALLENGE_REQUIRED", data: { scope: "private-challenge-diagnostics" },
         }), { status: 412 });
       }
-      assert.ok(body instanceof Uint8Array);
-      const login = JSON.parse(new TextDecoder().decode(body));
+      if (historical) assert.equal(headers["In-Crypto-Md"], "h1");
+      else assert.ok(body instanceof Uint8Array);
+      const login = historical ? JSON.parse(body).data : JSON.parse(new TextDecoder().decode(body));
       assert.equal(login.password, pass);
       const transaction = transactions.get(login.transactionId);
       transaction.account = accounts.get(login.username);
       transaction.tenantId = transaction.account.tenants[0] ?? null;
-      const response = transaction.account.entry === "tenant"
+      const response = corruptLogin ? new Response(new Uint8Array([255])) : transaction.account.entry === "tenant"
         ? json({ stage: "SELECT_TENANT", allows: transaction.account.tenants.map((id) => ({ id })) })
         : authorize(transaction);
-      if (!plainLogin) {
+      if (!plainLogin && !historical) {
         response.headers.set("Content-Type", "application/vnd.ingot.crypto");
         response.headers.set("In-Crypto-Md", "h2");
         response.headers.set("In-Crypto-Kv", "fixture");
@@ -177,10 +181,12 @@ test("runner exercises both origins, validates identity transitions and records 
 
   const cryptoModule = join(folder, "crypto.mjs");
   writeFileSync(cryptoModule, [
-    "export class KeyStore { constructor(options) { this.fetcher = options.fetcher; } }",
+    "export class KeyStore { constructor(options) { this.fetcher = options.fetcher; }",
+    '  async refresh() { if (await this.fetcher() !== "fixture") throw new Error("keyset");',
+    '    return { generation: 7, suite: "RSA_AES256GCM" }; } }',
     'export async function createEnvelope(store, binding, refresh) {',
-    '  if (!refresh || await store.fetcher() !== "fixture") throw new Error("Missing login refresh");',
-    '  return { headers: { "Content-Type": "application/vnd.ingot.crypto" }, body: binding.plaintext, context: { kid: "fixture" } };',
+    '  if (!refresh || !(await store.refresh())) throw new Error("Missing login refresh");',
+    '  return { headers: { "Content-Type": "application/vnd.ingot.crypto" }, body: binding.plaintext, context: { kid: "fixture", suite: "RSA_AES256GCM" } };',
     '}',
     'export function openEnvelope(context, response) { return response.wire; }',
   ].join("\n"));
@@ -215,6 +221,8 @@ test("runner exercises both origins, validates identity transitions and records 
   assert.ok(output.operations["platform/profile"].successes > 0);
   assert.ok(output.requests["tenant/logout_confirm"].successes > 0);
   assert.equal(output.operations["browser/all"].failures, 0);
+  assert.equal(output.artifact.cryptoProtocol, "h2");
+  assert.equal(output.keysetRefresh["tenant/RSA_AES256GCM/7"].samples, output.operations["tenant/login"].successes);
   const recovery = await report(evidence, "recovery");
   assert.equal(recovery.fullWindow, true, `unexpected recovery omissions: ${recovery.omittedByGenerator}`);
   assert.equal(recovery.operations["browser/all"].samples, 80);
@@ -228,6 +236,17 @@ test("runner exercises both origins, validates identity transitions and records 
   const raw = readFileSync(evidence, "utf8");
   assert.ok(!raw.includes(pass) && !raw.includes("private-refresh")
     && !raw.includes("opaque-private-cookie") && !raw.includes("synthetic-"));
+
+  const duplicate = join(folder, "duplicate.jsonl");
+  const submit = raw.split("\n").find((line) => line.includes('"step":"login_submit"') && line.includes('"phase":"measure"'));
+  writeFileSync(duplicate, raw + submit + "\n");
+  await assert.rejects(report(duplicate), /Repeated login submission/);
+  writeFileSync(duplicate, raw.replace(submit, ""));
+  await assert.rejects(report(duplicate), /Missing successful login submission/);
+  writeFileSync(duplicate, raw.replace(submit, JSON.stringify({ ...JSON.parse(submit), result: "unauthenticated_response" })));
+  await assert.rejects(report(duplicate), /Missing successful login submission/);
+  writeFileSync(duplicate, raw.replace('"generation":7', '"generation":0'));
+  await assert.rejects(report(duplicate), /Invalid verified login keyset/);
 
   loginChallenge = true;
   const challenged = join(folder, "challenged.jsonl");
@@ -245,6 +264,7 @@ test("runner exercises both origins, validates identity transitions and records 
     assert.equal(row.status, 412);
   }
   assert.equal(rows.at(-1).reason, "fixture_login");
+  assert.equal(rows.find((record) => record.type === "operation").keyset.generation, 7);
   assert.equal(rows.at(-1).result, "challenge_required");
   assert.ok(!rows.some((row) => row.type === "window") && !stopped.includes("private-challenge-diagnostics"));
 
@@ -253,7 +273,46 @@ test("runner exercises both origins, validates identity transitions and records 
   const rejected = join(folder, "plain-login.jsonl");
   assert.equal(await run(["--run", input, secrets, rejected]), 2);
   assert.equal(JSON.parse(readFileSync(rejected, "utf8").trim().split("\n").at(-1)).result, "unexpected_response");
+  const plainRecords = readFileSync(rejected, "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(plainRecords.filter((r) => r.step === "login_submit").map((r) => r.result), ["unexpected_response"]);
   plainLogin = false;
+  corruptLogin = true;
+  const corrupt = join(folder, "corrupt-login.jsonl");
+  assert.equal(await run(["--run", input, secrets, corrupt]), 2);
+  const corruptRecords = readFileSync(corrupt, "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(corruptRecords.filter((r) => r.step === "login_submit").map((r) => r.result), ["unauthenticated_response"]);
+  assert.equal(corruptRecords.at(-1).result, "unauthenticated_response");
+  corruptLogin = false;
+  const legacyModule = join(folder, "legacy.mjs");
+  writeFileSync(legacyModule, [
+    "export class KeyStore { constructor(fetcher) { this.fetcher = fetcher; } }",
+    "export async function createEnvelopeSession(store) {",
+    '  if ((await store.fetcher())[0].kid !== "old-fixture") throw new Error("wrong fixture");',
+    '  return { headers: { "In-Crypto-Md": "h1" }, context: "legacy" };',
+    "}",
+    "export function encryptRequestContent(data, option, context) {",
+    '  if (context !== "legacy" || option.mode !== "whole") throw new Error("wrong envelope");',
+    "  return { data };",
+    "}",
+  ].join("\n"));
+  const baseline = JSON.parse(readFileSync(input, "utf8"));
+  const legacy = { ...baseline, cryptoProtocol: "h1", cryptoModule: legacyModule };
+  for (const invalid of [{ ...legacy, version: "B" }, { ...legacy, cryptoProtocol: "auto" },
+    { ...legacy, cryptoModule }, { ...baseline, cryptoModule: legacyModule }]) {
+    writeFileSync(input, JSON.stringify(invalid));
+    await assert.rejects(run(["--check", input, secrets]), /cryptoProtocol|crypto exports/);
+  }
+  historical = true;
+  writeFileSync(input, JSON.stringify(legacy));
+  const legacyEvidence = join(folder, "baseline-a.jsonl");
+  assert.equal(await run(["--run", input, secrets, legacyEvidence]), 0);
+  const old = await report(legacyEvidence);
+  assert.equal(old.artifact.cryptoProtocol, "h1");
+  assert.equal(old.operations["browser/all"].failures, 0);
+  assert.deepEqual(old.keysetRefresh, {});
+  assert.ok(!readFileSync(legacyEvidence, "utf8").includes(pass));
+  historical = false;
+  writeFileSync(input, JSON.stringify(baseline));
   const resourceStopFile = join(folder, "resource-stop.json");
   const guardedEvidence = join(folder, "guarded.jsonl");
   const guardedPlan = JSON.parse(readFileSync(input, "utf8"));

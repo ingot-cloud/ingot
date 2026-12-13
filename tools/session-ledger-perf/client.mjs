@@ -18,7 +18,8 @@ function requireContract(condition) {
 }
 
 // All paths belong to the single HTTPS origin assigned to this browser identity.
-export function createBrowser(origin, account, version, crypto, transport) {
+export function createBrowser(origin, account, version, crypto, transport, protocol = "h2") {
+  requireContract(protocol === "h2" || (version === "A" && protocol === "h1"));
   const jar = new Map();
   const fingerprint = randomBytes(32).toString("hex");
   let csrf;
@@ -70,24 +71,71 @@ export function createBrowser(origin, account, version, crypto, transport) {
       headers,
       body: options.body === undefined ? undefined : rawBody ? options.body : JSON.stringify(options.body),
       signal,
-    }, { expectedStatus: options.expectedStatus, envelope: true });
+    }, { expectedStatus: options.expectedStatus, envelope: true, decode: options.decode });
     if (options.cookies === undefined) receiveCookies(response.headers);
     return payload?.data;
   }
 
-  const keyStore = new crypto.KeyStore({
-    fetcher: async () => {
-      // The active key fetch is scoped to this operation, including its timeout and counters.
-      const { payload } = await transport("public_key", `${origin}/api/crypto/public-keys`, {
-        method: "GET",
-        headers: { accept: "application/jose", referer: `${origin}/`, "user-agent": "IngotLedgerPerf/1.0" },
-        signal: keySignal,
-      });
-      requireContract(typeof payload === "string" && payload.length > 0);
-      return payload;
-    },
-  });
   let keySignal;
+  let keyset;
+  // Only record metadata returned by the shared package after signature verification.
+  class MeasuredKeyStore extends crypto.KeyStore {
+    async refresh() {
+      const start = performance.now();
+      const active = await super.refresh();
+      requireContract(Number.isSafeInteger(active.generation) && active.generation > 0
+        && ["RSA_AES256GCM", "SM2_SM4GCM"].includes(active.suite));
+      keyset = { generation: active.generation, suite: active.suite, refreshMs: performance.now() - start };
+      return active;
+    }
+  }
+  const keyStore = protocol === "h1"
+    ? new crypto.KeyStore(() => call("public_key", "/api/crypto/public-keys", keySignal))
+    : new MeasuredKeyStore({
+        fetcher: async () => {
+          // The active key fetch is scoped to this operation, including its timeout and counters.
+          const { payload } = await transport("public_key", `${origin}/api/crypto/public-keys`, {
+            method: "GET",
+            headers: { accept: "application/jose", referer: `${origin}/`, "user-agent": "IngotLedgerPerf/1.0" },
+            signal: keySignal,
+          });
+          requireContract(typeof payload === "string" && payload.length > 0);
+          return payload;
+        },
+      });
+
+  async function submitLogin(credentials, signal) {
+    const path = `${slug}/login`;
+    keySignal = signal;
+    // The pre-ledger baseline is selected before login, never by retrying a failed h2 request.
+    if (protocol === "h1") {
+      const session = await crypto.createEnvelopeSession(keyStore);
+      const body = await crypto.encryptRequestContent(credentials, { mode: "whole" }, session.context);
+      return call("login_submit", path, signal, { method: "POST", body, headers: session.headers });
+    }
+    const session = await crypto.createEnvelope(keyStore, {
+      method: "POST", gatewayPath: path.replace(/^\/api/, ""), rawQuery: "", bffContextVersion: "",
+      plaintext: new TextEncoder().encode(JSON.stringify(credentials)),
+    }, true);
+    requireContract(keyset && keyset.suite === session.context.suite);
+    return call("login_submit", path, signal, {
+      method: "POST", body: session.body, headers: session.headers,
+      async decode(response, wire) {
+        const headers = response.headers;
+        const kid = headers.get("in-crypto-kv");
+        requireContract(wire instanceof Uint8Array && headers.get("in-crypto-md") === "h2"
+          && kid === session.context.kid && !headers.has("in-crypto-al") && !headers.has("in-crypto-en"));
+        try {
+          const plain = await crypto.openEnvelope(session.context, {
+            status: response.status, kid, hint: headers.get("in-crypto-nh") ?? "", wire,
+          });
+          return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain));
+        } catch {
+          throw new Outcome("unauthenticated_response", response.status);
+        }
+      },
+    });
+  }
 
   async function issueCsrf(signal) {
     const result = await call("csrf", `${AUTH}/csrf`, signal, { method: "POST", body: {} });
@@ -132,49 +180,16 @@ export function createBrowser(origin, account, version, crypto, transport) {
   return {
     entry: account.entry,
     canSwitch: account.tenants.length >= 2,
+    loginKeyset: () => keyset,
 
     async login(signal) {
+      keyset = undefined;
       await issueCsrf(signal);
       const tx = await call("login_prepare", `${slug}/transactions`, signal, { method: "POST", body: {} });
       requireContract(typeof tx?.transactionId === "string" && tx.transactionId);
-      keySignal = signal;
-      const plaintext = new TextEncoder().encode(JSON.stringify({
+      const result = await submitLogin({
         username: account.username, password: account.password, transactionId: tx.transactionId,
-      }));
-      const session = await crypto.createEnvelope(keyStore, {
-        method: "POST",
-        gatewayPath: `${slug}/login`.replace(/^\/api/, ""),
-        rawQuery: "",
-        bffContextVersion: "",
-        plaintext,
-      }, true);
-      const delivered = await transport("login_submit", `${origin}${slug}/login`, {
-        method: "POST",
-        headers: {
-          accept: "application/json",
-          referer: `${origin}/`,
-          "user-agent": "IngotLedgerPerf/1.0",
-          "in-ca-sig": fingerprint,
-          cookie: cookieHeader(),
-          origin,
-          ...(csrf ? { [tokenHeader]: csrf } : {}),
-          ...session.headers,
-        },
-        body: session.body,
-        signal,
-      });
-      const { response, payload: wire } = delivered;
-      const headers = response.headers;
-      const kid = headers.get("in-crypto-kv");
-      requireContract(wire instanceof Uint8Array && headers.get("in-crypto-md") === "h2"
-        && kid === session.context.kid && !headers.has("in-crypto-al") && !headers.has("in-crypto-en"));
-      const plain = await crypto.openEnvelope(session.context, {
-        status: response.status, kid, hint: headers.get("in-crypto-nh") ?? "", wire,
-      });
-      const payload = JSON.parse(new TextDecoder().decode(plain));
-      if (payload?.code !== "S0200") throw new Outcome("business_error", delivered.response.status);
-      receiveCookies(delivered.response.headers);
-      const result = payload?.data;
+      }, signal);
       if (result?.stage === "SELECT_TENANT") {
         const tenantId = account.tenants[0];
         requireContract(result.allows?.some((tenant) => tenant.id === tenantId));

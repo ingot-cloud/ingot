@@ -75,6 +75,9 @@ function configuration(file, secretFile) {
   const raw = readFileSync(file);
   const config = JSON.parse(raw);
   check(["A", "B"].includes(config.version), "version");
+  if (config.cryptoProtocol === undefined) config.cryptoProtocol = "h2";
+  check(config.cryptoProtocol === "h2" || (config.version === "A" && config.cryptoProtocol === "h1"),
+    "cryptoProtocol");
   check(SCENARIOS.includes(config.scenario), "scenario");
   check(config.version === "B" || config.scenario === "baseline", "A only supports baseline");
   check(Number.isSafeInteger(config.seed) && config.seed > 0 && config.seed <= 0xffffffff, "seed");
@@ -163,7 +166,7 @@ function configuration(file, secretFile) {
     }
   }
   return { config, windows, secrets, concentratedRefreshes, fixture, cryptoModule,
-    artifact: { plan: digest(raw), crypto: cryptoDigest } };
+    artifact: { plan: digest(raw), crypto: cryptoDigest, cryptoProtocol: config.cryptoProtocol } };
 }
 
 export function operationSchedule(seed, common) {
@@ -221,7 +224,10 @@ export async function run(argv) {
   const { config, windows, secrets, concentratedRefreshes, fixture, cryptoModule, artifact } = configuration(file, secretFile);
   Object.defineProperty(globalThis, "isSecureContext", { value: true, configurable: true });
   const crypto = await import(pathToFileURL(cryptoModule));
-  check([crypto.KeyStore, crypto.createEnvelope, crypto.openEnvelope].every((value) =>
+  const methods = config.cryptoProtocol === "h1"
+    ? [crypto.createEnvelopeSession, crypto.encryptRequestContent]
+    : [crypto.createEnvelope, crypto.openEnvelope];
+  check([crypto.KeyStore, ...methods].every((value) =>
     typeof value === "function"), "committed front-end crypto exports");
 
   if (mode === "--check") {
@@ -318,7 +324,8 @@ export async function run(argv) {
           if (["TimeoutError", "AbortError"].includes(error?.name)) throw error;
           throw new Outcome("unexpected_response", status);
         }
-        if (expectation.envelope && !(payload instanceof Uint8Array) && payload?.code !== "S0200") {
+        if (expectation.decode) payload = await expectation.decode(response, payload);
+        if (expectation.envelope && payload?.code !== "S0200") {
           throw new Outcome("business_error", status);
         }
         return { response, payload };
@@ -337,7 +344,7 @@ export async function run(argv) {
   };
 
   const browsers = secrets.browsers.map((fixture) => makeClient(
-    (origin, account, transport) => createBrowser(origin, account, config.version, crypto, transport),
+    (origin, account, transport) => createBrowser(origin, account, config.version, crypto, transport, config.cryptoProtocol),
     config.origins[fixture.entry], fixture));
   const refreshes = secrets.refreshes.map((fixture) => makeClient(createRefresh, config.origins.auth, fixture));
   const dedicated = concentratedRefreshes.map((fixture) => makeClient(createRefresh, config.origins.auth, fixture));
@@ -354,6 +361,7 @@ export async function run(argv) {
     let status;
     let switchStart;
     let refreshRotated;
+    let keyset;
     if (!client) {
       result = "generator_capacity";
     } else {
@@ -373,6 +381,7 @@ export async function run(argv) {
         ({ result, status } = describe(error));
         if (target.operation !== "profile") client.quarantined = true;
       } finally {
+        if (target.operation === "login") keyset = client.loginKeyset();
         client.busy = false;
       }
     }
@@ -384,7 +393,7 @@ export async function run(argv) {
       if (totals) totals.failed++;
     }
     add({ type: "operation", phase, operationId: id, ...target, result, status,
-      refreshRotated,
+      refreshRotated, keyset,
       scheduledAtMs: recordTime(scheduled), startedAtMs: recordTime(sent),
       scheduledToFinishMs: finish - scheduled, dispatchDelayMs: sent - scheduled,
       cutoverMs: switchStart === undefined ? null : finish - switchStart });

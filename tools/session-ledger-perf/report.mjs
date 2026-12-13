@@ -43,6 +43,8 @@ export async function report(file, phase = "measure", { tailSeconds, includeSwit
   let guardStop;
   const operations = new Map();
   const requests = new Map();
+  const keysets = new Map();
+  const loginSubmissions = new Map();
   const bySecond = new Map();
   const switchSamplesMs = [];
   const generatorResources = [];
@@ -68,6 +70,23 @@ export async function report(file, phase = "measure", { tailSeconds, includeSwit
       continue;
     }
     if (header.runId !== record.runId) throw new Error("Evidence file mixes runs");
+    if (record.type === "request" && record.step === "login_submit") {
+      if (loginSubmissions.has(record.operationId)) throw new Error("Repeated login submission");
+      loginSubmissions.set(record.operationId, record);
+    }
+    if (record.type === "operation" && record.operation === "login" && header.artifact?.cryptoProtocol) {
+      const submission = loginSubmissions.get(record.operationId);
+      if (record.result === "ok" && (!submission || submission.result !== "ok"
+        || submission.phase !== record.phase || submission.entry !== record.entry
+        || submission.operation !== "login" || !(submission.status >= 200 && submission.status < 300))) {
+        throw new Error("Missing successful login submission");
+      }
+      if (header.artifact.cryptoProtocol === "h2" && (record.result === "ok" || record.keyset || submission)) {
+        const { generation, suite, refreshMs } = record.keyset ?? {};
+        if (!Number.isSafeInteger(generation) || generation < 1 || !["RSA_AES256GCM", "SM2_SM4GCM"].includes(suite)
+          || !Number.isFinite(refreshMs) || refreshMs < 0) throw new Error("Invalid verified login keyset");
+      }
+    }
     if (record.type === "window" && record.refreshPool === "concentrated") concentratedPhases.add(record.phase);
     if (record.type === "operation" && record.concentratedFixture !== undefined) {
       const index = record.concentratedFixture;
@@ -138,6 +157,10 @@ export async function report(file, phase = "measure", { tailSeconds, includeSwit
       if (record.operation === "refresh" && record.result === "ok" && typeof record.refreshRotated === "boolean") {
         refreshRotation[record.refreshRotated ? "rotated" : "reused"]++;
       }
+      if (record.operation === "login" && record.keyset && header.artifact?.cryptoProtocol === "h2") {
+        const { generation, suite, refreshMs } = record.keyset;
+        collect(keysets, `${record.entry}/${suite}/${generation}`, record, refreshMs);
+      }
       delay.push(record.dispatchDelayMs);
       const latency = record.operation === "switch"
         ? record.cutoverMs ?? record.scheduledToFinishMs : record.scheduledToFinishMs;
@@ -183,6 +206,7 @@ export async function report(file, phase = "measure", { tailSeconds, includeSwit
     dispatchP99Ms: percentile(delay.sort((a, b) => a - b), 0.99),
     eventLoopP99Ms: completion?.eventLoopP99Ms ?? null,
     operations: byOperation, requests: table(requests),
+    keysetRefresh: table(keysets),
     refreshRotation,
     ...(header.fixture && { fixture: header.fixture, fixtureProfile: header.fixtureProfile }),
     ...(window?.refreshPool === "concentrated" && { concentratedRefresh: {

@@ -50,10 +50,15 @@ function observed(load, gateway, refresh, { cpu = 0.7, pool = 35 } = {}) {
 
 test("target arrival and resources are independently checked against the P02 budgets", () => {
   const run = client("peak", 1800, "peak", 1_000_000, "B", 80);
+  run.artifact = { cryptoProtocol: "h2", crypto: "b".repeat(64) };
+  run.keysetRefresh = { "tenant/RSA_AES256GCM/1": { samples: 7, p95ms: 8 } };
   run.operations["browser/all"].failures = 3;
   const sample = observed(run, 100, 5);
   assert.equal(assessWindow("peak", run, null).checks.traffic.status, "pending");
   const pass = assessWindow("peak", run, sample);
+  assert.equal(pass.cryptoProtocol, "h2");
+  assert.equal(pass.cryptoSha256, run.artifact.crypto);
+  assert.deepEqual(pass.keysetRefresh, run.keysetRefresh);
   assert.equal(pass.checks.traffic.status, "pass");
   assert.equal(pass.checks.resource.status, "pass");
   assert.equal(pass.latency.authority.all.status, "pass");

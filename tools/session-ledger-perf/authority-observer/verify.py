@@ -15,7 +15,7 @@ LAUNCHER = "org.springframework.boot.loader.launch.PropertiesLauncher"
 EXPORTED_FIELDS = {"caller", "endpoint", "startedAtMs", "elapsedMs", "outcome"}
 EXPECTED = {
     "gateway": {
-        "access": Counter(returned=2, empty=1, error=2, cancelled=1),
+        "access": Counter(returned=2, error=3, cancelled=1),
         "bff": Counter(returned=1),
     },
     "iam": {"access": Counter(returned=1, empty=1, error=2), "bff": Counter()},

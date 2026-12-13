@@ -294,6 +294,9 @@ export function assessWindow(kind, client, observation) {
   if (kind === "recovery") Object.assign(checks, recoveryEvidence(identity && validClient ? telemetry : null, client));
   return {
     kind, version: client.version, scenario: client.scenario, runId: client.runId, phase: client.phase,
+    ...(client.artifact?.cryptoProtocol && {
+      cryptoProtocol: client.artifact.cryptoProtocol, cryptoSha256: client.artifact.crypto, keysetRefresh: client.keysetRefresh,
+    }),
     environmentSha256: identity && sha256(telemetry.environmentSha256) ? telemetry.environmentSha256 : null,
     startsAtMs: client.startsAtMs, windowSeconds: client.windowSeconds,
     fullWindow: validClient, observedSeconds,
