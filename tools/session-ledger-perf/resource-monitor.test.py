@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -45,6 +46,20 @@ class SaturationTests(unittest.TestCase):
 
 
 class DependencyTests(unittest.TestCase):
+    def test_overdue_excludes_future_work_and_uses_the_due_clock(self):
+        def sample(due, overdue):
+            row = dict(type="outbox", queue="security", status="RUNNING", items=3,
+                       due=due, oldestAgeMs=3600000, oldestOverdueMs=overdue)
+            result = dependency_probes.ledger_state('{"type":"ledger_control","mode":"REQUIRED"}\n' + json.dumps(row))
+            return result["queues"]["security"]["RUNNING"]
+
+        self.assertIsNone(sample(0, None)["oldestOverdueMs"])
+        self.assertEqual(sample(1, 0)["oldestOverdueMs"], 0)
+        self.assertEqual(sample(2, 2.25)["oldestOverdueMs"], 2.25)
+        for due, overdue in ((0, 1), (1, None), (1, -1), (1, True), (1, float("inf"))):
+            with self.assertRaises(ValueError):
+                sample(due, overdue)
+
     def test_disk_floor_uses_available_bytes_and_stops_at_equality(self):
         counters = dependency_probes.disk_counters("Filesystem Blocks Used Available Capacity Mounted\n"
                                                    "/dev/disk 800 600 120 83% /data\n")

@@ -111,12 +111,15 @@ def ledger_state(stdout):
             continue
         queue, status = row["queue"], row["status"]
         items, due, age = row["items"], row["due"], row["oldestAgeMs"]
+        overdue = row["oldestOverdueMs"]
         if (row["type"] != "outbox" or queue not in ("audit", "projection", "security")
                 or status not in ("PENDING", "RUNNING") or status in queues.get(queue, {})
                 or type(items) is not int or type(due) is not int or not 0 <= due <= items
-                or not math.isfinite(age) or age < 0):
+                or not math.isfinite(age) or age < 0
+                or (due == 0 and overdue is not None)
+                or (due > 0 and (type(overdue) not in (int, float) or not math.isfinite(overdue) or overdue < 0))):
             raise ValueError("Invalid outbox counters")
-        queues.setdefault(queue, {})[status] = dict(items=items, due=due, oldestAgeMs=age)
+        queues.setdefault(queue, {})[status] = dict(items=items, due=due, oldestAgeMs=age, oldestOverdueMs=overdue)
     if mode not in ("PREPARE", "REQUIRED"):
         raise ValueError("Missing or invalid ledger mode")
     return dict(mode=mode, queues=queues)

@@ -51,6 +51,8 @@ SELECT JSON_OBJECT(
     'status', status,
     'items', COUNT(*),
     'due', SUM(CASE WHEN due_at <= observed_at THEN 1 ELSE 0 END),
+    'oldestOverdueMs', MAX(CASE WHEN due_at <= observed_at
+        THEN TIMESTAMPDIFF(MICROSECOND, due_at, observed_at) / 1000 END),
     'oldestAgeMs', GREATEST(0, MAX(TIMESTAMPDIFF(MICROSECOND, created_at, observed_at)) / 1000)
 )
 FROM (
