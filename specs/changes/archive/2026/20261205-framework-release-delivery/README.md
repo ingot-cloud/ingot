@@ -58,7 +58,7 @@
 
 - [Nacos 配置治理](../20261116-framework-nacos-configuration-governance/README.md)继续维护已有配置契约、DEV 初始化及其验收。本变更承接新增的 TEST/PROD 便捷任务、发布产物与目标机流程。前置规格若归档，应同步修正引用。
 - 遵守[配置归属](../../../../current/security/config-governance/SPEC.md)、[持久会话账本](../../../../current/security/session-ledger/SPEC.md)和[同源双入口](../../../../current/security/same-origin-login/SPEC.md)。不在这里重定义认证或存储语义。
-- [性能专项](../../../active/20261115-security-session-ledger-performance/README.md)和[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)独立跟踪。制品生成、离线演练通过均不能解除这些发布阻断。
+- [性能专项](../20261115-security-session-ledger-performance/README.md)和[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)独立跟踪。制品生成、离线演练通过均不能解除这些发布阻断。
 
 ## 完成记录
 

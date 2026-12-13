@@ -35,10 +35,10 @@
 
 复用 E00–E05 的窗口、版本和证据记录，逐项执行 [V05 交接清单](./TASKS.md#nacos-prod)。按实例将交付快照与远端回读、最终进程配置和实际业务结果分别对照。可引用同一实例、版本和配置修订的已有证据。配置或制品变化后重验受影响项。若另设正式 TEST，按实例单列结果。
 
-按[会话账本规格](../../../current/security/session-ledger/SPEC.md)核对已批准的目标拓扑。E04 仍按原定 GR 目标核对主角色、持久性和一致性。单机功能证据不能替代 GR 验收，禁止失败后切为单机绕过验收。独立[账本性能专项](../20261115-security-session-ledger-performance/README.md)仍按其三节点 GR 方案执行。
+按[会话账本规格](../../../current/security/session-ledger/SPEC.md)核对已批准的目标拓扑。E04 仍按原定 GR 目标核对主角色、持久性和一致性。单机功能证据不能替代 GR 验收，禁止失败后切为单机绕过验收。[本机专项](../../archive/2026/20261115-security-session-ledger-performance/README.md)已按用户确认归档。按[原 P02 方案](../../archive/2026/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md)在本变更执行三节点 GR 正式性能验收，独立记录 [LP01–LP05](./TASKS.md#ledger-performance)。
 
 ## 缺陷与完成
 
 若验收发现实现缺陷，更新本 change 的设计、测试与批准记录后修正；若改变已归档接口/安全边界，重新对齐方案，不能借验收直接改变契约。
 
-E01–E04 的适用项通过、失败处置完成且证据汇总后，进入 `validating`。E05 经用户确认实际发布事实后，按最终环境结果更新适用 current、记录完成信息并归档；本次校准保持 `draft`，不提前更新 current。
+E01–E04 的适用项通过、失败处置完成且证据汇总后，进入 `validating`。E05 和 LP01–LP05 均通过并经用户确认实际发布事实后，按最终环境结果更新适用 current、记录完成信息并归档；本次校准保持 `draft`，不提前更新 current。

@@ -100,7 +100,7 @@ T01–T29 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 - [安全配置归属基线](../../../../current/security/config-governance/SPEC.md)：已按最终消费关系更新。
 - [传输加密](../../../../current/security/transport-crypto/SPEC.md)、[事件 Recording](../../../../current/framework/security-event-recording/SPEC.md)、[会话账本](../../../../current/security/session-ledger/SPEC.md)、[同源登录](../../../../current/security/same-origin-login/SPEC.md)。
-- [账本性能专项](../../../active/20261115-security-session-ledger-performance/README.md)：`implementing`，正式压测挂起，等待隔离环境与执行时间确认。
+- [账本性能专项](../20261115-security-session-ledger-performance/README.md)：`implementing`，正式压测挂起，等待隔离环境与执行时间确认。
 - [目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)：`draft`，承接实际 PROD 配置回读及业务验收，保持发布阻断。
 
 ## 评审状态（历史）

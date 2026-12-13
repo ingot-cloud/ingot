@@ -63,4 +63,4 @@ BFF 和 Gateway 共用 `in-bff-apps.yml`。核对目标环境的两个 origin、
 
 两前端、反代与六服务（Gateway、BFF、Auth、IAM、Member、Security）按[配置地图](../config-governance/SPEC.md)协调发布。回退时核对匹配的制品、配置、账本实例、密钥及撤销记录，不恢复作废身份或旧 Redis 权威协议。旧前端缺 contextVersion 时拒绝租户业务转发并要求刷新。
 
-[实际 PROD 发布验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)核对远端配置、CA/SAN、双端业务与恢复。真实休眠和[性能验收](../../../changes/active/20261115-security-session-ledger-performance/README.md)仍按各自任务执行，正式发布门禁保留。
+[实际 PROD 发布验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)核对远端配置、CA/SAN、双端业务与恢复。真实休眠和[性能验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)仍按各自任务执行，正式发布门禁保留。

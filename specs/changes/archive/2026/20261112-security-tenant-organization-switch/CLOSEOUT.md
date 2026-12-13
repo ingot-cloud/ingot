@@ -48,7 +48,7 @@
 
 ## 独立阻断与未发布事实
 
-[性能专项](../../../active/20261115-security-session-ledger-performance/README.md)继续active/draft、未通过、发布阻断；门槛、历史失败数值和目标规格/QPS待确认状态保留。
+[性能专项](../20261115-security-session-ledger-performance/README.md)继续active/draft、未通过、发布阻断；门槛、历史失败数值和目标规格/QPS待确认状态保留。
 
 [目标环境验收](../../../../../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft、未通过、发布阻断；客户CA、真实长停留/隔天/物理休眠、目标部署/监控及首次部署恢复由E00–E05承接。已有本地/三VM证据可按版本与类型复用，不能替代目标环境实测。
 

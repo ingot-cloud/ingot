@@ -35,3 +35,7 @@
 主变更已按用户授权更新开发current并归档，完整来源见[组织切换与账本收口](../../archive/2026/20261112-security-tenant-organization-switch/CLOSEOUT.md)。本change继续active/draft、未通过并独立阻断目标发布，E00–E05不因主变更归档勾选。性能专项亦未通过，两个门禁分别满足后才可确认正式发布。
 
 E03可复用F14的57定向/418回归、40组三VM功能安全证据以及各历史版本的明确复用范围；不得替代真实CA/长停留/物理休眠或目标链路实测。E04仍须核对Auth九表+IAM结果表、强GR、实例/密钥/服务认证和协调制品，演练监控/可靠任务及首次部署恢复；不恢复已撤销身份、不回退旧Redis权威或已知缺陷包。未执行目标部署，不宣称生产已更新。
+
+## 2026-12-13 双仓账本性能验收交接
+
+用户确认归档[后端本机实施](../../archive/2026/20261115-security-session-ledger-performance/README.md)和[前端同名变更](../../../../../ingot-admin/specs/changes/archive/2026/20261115-security-session-ledger-performance/README.md)。本变更统一跟踪 [LP01–LP05](./TASKS.md#ledger-performance)，单独判定 L07-P。性能门槛、授权及暂停条件沿用原方案。当前没有正式通过结论，发布仍阻断。

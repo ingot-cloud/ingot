@@ -1,6 +1,6 @@
 # Auth 安全账本 outbox 调度与集群领取
 
-**局部实施中（implementing） · 2026-12-09 · 归属：账本性能专项 P04**
+**本机实施已归档 · 2026-12-13 · 现场容量与灰度验收移交 LP04**
 
 2026-12-09 用户要求开始优化。以单实例每秒约 15 条空转 SQL 为依据，先实施可独立验证的调度改动和本机对照。5/30 秒作为本机候选值；生产容量、正式 P03 环境和灰度窗口仍待确认。
 
@@ -14,7 +14,7 @@
 | 积压时的放大 | 各实例先取并解密整行，逐条调用会查询数据库的 `tx.now()`，然后按 ID 再开事务加锁领取。多个实例可能读到同一批候选。现有领取租约 30 秒，审计失败重试间隔 60 秒，其余通道通常为 5 秒。 |
 | 业务边界 | Auth 在业务事务中登记安全事实和 outbox。在线认证检查当前主库、账本实例、凭据、撤销状态和截止，权威结果未知时按原契约拒绝。审计、Redis 故障须与身份收敛隔离。连接池按在线与后台的实际并发预算定容。 |
 
-[现有扫描与领取](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerReconciler.java) · [账本事务和 SQL](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/JdbcSecurityLedger.java) · [安全账本契约](../../../current/security/session-ledger/SPEC.md)
+[现有扫描与领取](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerReconciler.java) · [账本事务和 SQL](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/JdbcSecurityLedger.java) · [安全账本契约](../../../../current/security/session-ledger/SPEC.md)
 
 ## 2. 提交、唤醒与到期调度
 
@@ -34,9 +34,9 @@
 
 ## 4. 数据、连接与滚动发布
 
-- **数据兼容。** 首轮复用现有队列表、通道识别、状态与密文格式，覆盖升级前写入的未来任务、过期租约和历史完成记录。查询提示可只读 ID 与时间，到期判定和状态变更由权威事务完成。优先验证现有 `(status, available_at, id)` 对待办路径的效果，并单独测 `lease_until` 的执行计划、扫描行数、锁等待和索引写入成本。只有数据证明有必要才提出增量索引或显式通道列；若引入新列，先评审旧数据映射、双版本读写、AAD 兼容、分批回填和恢复路径。 [现有表定义](../../../../databases/auth/migrations/001_security_ledger.sql) · [保留索引](../../../../databases/auth/migrations/002_security_ledger_retention_indexes.sql)
+- **数据兼容。** 首轮复用现有队列表、通道识别、状态与密文格式，覆盖升级前写入的未来任务、过期租约和历史完成记录。查询提示可只读 ID 与时间，到期判定和状态变更由权威事务完成。优先验证现有 `(status, available_at, id)` 对待办路径的效果，并单独测 `lease_until` 的执行计划、扫描行数、锁等待和索引写入成本。只有数据证明有必要才提出增量索引或显式通道列；若引入新列，先评审旧数据映射、双版本读写、AAD 兼容、分批回填和恢复路径。 [现有表定义](../../../../../databases/auth/migrations/001_security_ledger.sql) · [保留索引](../../../../../databases/auth/migrations/002_security_ledger_retention_indexes.sql)
 - **集群连接预算。** 验证拓扑为 3 个 Auth 和三节点 MySQL 8.4 单主 GR，经 Router 访问。按滚动期间最多同时存活的 Auth 副本数 × 单副本池上限，加上其他服务和管理预留，核对主库可用连接数。根据在线请求峰值、后台各通道执行槽、池等待及 GR 提交延迟确定并发。数据库切主期间由存储门禁验证新主，无法确认权威结果时按账本契约返回。
-- **历史容量。** 已确认任务至少保留 365 天，关联 root 的截止还可能推迟删除。全年平均每秒完成 1 条新记录约产生 3,154 万条历史记录。当前单实例每分钟每表最多清理 100 条，理论上限约 14.4 万条/天。用真实日新增、到达可清理条件的速率、平均行与索引字节数分别核算各 GR 成员磁盘。清理追不上时，评估带资源上限的连续小批处理，逐行执行原保留条件和密文校验。 [保留规则](../../../../databases/auth/README.md)
+- **历史容量。** 已确认任务至少保留 365 天，关联 root 的截止还可能推迟删除。全年平均每秒完成 1 条新记录约产生 3,154 万条历史记录。当前单实例每分钟每表最多清理 100 条，理论上限约 14.4 万条/天。用真实日新增、到达可清理条件的速率、平均行与索引字节数分别核算各 GR 成员磁盘。清理追不上时，评估带资源上限的连续小批处理，逐行执行原保留条件和密文校验。 [保留规则](../../../../../databases/auth/README.md)
 - **灰度与回退。** 调度策略和领取策略分别配置，初始采用现行模式。依次切换单节点调度、全节点调度、单节点批量领取、全节点领取。每个节点每个通道同时只启用一种调度和一种领取路径。切换前停止新领取，在途工作完成或由租约到期接管。回退按相反顺序切换至已验证的账本兼容路径。跨版本完成、重复投递、重启后重读持久任务均须实测；可选索引保留到确认回退稳定。配置归属 Auth，参数名、范围和生效方式随获批设计登记。
 
 ## 5. 实施任务与交付顺序
@@ -53,9 +53,9 @@
 
 Auth 配置项 `ingot.security.ledger.adaptive-outbox` 启用提交后唤醒与按需补扫，重启 Auth 生效。仓库 Nacos 模板支持 `AUTH_LEDGER_ADAPTIVE_OUTBOX` 覆盖，DEV 模板默认开启，TEST、PROD 模板及缺省属性采用固定调度。已有 Nacos 实例需在实际 Auth Data ID 加入该属性或发布相应模板。设为 `false` 后重启回到固定调度，持久任务继续使用原有租约格式。
 
-按需模式按通道记录 Micrometer 扫描、领取、扫描异常计数，指标前缀为 `ingot.auth.outbox`。现有 [资源采样器](../../../../tools/session-ledger-perf/README.md)负责观测待办、逾期时长、GR 和 Druid。原领取路径读取候选 ID 并逐条加锁。集群路径由 `ingot.security.ledger.cluster-outbox` 单独控制，DEV/TEST/PROD 默认关闭。先部署 003、004 且所有 GR 成员追平，再逐节点设 `AUTH_LEDGER_CLUSTER_OUTBOX=true` 并重启。可组合固定或按需调度。每节点每通道预留两个执行槽，每轮最多领取两条，事务内共用一次数据库 UTC 时间。两个状态轮流优先，空余槽由另一状态填补。提交后在通道线程及最多一个辅助线程上并发处理，本批处理结束后释放槽。三个副本最多同时执行 18 条，滚动期间按实际副本数核算连接预算。
+按需模式按通道记录 Micrometer 扫描、领取、扫描异常计数，指标前缀为 `ingot.auth.outbox`。现有 [资源采样器](../../../../../tools/session-ledger-perf/README.md)负责观测待办、逾期时长、GR 和 Druid。原领取路径读取候选 ID 并逐条加锁。集群路径由 `ingot.security.ledger.cluster-outbox` 单独控制，DEV/TEST/PROD 默认关闭。先部署 003、004 且所有 GR 成员追平，再逐节点设 `AUTH_LEDGER_CLUSTER_OUTBOX=true` 并重启。可组合固定或按需调度。每节点每通道预留两个执行槽，每轮最多领取两条，事务内共用一次数据库 UTC 时间。两个状态轮流优先，空余槽由另一状态填补。提交后在通道线程及最多一个辅助线程上并发处理，本批处理结束后释放槽。三个副本最多同时执行 18 条，滚动期间按实际副本数核算连接预算。
 
-虚拟列 `outbox_channel` 按原投影前缀、root 和 operation 引用分类。新路径对两个截止列分别指定通道索引，锁定时使用 `FOR UPDATE SKIP LOCKED`。密文校验失败的行保留并记录通道告警，进程内按到期时间、ID 越过该位置后循环复查。重启时由持久租约和原 fence 保护在途记录。回退先切回旧领取查询，保留索引，视需要再切回固定调度。[迁移和预检](../../../../databases/auth/README.md)
+虚拟列 `outbox_channel` 按原投影前缀、root 和 operation 引用分类。新路径对两个截止列分别指定通道索引，锁定时使用 `FOR UPDATE SKIP LOCKED`。密文校验失败的行保留并记录通道告警，进程内按到期时间、ID 越过该位置后循环复查。重启时由持久租约和原 fence 保护在途记录。回退先切回旧领取查询，保留索引，视需要再切回固定调度。[迁移和预检](../../../../../databases/auth/README.md)
 
 ## 7. 正式容量评审
 

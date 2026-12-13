@@ -12,9 +12,7 @@
 
 当前变更（以各目录 README、任务与最新暂停记录为准）
 
-- [持久会话账本性能专项](./20261115-security-session-ledger-performance/README.md)（implementing，正式压测挂起，发布等待性能验收）。
-
-- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接实际 PROD 配置核对，目标环境与失败恢复待验）
+- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能验收和实际 PROD 配置核对，目标环境与失败恢复待验）
 
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
 

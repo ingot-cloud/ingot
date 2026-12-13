@@ -2,7 +2,7 @@
 
 2026-11-15。双仓Spec/任务先approved后实施；最终审查P1组织恢复与P2 AT-only/REJECT名额问题已修复。57项定向包含于八模块418项回归，全部通过、零失败/零跳过；最终三VM实际HTTP/Chrome验收40组通过。A13/V02重新收口仅限本地/三VM功能安全范围。**性能仍未通过，独立Spec继续阻断发布；目标环境验收另留。** 不提交、不归档、不更新current。
 
-[脱敏明细与制品](LEDGER-F14-RECOVERY-AT-ONLY.json) · [验收矩阵](ACCEPTANCE-A01-A13.md) · [F13原验收](LEDGER-F13-OAUTH-REVOCATION.md) · [独立性能Spec](../../../active/20261115-security-session-ledger-performance/README.md)
+[脱敏明细与制品](LEDGER-F14-RECOVERY-AT-ONLY.json) · [验收矩阵](ACCEPTANCE-A01-A13.md) · [F13原验收](LEDGER-F13-OAUTH-REVOCATION.md) · [独立性能Spec](../20261115-security-session-ledger-performance/README.md)
 
 ## 修复与兼容
 

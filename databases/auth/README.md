@@ -14,7 +14,7 @@ FROM auth_security_outbox
 WHERE id LIKE 'projection:%' AND root_id IS NULL AND operation_id IS NULL;
 ```
 
-先在一个 Auth 节点设 `ingot.security.ledger.cluster-outbox=true` 并重启，再逐实例启用。启动校验会在列或索引缺失时报告错误。回退时设为 `false` 并逐节点重启，保留 003/004 和在途持久租约。调度间隔使用独立的 `adaptive-outbox` 开关。[验证范围和实测结果](../../specs/changes/active/20261115-security-session-ledger-performance/P04-OUTBOX-ACCEPTANCE.md)
+先在一个 Auth 节点设 `ingot.security.ledger.cluster-outbox=true` 并重启，再逐实例启用。启动校验会在列或索引缺失时报告错误。回退时设为 `false` 并逐节点重启，保留 003/004 和在途持久租约。调度间隔使用独立的 `adaptive-outbox` 开关。[验证范围和实测结果](../../specs/changes/archive/2026/20261115-security-session-ledger-performance/P04-OUTBOX-ACCEPTANCE.md)
 
 Auth 九表与 IAM 的 [039 安全变更结果表](../iam/migrations/039_security_mutation_result.sql) 均须先部署。IAM 039 只记录操作元数据、执行栅栏和本地提交/回滚，不存密码、凭据或业务载荷。跨库未决结果必须保持阻断，不能用删除记录解除。
 

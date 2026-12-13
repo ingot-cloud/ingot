@@ -1,5 +1,11 @@
 # 性能验证设计
 
+## 2026-12-13 本机模拟与发布验收分工
+
+按本轮用户要求继续完成本机可执行项，用资源限额、隔离数据库、合成身份与实测行大小模拟现场条件。记录输入、执行路径、样本、错误、未覆盖项与清理结果，不改生产路径和 P02 通过标准。
+
+用户已确认将仍需目标主机、真实挑战及最终包的工作按原门槛移交 `ingot/20261031-security-same-origin-release-acceptance`。本变更只对已执行的实施与本机验证收口。交接需保留双仓来源、未达标样本及独立阻断，模拟结果不解除性能门禁。
+
 本设计承接既定门槛，Auth 权威事务、Gateway 与资源认证、BFF 交付与恢复、IAM 读取及 Redis 派生链路按实际跳数测量。用户已确认首轮输入，具体的发压、采样、回归和验收方法见 [P02 压测方案](./P02-PERFORMANCE-PLAN.md)。
 
 ## 输入与方法
@@ -14,11 +20,11 @@
 
 | 输入 | 仓库证据 |
 |---|---|
-| 应用部署 | 六服务支持 Docker Compose 单机和 Swarm。仓库提供 `4c8g`、`8c16g`（默认推荐）、`16c32g` 三档模板，默认各服务一个实例。按一个实例计算，六服务容器 CPU / 内存限额合计依次为 6 核 / 8 GiB、9.5 核 / 13.5 GiB、13 核 / 25 GiB。模板限额需结合宿主机、数据库和中间件的实际部署核算。[部署说明](../../../../deploy/services/README.md) · [4c8g](../../../../deploy/services/env-templates/env.4c8g.template) · [8c16g](../../../../deploy/services/env-templates/env.8c16g.template) · [16c32g](../../../../deploy/services/env-templates/env.16c32g.template) |
-| 数据库与持久性 | 专项设计按三节点 MySQL 8.4 单主 GR 与 Router 链路验收。仓库部署支持显式选择 `standalone` 或 `group-replication`。两种模式均要求 `innodb_flush_log_at_trx_commit=1`、`sync_binlog=1` 和 UTC。GR 另要求 `BEFORE_AND_AFTER`、ONLINE/PRIMARY 检查与 `ABORT_SERVER`。MySQL 8.4.13 已有独立三节点 GR 的事务和故障恢复功能证据。[账本运行手册](../../../../databases/auth/README.md) · [三节点实测](../../archive/2026/20261116-framework-nacos-configuration-governance/STORAGE-MODE-VALIDATION.md) |
-| 应用运行默认值 | Auth、IAM、Member、Security 的 PROD Druid 配置缺省为初始连接 5、最小空闲 5、最大活跃 50，取连接最长等待 5000 ms。PROD 镜像初始堆默认 128 MiB。Auth、Gateway、IAM、Member 默认最大堆取容器内存限额的 50%，BFF、Security 默认最大堆为 512 MiB。实际生效值需核对目标环境的覆盖配置。[PROD 数据源模板](../../../../nacos/PROD_GROUP/in-database.yml) · [部署说明](../../../../deploy/services/README.md) |
-| 负载范围 | 平台、租户两个同源入口。以登录、普通业务读取、RT 刷新、组织切换、注销为工作负载分类，记录入口流量与各跳的服务调用、SQL、事务及连接池等待。峰值、2 倍突发、集中刷新、冷缓存及 outbox 积压沿用已批准场景。[同源发布范围](../20261031-security-same-origin-release-acceptance/README.md) · [账本逐请求测量计划](../../archive/2026/20261116-framework-nacos-configuration-governance/LEDGER-STORAGE.md#ledger-review) · [性能验收要求](./REQUIREMENTS.md) |
-| 历史证据与版本 | `candidate10` 在同宿主三台 1 vCPU VM 上，以恢复后的三节点 GR、200 次预热、无并行负载完成 1000 次串行权威请求。默认配置 P95 60.05 ms、P99 90.61 ms，未达标。原同资源吞吐基线尚无实测。2026-12-07 从 `66dd4687d` 构建的局域网 amd64 PROD 离线包，通过了 `4c8g` 限额下的六服务启动与双端 HTTPS 冒烟，账本模式为 `standalone`。[历史性能数据](../../archive/2026/20261112-security-tenant-organization-switch/LEDGER-PERFORMANCE-CONTROLS.md) · [局域网演练](../../archive/2026/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md#2026-12-07-局域网-amd64-prod-演练) |
+| 应用部署 | 六服务支持 Docker Compose 单机和 Swarm。仓库提供 `4c8g`、`8c16g`（默认推荐）、`16c32g` 三档模板，默认各服务一个实例。按一个实例计算，六服务容器 CPU / 内存限额合计依次为 6 核 / 8 GiB、9.5 核 / 13.5 GiB、13 核 / 25 GiB。模板限额需结合宿主机、数据库和中间件的实际部署核算。[部署说明](../../../../../deploy/services/README.md) · [4c8g](../../../../../deploy/services/env-templates/env.4c8g.template) · [8c16g](../../../../../deploy/services/env-templates/env.8c16g.template) · [16c32g](../../../../../deploy/services/env-templates/env.16c32g.template) |
+| 数据库与持久性 | 专项设计按三节点 MySQL 8.4 单主 GR 与 Router 链路验收。仓库部署支持显式选择 `standalone` 或 `group-replication`。两种模式均要求 `innodb_flush_log_at_trx_commit=1`、`sync_binlog=1` 和 UTC。GR 另要求 `BEFORE_AND_AFTER`、ONLINE/PRIMARY 检查与 `ABORT_SERVER`。MySQL 8.4.13 已有独立三节点 GR 的事务和故障恢复功能证据。[账本运行手册](../../../../../databases/auth/README.md) · [三节点实测](../20261116-framework-nacos-configuration-governance/STORAGE-MODE-VALIDATION.md) |
+| 应用运行默认值 | Auth、IAM、Member、Security 的 PROD Druid 配置缺省为初始连接 5、最小空闲 5、最大活跃 50，取连接最长等待 5000 ms。PROD 镜像初始堆默认 128 MiB。Auth、Gateway、IAM、Member 默认最大堆取容器内存限额的 50%，BFF、Security 默认最大堆为 512 MiB。实际生效值需核对目标环境的覆盖配置。[PROD 数据源模板](../../../../../nacos/PROD_GROUP/in-database.yml) · [部署说明](../../../../../deploy/services/README.md) |
+| 负载范围 | 平台、租户两个同源入口。以登录、普通业务读取、RT 刷新、组织切换、注销为工作负载分类，记录入口流量与各跳的服务调用、SQL、事务及连接池等待。峰值、2 倍突发、集中刷新、冷缓存及 outbox 积压沿用已批准场景。[同源发布范围](../../../active/20261031-security-same-origin-release-acceptance/README.md) · [账本逐请求测量计划](../20261116-framework-nacos-configuration-governance/LEDGER-STORAGE.md#ledger-review) · [性能验收要求](./REQUIREMENTS.md) |
+| 历史证据与版本 | `candidate10` 在同宿主三台 1 vCPU VM 上，以恢复后的三节点 GR、200 次预热、无并行负载完成 1000 次串行权威请求。默认配置 P95 60.05 ms、P99 90.61 ms，未达标。原同资源吞吐基线尚无实测。2026-12-07 从 `66dd4687d` 构建的局域网 amd64 PROD 离线包，通过了 `4c8g` 限额下的六服务启动与双端 HTTPS 冒烟，账本模式为 `standalone`。[历史性能数据](../20261112-security-tenant-organization-switch/LEDGER-PERFORMANCE-CONTROLS.md) · [局域网演练](../20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md#2026-12-07-局域网-amd64-prod-演练) |
 
 #### 已确认的首轮负载与基线
 

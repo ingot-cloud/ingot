@@ -2,7 +2,7 @@
 
 2026-11-15。F12-N01已修复；新增定向13项、相关八模块410项（包含该13项）全部通过、零跳过，最终三VM实际HTTP/页面34组通过。A13及V02本地/三VM功能安全范围收口，主change保持validating。**性能仍未通过，独立Spec继续阻断正式发布**；目标环境验收另留。不提交、不归档、不更新current。
 
-[脱敏明细与制品](LEDGER-F13-OAUTH-REVOCATION.json) · [验收矩阵](ACCEPTANCE-A01-A13.md) · [原F12失败](LEDGER-F12-OAUTH-REVOCATION.json) · [独立性能Spec](../../../active/20261115-security-session-ledger-performance/README.md)
+[脱敏明细与制品](LEDGER-F13-OAUTH-REVOCATION.json) · [验收矩阵](ACCEPTANCE-A01-A13.md) · [原F12失败](LEDGER-F12-OAUTH-REVOCATION.json) · [独立性能Spec](../20261115-security-session-ledger-performance/README.md)
 
 ## 修复及安全边界
 

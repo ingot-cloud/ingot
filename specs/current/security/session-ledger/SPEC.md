@@ -44,6 +44,14 @@ root绝对截止在原登录确定。派生会话取来源BFF与Auth凭据链较
 
 身份清理/跨库结果、审计和非敏感Redis投影使用独立可靠outbox通道、租约/fence及幂等投递。Redis投影不含凭据或原始sid，TTL按原绝对截止；旧ACTIVE投影不具备认证效力。审计事实与安全提交同事务，投递失败重试，不回滚已提交撤销。
 
+### 可靠任务的调度与领取
+
+Auth 的 `ingot.security.ledger.adaptive-outbox` 和 `ingot.security.ledger.cluster-outbox` 独立配置，变更后逐节点重启。DEV 模板默认启用按需调度，TEST、PROD 采用固定调度，各环境集群领取开关默认关闭。按需调度在提交后唤醒，按到期时间等待并定期补扫。任一节点每通道只有一个调度所有者。
+
+集群领取依赖[迁移 003、004](../../../../databases/auth/README.md)，需先确认所有成员均已应用。领取按通道索引轮转到期待办及过期租约，使用短事务和 SKIP LOCKED，不超出空闲执行槽。完成写回校验租约 fence。回退先关闭集群领取，再视需要关闭按需调度，保留索引和在途持久任务。
+
+保留作业每次完成后等待 60 秒，每实例每表单轮最多删除 100 行。outbox 仅清理已完成超过 365 天、关联上下文不再保护且密文校验通过的任务。容量核算应覆盖实际到期增长、成员空间和实例退出后的清理能力。
+
 ## 高可用、保留和发布约束
 
 DEV、TEST、PROD 均由 `in-database.yml` 显式设置 `ingot.security.ledger.storage-mode`。Auth 和 IAM 如使用不同拓扑，可在各自服务文件覆盖。缺失、空白或非约定值均拒绝。切换模式需受控重启或重建。离线维护显式指定与 Auth 数据源一致的 `LEDGER_STORAGE_MODE`。
@@ -59,7 +67,7 @@ DEV、TEST、PROD 均由 `in-database.yml` 显式设置 `ingot.security.ledger.s
 
 各Auth共享持久实例、AEAD密钥环和独立HMAC索引密钥；不得按节点随机生成。密钥轮换覆盖存量密文/备份和已签凭据截止；备份恢复使用新的实例并隔离旧节点，旧身份不能被备份复活。正常GR追赶不重置应用GTID或实例。控制/撤销代次与未知跨库结果不自动删除；有界保留作业按关联截止与保留期清理，具体规则见运行手册。
 
-Gateway/BFF/Auth/IAM与前端协调部署，不混跑旧Redis权威包或缺少contextVersion的旧前端。关闭新切换不能关闭撤销/权威验证；仅可回退已验收且无已知安全缺陷的账本兼容版本，已撤销身份不恢复。独立[性能专项](../../../changes/active/20261115-security-session-ledger-performance/README.md)和[目标环境验收](../../../changes/active/20261031-security-same-origin-release-acceptance/README.md)未通过时正式发布继续阻断。
+Gateway/BFF/Auth/IAM与前端协调部署，不混跑旧Redis权威包或缺少contextVersion的旧前端。关闭新切换不能关闭撤销/权威验证；仅可回退已验收且无已知安全缺陷的账本兼容版本，已撤销身份不恢复。独立[性能门禁](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)和[目标环境验收](../../../changes/active/20261031-security-same-origin-release-acceptance/README.md)未通过时正式发布继续阻断。
 
 ## 受管站点的密钥策略
 

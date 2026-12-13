@@ -2,7 +2,7 @@
 
 2026-11-15。**本轮未全量验收通过**：35组场景通过、1组标准OAuth RT撤销失败；新增P1 `F12-N01`与独立性能门禁分别阻断发布。主change保持validating，V02整体及C01不关闭。不改产品代码/配置/DDL，不更新current、不归档、不暂存、不提交。
 
-[逐项A01–A13矩阵](ACCEPTANCE-A01-A13.md) · [全部脱敏明细](LEDGER-F12-MULTINODE.json) · [新失败及待确认修复方向](LEDGER-F12-OAUTH-REVOCATION.md) · [独立性能Spec](../../../active/20261115-security-session-ledger-performance/README.md)
+[逐项A01–A13矩阵](ACCEPTANCE-A01-A13.md) · [全部脱敏明细](LEDGER-F12-MULTINODE.json) · [新失败及待确认修复方向](LEDGER-F12-OAUTH-REVOCATION.md) · [独立性能Spec](../20261115-security-session-ledger-performance/README.md)
 
 ## 制品、拓扑和方法
 

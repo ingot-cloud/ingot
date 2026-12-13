@@ -1,6 +1,6 @@
 # 会话账本压测工具
 
-从批准的版本构建双端前端，再使用同一检出中的 `@ingot/shared` 信封加密实现。Node 22 负责固定速率发起和结果采集。测试网络、制品、账号来源及验收方法见 [P02 方案](../../specs/changes/active/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md)。
+从批准的版本构建双端前端，再使用同一检出中的 `@ingot/shared` 信封加密实现。Node 22 负责固定速率发起和结果采集。测试网络、制品、账号来源及验收方法见 [P02 方案](../../specs/changes/archive/2026/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md)。
 
 ```sh
 node tools/session-ledger-perf/bundle-crypto.mjs "$FRONTEND_CHECKOUT" "$CRYPTO_BUNDLE"
@@ -11,7 +11,9 @@ node tools/session-ledger-perf/assess.mjs "$CAMPAIGN" > "$ASSESSMENT"
 node --test tools/session-ledger-perf/*.test.mjs
 ```
 
-h2 负载使用与目标实例匹配的内置清单根和最低世代。每次主动登录刷新清单，先认证并解密响应，再处理业务结果和会话。明文成功响应不计为登录成功。夹具测试只验证工具行为，正式压测单独记录制品及配置版本。
+每版从对应检出分别构建 `cryptoModule`，用 `--check` 核对模块导出和 SHA-256。历史 A（`ingot@28beaeb11`、`ingot-admin@b2e55a4`）的 `baseline` 计划显式写入 `"cryptoProtocol": "h1"`，沿用其整包信封与公钥接口。省略时使用 h2。B 拒绝 h1，任一版本都不会在失败后自动切换协议或重发登录。比较 A/B 时分别登记协议、模块摘要及 Gateway 配置，协议成本参与端到端对照。
+
+h2 负载使用与目标实例匹配的内置清单根和最低世代。每次主动登录刷新清单，先认证并解密响应，再处理业务结果和会话。明文成功响应和认证失败都计入失败。原始操作的 `keyset` 只记录验签后的世代、活动套件和刷新耗时（含网络与校验），后续触发挑战也保留。按档报告的 `keysetRefresh` 按入口、套件和世代分组，列出耗时分位数及相应登录结果。夹具和预热不计入正式档。报告拒绝重复提交、无成功提交记录的成功登录、缺失有效 h2 清单信息的提交。历史无协议标记的证据无法补证 h2。
 
 每次调用可完成一档或一组连续档。用新的证据文件保存每组，按 P02 方案切换 A/B 环境、复位缓存及注入/恢复依赖故障。调用方通过 SIGINT 或 SIGTERM 中断当前压测，运行器记录停止原因并结束在途请求。旧版 A 只运行 `baseline`，新版 B 可运行全组。两版基线采用同一份操作速率和种子。通过预跑实测 HTTP 放大倍数后设置 `operationsPerSecond`。
 
@@ -57,6 +59,7 @@ docker compose --env-file "$PERF_COMPOSE_ENV" \
     "tenant": "https://tenant.example.test",
     "auth": "https://auth.example.test"
   },
+  "cryptoProtocol": "h2",
   "cryptoModule": "/path/to/b-crypto.mjs"
 }
 ```
@@ -155,12 +158,23 @@ python3 -B tools/session-ledger-perf/resource-monitor.py report "$RESOURCE_JSONL
 
 ### MySQL 只读快照
 
-候选 Auth 库可用下列只读快照核对主从、持久性和各通道的 outbox 待处理数、到期数和最老年龄。文件按数据库当时的账本实例查询；观测账号只授予所需只读权限。每次运行输出多行 JSON。
+候选 Auth 库可用下列只读快照核对主从、持久性和各通道的 outbox 待处理数、到期数和最老年龄。`oldestAgeMs` 从创建时间起算，包含未来任务。`oldestOverdueMs` 仅计算当前账本已到期的待办或过期租约，分别以 `available_at`、`lease_until` 为准，无到期任务返回 `null`。采样 SQL 和解析器应配套部署。观测账号只授予所需只读权限。每次运行输出多行 JSON。
 
 ```sh
 mysql --login-path="$PERF_MYSQL_LOGIN" --database="$PERF_AUTH_DB" \
   --batch --raw --skip-column-names < tools/session-ledger-perf/mysql-observe.sql > "$MYSQL_SNAPSHOT"
 ```
+
+### V8 历史容量快照
+
+在专用隔离库按成员单独运行 [mysql-outbox-capacity.sql](./mysql-outbox-capacity.sql)。它会全表扫描，仅用于容量核对，放在发压窗口之外。账号需要读取 Auth 控制表、outbox 和 context 的查询列及表统计信息。缺失当前控制行时无输出，不能按零行验收。
+
+```sh
+mysql --defaults-extra-file="$MYSQL_OPTIONS" --batch --raw --skip-column-names "$AUTH_DATABASE" \
+  < tools/session-ledger-perf/mysql-outbox-capacity.sql
+```
+
+表和索引字节按物理总行数摊分，空表的 `bytesPerRow` 为空。上一完整 UTC 日新增数、已完成超过 365 天仍受关联上下文保护的数量、符合清理时间及引用条件的候选数均按当前账本统计。候选数不代表密文已校验或已删除。用多日代表性日增量 × 365 × 实测每行字节估算各成员的基础空间，另计滞留、碎片、日志、迁移及磁盘余量。清理窗口单独核对期初候选、新到期、实际删除和期末候选。
 
 ### 审计积压恢复
 
@@ -209,3 +223,22 @@ python3 -B tools/session-ledger-perf/audit-recovery.py --login-path "$PERF_MYSQL
 验收逐档核对计划发起数和服务端实际到达。每版从最低登记档开始，测到首个明确失败档或共同的 200 QPS 计划上限。只测到稳定的低档时，报告已测成功吞吐，容量结论保持 `pending`。首个失败档的发起速率给出上界，最后稳定档的成功吞吐给出下界。`ratio` 保留两版最高稳定档的实测比值，`ratioBounds` 给出已测范围下可判定的比值区间。两轮都能确认区间下界达到 90% 时通过。区间上界低于 90% 时判失败，区间跨越门槛时按相邻档补测。稳定到计划上限时，同时报告该范围内的结果和已测容量下界。
 
 输出还包含逐档到达率、错误率、负载配比、资源余量，以及峰值和三次或更多突发的原始样本合并分位数。P05 同时核对观测来源、最终制品、GR/身份回归、outbox 恢复及资源清理。
+
+## 本机容量实验
+
+使用独立空的 MySQL 8.4 测试实例。测试连接 URL 的库名为 `ingot_ledger_test`，按 Auth 测试夹具提供 `LEDGER_TEST_JDBC_URL` 和 `LEDGER_TEST_JDBC_PASSWORD`。测试会新建随机库并删除该库，实测 10 万会话的表与索引约 1.38 GiB，另需日志、临时文件和磁盘余量。仅在专用测试库运行这一档。
+
+```sh
+LEDGER_TEST_CAPACITY=true ./gradlew :ingot-service:ingot-auth:ingot-auth-provider:test \
+  --rerun --tests '*LedgerLocalCapacityIntegrationTest' --info
+```
+
+测试以合成身份写入 Auth 实际账本，按计划时刻至返回统计读取和轮换的时延，失败直接使测试失败。先测单池，再重建三次池，最后在同一 JVM 的三个和两个独立连接池上叠加轮换。通过 `authority-local` 核对分位数和样本数。测试使用 standalone 和本地合成授权，无法替代三节点 GR 的 HTTP 往返、登录、切换或正式流量验收。
+
+将 [V8 快照](#v8-历史容量快照)的单个非空 JSON 和假设文件交给年度容量估算工具。假设文件示例为 `{"rates":[1,2,5,10],"freeFraction":0.30,"workers":[1,2,3]}`。rates 是平均每秒写入的 outbox 行数，workers 是同一主库上独立执行保留清理的 Auth 实例数。先按业务事件实测任务放大倍数，不能直接填 Gateway QPS。
+
+```sh
+node tools/session-ledger-perf/capacity.mjs "$SNAPSHOT_JSON" "$ASSUMPTIONS_JSON"
+```
+
+模型按 365 天计算每个成员的 outbox 数据和索引。保留可用空间时按基础空间除以一减预留比例计算。按每实例每分钟至多 100 条推算保留期满后的最小日积压增量，假定进入可清理状态的速度与新增速度相同。清理耗时、锁竞争、关联保护、实际载荷变化和其他表需另行评估。零增量只表示理论上限足够，不能据此放行。

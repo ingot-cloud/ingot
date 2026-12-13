@@ -190,13 +190,13 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（implementing，P01 和 P02 已确认，P03 本机验证已完成，正式压测挂起，环境和时间待确认，发布等待性能验收）。
-
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，承接实际 PROD 配置核对，CA、真实休眠与目标发布恢复待验）
 
 已归档（2026）：
 
 ### 2026-12-13 归档
+
+- [持久会话账本性能专项](./changes/archive/2026/20261115-security-session-ledger-performance/README.md)（completed，本机实施与模拟已归档，[正式验收](changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)未通过，继续阻断发布）。
 
 - [Nacos 配置归属、有效性与环境使用治理](./changes/archive/2026/20261116-framework-nacos-configuration-governance/README.md)（completed，2026-12-13，原生 Windows 免验，实际 PROD 已[移交发布专项](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)）。
 

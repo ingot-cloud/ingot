@@ -9,7 +9,7 @@
 - 关联双仓归档：[ingot-admin 同名变更](../../../../../../ingot-admin/specs/changes/archive/2026/20261112-security-tenant-organization-switch/README.md)。
 - [收口记录](CLOSEOUT.md) · [完成元数据](CLOSEOUT.json) · [A01–A13证据矩阵](ACCEPTANCE-A01-A13.md) · [F14最终验收](LEDGER-F14-RECOVERY-AT-ONLY.md)
 - 更新基线（完整文件清单见CLOSEOUT）：[specs/current/security/tenant-organization-switch/README.md](../../../../current/security/tenant-organization-switch/README.md) · [specs/current/security/session-ledger/README.md](../../../../current/security/session-ledger/README.md) · [specs/current/security/same-origin-login/README.md](../../../../current/security/same-origin-login/README.md) · [specs/current/security/session-safety/README.md](../../../../current/security/session-safety/README.md) · [specs/current/iam/database-persistence/README.md](../../../../current/iam/database-persistence/README.md) · [specs/current/README.md](../../../../current/README.md)
-- [性能专项](../../../active/20261115-security-session-ledger-performance/README.md)（draft、未通过、发布阻断）；[目标环境验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)（draft、未通过、发布阻断）。
+- [性能专项](../20261115-security-session-ledger-performance/README.md)（draft、未通过、发布阻断）；[目标环境验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)（draft、未通过、发布阻断）。
 - 最终实现相对初始方案：Redis权威改为Auth九表+IAM结果表；注销确认账本撤销且不删Cookie；严格恢复/IAM后代次重验；标准RT固定族撤销与AT-only无凭据时退休；性能及目标发布范围独立承接。所有行为调整均有原批准记录，详见收口记录与历史工件。
 
 ## 历史实施与验收快照
