@@ -50,7 +50,7 @@
 
 - [密钥与敏感凭据生命周期](../20261210-security-secrets-lifecycle/README.md)（completed）原来要求保留 `h1` 兼容和传统模式。交叉评审时已统一为 h2。协议和套件在这里定义，对方只负责 `h2` 密钥的轮换和吊销。用途、套件、协议、`kid` 分离，以及向量门槛，继续按对方的算法契约执行。
 - [环境初始化](../20261208-framework-environment-initialization/README.md)（implementing）的环境工具已在 T06 支持 RSA 2048、SM2、混合清单和按套件校验。真实环境首次发布、重跑和恢复由该变更验收。
-- [Nacos 配置治理](../../../active/20261116-framework-nacos-configuration-governance/README.md)（validating）登记了 `in-security-crypto.yml` 的现有键。本变更增删的键已在 T09 写入该变更的配置地图、环境变量表和无效配置说明，不改变它的验收状态。
+- [Nacos 配置治理](../20261116-framework-nacos-configuration-governance/README.md)（本次交接时为 validating）登记了 `in-security-crypto.yml` 的现有键。本变更增删的键已在 T09 写入该变更的配置地图、环境变量表和无效配置说明，不改变它的验收状态。
 - [交付流程](../20261208-framework-delivery-workflow/TASKS.md)跟踪成品的目标根和最低世代。[同源发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md)跟踪内网保护、实际证书和滑块挑战。
 - [持久会话账本性能专项](../../../active/20261115-security-session-ledger-performance/README.md)（implementing）的发压工具打包了前端加密模块，随前端变更一起切到 `h2`。
 - 前端[登录使用当前公钥](../../../../../../ingot-admin/specs/changes/active/20261204-packages-login-public-key-refresh/README.md)（validating）的“登录时从网络重新取公钥”保留，取回的内容改为签名清单。

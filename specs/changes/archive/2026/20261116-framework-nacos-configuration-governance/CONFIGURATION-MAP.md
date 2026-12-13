@@ -1,6 +1,6 @@
 # 配置归属与注释契约
 
-本文件定义目标归属。原T01–T10已实施并保留证据；2026-11-16追加的显式存储模式已在本轮授权后接线，实际目标运行验收另行记录。当前运行配置仍以仓库实际YAML与消费代码为准，不能将新字段视为已生效。
+配置归属与六服务导入顺序见[当前基线](../../../../current/security/config-governance/SPEC.md)。下表已对齐 h2 和独立登录页下线后的仓库配置。实际 PROD 以[发布专项](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)的回读与业务结果为准。
 
 ## 1. 固定的 13 个 Data ID
 
@@ -15,7 +15,7 @@
 | `in-security-policy.yml` | 跨服务安全规则/地板 | replay、credential、account.signal、既有租户校验豁免角色。移出 event.delivery/mysql；不放事件目标、锁定执行开关或网关规则 |
 | `in-security-gateway.yml` | Gateway 规则/地板 | ratelimit groups/rules、blacklist items、violation-escalation 阈值、challenge groups/policies；不放域级 enabled/mode |
 | `in-security-messages.yml` | 用户可见安全文案 | `ingot.security.login.messages`；纯文本、允许缺省回退；当前消费者 Auth |
-| `in-service-auth.yml` | Auth 自身执行与权威登记 | 服务 JDBC URL、模板页面、oauth2/issuer、ledger、session-authority.callers、mutation-peer、jwk 有效项、access/session、安全事件身份/目标/保留、Auth readiness |
+| `in-service-auth.yml` | Auth 自身执行与权威登记 | 服务 JDBC URL、退出与错误处理、oauth2/issuer、ledger、session-authority.callers、mutation-peer、jwk 有效项、access/session、安全事件身份/目标/保留、Auth readiness |
 | `in-service-bff.yml` | BFF 自身执行 | session-authority 的 bff 身份；user-type、事务/会话预算、指纹、account.bff、事件来源/目标/保留、敏感 RPC 日志限制 |
 | `in-service-gateway.yml` | 网关路由与执行面 | routes、验证码、gateway 身份、account.gateway、policy.client、各安全域 enabled/mode、事件来源/目标/保留；只配置当前存在的路由 |
 | `in-service-iam.yml` | IAM 自身业务与执行 | JDBC URL/显式库名、iam 身份、mutation-peer、account mode/lockout、事件来源/目标/保留、实际 MinIO、下载中心、微信、readiness |

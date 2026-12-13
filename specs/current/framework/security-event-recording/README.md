@@ -22,7 +22,7 @@
 
 **唯一绑定类**：`com.ingot.framework.security.recording.config.SecurityEventProperties`（`ingot-security-recording` 模块）
 
-各服务 Nacos：L3（`enabled` / `target` / `source-module` / `categories` / `retention`）在对应 `in-service-*.yml`；IAM / Member / Security 的 `delivery` / `mysql` 在共享 `in-security-policy.yml`。完整字段说明与三场景样例见 [example.yml](../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。落点地图见 [config-governance](../../security/config-governance/SPEC.md)。
+各服务 Nacos：L3（`enabled` / `target` / `source-module` / `categories` / `retention`）在对应 `in-service-*.yml`；六服务的 `delivery` / `mysql` 默认值在 `in-common.yml`。完整字段说明与三场景样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。落点地图见 [config-governance](../../security/config-governance/SPEC.md)。
 
 | 键 | 说明 |
 |---|---|
@@ -43,6 +43,7 @@
 | 服务 | `target` | `primary-store` | 说明 |
 |---|---|---|---|
 | IAM / Member | `local` | `mysql` | 写业务库 `fw_security_event` |
+| Auth / BFF | `center` | — | AUTH 事件投递安全中心 |
 | Gateway | `center` | — | ACCESS 事件 Feign 上报中心 |
 | Security 中心 | `local` | `mysql` | 中心 admission 异步入库 |
 

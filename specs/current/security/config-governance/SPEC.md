@@ -1,54 +1,73 @@
 # 安全配置落点 SPEC
 
-> 记录当前已验收并在线生效的系统事实。
+> DEV、TEST、PROD 使用同一组配置名称和导入关系。配置模板与现场生效值分别核对。
 
-## 1. 分层
+## 1. 分层与环境入口
 
-| 层 | 放什么 | 改的时候 |
+| 层 | 配置归属 |
+|---|---|
+| L0 密钥 | Nacos 记录版本、公钥及环境变量引用。密码、HMAC 密钥、账本密钥与 h2 传输私钥只下发到各自的消费进程 |
+| L1 共享策略与运行默认值 | 多进程共用的规则、阈值、连接参数及事件投递默认值 |
+| L2 服务执行配置 | 各服务的开关、策略来源、路径、身份与数据源 |
+| L3 事件配置 | 各服务的目标、来源、类别、保留及优先级覆盖 |
+
+`mode=local` 使用本地规则，`remote` 以安全中心为策略源并保留本地地板。Auth 的用户提示独立存放，文案不参与安全决策。
+
+[环境准备](../../../../services-env/README.md)以各环境的私有 `env.gradle` 为入口。NEW 用于独立实例，IMPORT 接入已有实例并保留配套材料，首次成功后模式固定。DEV 在 `services-env/`，TEST、PROD 在外部环境根的 `test/`、`prod/`。Check 只验证本地输入和生成结果。部署时核对远端 namespace、配置和发现 Group、运行时材料及服务就绪情况。
+
+## 2. Data ID 与消费者
+
+仓库 [Nacos 模板](../../../../nacos/README.md)在 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 中各有以下 13 个 Data ID。
+
+| Data ID | 内容 | 导入服务 |
 |---|---|---|
-| L0 密钥 | 私钥、主密钥 | 轮换密钥 |
-| L1 共享策略 | 各消费者必须读到同一份的阈值 / 规则 / TTL | 改安全策略 |
-| L2 执行面 | `enabled` / `mode` / 路径排除 / oauth2 URL | 开关某个进程的能力 |
-| L3 投递运行时 | `event.target`、`source-module`、`categories`、`retention` | 改事件落点和保留期 |
+| `in-common.yml` | Redis、HTTP、日志、Swagger、健康、会话权威连接、事件投递与 MySQL 写入默认值 | 全部六服务 |
+| `in-database.yml` | Druid、数据库凭据引用、MyBatis-Plus、账本拓扑 | Auth、IAM、Member、Security。拓扑由 Auth、IAM 使用 |
+| `in-bff-apps.yml` | 两个 origin、HTTPS、OAuth 客户端、scope 和回调 | BFF、Gateway |
+| `in-security-crypto.yml` | h2 签名清单、信任根、密钥版本与私钥引用 | BFF、IAM、Member |
+| `in-security-policy.yml` | replay、credential、account.signal、租户校验豁免角色 | IAM、Member、Security、BFF |
+| `in-security-gateway.yml` | 限流、黑名单、违规升级、挑战规则 | Gateway |
+| `in-security-messages.yml` | 面向用户的安全提示 | Auth |
+| `in-service-auth.yml` | 数据源、账本、权威调用方、双向安全变更、issuer、JWK、登录与会话策略 | Auth |
+| `in-service-bff.yml` | 服务身份、登录事务与会话预算、指纹、账号保护 | BFF |
+| `in-service-gateway.yml` | 路由、服务身份、策略开关与来源、账号保护 | Gateway |
+| `in-service-iam.yml` | 数据源、服务身份、双向安全变更、账号保护、MinIO 与下载中心 | IAM |
+| `in-service-member.yml` | 数据源、服务身份、账号保护与 MinIO | Member |
+| `in-service-security.yml` | 数据源、服务身份、事件接收与本地存储 | Security |
 
-`mode=local|remote`：local 读 L1 地板；remote 读安全中心，L1 仅作末级地板。
+### 六服务导入顺序
 
-面向用户的安全提示独立于上述规则配置，统一归属 `in-security-messages.yml`，文案不参与安全决策。
+以下为各 profile 的 `spring.config.import` 顺序，省略 `in-` 和 `.yml`。
 
-**import 规则**：classpath 会执行该能力，才 import 对应 dataId。不要为了「好找」给 Auth 挂凭证文件。
+| 服务 | 从先到后 |
+|---|---|
+| Auth | common → database → service-auth → security-messages |
+| BFF | common → bff-apps → security-crypto → security-policy → service-bff |
+| Gateway | common → bff-apps → security-gateway → service-gateway |
+| IAM | common → database → security-crypto → security-policy → service-iam |
+| Member | common → database → security-crypto → security-policy → service-member |
+| Security | common → database → security-policy → service-security |
 
-## 2. dataId 与消费者
+服务配置逐字段覆盖公共默认值，列表按整项替换。`optional:nacos:` 不免除必填属性校验。Auth 末尾导入 `in-security-messages.yml`，每次过期失败按当前 Environment 绑定，缺失、空白或删除时回退内置文案。见[凭证安全提示](../credential-security/SPEC.md#9-密码过期阻断登录提示)。
 
-规则配置的 `spring.config.import` 顺序：common → database（若有） → crypto（若消费） → policy 或 gateway-policy（若消费） → `${spring.application.name}.yml`（最后覆盖规则配置）。Auth 在服务配置之后额外 optional 导入 `in-security-messages.yml`，三类过期文案统一归属独立文件。
+### 服务身份与生效方式
 
-| dataId | 内容 | import |
-|---|---|---|
-| `in-security-crypto.yml` | `ingot.security.crypto` | PMS、Member、BFF、Security |
-| `in-security-policy.yml` | `replay`、`credential`、`account.signal`、`event.delivery`/`mysql`、`ignoreTenantValidateRoleCodeList` | PMS、Member、Security、BFF |
-| `in-security-gateway.yml` | 限流 / 黑名单 / 违规升级 / 挑战**地板**（groups/rules/items，**不写**各域 `enabled`/`mode`） | 仅 Gateway |
-| `in-security-messages.yml` | 面向用户的认证与安全纯文本提示；当前为 `ingot.security.login.messages` 三类密码过期文案 | Auth；其他服务成为文案消费者时按需导入 |
-| `in-service-pms.yml` | `account.mode`/`lockout`、event L3 | PMS |
-| `in-service-member.yml` | `account.mode`/`lockout`、event L3 | Member |
-| `in-service-auth.yml` | `oauth2.auth`、`jwk`、`access`、`session`、event L3 | Auth（**不**挂 policy / crypto / gateway-policy） |
-| `in-service-gateway.yml` | 各域 `enabled`/`mode`、`policy.client`、`account.gateway`、event L3 | Gateway |
-| `in-service-bff.yml` | `oauth2.resource`、`account.bff` | BFF（policy 中会多带未执行的 `credential` 段，不在 BFF 上改） |
-| `in-service-security.yml` | event L3（中心库 retention） | Security |
-
-常量：`NacosConstants.IN_SECURITY_POLICY`、`IN_SECURITY_GATEWAY`、`IN_SECURITY_CRYPTO`、`IN_SECURITY_MESSAGES`。
-
-独立文案文件在 DEV、TEST、PROD Group 分别配置；Auth 使用 `optional:nacos:in-security-messages.yml?refreshEnabled=true`。缺文件、缺键、空白或删除配置回退内置默认；每次过期失败从当前 Environment 新绑定，刷新后后续登录读取新值。场景、默认值与纯文本规则见 [凭证安全提示契约](../credential-security/SPEC.md#9-密码过期阻断登录提示)。
+- `ingot.security.session-authority` 的地址、连接和读取超时在 common。各调用方在自身服务文件配置 `client-id` 和 `client-secret`。Auth 的 `callers` 登记 `bff → BFF`、`gateway → GATEWAY`、`iam/member/security → RESOURCE`。五个调用方各用独立的 HMAC 密钥，与 OAuth 客户端注册分离。Auth 与 IAM 的 `mutation-peer` 两个方向各用独立密钥。
+- Nacos 接入参数在拉取配置前提供。四个数据库服务分别解析目标库，IAM 检查 `IAM_DATABASE`。BFF、Gateway 无需 MySQL 凭据。账本模式与维护工具约束见[会话账本](../session-ledger/SPEC.md)。
+- Compose 先加载 `common.env`，再加载对应服务的运行文件。`INGOT_SERVICE_ENV_DIR` 可显式指定运行目录，省略时沿用编排旁旧目录。检查最终进程值与 Compose 插值，变更环境后重启 Java 进程或重建容器。仅重启容器不会重读 env_file。
+- 拓扑、客户端和目录等启动期配置需受控重启或重建。动态文案和 [h2 清单刷新](../transport-crypto/SPEC.md)依各自契约生效。变更或回退时配套核对制品、配置快照、实例、历史有效密钥和持久目录。
 
 ## 3. 前缀地图
 
 | 前缀 | 层 | dataId | 消费者 |
 |---|---|---|---|
-| `ingot.security.credential` | L1 | `in-security-policy.yml` | PMS、Member、Security |
+| `ingot.security.credential` | L1 | `in-security-policy.yml` | IAM、Member、Security |
 | `ingot.security.login.messages` | 展示文案 | `in-security-messages.yml` | Auth（平台与租户共用） |
-| `ingot.security.replay` | L1 | `in-security-policy.yml` | PMS、Member、BFF、Security |
-| `ingot.security.account.signal` | L1 | `in-security-policy.yml` | PMS、Member 写；BFF（及 Auth 代码默认 TTL）读 |
-| `ingot.security.event.delivery` / `mysql` | L1 | `in-security-policy.yml` | PMS、Member、Security |
-| `ingot.security.crypto` | L0 | `in-security-crypto.yml` | PMS、Member、BFF、Security |
-| `ingot.security.account.lockout` + `mode` | L1+L2 | `in-service-pms.yml` / `in-service-member.yml` | 各用户体系一份（B/C 可不同） |
+| `ingot.security.replay` | L1 | `in-security-policy.yml` | IAM、Member、BFF、Security |
+| `ingot.security.account.signal` | L1 | `in-security-policy.yml` | IAM、Member 写；BFF（及 Auth 代码默认 TTL）读 |
+| `ingot.security.event.delivery` / `mysql` | L1 | `in-common.yml` | 六服务导入，MySQL 参数仅本地 MySQL Store 消费 |
+| `ingot.security.crypto.hybrid` | L0/L2 | `in-security-crypto.yml`，服务文件覆盖 `gateway-prefix` | BFF、IAM、Member |
+| `ingot.security.account.lockout` + `mode` | L1+L2 | `in-service-iam.yml` / `in-service-member.yml` | 各用户体系一份（B/C 可不同） |
 | `ingot.security.account.bff` | L2 | `in-service-bff.yml` | BFF |
 | `ingot.security.account.gateway` | L2 | `in-service-gateway.yml` | Gateway |
 | `ingot.security.access` | L2+地板 | `in-service-auth.yml` | Auth（登录失败四维，不是 Gateway） |
@@ -69,7 +88,7 @@
 1. BFF import `in-security-policy.yml` 会在配置源中看到未执行的 `credential` 段；不要在 BFF 上改那一段。
 2. Auth / BFF 经 `account-core` 传递依赖 `ingot-security-credential`；Auth 不 import policy yaml，避免把生产凭证策略绑到不执行该能力的进程。彻底拆掉该 `api` 依赖是后续可选 change。
 3. Member `lockout.lockDurationMinutes` 现网仍可能为 30，与 account-protection SPEC 推荐的 15 分钟漂移，本能力不改数值。
-4. `databases/ingot_nacos_config.sql` 是历史 dump，不以它为 Nacos 真源。
+4. `databases/archive/exports/ingot_nacos_config.sql` 是历史 dump，不以它为 Nacos 真源。
 
 ## 受管站点的密钥策略
 

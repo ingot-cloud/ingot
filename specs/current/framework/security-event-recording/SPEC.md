@@ -61,7 +61,7 @@ SecurityEventPublisher (业务唯一写入口)
 
 ### DURABLE file spool
 
-- 配置键 `delivery.spool.directory` 是**父目录**；运行时实际根为 `{directory}/{spring.application.name}`（缺省子目录名 `application`）。
+- 配置键 `delivery.spool.directory` 是**父目录**；BFF 可用 `BFF_SECURITY_SPOOL_DIRECTORY` 覆盖公共父目录。同服务多实例必须各自独占目录或卷，迁移时保留未完成记录与消费位点。运行时实际根为 `{directory}/{spring.application.name}`（缺省子目录名 `application`）。
 - `RecordQueue.claim(limit, wait)` 无可领取记录时执行可中断的定时等待；file spool 的 enqueue/nack 会唤醒等待消费者，空闲 durable worker 不得忙轮询。
 - claim 捕获中断后恢复线程中断标记；`limit <= 0` 立即返回空列表，非正 `wait` 仅执行一次非阻塞领取。
 - 同目录仅一个 writer：构造时对 `spool.lock` 独占；第二实例快速失败（避免多服务抢写同一 `state.json`）。
@@ -86,7 +86,7 @@ Feign/HTTP 上报 → 校验 → `SecurityEventEnqueue` → 异步 Store；HTTP 
 
 ## 8. 配置
 
-唯一 `@ConfigurationProperties`：`com.ingot.framework.security.recording.config.SecurityEventProperties`（前缀 `ingot.security.event`）。`delivery`/`mysql` 由 IAM/Member/Security 从 `in-security-policy.yml` 读取；L3 仍在各 `in-service-*.yml`。字段说明与样例见 [example.yml](../../../ingot-framework/ingot-security/ingot-security-recording/example.yml) 与 [README](./README.md)。落点见 [config-governance](../../security/config-governance/SPEC.md)。
+唯一 `@ConfigurationProperties`：`com.ingot.framework.security.recording.config.SecurityEventProperties`（前缀 `ingot.security.event`）。六服务从 `in-common.yml` 读取 `delivery` 和 `mysql` 默认值。MySQL 写入参数仅在选用本地 MySQL Store 时生效。各 `in-service-*.yml` 控制事件开关、来源、类别、目标、保留和优先级覆盖。Auth、BFF、Gateway 投递到中心，IAM、Member、Security 在本地写入。Recording 队列与 Auth 身份账本 outbox 各自维护。字段说明与样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml) 与 [README](./README.md)。落点见 [config-governance](../../security/config-governance/SPEC.md)。
 
 ## 9. 稳定态
 

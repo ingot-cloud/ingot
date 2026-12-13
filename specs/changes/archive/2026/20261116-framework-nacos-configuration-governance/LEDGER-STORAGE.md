@@ -78,9 +78,9 @@ ingot:
 
 现有实现依据：
 
-- [保留调度与常量](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerRetention.java)、[删除条件及版本校验](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/JdbcSecurityLedger.java)。
-- [安全变更意图及终态仍无截止](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerMutationFences.java)、[IAM本地结果事务](../../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutations.java)。
-- [九表DDL](../../../../databases/auth/migrations/001_security_ledger.sql)、[IAM结果DDL](../../../../databases/iam/migrations/039_security_mutation_result.sql)、[既有运行手册](../../../../databases/auth/README.md)。
+- [保留调度与常量](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerRetention.java)、[删除条件及版本校验](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/JdbcSecurityLedger.java)。
+- [安全变更意图及终态仍无截止](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerMutationFences.java)、[IAM本地结果事务](../../../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutations.java)。
+- [九表DDL](../../../../../databases/auth/migrations/001_security_ledger.sql)、[IAM结果DDL](../../../../../databases/iam/migrations/039_security_mutation_result.sql)、[既有运行手册](../../../../../databases/auth/README.md)。
 
 ### 3.1 清理任务边界
 
@@ -102,9 +102,9 @@ ingot:
 
 | 顺序 | 目标数据库 | 既有脚本 | 执行与核对要求 |
 |---|---|---|---|
-| 1 | `ingot_auth` | [001_security_ledger.sql](../../../../databases/auth/migrations/001_security_ledger.sql) | 创建九张 `auth_security_*` 表；CREATE TABLE IF NOT EXISTS可重入，但不会自动修正已有异形表 |
-| 2 | `ingot_auth` | [002_security_ledger_retention_indexes.sql](../../../../databases/auth/migrations/002_security_ledger_retention_indexes.sql) | 为七张表增加保留索引，仅执行一次；没有IF NOT EXISTS，执行前核对迁移记录和索引。部分成功时逐项核对补齐，不反复重跑整份脚本 |
-| 3 | `ingot_iam` | [039_security_mutation_result.sql](../../../../databases/iam/migrations/039_security_mutation_result.sql) | 创建 `iam_security_mutation`，不需要重跑001–038或全量IAM种子 |
+| 1 | `ingot_auth` | [001_security_ledger.sql](../../../../../databases/auth/migrations/001_security_ledger.sql) | 创建九张 `auth_security_*` 表；CREATE TABLE IF NOT EXISTS可重入，但不会自动修正已有异形表 |
+| 2 | `ingot_auth` | [002_security_ledger_retention_indexes.sql](../../../../../databases/auth/migrations/002_security_ledger_retention_indexes.sql) | 为七张表增加保留索引，仅执行一次；没有IF NOT EXISTS，执行前核对迁移记录和索引。部分成功时逐项核对补齐，不反复重跑整份脚本 |
+| 3 | `ingot_iam` | [039_security_mutation_result.sql](../../../../../databases/iam/migrations/039_security_mutation_result.sql) | 创建 `iam_security_mutation`，不需要重跑001–038或全量IAM种子 |
 
 执行后核对九张Auth表、IAM结果表及002的七个索引存在、结构匹配，并记录迁移成功编号；不修改既有OAuth客户端、账号、密码或业务种子。本轮未代用户执行，也未将数据库迁移任务标为完成。
 
@@ -125,20 +125,20 @@ ingot:
 
 ## 6. 容量与 Redis 评审计划
 
-本节供后续专题立项。现有[会话账本契约](../../../current/security/session-ledger/SPEC.md)要求组织切换、注销、撤销、刷新和跨库安全变更具有可确认的结果。优化方案需说明状态过期、请求重试、并发提交、缓存中断及恢复后的行为。先收集以下证据，再确认改造范围。
+本节供后续专题立项。现有[会话账本契约](../../../../current/security/session-ledger/SPEC.md)要求组织切换、注销、撤销、刷新和跨库安全变更具有可确认的结果。优化方案需说明状态过期、请求重试、并发提交、缓存中断及恢复后的行为。先收集以下证据，再确认改造范围。
 
 | 顺序 | 问题与任务 | 应交付的决策依据 |
 |---|---|---|
 | P0 · L05 | Redis 会话摘要是否仍有使用者 | 从写入、outbox 投递追踪到读取，核对运维脚本、外部看板和消费者负责人。统计读写量、内存、额外 SQL 和投递记录占用。按保留、缩减或退役列出收益、兼容期、待投递任务处置和回退 |
-| P0 · L06 | 一次业务请求触发几次权威查询 | 按登录、普通读取、刷新、切换、注销分别记录服务调用、SQL 次数、事务时长、连接池等待、P95/P99 与错误率。将目标规格、峰值、突发和冷启动场景交给[性能专项](../20261115-security-session-ledger-performance/REQUIREMENTS.md)统一验收 |
+| P0 · L06 | 一次业务请求触发几次权威查询 | 按登录、普通读取、刷新、切换、注销分别记录服务调用、SQL 次数、事务时长、连接池等待、P95/P99 与错误率。将目标规格、峰值、突发和冷启动场景交给[性能专项](../../../active/20261115-security-session-ledger-performance/REQUIREMENTS.md)统一验收 |
 | P1 · L03 | 能否持续消化新增数据 | 分表测新增、可回收、实删、最老待清理时间、数据和索引字节。按任务种类拆分 outbox 的审计、身份处理和 Redis 投递。给出 30/90/365 天容量情景、积压恢复时间及告警阈值 |
 | P1 · L01、L02 | 哪些历史数据有可靠的结束条件 | 双端已确认、未决、迟到重试和旧实例分别建状态表。给出可归档条件、取回验证、失败恢复和停止条件。双端结果归档须覆盖同一操作 |
 | P2 · L04 | 能否减少重复字段或把短期结果放到 Redis | 逐表列出读取方、写入时机、快照与索引重复字节、事务依赖、允许丢失与否。可重建展示数据才进入 TTL 候选。每项给出保留或简化理由及迁移回退成本 |
 
 **已知事实和待验证项**
 
-- [Redis 摘要实现](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerProjections.java) 从正式会话派生状态、版本和摘要，按原截止设置失效时间。仓库内尚未找到依赖该摘要放行身份的读取方。外部消费者和真实流量待核对。Redis 防重放、策略缓存等其他用途独立评估，禁止整库清理。
-- [清理作业](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerRetention.java) 每轮结束后等待 60 秒，每表每轮最多 100 条。单执行器每表每天 14.4 万条仅为忽略执行时间的理论上限。稳定性应比较实际到达可清理条件的速度与实删速度，同时单列无到期时间、仍被引用和旧实例的积累量。
+- [Redis 摘要实现](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerProjections.java) 从正式会话派生状态、版本和摘要，按原截止设置失效时间。仓库内尚未找到依赖该摘要放行身份的读取方。外部消费者和真实流量待核对。Redis 防重放、策略缓存等其他用途独立评估，禁止整库清理。
+- [清理作业](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/ledger/LedgerRetention.java) 每轮结束后等待 60 秒，每表每轮最多 100 条。单执行器每表每天 14.4 万条仅为忽略执行时间的理论上限。稳定性应比较实际到达可清理条件的速度与实删速度，同时单列无到期时间、仍被引用和旧实例的积累量。
 - 评估缩短 30/365 天或开放 Nacos 配置时，分别说明凭据安全窗口、业务审计要求、参数上下限、变更生效时间、并发删除压力、历史积压分批处理与停止策略。已删除数据的恢复依赖可验证备份。具体期限、调度和阈值待测量。
 
 **退出条件**为每项形成带证据的保留或调整决定，标注未知项、受影响服务、容量收益、回退和验收。涉及状态或存储语义的方案须覆盖多标签页切换、撤销后旧凭据失效、同一操作重复到达、跨库结果未知、Redis 失效和数据库恢复。功能测试和目标容量验证分别记录。评审计划不授权压测、数据迁移或删除。

@@ -1,5 +1,9 @@
 # Requirements
 
+## 2026-12-13 最终验收口径
+
+按用户确认的 [D33](./DESIGN.md) 结案。勾选表示本专项约定范围已处理。A06、A09、A11 的实际 PROD 部分移交[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)，A21、A25 的原生 Windows 部分免验，均未计作现场通过。A28–A30 分别对应 [V17–V19](./CROSS-PLATFORM-VALIDATION.md)。D32 取代 D28、D30、D31 中有关旧目录接管和旧版事务恢复的约定。
+
 ## 模式收敛为 NEW 和 IMPORT
 
 - A30 `env.gradle` 的模式只有 NEW 和 IMPORT。NEW 在环境目录还没有实例密钥时生成整套密钥，之后重跑只更新接入信息。IMPORT 从环境目录之外的成套材料取得同一套密钥。首次成功后模式固定。
@@ -13,7 +17,7 @@
 
 ## 环境命令与发版入口收口
 
-- A28 IDE 和终端使用同一份配置完成三环境准备和检查。终端旧文件命令退出，历史未完成写入仍能在原目录恢复。文档能从干净检出指引开发者选择对应的 Setup、Package、Publish、Deliver 和目标机入口。
+- A28 IDE 和终端使用同一份配置完成三环境准备和检查。终端旧文件命令退出。V17 验证的旧工具事务恢复已由 A30 退役。文档能从干净检出指引开发者选择对应的 Setup、Package、Publish、Deliver 和目标机入口。
 
 ## DEV 单文件与运行类型
 
@@ -21,7 +25,7 @@
 - A26 支持 NEW、IMPORT 和已托管 DEV 的平滑迁移。保留实例及密钥，拒绝隐式切换或覆盖手改。来源变化要求确认。TEST/PROD 路径不变。
 - A27 默认生成六个独立 Spring Boot 项，可切换 Application 或禁用生成。保留自建项，验证真实 IDE 配置解析，窗口操作单列。
 
-A26 已通过。A25 的 macOS 和 Linux 路径已验证，原生 Windows 的 BAT 路径留在 V14。A27 的生成、解析、六项 Spring Boot 窗口操作、Application 切换及关闭生成已通过，原有自建项均保留。[自动验证](./CROSS-PLATFORM-VALIDATION.md) · [IDEA 实测](./MANUAL-ACCEPTANCE.md#2-idea-与业务--v04v10v12)
+A26 已通过。A25 的 macOS 和 Linux 路径已验证，原生 Windows 的 BAT 路径按 V14 免验。A27 的生成、解析、六项 Spring Boot 窗口操作、Application 切换及关闭生成已通过，原有自建项均保留。[自动验证](./CROSS-PLATFORM-VALIDATION.md) · [IDEA 实测](./MANUAL-ACCEPTANCE.md#2-idea-与业务--v04v10v12)
 
 ## 2026-12-04 插件组织
 
@@ -35,9 +39,9 @@ R14 脚本和 Gradle 两入口共享 Java 准备逻辑。R15 普通同步无副�
 
 A21 Windows 原生、macOS 和 Linux 分别验证脚本、权限、恢复、路径和换行。A22 干净检出验证插件与 CLI 结果一致，重复执行保留已有材料，IDE 实际调试按 A17 验收。A23 对照原产物与部署预检，验证冲突、恢复、脱敏和交付边界。未实测平台单列。
 
-A21 已覆盖 macOS、Linux，原生 Windows 待验。A22 已完成两入口、重复准备、真实 IDEA 配置解析及新旧项目 Run/Debug 和重启实测。A23 已通过。[自动验证](./CROSS-PLATFORM-VALIDATION.md) · [人工验收清单](./MANUAL-ACCEPTANCE.md)
+A21 已覆盖 macOS、Linux，原生 Windows 免验。A22 已完成两入口、重复准备、真实 IDEA 配置解析及新旧项目 Run/Debug 和重启实测。A23 已通过。[自动验证](./CROSS-PLATFORM-VALIDATION.md) · [人工验收清单](./MANUAL-ACCEPTANCE.md)
 
-## 2026-12-03 增量需求（验证中）
+## 2026-12-03 增量需求
 
 以下 R09–R13 与 A15–A20 共同定义本轮实施范围。此前关于手工维护七份模板、仅说明 IDE 配置和不提供生成工具的约定，按[统一环境设计](./SERVICE-ENV.md)修订。下文 R01–R08 及 A01–A14 保留原验收依据。工具已实施，真实环境操作需独立授权。验证证据见[统一环境验证记录](./SERVICE-ENV-VALIDATION.md)。
 
@@ -51,14 +55,14 @@ A21 已覆盖 macOS、Linux，原生 Windows 待验。A22 已完成两入口、�
 
 ### 本轮验收条件
 
-[统一人工验收清单](./MANUAL-ACCEPTANCE.md)汇总实际环境和使用体验。A17 已完成 IDEA 实测。A18 已完成独立包、旧目录迁入迁出、配置解析和合成进程直注检查。A06、A09 和 A11 已登记独立 amd64 TEST 单机的部署、业务与回退证据。V07 真实 GR 验收和 V06 证据审查已完成。实际 PROD 与原生 Windows 分别由 V05 与 V14 跟踪。
+[统一人工验收清单](./MANUAL-ACCEPTANCE.md)汇总实际环境和使用体验。A17 已完成 IDEA 实测。A18 已完成独立包、旧目录迁入迁出、配置解析和合成进程直注检查。A06、A09 和 A11 已登记独立 amd64 TEST 单机的部署、业务与回退证据。V07 真实 GR 验收和 V06 证据审查已完成。实际 PROD 移交与原生 Windows 免验见[最终范围](./MANUAL-ACCEPTANCE.md#prod-handoff)。
 
 - [x] A15 对照真实导入形成六服务变量分发矩阵。模板逐项说明用途、消费端、缺省规则、条件和生效方式。DEV 新人演练只编辑一份接入文件，手工复制服务密钥次数为零。 从正常检出开始，直接执行 `./services-env/setup.sh` 即进入 DEV。macOS 和 Linux 均核验可执行位、路径解析、依赖提示、取消重跑和无终端行为。开发者无需手工执行 Python 命令。
 - [x] A16 独立 DEV、已有环境、团队共用、缺失材料、重复及并发执行均有测试。既有材料和历史版本得到保留，失败可恢复，错误和日志只含必要的非敏感信息。
 - [x] A17 2026-12-06 在新旧两个 IDEA 项目实测六个主类、模块、dev profile、工作目录、Run/Debug 和环境传递。重启和重新生成无须重填，修改接入项后实测生效并恢复，自建配置保留。[IDEA 实测](./MANUAL-ACCEPTANCE.md#2-idea-与业务--v04v10v12)
 - [x] A18 TEST、PROD、独立 Compose 和 Swarm 的新旧路径、单独交付部署目录、旧预检命令与平台直注通过。IAM 实际库名、profile、组和消费者一致，显式错目录拒绝。完成一次旧目录迁移和回退演练。
 - [x] A19 三组快照各保留相同 13 个 Data ID、注释、环境引用和目标业务参数。校验实例、历史版本、公私钥匹配和两种存储模式。工具仅本地准备，结果能区分文件通过、已发布、账本就绪和真实启动。
-- [x] A20 Git 忽略、文件权限、部署打包范围、特殊字符传递和脱敏检查已通过。中英文主 README 和相关入口指向同一首次使用手册，已演练新建、接入、更新、续跑及回退。已汇总 DEV、独立 amd64 TEST 回退及 GR 实测证据。实际 PROD 的部署与兼容性由 A06 和 A09 跟踪。[验收汇总](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)
+- [x] A20 Git 忽略、文件权限、部署打包范围、特殊字符传递和脱敏检查已通过。中英文主 README 和相关入口指向同一首次使用手册，已演练新建、接入、更新、续跑及回退。已汇总 DEV、独立 amd64 TEST 回退及 GR 实测证据。实际 PROD 的部署与兼容性按 A06 和 A09 移交。[验收汇总](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)
 
 账本容量、Redis 摘要和归档仅形成[独立评审计划](./LEDGER-STORAGE.md#ledger-review)。这些问题的结论及数据变更需另行评审。
 
@@ -111,14 +115,14 @@ Auth 九表及 IAM 结果表已由既有账本版本引入，并非本次配置�
 - [x] A03：公共 session-authority 仅保存连接设置。五个消费服务与 Auth callers 的身份、角色和材料引用配对已核对。错误 ID/密钥/角色的拒绝及依赖失败返回 503 已通过 HTTP 集成测试。[DEV 补验](./MANUAL-ACCEPTANCE.md#2026-12-06-本机-dev-补验)
 - [x] A04：Nacos 不含真实秘密及可用的共享秘密默认值；秘密变量按服务列全，实际环境文件不再纳入版本管理，示例仅用说明占位。
 - [x] A05：DEV 的六个 IDE 启动检查表完整，可用目录明确；显式拓扑与 profile 解耦，单机运行无需附加隔离测试 profile。原检查表证据保留，T12已补齐新增使用说明；不代表实际账本已就绪。
-- [ ] A06：TEST/PROD 按本环境接入值和独立秘密启动，profile/Group 一致；Compose 插值与进程变量不混淆，Security 部署定义及六服务探针接线完整。
-  - 双编排检查、独立 amd64 TEST 单机的部署、配置回读、HTTPS 及双端业务已通过。局域网 amd64 PROD 演练通过全量离线部署、配置回读、六服务就绪和双端 HTTPS 冒烟。实际 PROD 由用户后续人工验收。如另有正式 TEST 环境，单独登记。[分环境结果](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
+- [x] A06（实际 PROD 已移交）：独立 TEST 与隔离 PROD 演练分别按本环境接入值和独立秘密启动，profile/Group 一致；Compose 插值与进程变量不混淆，Security 部署定义及六服务探针接线完整。
+  - 双编排检查、独立 amd64 TEST 单机的部署、配置回读、HTTPS 及双端业务已通过。局域网 amd64 PROD 演练通过全量离线部署、配置回读、六服务就绪和双端 HTTPS 冒烟。实际 PROD 由发布专项验收。如另有正式 TEST 环境，单独登记。[分环境结果](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
 - [x] A07：`INVALID-CONFIGS.md` 已确认项修复，候选项完成绑定核查和有证据的处置；不遗留标为有效但未消费的键或广告式注释。
-- [x] A08：OpenFeign 超时、Sentinel 开关、Crypto 公钥开关能够作用于实际对象；认证 RPC 日志保持 NONE，业务写操作不自动重放。
-- [ ] A09：迁移前后密码/会话规则、local/remote 语义、事件投递/保留、历史 kid 与账本实例/密钥一致；无 DDL、身份回退或静默换密钥。
-  - DEV 密码、会话和事件配置抽查、双端事件入库及历史 kid 核对通过。独立 amd64 TEST 升级、回退及重启后复核了历史密钥、实例、撤销状态和持久数据。真实 GR 故障恢复后复核了两服务的已提交记录。实际 PROD 中的对应项目随 V05 人工验收。[兼容及回退记录](./MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)
+- [x] A08：OpenFeign 超时和 Sentinel 开关作用于实际对象，认证 RPC 日志保持 NONE，业务写操作不自动重放。原 Crypto 条件装配验证仅适用于当时版本。[h2](../../../../current/security/transport-crypto/SPEC.md) 固定提供签名清单端点，已移除原公钥开关。
+- [x] A09（实际 PROD 已移交）：迁移前后密码/会话规则、local/remote 语义、事件投递/保留、历史 kid 与账本实例/密钥一致；无 DDL、身份回退或静默换密钥。
+  - DEV 密码、会话和事件配置抽查、双端事件入库及历史 kid 核对通过。独立 amd64 TEST 升级、回退及重启后复核了历史密钥、实例、撤销状态和持久数据。真实 GR 故障恢复后复核了两服务的已提交记录。实际 PROD 的兼容性核对随 V05 移交。[兼容及回退记录](./MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)
 - [x] A10：`nacos/README.md` 提供唯一完整入口，旧部署/环境说明链接到它；每份配置文件及复杂段的注释达到 CONFIGURATION-MAP.md 的要求。T12已补齐新增拓扑/数据库迁移边界的接线和说明。
-- [x] A11：实际配置消费测试、本机 DEV 六服务运行冒烟，以及独立 amd64 TEST 六服务和双端业务实测已通过。V05 跟踪剩余目标环境。性能及目标发布按各自专项验收。[人工验收清单](./MANUAL-ACCEPTANCE.md)
-- [ ] A12：用户验收后更新对应 current，再记录完成并归档；用户未要求提交时保持无新 commit。
+- [x] A11：实际配置消费测试、本机 DEV 六服务运行冒烟，以及独立 amd64 TEST 六服务和双端业务实测已通过。V05 剩余现场核对已移交。性能及目标发布按各自专项验收。[人工验收清单](./MANUAL-ACCEPTANCE.md)
+- [x] A12：用户确认范围后更新五处 current，完成归档和索引同步。
 - [x] A13：DEV/TEST/PROD × 单机/GR 的绑定与守卫矩阵、离线工具模式、非法值拒绝与无自动降级均有证据。DEV 与独立 amd64 TEST 有 `standalone` 账本事务记录。2026-12-07 真实三节点 GR 通过 Auth/IAM 事务、切主、故障拒绝、恢复和数据复核。[两种拓扑验收](./MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)
 - [x] A14（规格层）：十表增长/保留/清理矩阵、本机三份增量脚本、缺失归档待办与配置/迁移边界已明确；只是文档验收，不代表归档或新拓扑已经实现。

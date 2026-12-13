@@ -47,6 +47,7 @@ Member 的 App 会员登录只绑定明确选择且已加入的租户，未指�
 ## 配置与运行
 
 - BFF、IAM、Member 共用 `in-security-crypto.yml` 的 `ingot.security.crypto.hybrid`，配置 `active-kid`、`trusted-roots`、`key-set`、`key-pairs`、`replay-namespace` 和 `max-body-bytes`。三个服务的 `gateway-prefix` 分别为空、`/iam`、`/member`。
+- `gateway-prefix` 分别写在对应的服务文件。Auth、Gateway、Security 不导入该清单，也不接收对应私钥。匿名清单端点随 Crypto 自动配置提供，无 `public-key-endpoint-enabled` 开关。见[配置归属](../config-governance/SPEC.md)。
 - 按 kid 独立注入对应私钥。RSA 私钥为 PKCS8 DER，SM2 私钥为 32 字节标量，均使用标准 Base64。根私钥只留在签发端，不写入服务或 Nacos。
 - 初次加载核对清单和密钥配对，失败时拒绝启动。配置刷新后原子替换完整快照，失败时保留上一份有效快照。剩余 7 天、1 天和到期时告警。过期后拒绝新的标记请求，清单端点返回不可缓存的 503。恢复需发布有效的更高世代清单。
 

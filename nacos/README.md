@@ -13,7 +13,7 @@
 | Redis、通用 HTTP、日志、Swagger、健康与事件投递运行默认 | [in-common.yml](./DEV_GROUP/in-common.yml) | 服务文件最后覆盖；Tomcat 不控制 Gateway 的 Netty |
 | Druid、数据库账号引用、连接池、MyBatis-Plus、账本存储拓扑 | [in-database.yml](./DEV_GROUP/in-database.yml) | URL/目标库在服务文件，只有四个数据库服务加载 |
 | 平台/租户 origin、HTTPS、OAuth client ID/回调 | [in-bff-apps.yml](./DEV_GROUP/in-bff-apps.yml) | BFF/Gateway 同份，回调与 Auth OAuth 注册精确一致 |
-| 请求/响应加密、HYBRID kid、公钥、私钥引用 | [in-security-crypto.yml](./DEV_GROUP/in-security-crypto.yml) | BFF/IAM/Member 消费；私钥按 kid 外置，传统 AES 是条件配置 |
+| 请求/响应加密、HYBRID kid、公钥、私钥引用 | [in-security-crypto.yml](./DEV_GROUP/in-security-crypto.yml) | BFF、IAM、Member 消费 [h2 签名清单](../specs/current/security/transport-crypto/SPEC.md)，按 kid 外置私钥，不使用传统固定 AES 密钥 |
 | 密码强度/历史/过期/初始密码、防重放、账号信号 | [in-security-policy.yml](./DEV_GROUP/in-security-policy.yml) | local 读本地，remote 以安全中心为主、本地为既有地板 |
 | 网关限流、名单、违规升级、挑战规则 | [in-security-gateway.yml](./DEV_GROUP/in-security-gateway.yml) | 只放规则；域开关和来源在 Gateway 服务文件 |
 | 用户安全提示 | [in-security-messages.yml](./DEV_GROUP/in-security-messages.yml) | Auth 消费，纯文本，缺省/空白回退默认 |
@@ -61,12 +61,12 @@
 |---|---|---|
 | AUTH_MUTATION_HMAC_KEY、IAM_MUTATION_HMAC_KEY | Auth、IAM | 两个方向分别认证，Base64 至少 32 字节；不与资源查询密钥复用 |
 | AUTH_LEDGER_ENCRYPTION_KEY_V1、AUTH_LEDGER_INDEX_KEY | Auth | 各自独立 Base64 32 字节；所有 Auth 节点同版本同值 |
-| CRYPTO_HYBRID_PRIVATE_KEY_H2 | BFF、IAM、Member | PKCS8 Base64，匹配本环境 `k-h2-*` 公钥。三个环境的变量名相同、材料不同。本机未提交的材料在 `nacos/local-h2-secrets/`。不把根私钥放进进程环境 |
+| CRYPTO_HYBRID_PRIVATE_KEY_H2 | BFF、IAM、Member | 仓库 RSA 模板使用 PKCS8 Base64，匹配本环境 `k-h2-*` 公钥。不同环境的材料独立。其他 kid 按套件和快照变量注入，SM2 使用 32 字节标量的标准 Base64。根私钥只留在签发端 |
 | MINIO_ACCESS_KEY、MINIO_SECRET_KEY | IAM、Member | 当前 MinIO 的实际凭据，不向其他服务下发 |
 | DRUID_USERNAME、DRUID_PASSWORD | 主动开启控制台的数据库服务 | 默认关闭；启用时必填并限制访问范围 |
 | INITIAL_PASSWORD_FIXED_VALUE | 主动采用 FIXED 初始密码模式的消费者 | RANDOM 默认不消费；FIXED 时必须明确注入，不使用历史默认密码 |
 
-`ledger.incarnation` 必须在 Auth Nacos 中替换为已初始化控制记录的原值；仓库的 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION` 是不可运行的部署占位。`current-key-id` 必须存在于 encryption-keys，当前模板 v1。已有环境保留完整历史密钥/公钥/kid、实例和期限，不能为了填齐模板重新生成或清库。详见[账本运行手册](../databases/auth/README.md)。
+`ledger.incarnation` 必须在 Auth Nacos 中替换为已初始化控制记录的原值；仓库的 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION` 是不可运行的部署占位。`current-key-id` 必须存在于 encryption-keys，当前模板 v1。已有环境保留实例、期限和仍有效的历史密钥版本，不恢复已作废的 kid，不能为了填齐模板重新生成或清库。详见[账本运行手册](../databases/auth/README.md)。
 
 ## MySQL 拓扑：所有环境显式选择
 
@@ -133,7 +133,7 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 镜像 JAVA_OPTS 中已有 `-Dspring.profiles.active=test/prod`，不能只改 NACOS_GROUP 或 SPRING_PROFILES_ACTIVE 就认为完整切换了 profile。Nacos 接入的 namespace ID、配置 Group 和服务发现 Group 必须一致。
 
-各 Group 的内部 URL/Redis/MySQL/MinIO 地址是环境配置入口；TEST/PROD 的 Docker DNS 地址仅为接线示例，实际部署前必须核对。issuer、Origin 和 OAuth 回调各有自身契约，不能从内部 base-url 推导或自动重写。既有环境的值保持原样；首次部署准备匹配本环境的公私钥。
+各 Group 的内部 URL/Redis/MySQL/MinIO 地址是环境配置入口；TEST/PROD 的 Docker DNS 地址仅为接线示例，实际部署前必须核对。issuer、Origin 和 OAuth 回调各有自身契约，不能从内部 base-url 推导或自动重写。TEST 与 PROD 的 `in-bff-apps.yml` 模板使用相同的 origin 和回调。部署前逐环境比对实际入口、Auth 注册与回读结果。首次部署准备匹配本环境的公私钥。
 
 复制资源模板为部署 `.env` 后，填写六服务镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
 
@@ -141,7 +141,7 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 ## 预检、启动与验证
 
-预检是本地只读工具，需要 Python 3 和 PyYAML；不调用 Nacos、不执行 SQL、不启动容器，不打印秘密。它检查实际必填变量、占位、用途格式、可用的本地两端 HMAC 和 RSA 公私钥配对、重复 YAML。它不能证明远端账本已准备或服务已就绪。
+预检是本地只读工具，需要 Python 3 和 PyYAML；不调用 Nacos、不执行 SQL、不启动容器，不打印秘密。它检查实际必填变量、占位、用途格式、可用的本地两端 HMAC、h2 清单及 RSA 或 SM2 公私钥配对、重复 YAML。它不能证明远端账本已准备或服务已就绪。
 
 ```bash
 # 在仓库根目录：选择与你要发布/已导出的 YAML 快照一致的路径。
@@ -157,7 +157,7 @@ python3 deploy/services/preflight.py --group DEV_GROUP --service gateway --proce
 python3 deploy/services/preflight.py --catalog
 ```
 
-默认配置目录是仓库的所选 Group，环境目录由 INGOT_SERVICE_ENV_DIR 指定，省略时为 deploy/services/services-env；可用 --env-dir、--compose-env 指向本机实际文件。默认 Auth incarnation 占位必须在匹配的部署快照和 Nacos 中替换。只在 Nacos 控制台改值而仍拿旧仓库模板预检，会正确提示快照不匹配，不能把结果当远端验证。
+默认配置目录是仓库的所选 Group，环境目录由 INGOT_SERVICE_ENV_DIR 指定，省略时为 deploy/services/services-env；独立 `preflight.py` 可用 `--env-dir`、`--compose-env` 指向本机实际文件。`services-env/setup.sh check` 则使用 `--env-root` 指向含 `test/`、`prod/` 的父目录。默认 Auth incarnation 占位必须在匹配的部署快照和 Nacos 中替换。只在 Nacos 控制台改值而仍拿旧仓库模板预检，会正确提示快照不匹配，不能把结果当远端验证。
 
 PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检查已选择服务；单选不能验证另一进程的真实值。涉及 HYBRID 的检查缺少 OpenSSL 时会失败。
 
@@ -182,7 +182,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 |---|---|
 | profile、Nacos 接入、进程秘密、客户端/池、端口、目录、条件 Bean 开关、账本storage-mode | 重建或重启相应进程；只发布 Nacos 不会改变 OS 环境 |
 | 安全提示文案 | 已有 Environment 重绑定，Nacos 刷新后后续登录读取 |
-| Crypto 的配置源 | 现有 Nacos 事件重载；私钥环境值改变仍要重建进程，不能删仍需历史 kid |
+| Crypto 的配置源 | h2 清单刷新时校验并原子替换，失败保留上一份有效快照。私钥环境值改变仍要重建进程，回退不能恢复已作废的 kid |
 | 其他策略、缓存、路由、事件参数 | 按其已有重建/刷新机制；未验证支持的项按重启生效操作 |
 
 ## 旧配置迁移

@@ -1,5 +1,11 @@
 # Design
 
+## D33 验收范围与交接（2026-12-13 用户确认）
+
+本次按本机 DEV、IDEA、独立 amd64 TEST、单机回退、三节点 GR 和各轮配置回归的实际证据验收。V05 中尚未执行的实际 PROD 核对（A06、A09、A11 目标部分及 12 月 12 日 Auth 配置交接）移交[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)。V14 的原生 Windows 部分（A21、A25）免验，保留跳过记录。该决定取代早期等待两项人工结果后才可办理 C01/C02 的约定。
+
+部署、登录、故障恢复和性能的正式发布门禁各自保留。账本 L01–L06 仅作后续评审线索。本次不变更运行代码、目标配置或数据库。
+
 ## D32 模式收敛为 NEW 和 IMPORT（已批准）
 
 本项修订 D28 和 D30。下文 D28、D30 及 D31 中关于 EXISTING、旧目录接管、低层文件命令和旧版事务恢复的内容不再适用。
@@ -68,7 +74,7 @@ DEV、TEST、PROD 的 `env.gradle` 在 `ingotEnvironment.mysql` 中提供四个�
 | D05 | ledger.incarnation/current-key-id 移为 Auth Nacos 明确部署值；AEAD/索引与历史密钥通过环境注入；只迁载体，不轮换或初始化账本 |
 | D06 | 事件 delivery/mysql 通用默认、日志/Swagger 默认移到 common；服务保留特例、事件 enabled/target/source/categories/retention/priority-overrides；维持现有有效值 |
 | D07 | datasource 凭据引用移至 database，URL 留消费服务，BFF/Gateway 清除无消费段；IAM_DATABASE 继续显式必填 |
-| D08 | Crypto 采用当前绑定的 ingot.security.crypto 唯一前缀，修复公钥条件；当前默认开放行为保留；私钥按 kid 外置，Security 移除空导入；不改加密协议/算法 |
+| D08 | 原版本统一 `ingot.security.crypto` 前缀并修复公钥条件，私钥按 kid 外置，Security 移除空导入。后续 [h2](../../../../current/security/transport-crypto/SPEC.md) 已移除原开关 |
 | D09 | 无效配置逐项按 INVALID-CONFIGS.md 修复。普通 Feign 5s/10s 为明确修复，默认 NONE；不新启用 transport/压缩/第二套熔断，不增加重试 |
 | D10 | 保留实际 MinIO，不为配置引入 RustFS；六服务完整接线，Security 使用当前已有 ingot/credential 制品名称；端口表统一 |
 | D11 | 运行环境文件停止跟踪，仓库提供 common 和六服务 .env.example；保留开发者实际本地文件，不清 Git 历史、不收集秘密 |
@@ -120,7 +126,7 @@ OAuth issuer、已登记回调与应用映射也保留原有效值；它们不�
 
 端口保留 SERVER_PORT/MANAGEMENT_PORT 的显式实例覆盖；Compose、Dockerfile EXPOSE/HEALTHCHECK、classpath 默认和使用说明一致。管理绑定保留 127.0.0.1，不公开新增管理入口。Auth/IAM 的容器就绪检查使用管理 readiness 路径，其余按实际端点验证，不把存活检查当作所有依赖已就绪。
 
-Security 加入 standalone/Swarm 模板及版本/资源变量，服务名 ingot-security、发现名 in-service-security；本变更验证时使用 `${REGISTRY_URL}/ingot/credential:${SECURITY_VERSION}`。后续发布构建已切换至 `ingot/security`，历史部署按原记录回退。[镜像迁移说明](../../../../deploy/services/README.md#构建镜像)
+Security 加入 standalone/Swarm 模板及版本/资源变量，服务名 ingot-security、发现名 in-service-security；本变更验证时使用 `${REGISTRY_URL}/ingot/credential:${SECURITY_VERSION}`。后续发布构建已切换至 `ingot/security`，历史部署按原记录回退。[镜像迁移说明](../../../../../deploy/services/README.md#构建镜像)
 
 DEV 路径默认位于 user.home；TEST/PROD 采用已挂载可写目录。spool 的实际路径包含 application.name，同服务多实例各用独立父目录/独立卷，保留原可靠状态，不能以迁路径为由删除旧 spool。部署示例必须展示实例隔离，未知或有在途 spool 的目录迁移按有界停机/保留原目录处理。
 

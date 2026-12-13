@@ -1,9 +1,9 @@
 # 六个服务共用一份环境配置入口
 
-> 本文保留 12 月 3 日的设计与迁移依据。下文的旧文件命令与示例已按 D30 退役，当前操作见[跨平台设计](./CROSS-PLATFORM-SETUP.md#d30-环境与发版入口收口)和[环境手册](../../../../services-env/README.md)。
+> 本文保留 12 月 3 日的设计与迁移依据。下文的旧文件命令与示例已按 D30 退役，当前操作见[跨平台设计](./CROSS-PLATFORM-SETUP.md#d30-环境与发版入口收口)和[环境手册](../../../../../services-env/README.md)。
 
 
-2026-12-03 · validating · 本文保留批准时的设计，已交付命令见[首次使用手册](../../../../services-env/README.md)，验收进度见[验证记录](./SERVICE-ENV-VALIDATION.md)。
+2026-12-03 · validating · 本文保留批准时的设计，已交付命令见[首次使用手册](../../../../../services-env/README.md)，验收进度见[验证记录](./SERVICE-ENV-VALIDATION.md)。
 
 ## 新人从这里开始
 
@@ -76,7 +76,7 @@ DEV 使用默认连接时，新人通常只填 Nacos 用户名和密码、Redis 
 
 `setup.sh` 是文档、IDE 终端和自动化共用的命令入口。按仓库现有 Shell 脚本习惯使用 Bash、LF 和 Git 可执行模式 100755。支持 macOS 和 Linux。正常检出后直接运行，进入 `services-env/` 后也可用 `./setup.sh`。脚本按自身位置定位仓库与内部程序，用户显式传入的相对路径按调用目录解析，支持带空格的路径。
 
-Shell 负责入口、依赖检测、参数及退出状态传递。生成、引导和校验共用一套内部逻辑，复用[现有预检](../../../../deploy/services/preflight.py)。保留旧预检命令兼容性。脚本自动查找可用的 Python 3、PyYAML 和所需 OpenSSL。缺依赖时列出缺项、对应系统的安装指引和重试命令，避免产生半套文件。首次使用全程通过 Shell 进入，开发者无需选择解释器或调用 Python 文件。`--help` 在缺少内部依赖时也能显示用法和手册位置。
+Shell 负责入口、依赖检测、参数及退出状态传递。生成、引导和校验共用一套内部逻辑，复用[现有预检](../../../../../deploy/services/preflight.py)。保留旧预检命令兼容性。脚本自动查找可用的 Python 3、PyYAML 和所需 OpenSSL。缺依赖时列出缺项、对应系统的安装指引和重试命令，避免产生半套文件。首次使用全程通过 Shell 进入，开发者无需选择解释器或调用 Python 文件。`--help` 在缺少内部依赖时也能显示用法和手册位置。
 
 ### DEV 首次使用与日常启动
 
@@ -111,7 +111,7 @@ IDEA 在 `.idea/runConfigurations/` 中生成有独立名称和所有权标记�
 
 ### TEST 和 PROD
 
-2026-12-06 发布交付变更接续三环境准备入口。当前命令、目录定位和新建模式见[环境手册](../../../../services-env/README.md)。下面保留本变更原有流程及其验证背景。
+2026-12-06 发布交付变更接续三环境准备入口。当前命令、目录定位和新建模式见[环境手册](../../../../../services-env/README.md)。下面保留本变更原有流程及其验证背景。
 
 使用相同的命令和变量契约，显式选择 `--env test|prod`，文件模式另需指定 `--root <外部目录>`。工具在 root 下按环境隔离输入和产物。部署平台也可直接向各进程注入相同变量并调用现有 `--process-env` 预检。目录模式从受控文件接入已有材料，平台直注模式只检查进程，避免要求在开发机保存生产秘密。TEST/PROD 缺材料即报错。全新环境的材料由对应环境管理员独立准备。
 
@@ -163,10 +163,10 @@ IDEA 在 `.idea/runConfigurations/` 中生成有独立名称和所有权标记�
 
 | 入口 | 放置位置及指向 |
 |---|---|
-| 仓库 [README.md](../../../../README.md)、[README.zh-CN.md](../../../../README.zh-CN.md) | 在 Getting started / 快速开始的本地运行段、Gradle 启动示例之前放 Shell 命令和 `./services-env/README.md` 链接。Documentation / 文档导航再列一项。说明直接 bootRun 时也要加载对应服务环境 |
-| [文档中心](../../../../docs/README.md) | 在开发或快速开始导航中链接首次使用手册 |
-| [Nacos 手册](../../../../nacos/README.md) | 开头指向环境准备，保留功能归属和变量目录。环境手册链接回来供查配置 |
-| [部署指南](../../../../deploy/services/README.md)、[环境说明](../../../../docs/guides/deployment/ENV-INSTRUCTIONS.md)、旧 services-env 目录说明 | 指向同一手册的部署或迁移章节，说明编排输入和运行目录的关系 |
+| 仓库 [README.md](../../../../../README.md)、[README.zh-CN.md](../../../../../README.zh-CN.md) | 在 Getting started / 快速开始的本地运行段、Gradle 启动示例之前放 Shell 命令和 `./services-env/README.md` 链接。Documentation / 文档导航再列一项。说明直接 bootRun 时也要加载对应服务环境 |
+| [文档中心](../../../../../docs/README.md) | 在开发或快速开始导航中链接首次使用手册 |
+| [Nacos 手册](../../../../../nacos/README.md) | 开头指向环境准备，保留功能归属和变量目录。环境手册链接回来供查配置 |
+| [部署指南](../../../../../deploy/services/README.md)、[环境说明](../../../../../docs/guides/deployment/ENV-INSTRUCTIONS.md)、旧 services-env 目录说明 | 指向同一手册的部署或迁移章节，说明编排输入和运行目录的关系 |
 
 ## 7. 实施与复核
 

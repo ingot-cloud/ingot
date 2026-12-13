@@ -1,6 +1,6 @@
 # P02 压测与验收方案
 
-P01 已确认。正式发压在 P03 登记隔离环境、执行窗口和授权范围后开始。首轮以 `8c16g` 应用模板和 MySQL 8.4 三节点单主 GR / Router 为目标，两组同用已有独立验证记录的 MySQL 8.4.13，并固定同一 Router 版本。下列场景时长、误差和错误率是本轮执行参数。[P01 输入与版本](./DESIGN.md#p01-inputs) · [既定性能门槛](./REQUIREMENTS.md) · [三节点验证记录](../20261116-framework-nacos-configuration-governance/STORAGE-MODE-VALIDATION.md)
+P01 已确认。正式发压在 P03 登记隔离环境、执行窗口和授权范围后开始。首轮以 `8c16g` 应用模板和 MySQL 8.4 三节点单主 GR / Router 为目标，两组同用已有独立验证记录的 MySQL 8.4.13，并固定同一 Router 版本。下列场景时长、误差和错误率是本轮执行参数。[P01 输入与版本](./DESIGN.md#p01-inputs) · [既定性能门槛](./REQUIREMENTS.md) · [三节点验证记录](../../archive/2026/20261116-framework-nacos-configuration-governance/STORAGE-MODE-VALIDATION.md)
 
 ## 1. 运行登记与数据准备
 

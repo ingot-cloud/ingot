@@ -1,6 +1,8 @@
 # Nacos 配置治理统一人工验收
 
-2026-12-07 · 已汇总本机 DEV、IDEA、独立 amd64 TEST 单机实例和真实三节点 Group Replication 的通过结果，并完成兼容性、回退和手册审查。实际 PROD 和原生 Windows 由用户后续人工验收。[本机准备及首次运行](./DEV-RUN-20261204.md) · [人工验收交接](#6-实际-prod-与-windows-人工交接)
+2026-12-13 用户确认按已完成的 DEV、IDEA、独立 amd64 TEST、回退、真实三节点 GR 和分批配置回归结果归档。原生 Windows 免验，实际 PROD 移交目标发布专项。[本机准备及首次运行](./DEV-RUN-20261204.md) · [最终范围与交接](#prod-handoff)
+
+以下记录保留原测试日期、版本和适用范围。12 月 7 日的登录和回读结果早于 h2 和 Auth 登录页下线。后续隔离 TEST 的 h2 双端验证见[环境初始化实例记录](../20261208-framework-environment-initialization/VALIDATION.md)。
 
 每项记录「通过 / 失败 / 缺条件」、日期、环境、构建版本、脱敏证据位置。缺条件时保留对应任务，写明缺什么。不要粘贴环境文件、展开后的编排、IDE XML、登录材料或含实际值的日志。本文中的命令从仓库根目录运行。实际发布、数据库维护、切主和成套回退由对应环境负责人按已批准流程安排，可直接引用匹配版本已有的演练记录。
 
@@ -9,8 +11,10 @@
 先看[跨平台验证记录](./CROSS-PLATFORM-VALIDATION.md)。插件已迁入 ingot-plugin，已有工程先刷新 Gradle。当前电脑已有可用的 DEV，直接做第一项即可开始日常调试。新人流程使用独立检出，避免改动在用环境。
 
 - [x] **当前 IDEA**。刷新 Gradle 和项目文件，在 Services → Spring Boot 找到六个 Ingot DEV 项。未显示时通过 + → Run Configuration → Spring Boot 添加类型。任选一项 Debug 命中断点。执行 ingotSetupDev 后六项仍独立，自建项保留。完整结果记在第 2 节。
-- [x] **新人体验**。按[首次使用手册](../../../../services-env/README.md)填写 env.gradle。测试首次缺文件时明确待填写，配置齐全后一次完成。IMPORT 核对已有材料，NEW 仅用于全新独立库。交替使用脚本与 Gradle，核对结果一致。检查 APPLICATION 和关闭生成时自建项仍在。
-- [ ] **原生 Windows。** 由用户后续人工验收。在本地 NTFS 的独立检出安装 JDK 21 和 Git，执行下列 PowerShell 命令。第一条应无需依赖即可显示帮助，第二条应运行全部存储测试（包括三个 Windows 专项），第三条用临时合成输入验证真实 BAT、Gradle、中文和空格路径、CRLF、来源变化、覆盖保护，结束显示 PASS。再从 cmd 或 PowerShell 无参数运行 BAT，核对 env.gradle、中文路径、私有权限和状态提示。记录系统版本和失败步骤。
+- [x] **新人体验**。按[首次使用手册](../../../../../services-env/README.md)填写 env.gradle。测试首次缺文件时明确待填写，配置齐全后一次完成。IMPORT 核对已有材料，NEW 仅用于全新独立库。交替使用脚本与 Gradle，核对结果一致。检查 APPLICATION 和关闭生成时自建项仍在。
+- **原生 Windows（V14，免验）。** 用户于 2026-12-13 明确免验。原生 BAT、NTFS 和三个专项测试未执行。以下仅保留原用例供查阅。
+
+原用例使用本地 NTFS 独立检出、JDK 21 和 Git。第一条应无需依赖即可显示帮助，第二条应运行全部存储测试（包括三个 Windows 专项），第三条用临时合成输入验证真实 BAT、Gradle、中文和空格路径、CRLF、来源变化、覆盖保护，结束显示 PASS。再从 cmd 或 PowerShell 无参数运行 BAT，核对 env.gradle、中文路径、私有权限和状态提示。记录系统版本和失败步骤。
 
 ```powershell
 .\services-env\setup.bat --help
@@ -20,9 +24,9 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 
 ## 1. DEV 首次使用和前置条件 · V04、V10、V12
 
-- [x] 从[中文入口](../../../../README.zh-CN.md)和[英文入口](../../../../README.md)均能找到同一手册。在独立检出执行 `./services-env/setup.sh`，确认与 Gradle 使用相同配置。只填一份接入信息，无需逐服务复制材料。共用库选择接入。只有确认全新、独立的 DEV 才选择新建。保留已有实际文件和自建运行项。
-- [x] 本机 ingot / DEV_GROUP 的 13 个 Data ID 已发布并逐一比对，保留其他条目。按[配置地图](../../../../nacos/README.md)核对消费者。传统算法及可选功能仍按业务使用情况验收。
-- [x] 本机四库和 IAM 库名已核对。已按[账本手册](../../../../databases/auth/README.md)补表，首次启用单机账本，实例匹配，Auth/IAM 就绪。
+- [x] 从[中文入口](../../../../../README.zh-CN.md)和[英文入口](../../../../../README.md)均能找到同一手册。在独立检出执行 `./services-env/setup.sh`，确认与 Gradle 使用相同配置。只填一份接入信息，无需逐服务复制材料。共用库选择接入。只有确认全新、独立的 DEV 才选择新建。保留已有实际文件和自建运行项。
+- [x] 本机 ingot / DEV_GROUP 的 13 个 Data ID 已发布并逐一比对，保留其他条目。按[配置地图](../../../../../nacos/README.md)核对消费者。传统算法及可选功能仍按业务使用情况验收。
+- [x] 本机四库和 IAM 库名已核对。已按[账本手册](../../../../../databases/auth/README.md)补表，首次启用单机账本，实例匹配，Auth/IAM 就绪。
 - [x] 本地输入与文件一致，远端内容已核对，账本 REQUIRED，六个可执行 jar 曾全部启动并通过探针，现已停止。IDE 操作在下节单验。
 
 ## 2. IDEA 与业务 · V04、V10、V12
@@ -31,7 +35,7 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 
 在全新项目和已有自建运行项的项目各核对一遍。Gradle 同步后，使用手册列出的六个 Ingot DEV 配置。逐项确认模块、主类、服务工作目录、dev、父环境不覆盖。首次 Run，停止后 Debug，再直接重启。在 env.gradle 中变更一个无敏感性的本地接入项，重新准备并刷新，确认新值生效、稳定材料和自建项保留。恢复验收前的接入选择。记录失败的具体服务。
 
-2026-12-06 已在已有自建配置的 ingot 项目中验证下表。Gateway 命中 main 第 17 行断点，直接重启后六个 PID 全部更新，各服务探针通过。重复 Setup 后六份托管文件一致，32 项既有非临时配置均保留。全新项目六服务 Run、Debug、重启、断点、接入项修改和恢复均已实测通过。[新人实测明细](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#本机-idea-全新项目与接入项恢复) · [IDEA 实机记录](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#idea-实机验证记录)
+2026-12-06 已在已有自建配置的 ingot 项目中验证下表。Gateway 命中 main 第 17 行断点，直接重启后六个 PID 全部更新，各服务探针通过。重复 Setup 后六份托管文件一致，32 项既有非临时配置均保留。全新项目六服务 Run、Debug、重启、断点、接入项修改和恢复均已实测通过。[新人实测明细](../20261205-framework-release-delivery/phases/P6.md#本机-idea-全新项目与接入项恢复) · [IDEA 实机记录](../20261205-framework-release-delivery/phases/P6.md#idea-实机验证记录)
 
 | 服务 | Run / Debug / 再启动 | 默认本机管理端口与期望 |
 |---|---|---|
@@ -54,7 +58,7 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 |---|---|
 | 五个调用服务与 Auth | 本机配置的角色及成对材料引用核对 5/5。BFF、Gateway 运行文件无 MySQL 输入，Security 无 Crypto 私钥输入。复核安全模块 JUnit XML，18 项通过，覆盖本地 HTTP 的合法响应、拒绝和依赖不可用 503 |
 | 迁移前策略 | 从 `3e5f7ed2` 读取七份 DEV 原版配置，七份均命中变更前登记的 SHA-256。逐字段对比实际 DEV 快照，抽取的 46 项密码、会话及事件配置中 45 项相同，唯一差异为已记录移除的未使用固定初始密码默认值。[原变更记录](./VALIDATION.md) |
-| 登录、注销和事件投递 | 与 V06 双端业务记录对时，按 UTC 13:21–13:24 分库只读聚合，IAM 收到两条登录成功事件，Security 收到两条注销和一条并发会话撤销事件。双端账本记录及注销顺序见[实机记录](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#平台注销修复复验) |
+| 登录、注销和事件投递 | 与 V06 双端业务记录对时，按 UTC 13:21–13:24 分库只读聚合，IAM 收到两条登录成功事件，Security 收到两条注销和一条并发会话撤销事件。双端账本记录及注销顺序见[实机记录](../20261205-framework-release-delivery/phases/P6.md#平台注销修复复验) |
 | DEV 文件、存储与上传下载 | 运行材料和 env.gradle 权限 600，私有目录 700。环境插件 13 项、OSS 公共组件 5 项 JUnit 回归通过。本机 MinIO 实际写入并读回一次性对象，57 字节、SHA-256 一致，临时对象已删除。租户业务页面上传下载结果见下节 |
 
 ### 租户业务页面文件上传与下载
@@ -74,13 +78,13 @@ java ingot-plugin\ingot-environment-plugin\integration-tests\SetupSmoke.java
 
 本机两个同名分组已同步配置基线。目标机验收按实例登记。
 
-- [x] **独立 amd64 TEST 单机实例。** 2026-12-07 使用 `v06-lan-amd64-01` 通过全量离线安装核验，回读 `TEST_GROUP` 的 13 个 Data ID，六服务健康，Auth/IAM 就绪。公钥重新登录问题修复后，候选 `v06-lan-amd64-02` 完成 HTTPS 双端登录、业务访问、公钥读取、退出和撤销状态复验。后续 IAM 修复及完整回退也在同一测试实例验收。[离线安装](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立-amd64-目标机离线包安装) · [双端业务复验](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
-- [ ] **实际 PROD。** 由用户后续人工验收。配置和交付预检已复跑。按实际实例、版本和授权窗口登记配置与发现 Group、独立材料、六服务就绪、HTTPS、双端业务和兼容性结果。可以引用同一实例和版本的既有运行证据。若团队另设正式 TEST 环境，按下方检查表另行登记。
+- [x] **独立 amd64 TEST 单机实例。** 2026-12-07 使用 `v06-lan-amd64-01` 通过全量离线安装核验，回读 `TEST_GROUP` 的 13 个 Data ID，六服务健康，Auth/IAM 就绪。公钥重新登录问题修复后，候选 `v06-lan-amd64-02` 完成 HTTPS 双端登录、业务访问、公钥读取、退出和撤销状态复验。后续 IAM 修复及完整回退也在同一测试实例验收。[离线安装](../20261205-framework-release-delivery/phases/P6.md#独立-amd64-目标机离线包安装) · [双端业务复验](../20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
+- **实际 PROD（V05，已移交，现场待验）。** 见[发布专项](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)。配置和交付预检已复跑。按实际实例、版本和授权窗口登记配置与发现 Group、独立材料、六服务就绪、HTTPS、双端业务和兼容性结果。可以引用同一实例和版本的既有运行证据。若团队另设正式 TEST 环境，按下方检查表另行登记。
 
-按[部署说明](../../../../deploy/services/README.md)逐环境检查。文件模式可使用下面的只读命令，路径替换为对应的受控目录。PROD 改用 prod 和独立材料。平台直注按手册对每个服务的实际进程输入单独检查，并核对两端配对。
+按[部署说明](../../../../../deploy/services/README.md)逐环境检查。在准备机使用以下只读检查，`--env-root` 指向 `test/`、`prod/` 的父目录。结果仅证明本地材料一致。PROD 改用 prod 和独立材料。平台直注按手册对每个服务的实际进程输入单独检查，并核对两端配对。
 
 ```bash
-./services-env/setup.sh check --env test --env-dir /srv/ingot/env/test --compose-env /srv/ingot/deploy/.env
+./services-env/setup.sh check --env test --env-root /srv/ingot/env --compose-env /srv/ingot/deploy/.env
 ```
 
 核对实际镜像和 JVM profile、配置与发现 Group、IAM 插值、六个服务的网络可达性及探针、目录与卷、HTTPS、内部通道保护、CA 信任、issuer、origin 与回调。记录实际使用的编排或直注方式、重建后的就绪与业务结果。没有发布窗口时保持待验。性能和目标发布另有专项。
@@ -111,9 +115,9 @@ Swarm 包装脚本现会在预留高于实际 `*_MEMORY` 时按限额收敛预�
 
 ## 4. 拓扑和回退 · V07、V06
 
-- [x] **真实单机账本。** 本机 DEV 和独立 amd64 TEST 的 Auth/IAM 使用 `standalone`。真实单机守卫、账本启用和 REQUIRED 状态已有证据；双端登录、业务访问和注销后复核了实际会话及撤销记录。[单机守卫](./STORAGE-MODE-VALIDATION.md) · [双端业务与账本](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
+- [x] **真实单机账本。** 本机 DEV 和独立 amd64 TEST 的 Auth/IAM 使用 `standalone`。真实单机守卫、账本启用和 REQUIRED 状态已有证据；双端登录、业务访问和注销后复核了实际会话及撤销记录。[单机守卫](./STORAGE-MODE-VALIDATION.md) · [双端业务与账本](../20261205-framework-release-delivery/phases/P6.md#独立目标机双端业务复验)
 - [x] **真实 Group Replication。** 2026-12-07 在独立的 MySQL 8.4.13 三成员单主集群中，Auth/IAM 均显式使用 `group-replication`。两服务的真实事务在计划切主前后及故障恢复后通过。旧主仍能响应 SQL 时两服务拒绝事务，主节点暂停后多数派自动重新选主；被驱逐的节点按 `ABORT_SERVER` 退出，恢复后重新加入。实际就绪组件及三节点数据读回通过。[三节点实测](./STORAGE-MODE-VALIDATION.md#2026-12-07-真实三节点-gr-验收)
-- [x] **独立 amd64 TEST 单机回退。** 2026-12-07 实测升级触发健康失败后按同一计划续办、IAM 单服务回退及整套回退。整套回退恢复六服务原运行组合与历史材料，双端登录、业务读取和注销通过。重启后六服务健康，账本保持 REQUIRED，13 个 Nacos Data ID、四个数据卷和七条既有撤销记录复核一致。跨客户使用原实例目录的请求被账本身份检查拒绝。[升级、回退与留存](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)
+- [x] **独立 amd64 TEST 单机回退。** 2026-12-07 实测升级触发健康失败后按同一计划续办、IAM 单服务回退及整套回退。整套回退恢复六服务原运行组合与历史材料，双端登录、业务读取和注销通过。重启后六服务健康，账本保持 REQUIRED，13 个 Nacos Data ID、四个数据卷和七条既有撤销记录复核一致。跨客户使用原实例目录的请求被账本身份检查拒绝。[升级、回退与留存](../20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)
 
 ## 5. 一次汇总结论
 
@@ -121,23 +125,24 @@ Swarm 包装脚本现会在预留高于实际 `*_MEMORY` 时按限额收敛预�
 
 V06 审查核对了 F01–F13 与 B01–B06 的配置处置及绑定证据。DEV 对照原有密码、会话、事件等 46 项运行配置，45 项一致，唯一差异为按设计移除的固定密码默认值；实测事件入库和历史 kid 可读。独立 amd64 TEST 的升级、回退和重启后复核，以及真实 GR 故障恢复和读回，均已登记。各目标环境按 V05 记录实际材料和业务结果。[配置处置](./INVALID-CONFIGS.md#6-实施结果) · [兼容与回退](#4-拓扑和回退--v07v06)
 
-V12 核对了中英文主 README 的统一入口，干净检出、私有文件权限及 Git 忽略、独立打包、旧目录迁入迁出、暂停续跑和接入项恢复均通过。首次准备及 IDEA 日常 Run/Debug 的实测见第 1–2 节。[首次使用手册](../../../../services-env/README.md)
+V12 核对了中英文主 README 的统一入口，干净检出、私有文件权限及 Git 忽略、独立打包、旧目录迁入迁出、暂停续跑和接入项恢复均通过。首次准备及 IDEA 日常 Run/Debug 的实测见第 1–2 节。[首次使用手册](../../../../../services-env/README.md)
 
 | 验收范围 | 对应标准 | 结果或缺少条件 |
 |---|---|---|
-| 跨平台初始化 | A21–A27 | 单文件配置在 macOS、Linux 演练通过。已迁移本机六个 Spring Boot 项。已有项目、新人流程及接入项修改恢复通过。原生 Windows 由用户后续验收 |
-| DEV、IDEA、业务及手册 | A03、A09、A11、A17、A20 | 后端就绪、双端登录页、匿名与公钥链路通过。已有项目的 Run、Debug 和直接重启通过。[本机双端](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#本机-dev-双端业务验收)登录、受保护业务读取及两端注销通过。[平台退出后租户会话隔离](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#平台注销修复复验)已实测。全新项目、接入项修改恢复及[业务页面文件上传下载](#租户业务页面文件上传与下载)均通过 |
-| TEST / PROD | A06、A09、A11 | 独立 amd64 TEST 部署、配置读回及双端业务通过。局域网 amd64 PROD 演练通过离线部署和双端 HTTPS 冒烟，演练资源已清理。实际 PROD 由用户后续验收，另设的正式 TEST 按环境登记 |
+| 跨平台初始化 | A21–A27 | 单文件配置在 macOS、Linux 演练通过。已迁移本机六个 Spring Boot 项。已有项目、新人流程及接入项修改恢复通过。原生 Windows 按用户确认免验 |
+| 环境命令、库名、模式 | A28–A30 | [V17–V19](./CROSS-PLATFORM-VALIDATION.md) 分批通过。最终模式为 NEW、IMPORT，历史接管和旧事务恢复已退役 |
+| DEV、IDEA、业务及手册 | A03、A09、A11、A17、A20 | 后端就绪、双端登录页、匿名与公钥链路通过。已有项目的 Run、Debug 和直接重启通过。[本机双端](../20261205-framework-release-delivery/phases/P6.md#本机-dev-双端业务验收)登录、受保护业务读取及两端注销通过。[平台退出后租户会话隔离](../20261205-framework-release-delivery/phases/P6.md#平台注销修复复验)已实测。全新项目、接入项修改恢复及[业务页面文件上传下载](#租户业务页面文件上传与下载)均通过 |
+| TEST / PROD | A06、A09、A11 | 独立 amd64 TEST 部署、配置读回及双端业务通过。局域网 amd64 PROD 演练通过离线部署和双端 HTTPS 冒烟，演练资源已清理。实际 PROD 已移交，另设的正式 TEST 按环境登记 |
 | 账本拓扑及回退 | A09、A11、A13、A20 | DEV 与独立 TEST 的单机事务通过，独立 TEST 单服务及整套回退通过。真实三节点 GR 的事务、计划切主、故障拒绝与自动选主、重新加入和数据复核通过 |
-| 用户验收和归档 | A12、C01、C02 | 已整理证据与基线更新位置。待用户确认实际 PROD 与原生 Windows 后更新 current、记录完成并归档 |
+| 用户验收和归档 | A12、C01、C02 | 按确认范围同步五处 current、记录完成并归档 |
 
-已将本轮结果回填到[任务清单](./TASKS.md)及[验收标准](./REQUIREMENTS.md)。本专项保持 `validating`。验收完成后更新配置治理、传输加密、事件记录、会话账本基线，核对同源登录引用，再归档和更新索引。账本 L01–L06 单独跟进。性能和目标发布仍遵循各自门禁。
+<a id="prod-handoff"></a>
+## 6. 最终范围与交接
 
-## 6. 实际 PROD 与 Windows 人工交接
-
-| 待验项 | 用例与回填信息 |
+| 项目 | 2026-12-13 结论 |
 |---|---|
-| V05 实际 PROD | 按第 3 节登记目标别名、构建版本和窗口，核对 13 个 Data ID、实际秘密来源、账本拓扑、六服务就绪、HTTPS 与双端登录、受保护业务及注销。记录密码、会话、历史密钥及事件行为的兼容性结果。[目标环境检查表](#3-test-与-prod-分别登记--v05) |
-| V14 原生 Windows | 在 NTFS 独立检出核对 BAT、JDK 21 和 Gradle 存储用例，检查路径、CRLF、权限、续跑与覆盖保护。记录 Windows 版本、检出提交、退出码及脱敏日志位置。[PowerShell 命令与检查表](#本次新增的人工验收--a21a27) |
+| V05 实际 PROD | [目标环境发布验收 E00–E05](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)承接第 3 节未验的实例配置、入口、业务、兼容及恢复检查。局域网演练停在 `pending-acceptance`，没有生产通过记录 |
+| 12 月 12 日 Auth 交接 | 三组仓库模板已移除 Thymeleaf、登录资源映射和旧静态放行项，保留退出和错误处理。目标 `in-service-auth.yml` 回读由 E04 核对，双端登录与退出由 E03 核对 |
+| V14 原生 Windows | 用户明确免验。IDEA 实测结果按 V10 保留，其他平台的结果和跳过记录保持原样 |
 
-每项把结论及脱敏证据位置回填到本页。两项通过并经用户确认后，按 C01 的清单同步 current，再按 C02 记录完成、更新索引和归档。[基线更新与归档](./TASKS.md#验收与归档)
+[任务与基线更新](./TASKS.md#验收与归档)已完成。L01–L06 仅登记后续评审，正式发布仍须通过目标环境及性能验收。

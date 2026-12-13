@@ -56,7 +56,7 @@
 
 ## 与其他变更的分工
 
-- [Nacos 配置治理](../../../active/20261116-framework-nacos-configuration-governance/README.md)继续维护已有配置契约、DEV 初始化及其验收。本变更承接新增的 TEST/PROD 便捷任务、发布产物与目标机流程。前置规格若归档，应同步修正引用。
+- [Nacos 配置治理](../20261116-framework-nacos-configuration-governance/README.md)继续维护已有配置契约、DEV 初始化及其验收。本变更承接新增的 TEST/PROD 便捷任务、发布产物与目标机流程。前置规格若归档，应同步修正引用。
 - 遵守[配置归属](../../../../current/security/config-governance/SPEC.md)、[持久会话账本](../../../../current/security/session-ledger/SPEC.md)和[同源双入口](../../../../current/security/same-origin-login/SPEC.md)。不在这里重定义认证或存储语义。
 - [性能专项](../../../active/20261115-security-session-ledger-performance/README.md)和[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)独立跟踪。制品生成、离线演练通过均不能解除这些发布阻断。
 
@@ -66,4 +66,4 @@
 
 最终验收沿用主机网络和镜像缓存。相对 D11 原始矩阵，用户豁免 GitLab 和 Registry 相关剩余项、要求干净虚拟机或专用空机的场景、独立 arm64 和 Windows。目标机联调中修复了 Gateway 对改密后重新登录的处理及 IAM 超长密码的错误提示，两项均有业务复验记录。系统基线已更新为 [framework/release-delivery](../../../../current/framework/release-delivery/README.md)。相关修复提交为后端 `a038cb4d4`（网关登录公钥）、`7922e876a`（改密长度提示），以及前端 ingot-admin 的 `645794f`（平台注销）和 `9c5944c`（双端复验）。
 
-2026-12-07 交付实现提交包括镜像装配 `918a9b181`、已验实例使用的运行配置与环境准备 `4d693a059`、客户交付包与目标机部署 `de91c2747`、CI 交接示例 `839a3d37a`。配置治理专项的独立待验项见[人工验收清单](../../../active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)。
+2026-12-07 交付实现提交包括镜像装配 `918a9b181`、已验实例使用的运行配置与环境准备 `4d693a059`、客户交付包与目标机部署 `de91c2747`、CI 交接示例 `839a3d37a`。配置治理专项的独立待验项见[人工验收清单](../20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)。

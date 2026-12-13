@@ -4,11 +4,11 @@
 
 ## 新同事的操作
 
-先准备 [services-env/env.gradle](../../../../services-env/env.gradle.example)。IDEA 在根项目 Tasks → ingot 运行 ingotSetupDev，Windows 调用 setup.bat，macOS 和 Linux 调用 setup.sh。三者只需选一个。无文件时创建私有模板并提示下一步。已有托管 DEV 自动迁移，无需重新录入。操作和示例见[首次使用手册](../../../../services-env/README.md)。
+先准备 [services-env/env.gradle](../../../../../services-env/env.gradle.example)。IDEA 在根项目 Tasks → ingot 运行 ingotSetupDev，Windows 调用 setup.bat，macOS 和 Linux 调用 setup.sh。三者只需选一个。无文件时创建私有模板并提示下一步。已有托管 DEV 自动迁移，无需重新录入。操作和示例见[首次使用手册](../../../../../services-env/README.md)。
 
 ## 设计选择
 
-采用仓库内 [Gradle 环境插件](../../../../ingot-plugin/ingot-environment-plugin/README.md)。通过独立 included build 随代码分发，无需先发布企业插件或安装 IDE 扩展。[IDEA 的 Gradle 任务窗口](https://www.jetbrains.com/help/idea/work-with-gradle-tasks.html)已支持该入口。默认生成 Spring Boot 调试配置，保留 Application 选项。仅在以后确实需要 IDE 表单、编辑器交互等能力时再评估专用 IDE 插件。
+采用仓库内 [Gradle 环境插件](../../../../../ingot-plugin/ingot-environment-plugin/README.md)。通过独立 included build 随代码分发，无需先发布企业插件或安装 IDE 扩展。[IDEA 的 Gradle 任务窗口](https://www.jetbrains.com/help/idea/work-with-gradle-tasks.html)已支持该入口。默认生成 Spring Boot 调试配置，保留 Application 选项。仅在以后确实需要 IDE 表单、编辑器交互等能力时再评估专用 IDE 插件。
 
 旧版 Python 存储实现依赖 Unix 的文件锁、所有者、权限位和目录刷盘。只新增批处理入口无法在原生 Windows 上运行。环境准备核心已迁到 JDK 21。开发机沿用项目 JDK、Git 和仓库 Gradle Wrapper，首次构建需能获取 Wrapper 与工具依赖或已有缓存。免去开发者单独安装 Python、PyYAML、OpenSSL 和 Windows Bash 环境。旧实现保留用于恢复早期事务与对照测试。
 

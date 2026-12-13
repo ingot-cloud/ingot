@@ -46,7 +46,16 @@ root绝对截止在原登录确定。派生会话取来源BFF与Auth凭据链较
 
 ## 高可用、保留和发布约束
 
-强制运行要求三成员单主MySQL8.4 Group Replication、BEFORE_AND_AFTER、flush_log_at_trx_commit=1、sync_binlog=1、ABORT_SERVER及正确UTC/时钟。认证事务核对主角色、持久性和一致性屏障，少数派、旧主或无法证明已确认写完整时503；Router不能代替事务门禁。应用运行账号无DDL/集群管理权限。
+DEV、TEST、PROD 均由 `in-database.yml` 显式设置 `ingot.security.ledger.storage-mode`。Auth 和 IAM 如使用不同拓扑，可在各自服务文件覆盖。缺失、空白或非约定值均拒绝。切换模式需受控重启或重建。离线维护显式指定与 Auth 数据源一致的 `LEDGER_STORAGE_MODE`。
+
+| 模式 | 事务与故障边界 |
+|---|---|
+| `standalone` | 单个可写 MySQL 实例，跳过 GR 专属检查。单机不提供集群切主保证 |
+| `group-replication` | 在共同约束上检查 ONLINE/PRIMARY、`BEFORE_AND_AFTER` 和 `ABORT_SERVER`。旧主、少数派或无法确认一致性时拒绝事务，不能自动降级到单机。Router 不替代事务守卫 |
+
+两种模式都要求 `innodb_flush_log_at_trx_commit=1`、`sync_binlog=1`、可写、UTC 和允许的时钟偏差。保留相应服务的控制状态、实例与密钥校验。运行账号无 DDL 或集群管理权限。配置推送和普通启动不会建表或启用空账本，迁移、`initialize`、`promote` 和启用组织切换分别按[运维手册](../../../../databases/auth/README.md)执行。
+
+[单机与三节点 GR 功能验收](../../../changes/archive/2026/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)覆盖单机事务与回退，以及 MySQL 8.4 三成员单主的事务、切主、故障拒绝与恢复。正式性能验收仍按专项的三节点 GR 方案执行。
 
 各Auth共享持久实例、AEAD密钥环和独立HMAC索引密钥；不得按节点随机生成。密钥轮换覆盖存量密文/备份和已签凭据截止；备份恢复使用新的实例并隔离旧节点，旧身份不能被备份复活。正常GR追赶不重置应用GTID或实例。控制/撤销代次与未知跨库结果不自动删除；有界保留作业按关联截止与保留期清理，具体规则见运行手册。
 

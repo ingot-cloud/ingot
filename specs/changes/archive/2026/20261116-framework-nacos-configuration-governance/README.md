@@ -1,25 +1,34 @@
 # Nacos 配置归属、有效性与环境使用治理
 
-> 状态：validating
+> 状态：completed
+> 创建日期：2026-11-16
+> 更新日期：2026-12-13
+
+## 验收结论
+
+2026-12-13 用户确认按已完成范围归档，并明确原生 Windows 免验。S01–S07、T01–T29 已完成。V01–V19 按 [D33](./DESIGN.md) 核对，V05 的实际 PROD 和 Auth 配置回读移交[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)，V14 未执行的 Windows 项不计作通过。实际 PROD 与性能门禁仍独立阻断正式发布。
+
+[完成记录](#完成记录) · [任务与基线](./TASKS.md#验收与归档) · [验收证据与边界](./MANUAL-ACCEPTANCE.md#prod-handoff) · [当前配置地图](../../../../current/security/config-governance/SPEC.md)
+
+## 12 月实施与验收记录（历史）
 
 2026-12-09 用户确认 D32，环境模式只保留 NEW 和 IMPORT，移除 EXISTING、旧目录接管和旧版事务恢复。本项修订 D28、D30 中的对应内容，按 A30 登记 approved 后完成 T29、V19。验证范围见[模式收敛验证记录](./CROSS-PLATFORM-VALIDATION.md#模式收敛为-new-和-import--d32--v19)。
 
 2026-12-08 用户确认 D31，四个服务的库名统一在环境文件配置，新环境使用默认库名，已有环境沿用已核实的库名。按 A29 登记 approved 后完成 T28、V18。验证范围见[库名配置验证记录](./CROSS-PLATFORM-VALIDATION.md#四服务库名配置--d31--v18)。
 
-2026-12-08 用户确认退役环境文件命令和旧示例，保留旧事务恢复，并核对和补齐环境准备、打包、发布的 IDE 与终端指引。D30 按 approved、implementing、validating 推进。T27、V17 已完成，[自动验证记录](./CROSS-PLATFORM-VALIDATION.md#环境命令与发版入口收口--d30--v17)保留实测范围。实际 PROD 和原生 Windows 的既有待验项继续单列。
-> 创建日期：2026-11-16
-> 更新日期：2026-12-07
-> 2026-12-03 批准 D15–D20、T13–T17 和 A15–A20。2026-12-04 用户追加授权整理本机开发库、启动测试、同步本机 Nacos 三组并停止脚本进程。
+2026-12-08 用户确认退役环境文件命令和旧示例，保留旧事务恢复，并核对和补齐环境准备、打包、发布的 IDE 与终端指引。D30 按 approved、implementing、validating 推进。T27、V17 已完成，[自动验证记录](./CROSS-PLATFORM-VALIDATION.md#环境命令与发版入口收口--d30--v17)保留实测范围。当时另列实际 PROD 和原生 Windows。
+
+2026-12-03 批准 D15–D20、T13–T17 和 A15–A20。2026-12-04 用户追加授权整理本机开发库、启动测试、同步本机 Nacos 三组并停止脚本进程。
 
 2026-12-07 用户同意将三组 Nacos 配置、账本模式与环境准备代码作为已验收交付包的运行依赖提交。本机 DEV、IDEA 和独立 amd64 TEST 单机实例已验收。独立真实三节点 MySQL Group Replication 已通过事务、切主、故障拒绝与恢复演练。
 
-兼容、回退和交付手册的审查已完成（V06、V12）。局域网 amd64 服务器已完成 PROD 离线包部署和双端 HTTPS 冒烟，演练资源已清理。实际 PROD（V05）和原生 Windows（V14）由用户后续人工验收。状态为 `validating`，两项结果确认后办理 C01/C02。[局域网演练](./MANUAL-ACCEPTANCE.md#2026-12-07-局域网-amd64-prod-演练) · [人工验收交接](./MANUAL-ACCEPTANCE.md#6-实际-prod-与-windows-人工交接)
+兼容、回退和交付手册的审查已完成（V06、V12）。局域网 amd64 服务器已完成 PROD 离线包部署和双端 HTTPS 冒烟，演练资源已清理。当时保留 V05 和 V14，最终处置见 D33。[局域网演练](./MANUAL-ACCEPTANCE.md#2026-12-07-局域网-amd64-prod-演练) · [人工验收交接](./MANUAL-ACCEPTANCE.md#prod-handoff)
 
 ## 统一 DEV 配置与 Services
 
 2026-12-04 用户确认单文件初始化和 Spring Boot 配置，补充脚本共用同一文件。按 D27–D29、A25–A27 和 T24–T26 登记批准。本次修订优先于下方历史说明。
 
-当前入口见[开发者手册](../../../../services-env/README.md)。已将本机配置迁移至私有 env.gradle，六个运行项切换为 Spring Boot。见[自动验证](./CROSS-PLATFORM-VALIDATION.md)和[统一人工验收](./MANUAL-ACCEPTANCE.md)。
+当前入口见[开发者手册](../../../../../services-env/README.md)。已将本机配置迁移至私有 env.gradle，六个运行项切换为 Spring Boot。见[自动验证](./CROSS-PLATFORM-VALIDATION.md)和[统一人工验收](./MANUAL-ACCEPTANCE.md)。
 
 ## 插件目录调整
 
@@ -31,17 +40,17 @@
 
 2026-12-04 用户确认[Windows 与 IDEA 初始化设计](./CROSS-PLATFORM-SETUP.md)，授权完成自动实施和验证，保留最后统一人工验收。D21–D24 修订 D20，下方旧记录按原范围保留。
 
-本次先登记 approved，再进入 implementing。T18–T21 已实施。[跨平台验证记录](./CROSS-PLATFORM-VALIDATION.md)列出 154 项通过和 3 项 Windows 专项跳过。IDEA 实测已通过，原生 Windows 仍按 V14 暂缓。[统一验收清单](./MANUAL-ACCEPTANCE.md)
+本次先登记 approved，再进入 implementing。T18–T21 已实施。[跨平台验证记录](./CROSS-PLATFORM-VALIDATION.md)列出 154 项通过和 3 项 Windows 专项跳过。IDEA 实测已通过，原生 Windows 按 V14 免验。[统一验收清单](./MANUAL-ACCEPTANCE.md)
 
 ## 统一验收入口
 
 12 月 4 日后续操作见[本机分组同步与停服](./DEV-RUN-20261204.md#本机分组同步与停服)。用户反馈已完成登录。脚本启动的六个后端和两个前端现已停止，后续按需使用 IDEA 独立启动项。本机 TEST/PROD 分组仅作配置基线。
 
-T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐开发库、启用单机账本、修复打包后的重复映射并启动六服务和两个管理端，209 项自动回归通过。12 月 6 日本机 DEV 双端登录、业务访问、注销隔离、事件入库和文件上传下载通过，新旧 IDEA 项目均完成调试、直接重启及接入验证。12 月 7 日独立 amd64 TEST 单机实例通过六服务部署、双端业务、升级失败续办及回退。[人工验收清单](./MANUAL-ACCEPTANCE.md) · [目标机验收](../../archive/2026/20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)
+T01–T29 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐开发库、启用单机账本、修复打包后的重复映射并启动六服务和两个管理端，209 项自动回归通过。12 月 6 日本机 DEV 双端登录、业务访问、注销隔离、事件入库和文件上传下载通过，新旧 IDEA 项目均完成调试、直接重启及接入验证。12 月 7 日独立 amd64 TEST 单机实例通过六服务部署、双端业务、升级失败续办及回退。[人工验收清单](./MANUAL-ACCEPTANCE.md) · [目标机验收](../20261205-framework-release-delivery/phases/P6.md#现有-amd64-目标机最终补验)
 
-## 12 月修订（验证中）
+## 12 月修订（历史）
 
-六服务共用的环境入口已移到仓库根目录 [services-env/](../../../../services-env/README.md)。开发者只填一份本机接入信息，工具按服务生成环境文件和 IDEA 启动配置。镜像、资源和部署脚本继续由 `deploy/services/` 管理。每组仍用原有 13 个 Nacos 文件。
+六服务共用的环境入口已移到仓库根目录 [services-env/](../../../../../services-env/README.md)。开发者只填一份本机接入信息，工具按服务生成环境文件和 IDEA 启动配置。镜像、资源和部署脚本继续由 `deploy/services/` 管理。每组仍用原有 13 个 Nacos 文件。
 
 首次使用从中英文主 README 的本地运行章节进入 `services-env/README.md`。在仓库根目录执行 `./services-env/setup.sh`，脚本默认引导 DEV，自动检查依赖、提示填写输入、复用已有材料并生成 IDEA 配置。开发者日常直接在 IDEA 启动。本轮已交付 Shell 入口、手册和兼容接线，见[验证记录](./SERVICE-ENV-VALIDATION.md)。
 
@@ -51,7 +60,7 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 修订曾从 validating 回到 review，经批准后实施。下文 11 月记录描述当时的权限和结果，当前验收进度以[任务清单](./TASKS.md)为准。
 
-## 元数据
+## 初始范围及授权（历史）
 
 - Change ID：`20261116-framework-nacos-configuration-governance`
 - 领域：framework / security / deployment
@@ -59,7 +68,7 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 - 目标发布日期：TBD；不授权实际TEST/PROD发布，允许已确认本机的独立临时验证。
 - 授权来源：用户确认“保留现有13个配置文件，密钥继续通过环境变量注入，无效配置也列入修复范围。先整理Spec和任务……我确认后再实施，先不要提交”。
 
-## 目标
+## 初始目标（历史）
 
 保留每个 Nacos Group 的 13 个 Data ID，建立“功能在哪配、谁消费、如何覆盖、何时生效”的固定地图；将服务身份与公共连接参数分离，密钥按消费服务通过环境变量注入；修复已确认的无效配置并补齐 DEV IDE、TEST 和 PROD 的使用说明与部署示例。
 
@@ -67,7 +76,7 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 2026-11-16 追加对齐：DEV、TEST、PROD 均支持显式选择单机或 GR，部署拓扑与 profile 解耦；补齐十张表的数据增长、保留、清理现状及缺失归档回收待办，明确配置治理与既有数据库迁移的边界。用户本轮仅授权更新 Spec，不实施、不提交。修订设计记录为 approved，既有验证证据保留；新增 T11/T12/V07 未完成，后续获得实施指令后再进入 implementing，不能沿用先前实施授权执行本轮新增任务。
 
-## 盘点依据与范围
+## 初始盘点依据与范围（历史）
 
 - 仓库 `nacos/{DEV,TEST,PROD}_GROUP/` 共 39 份 YAML，每组 13 个同名文件；已完成只读解析、导入关系、环境变量引用及三组差异检查。
 - 六个运行服务：Auth、BFF、Gateway、IAM、Member、Security。
@@ -89,12 +98,12 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 ## 并行变更与系统基线
 
-- [安全配置归属基线](../../../current/security/config-governance/SPEC.md)：本 change 将在验收后更新，不提前改写。
-- [传输加密](../../../current/security/transport-crypto/SPEC.md)、[事件 Recording](../../../current/framework/security-event-recording/SPEC.md)、[会话账本](../../../current/security/session-ledger/SPEC.md)、[同源登录](../../../current/security/same-origin-login/SPEC.md)。
-- [账本性能专项](../20261115-security-session-ledger-performance/README.md)：继续 draft、独立发布阻断；本 change 不调参换取性能达标。
-- [目标环境发布验收](../20261031-security-same-origin-release-acceptance/README.md)：继续 draft、独立发布阻断；本 change 产出配置和证据供其引用，不代签目标环境验收。
+- [安全配置归属基线](../../../../current/security/config-governance/SPEC.md)：已按最终消费关系更新。
+- [传输加密](../../../../current/security/transport-crypto/SPEC.md)、[事件 Recording](../../../../current/framework/security-event-recording/SPEC.md)、[会话账本](../../../../current/security/session-ledger/SPEC.md)、[同源登录](../../../../current/security/same-origin-login/SPEC.md)。
+- [账本性能专项](../../../active/20261115-security-session-ledger-performance/README.md)：`implementing`，正式压测挂起，等待隔离环境与执行时间确认。
+- [目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/README.md)：`draft`，承接实际 PROD 配置回读及业务验收，保持发布阻断。
 
-## 评审状态
+## 评审状态（历史）
 
 - 已确认：每组保留 13 个配置文件；秘密继续用环境变量；无效配置纳入修复；本轮仅 Spec 与任务；不提交。
 - 已确认：本目录具体归属、变量迁移、修复目标、兼容策略与验收任务。
@@ -110,11 +119,12 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 ## 完成记录
 
-- 完成日期：未完成。
-- 关联提交：`4d693a059`（账本模式和环境准备）、`746471777`（配置治理 Spec 与离线交付证据关联）、`a0738624b`（已验结果和验收边界）、`a03b97e99`（PROD JVM 堆、Swarm 内存预留及 GR 实测记录）、`66dd4687d`（验收收尾及局域网演练打包基线）。
-- 更新的 current capability：尚未更新；计划范围见 TASKS.md 的 C01。
-- 实施与验收范围：全环境显式拓扑以及六服务统一环境准备已交付。本机 DEV 和独立 amd64 TEST 已按各自授权准备单机数据库并验收。真实三节点 GR 已在本机隔离环境验收。实际 PROD 与 Windows 见任务清单；账本归档回收继续由后续专题跟进。
-- 取消原因：不适用。
+- 完成日期：2026-12-13。用户确认范围见 [D33](./DESIGN.md)。
+- 关联提交：`4d693a059`（账本模式和环境准备）、`746471777`（配置治理 Spec 与离线交付证据关联）、`a0738624b`（已验结果和验收边界）、`a03b97e99`（PROD JVM 堆、Swarm 内存预留及 GR 实测记录）、`66dd4687d`（验收收尾及局域网演练打包基线）、`fe953fdd`（局域网演练结果）、`da700201`、`bad23ad4`、`1c2c1a2a`（T27–T29）。后续配置对齐 `b43fcff9`、`e1a02de4`（h2）和 `b47094ed`（Auth 登录页下线）。归档后用户明确要求提交并推送本次变更。
+- 更新的 current capability 见 [C01](./TASKS.md#验收与归档) 所列配置治理、传输加密、安全事件、会话账本、同源登录五处基线。
+- 实施与验收范围：全环境显式拓扑以及六服务统一环境准备已交付。本机 DEV 和独立 amd64 TEST 已按各自授权准备单机数据库并验收。真实三节点 GR 已在本机隔离环境验收。实际 PROD 未验，原生 Windows 免验。账本 [L01–L06](./LEDGER-STORAGE.md#ledger-review) 仅作后续评审交接。
+- 最终设计差异：D32 将环境模式收敛到 NEW、IMPORT 并移除旧目录接管及旧版事务恢复。当前 h2 采用固定签名清单端点，Auth 已下线独立登录页。D33 将现场验收与配置治理归档分开。
+- 本轮仅调整文档与索引。按仓库模板核对三组 39 份 YAML、18 套服务导入、五个权威调用方及 Auth 公开路径。各阶段的构建、实机和演练结果按原版本保留。
 
 ## 实施进度（历史）
 
@@ -130,7 +140,7 @@ T01–T26 已实施。[12 月 4 日本机实测](./DEV-RUN-20261204.md)已补齐
 
 上一轮Spec修订时尚未实施或验证显式模式。不能要求用户为了配置验收必须部署GR，也不能把补表等同于完成账本初始化或单机支持。不更新current或归档，不提交。Nacos 配置治理优先；后续表结构与归档专题不在本轮实施。
 
-## 修订实施授权
+## 修订实施授权（历史）
 
 2026-11-16：用户明确要求按更新后的Spec实施Nacos与全环境显式单机/GR接线并验证；T11/T12/V07获得执行授权，状态approved→implementing。禁止数据库迁移/初始化和表结构/归档回收；不提交、不提前更新current。T11/T12已接线，V07验证进行中；原文的“本轮仅Spec”指此前修订轮次，不再限制本次已授权接线。
 

@@ -65,25 +65,25 @@ F01 的默认 transport 以当前依赖及装配证据复核为 JDK；若实际�
 
 ## 5. 关键盘点来源
 
-- [公共配置现状](../../../../nacos/DEV_GROUP/in-common.yml)、[数据库配置现状](../../../../nacos/DEV_GROUP/in-database.yml)、[实际依赖版本](../../../../versions.gradle)。
-- [Sentinel 装配条件](../../../../ingot-framework/ingot-sentinel/src/main/java/com/ingot/framework/sentinel/SentinelAutoConfiguration.java)。
-- [Crypto 属性绑定](../../../../ingot-framework/ingot-security/ingot-security-crypto/src/main/java/com/ingot/framework/security/crypto/InCryptoProperties.java)与[公钥控制器装配](../../../../ingot-framework/ingot-security/ingot-security-crypto/src/main/java/com/ingot/framework/security/crypto/InCryptoConfiguration.java)。
-- [IAM 依赖](../../../../ingot-service/ingot-iam/ingot-iam-provider/build.gradle)、[Security 依赖](../../../../ingot-service/ingot-security/ingot-security-provider/build.gradle)和[发布构建的 Security 命名迁移](../../../../deploy/services/README.md#构建镜像)。
-- [已删除 token 端点的基线](../../../current/security/session-safety/SPEC.md)、[当前 Auth 账本签名装配](../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)。
-- [单机部署现状](../../../../deploy/services/docker-compose.standalone.yml)、[Swarm 部署现状](../../../../deploy/services/docker-compose.yml)、[过时环境说明](../../../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
+- [公共配置现状](../../../../../nacos/DEV_GROUP/in-common.yml)、[数据库配置现状](../../../../../nacos/DEV_GROUP/in-database.yml)、[实际依赖版本](../../../../../versions.gradle)。
+- [Sentinel 装配条件](../../../../../ingot-framework/ingot-sentinel/src/main/java/com/ingot/framework/sentinel/SentinelAutoConfiguration.java)。
+- [Crypto 属性绑定](../../../../../ingot-framework/ingot-security/ingot-security-crypto/src/main/java/com/ingot/framework/security/crypto/InCryptoProperties.java)与[公钥控制器装配](../../../../../ingot-framework/ingot-security/ingot-security-crypto/src/main/java/com/ingot/framework/security/crypto/InCryptoConfiguration.java)。
+- [IAM 依赖](../../../../../ingot-service/ingot-iam/ingot-iam-provider/build.gradle)、[Security 依赖](../../../../../ingot-service/ingot-security/ingot-security-provider/build.gradle)和[发布构建的 Security 命名迁移](../../../../../deploy/services/README.md#构建镜像)。
+- [已删除 token 端点的基线](../../../../current/security/session-safety/SPEC.md)、[当前 Auth 账本签名装配](../../../../../ingot-service/ingot-auth/ingot-auth-provider/src/main/java/com/ingot/cloud/auth/config/AuthServerJwkConfiguration.java)。
+- [单机部署现状](../../../../../deploy/services/docker-compose.standalone.yml)、[Swarm 部署现状](../../../../../deploy/services/docker-compose.yml)、[过时环境说明](../../../../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
 
 ## 6. 实施结果
 
 | 项目 | 结果与验证范围 |
 |---|---|
 | F01/F02 | 前缀、超时、日志和开关修复；真实Feign代理、Sentinel装配测试通过，未启用新transport |
-| F03/F04 | Crypto唯一前缀、条件开关和消费者导入修复；Crypto模块22项通过，Gateway实际未注入Crypto秘密仍健康 |
+| F03/F04 | 原版本完成前缀、条件与消费者修复，Crypto 模块 22 项通过，Gateway 未注入 Crypto 秘密仍健康。h2 的固定清单端点见 F03 |
 | F05/F06/F07/F08 | 删除无消费的 provider、Jasypt、Redis JWK 配置及旧 token 路由。DEV 与独立 amd64 TEST 的 Auth 历史 kid 和双端会话已复验，MinIO 上传下载在 DEV 实测通过 |
 | F09/F10 | 服务身份/秘密归属和无秘密示例完成；HMAC/HTTP契约、全六服务夹具预检通过，实际.env保留本地并退出跟踪 |
-| F11/F12 | 六服务 Compose、端口、探针、堆预算和环境顺序已验证。独立 amd64 TEST 六服务部署及回退通过。PROD 镜像堆与 Swarm 预留修复在隔离环境复验，实际 PROD 由 V05 跟踪 |
+| F11/F12 | 六服务 Compose、端口、探针、堆预算和环境顺序已验证。独立 amd64 TEST 六服务部署及回退通过。PROD 镜像堆与 Swarm 预留修复在隔离环境复验，V05 的实际 PROD 部分已移交发布专项 |
 | F13 | 公共运行参数/日志归位、Logback滚动大小源修复，文档和模块示例同步；现有规则对照及Nacos两服务启动通过 |
 | B01/B02 | 删除无消费MyBatis/forwarding键；真实H2 SqlSessionFactory确认原有效默认，server.forward-headers-strategy保留 |
 | B03/B04 | 按真实JWK装配/变量图清理无消费配置与示例；旧框架历史能力保留；Logback错键已修复 |
 | B05/B06 | 三组显式对齐相同缓存默认及所需mapper匹配；原验收时传统秘密仅条件引用，HYBRID 两服务路径通过。h2 后的现行条件见 B06 |
 
-配置绑定、运行和回退的证据已由 V06 核对。实际 PROD 和原生 Windows 继续按 V05/V14 登记，C01 在用户验收后同步 current。[初次验证](./VALIDATION.md) · [机器可读结果](./VERIFICATION.json) · [收尾审查](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)
+配置绑定、运行和回退的证据已由 V06 核对。实际 PROD 已移交发布专项，原生 Windows 免验，最终范围见[验收交接](./MANUAL-ACCEPTANCE.md#prod-handoff)。[初次验证](./VALIDATION.md) · [机器可读结果](./VERIFICATION.json) · [收尾审查](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)

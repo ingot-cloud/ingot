@@ -52,3 +52,15 @@
 ## 2026-12-12 Auth 登录页下线交接
 
 - [ ] E03 在目标环境验证平台、租户各自的 `/login/` 可登录、退出。浏览器不能被重定向到 Auth 的 `/oauth2/login` 或默认表单。核对代理不再发布旧登录产物。[本地验证范围](../../archive/2026/20261212-security-retire-auth-login/README.md)不替代目标验证。
+
+<a id="nacos-prod"></a>
+## 2026-12-13 Nacos 实际 PROD 验收交接
+
+承接[配置治理 V05、Auth 配置交接](../../archive/2026/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md#prod-handoff)。本节补充原任务，保留 h2 和登录页下线的目标验收。当前没有实际 PROD 通过记录，E00 确认前不操作目标环境。
+
+- [ ] E00 记录实例别名、执行窗口、范围、制品和配置修订、部署方式、Nacos namespace、配置与发现 Group、数据库拓扑及恢复依据。若有独立正式 TEST，按实例分开登记。
+- [ ] E04 部署时按[配置地图](../../../../nacos/README.md)逐一比对 13 个 Data ID、实际 profile、进程覆盖和密钥来源。回读 `in-service-auth.yml`，确认旧 Thymeleaf、登录资源映射和 `/static/**`、`/favicon.ico` 放行项已移除，保留 `/logout` 与 `/error`。12 月 7 日的回读早于该变更。
+- [ ] E04 核对四库目标及 IAM 插值、账本实例与密钥版本、拓扑守卫、五个调用方与 Auth 的身份配对、六服务端口与独占目录。重建后确认 Auth/IAM readiness 和其余四服务 health，恢复后复核撤销与持久状态，禁止恢复作废密钥。
+- [ ] E01 核对 HTTPS、CA、内部通道、issuer、两个 origin 与 OAuth 回调。TEST 和 PROD 仓库模板的 origin 和回调相同，须核对实际解析值与 Auth 注册，不能据模板判定通过。
+- [ ] E03 验证平台和租户登录、受保护业务、退出及会话隔离。对照已批准配置复核密码和会话策略、local/remote 行为、历史有效 kid、事件投递与保留。
+- [ ] E05 按实例记录日期、执行人、版本、结果、脱敏证据位置及差异处置。只有目标证据齐备并获确认后才能关闭对应项。配置治理归档不解除发布或性能门禁。

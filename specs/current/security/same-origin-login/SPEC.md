@@ -59,4 +59,8 @@ HTTPS 使用 `__Host-IN_PLATFORM_SESSION/BINDING` 与 `__Host-IN_TENANT_SESSION/
 
 租户切换组织进入独立`/auth/organizations`，以当前token证明账号身份，建立目标新会话及权限；平台无切换。无其他组织友好replace返回且不改会话；详细规则见[组织切换](../tenant-organization-switch/SPEC.md)。普通退出清深链，本地真正401保留安全深链。注销未确认时保持pending并暂停业务，新身份确认、焦点重验和通知都先由宿主接纳实际me；不同origin不共享通知。
 
-注册、Gateway/BFF/Auth、两前端与反代必须协调发布；只接受当前账本实例和正式Cookie，不混跑旧Redis权威协议；旧前端缺contextVersion时拒绝租户业务转发并要求刷新。Nacos 配置和公开部署样例已收口两入口。生产发布、客户 CA/SAN、真实休眠与完整回滚的环境证据另由发布验收变更维护，不将本地验收宣称为生产已切换。
+BFF 和 Gateway 共用 `in-bff-apps.yml`。核对目标环境的两个 origin、HTTPS、OAuth 回调与 Auth 注册和 issuer。Auth 的 `in-service-auth.yml` 保留退出与错误处理，移除旧登录页模板、资源映射及 `/static/**`、`/favicon.ico` 放行项。
+
+两前端、反代与六服务（Gateway、BFF、Auth、IAM、Member、Security）按[配置地图](../config-governance/SPEC.md)协调发布。回退时核对匹配的制品、配置、账本实例、密钥及撤销记录，不恢复作废身份或旧 Redis 权威协议。旧前端缺 contextVersion 时拒绝租户业务转发并要求刷新。
+
+[实际 PROD 发布验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)核对远端配置、CA/SAN、双端业务与恢复。真实休眠和[性能验收](../../../changes/active/20261115-security-session-ledger-performance/README.md)仍按各自任务执行，正式发布门禁保留。

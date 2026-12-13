@@ -1,6 +1,6 @@
 # 跨平台初始化验证
 
-2026-12-04 · 对应 D21–D29、T18–T26 和 A21–A27。操作步骤见[首次使用手册](../../../../services-env/README.md)。人工结果填写在[统一验收清单](./MANUAL-ACCEPTANCE.md)。
+下文按验证批次保留 D21–D32、T18–T29 和 A21–A30 的结果。2026-12-13 用户确认原生 Windows 免验，各批次跳过数不变。操作步骤见[首次使用手册](../../../../../services-env/README.md)，最终结果见[统一验收清单](./MANUAL-ACCEPTANCE.md#prod-handoff)。
 
 ## 模式收敛为 NEW 和 IMPORT · D32 / V19
 
@@ -23,7 +23,7 @@
 
 ## 统一配置与 Spring Boot · D27–D29
 
-本节及后续批次保留当时的输入方式和验证范围。当前操作以[开发手册](../../../../services-env/README.md)为准。
+本节及后续批次保留当时的输入方式和验证范围。当前操作以[开发手册](../../../../../services-env/README.md)为准。
 
 - macOS 本机先通过原 DEV 的只读检查，再执行根项目 Setup 迁移。已生成私有 env.gradle，权限为 600。Gradle 和 Shell 均已复查通过。逐文件比对确认稳定材料、七份运行文件和十三份本机快照字节不变。未发布 Nacos、未操作数据库、未启动业务服务。
 - 六份托管 XML 现为 Spring Boot，使用 dev。真实 IDEA 的两种配置解析器均在隔离工程校验了主类、模块、工作目录、profile 和环境。未改动手工配置或 Services 的显示偏好。窗口内的实际 Run/Debug 仍按统一清单验收。
@@ -33,7 +33,7 @@
 
 ## 集成测试迁移复验 · D26 / V16
 
-三个 Java 检查工具与 [verify.sh](../../../../ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh) 已集中到环境插件。旧目录和转发入口均未保留。脚本从自身位置定位仓库。单独运行插件的 `build :cli:test`，任务清单只包含插件和 CLI 的构建、校验及单测。
+三个 Java 检查工具与 [verify.sh](../../../../../ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh) 已集中到环境插件。旧目录和转发入口均未保留。脚本从自身位置定位仓库。单独运行插件的 `build :cli:test`，任务清单只包含插件和 CLI 的构建、校验及单测。
 
 首次从仓库外运行完整回归时，干净检出用例失败。Git 忽略了测试夹具提前建在构建目录里的 CLI 链接。改为每份隔离检出第一次调用时建立链接，单独复测通过。
 
@@ -41,7 +41,7 @@
 
 ## 插件迁移复验 · D25 / V15
 
-[环境插件](../../../../ingot-plugin/ingot-environment-plugin/README.md)和 CLI 已一起迁入 ingot-plugin。根项目通过 `com.ingot.plugin.environment` 加载，维护任务前缀为 `:ingot-environment-plugin:`。日常任务、脚本名称和 DEV 文件位置保持不变。
+[环境插件](../../../../../ingot-plugin/ingot-environment-plugin/README.md)和 CLI 已一起迁入 ingot-plugin。根项目通过 `com.ingot.plugin.environment` 加载，维护任务前缀为 `:ingot-environment-plugin:`。日常任务、脚本名称和 DEV 文件位置保持不变。
 
 2026-12-04 在 macOS 上移开旧目录的构建产物后完成以下复验。
 
@@ -52,8 +52,8 @@
 
 ## 已实现
 
-- 根项目通过 [included build](../../../../ingot-plugin/ingot-environment-plugin/settings.gradle) 接入插件。只新增 `ingotSetupDev`、`ingotCheckDev` 两个显式任务。Gradle 只传递仓库路径和命令，执行时启动独立 JVM。任务不复用执行状态或配置缓存。
-- [Java 工具](../../../../ingot-plugin/ingot-environment-plugin/cli/src/main/java/com/ingot/env/)供插件、[Unix 脚本](../../../../services-env/setup.sh)和 [Windows 脚本](../../../../services-env/setup.bat)共用。脚本通过 Wrapper 独立构建工具，交互留在前台。默认不改远端、不启停服务。
+- 根项目通过 [included build](../../../../../ingot-plugin/ingot-environment-plugin/settings.gradle) 接入插件。只新增 `ingotSetupDev`、`ingotCheckDev` 两个显式任务。Gradle 只传递仓库路径和命令，执行时启动独立 JVM。任务不复用执行状态或配置缓存。
+- [Java 工具](../../../../../ingot-plugin/ingot-environment-plugin/cli/src/main/java/com/ingot/env/)供插件、[Unix 脚本](../../../../../services-env/setup.sh)和 [Windows 脚本](../../../../../services-env/setup.bat)共用。脚本通过 Wrapper 独立构建工具，交互留在前台。默认不改远端、不启停服务。
 - 团队导入支持一个父目录或两份独立来源。确认摘要绑定目标、来源、内容和输入。来源变化会提示重新确认。新建独立 DEV 需要显式选择。旧版中断记录交回原工具，禁止混用事务。
 - 已确认本机根项目能列出两个任务，正式脚本检查和 Gradle 只读检查均能直接核对原 DEV。现有六个独立启动项保留。本轮未重新准备真实 DEV，未修改真实服务配置、密钥或数据库。
 
@@ -71,7 +71,7 @@ macOS 执行 `verify.sh` 成功，六个后端 bootJar 构建完成。按 JUnit 
 | IDEA | 真实解析器两次读取六份 Application 配置，核对模块、路径、主类、profile 和变量。IDE 窗口中的实际 Run/Debug 留待人工操作 |
 | 迁移与部署 | 合成旧版 DEV 可直接检查，重复准备逐字节及修改时间不变。更新普通输入后旧版仍可校验。覆盖历史版本、来源冲突、三环境准备、Compose 与 Swarm 配置解析、独立交付及目录回退 |
 
-[跨平台演练](../../../../ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java)只复制公开模板和构建文件，在中文、空格路径下建立临时工程。检查普通 Gradle 调用无准备副作用、首次模板、UTF-8 BOM 与 CRLF、独立新建、团队预览后来源变化、运行文件及六份 XML 一致、重复运行和自建配置保护。macOS 同时检查 Git 忽略，Linux 容器无 Git，使用无 Git 元数据的目录。两端都使用真实脚本和 Wrapper。
+[跨平台演练](../../../../../ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java)只复制公开模板和构建文件，在中文、空格路径下建立临时工程。检查普通 Gradle 调用无准备副作用、首次模板、UTF-8 BOM 与 CRLF、独立新建、团队预览后来源变化、运行文件及六份 XML 一致、重复运行和自建配置保护。macOS 同时检查 Git 忽略，Linux 容器无 Git，使用无 Git 元数据的目录。两端都使用真实脚本和 Wrapper。
 
 首轮部署回归发现编排文件留空 `IAM_DATABASE` 时，Java 误拒绝 Shell 提供的实际值。已对齐部署工具，文件中非空且与 Shell 不同时才报冲突。单独重跑旧版往返及部署回退均通过。
 
@@ -87,6 +87,6 @@ IDEA_HOME='/Applications/IntelliJ IDEA.app/Contents' ./ingot-plugin/ingot-enviro
 
 第三条是维护者的全套回归，需预先缓存业务依赖，并提供 Python、PyYAML、OpenSSL、Docker CLI 和 Compose 插件。它构建六个 bootJar，使用合成材料和隔离目录。旧 Python 文件继续提供旧事务恢复和兼容性对照。部署包装和 Python 独立预检保持原入口。
 
-## 待验边界
+## 迁移前批次的待验边界（历史）
 
 未取得原生 Windows 运行环境。BAT 的实际终端交互、NTFS 行为和 Windows 下的 IDEA 操作需在目标机器确认。未进行真实 TEST/PROD 发布、业务服务重启、数据库操作或 GR 演练。配置验收通过后再更新 current 并归档。

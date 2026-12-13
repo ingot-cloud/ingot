@@ -6,13 +6,13 @@
 
 ## 使用当前入口复跑
 
-日常配置只需[首次使用手册](../../../../services-env/README.md)中的 Shell 入口。下方命令和结果明细中的 `command` 指向当前复跑入口，历史计数保留。维护者从仓库根目录执行以下命令。需要 Git、Bash、JDK 21、已缓存的 Gradle 依赖、Python 3.9 以上及 PyYAML、OpenSSL、Docker CLI 和 Compose 插件。示例使用本机 IntelliJ 安装路径。
+日常配置只需[首次使用手册](../../../../../services-env/README.md)中的 Shell 入口。下方命令和结果明细中的 `command` 指向当前复跑入口，历史计数保留。维护者从仓库根目录执行以下命令。需要 Git、Bash、JDK 21、已缓存的 Gradle 依赖、Python 3.9 以上及 PyYAML、OpenSSL、Docker CLI 和 Compose 插件。示例使用本机 IntelliJ 安装路径。
 
 ```bash
 IDEA_HOME='/Applications/IntelliJ IDEA.app/Contents' ./ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh
 ```
 
-[验证脚本](../../../../ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh)离线重跑选定的 Java 套件、构建六个 bootJar、执行三组 Python 测试、检查 Shell 及 Git 差异。无 IDEA_HOME 会跳过 IDE 解析，缺 Docker CLI 会跳过两项配置检查。复核时检查跳过数。Linux 和下述临时容器进程检查另行执行。测试只使用合成输入和临时目录。
+[验证脚本](../../../../../ingot-plugin/ingot-environment-plugin/integration-tests/verify.sh)离线重跑选定的 Java 套件、构建六个 bootJar、执行三组 Python 测试、检查 Shell 及 Git 差异。无 IDEA_HOME 会跳过 IDE 解析，缺 Docker CLI 会跳过两项配置检查。复核时检查跳过数。Linux 和下述临时容器进程检查另行执行。测试只使用合成输入和临时目录。
 
 ## 本轮结果
 

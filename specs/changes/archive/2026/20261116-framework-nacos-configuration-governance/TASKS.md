@@ -1,6 +1,6 @@
 # Tasks
 
-> 当前阶段：validating。2026-12-07 已登记本机 DEV、IDEA、独立 amd64 TEST 与真实三节点 GR 的验收证据，V06 和 V12 已完成。用户后续人工验收实际 PROD（V05）与原生 Windows（V14），两项确认后办理 C01/C02。
+> 当前阶段：completed。2026-12-13 用户确认按已验范围收尾。V05 的实际 PROD 检查移交[目标环境发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)，V14 原生 Windows 免验。两项都不计作实机通过。C01、C02 已按此范围完成。
 
 ## 模式收敛为 NEW 和 IMPORT
 
@@ -14,7 +14,7 @@
 
 ## 环境命令与发版入口收口
 
-- [x] T27（D30，A28）移除三个旧文件命令和 dotenv 示例。保留专用 Python 事务恢复，补齐环境与发版操作指引。
+- [x] T27（D30，A28）移除三个旧文件命令和 dotenv 示例。当时保留专用 Python 事务恢复（后由 T29 移除），补齐环境与发版操作指引。
 - [x] V17 用临时目录验证三环境准备、旧目录接管、旧事务恢复和只读检查，核对 IDE 与命令行的任务对应关系及发布依赖图。[自动验证记录](./CROSS-PLATFORM-VALIDATION.md#环境命令与发版入口收口--d30--v17)
 
 ## 单文件初始化与 Spring Boot
@@ -46,13 +46,13 @@
 - [x] T20 接入独立插件和文件驱动向导，依赖 T18/T19。
 - [x] T21 补齐跨入口、迁移、平台和部署回归，更新手册及验收证据，依赖 T18–T20。需要实机的项目单列 V14。
 - [x] V13 macOS 完整回归、Linux 工具回归、原 DEV 只读检查及 IDEA 配置解析通过，见[验证记录](./CROSS-PLATFORM-VALIDATION.md)。A23 通过。
-- [ ] V14 跨平台人工验收。首次接入、全新及已有 IDEA 项目实测通过，复用 V10 的证据。原生 Windows 由用户后续人工验收 BAT、Gradle、NTFS 权限、中文和空格路径、CRLF、恢复及覆盖保护。[Windows 验收用例](./MANUAL-ACCEPTANCE.md#本次新增的人工验收--a21a27)
+- [x] V14 跨平台验收（原生 Windows 免验）。首次接入、全新及已有 IDEA 项目实测通过，复用 V10 的证据。2026-12-13 用户免除原生 BAT、Gradle、NTFS 权限、中文和空格路径、CRLF、恢复及覆盖保护验收。三个 Windows 专项未执行。[Windows 验收用例](./MANUAL-ACCEPTANCE.md#本次新增的人工验收--a21a27)
 
 ## 统一验收
 
 2026-12-04 本机三组共 39 项配置读回一致，八个脚本进程已停止。2026-12-06 本机 DEV 业务及 IDEA 实机通过。2026-12-07 独立 amd64 TEST 单机实例完成部署、双端业务、升级失败续办和回退。各环境的证据与剩余条件见[人工验收清单](./MANUAL-ACCEPTANCE.md)。
 
-[人工验收清单](./MANUAL-ACCEPTANCE.md)记录各场次结果和待验项。[12 月 4 日实测](./DEV-RUN-20261204.md)记录 DEV 迁移、首次启用、六服务和两个管理端、B05 修复与 209 项回归。[12 月 3 日验证](./SERVICE-ENV-VALIDATION.md)保留原范围。C01/C02 待验收后执行。
+[人工验收清单](./MANUAL-ACCEPTANCE.md)记录各场次结果和待验项。[12 月 4 日实测](./DEV-RUN-20261204.md)记录 DEV 迁移、首次启用、六服务和两个管理端、B05 修复与 209 项回归。[12 月 3 日验证](./SERVICE-ENV-VALIDATION.md)保留原范围。C01/C02 已按 D33 完成。
 
 ## 12 月统一环境入口
 
@@ -127,7 +127,7 @@
   - 验收：F01/F02 的有效前缀及 5s/10s、默认 NONE；保持已确认 transport；不新增压缩/第二套熔断/重放；四个敏感 context 强制 NONE；删除无效池宣传。
 - [x] T06：修复 Crypto 前缀、导入和秘密映射。
   - 依赖：T02、T03。
-  - 验收：唯一正确开关可控制真实 Bean，默认公开行为保留；Security 无空导入；按现有 kid 外置私钥、保留公钥匹配及历史版本；传统模式条件说明完整；不轮换密钥或改协议。
+  - 验收：原版本已验证条件装配并移除 Security 空导入。现行 [h2](../../../../current/security/transport-crypto/SPEC.md) 按 kid 外置私钥，固定提供签名清单端点，已移除旧开关和固定传输密钥。
 - [x] T07：清除其余无消费配置与无意环境漂移。
   - 依赖：T02–T06。
   - 验收：RustFS/过时 token 路由/Jasypt/旧 JWK 说明及候选项按修复清单处理；MinIO、MyBatis、Host/Origin、缓存/会话规则不因清理产生未批准变化；三组差异有解释。
@@ -157,7 +157,7 @@
   - 验收：对应 A01/A02/A04/A10；检查 YAML 重复键/13 文件集合/imports/三组差异/全变量目录/链接/秘密引用；输出仅脱敏信息。
 - [x] V02：实际绑定和条件装配验证。
   - 依赖：T04–T07。
-  - 验收：对应 A07/A08；Feign 的真实 Options/Logger/Builder、Sentinel true/false、Crypto true/false、MyBatis 和转发候选的最终处置有证据；敏感上下文在全局日志覆盖下仍 NONE；无重试回归。
+  - 验收：对应 A07/A08；Feign 的真实 Options/Logger/Builder、Sentinel true/false、原版本 Crypto true/false（现行行为见 T06）、MyBatis 和转发候选的最终处置有证据；敏感上下文在全局日志覆盖下仍 NONE；无重试回归。
 - [x] V03：秘密与接线检查。
   - 依赖：T08–T10。
   - 验收：对应 A03/A04/A06；每服务必填变量存在且无示例占位，格式/配对正确；错误 ID/秘密/角色被拒绝；模板和命令不输出秘密；Compose 插值/进程变量及重建说明一致。
@@ -165,20 +165,20 @@
   - 结果：2026-12-04 完成本机四库准备、单机账本启用、13 个 Data ID 发布和六服务就绪。2026-12-06 双端登录、受保护业务访问、退出及会话隔离、事件入库和租户文件上传下载通过。分服务持久目录和消费服务的输入已核对。五个调用方的拒绝场景及依赖不可用返回 503 有 HTTP 集成测试证据。[DEV 实机记录](./MANUAL-ACCEPTANCE.md#2-idea-与业务--v04v10v12)
   - 依赖：V01–V03、T11/T12 及 V07 的单机结果。真实 GR 和目标环境由 V05/V07 跟踪。
   - 验收：对应 A05/A09/A11；六服务按目标配置运行，Auth/IAM readiness、两端登录/注销、资源鉴权/依赖503、现有上传/下载、事件投递和目录独占通过；无 MYSQL 的 BFF/Gateway、无 Crypto 秘密的 Security 正常；真实/模拟证据分开。
-- [ ] V05：TEST/PROD 示例与发布输入核对。
+- [x] V05：TEST/PROD 示例与发布输入核对（实际 PROD 已移交，现场未验）。
   - 已通过：双编排、变量示例、独立部署包、旧目录往返、三档模板及十二个直注进程输入检查。2026-12-07 独立 amd64 TEST 单机实例已完成六服务部署、13 个 `TEST_GROUP` Data ID 回读、Auth/IAM 就绪、HTTPS 入口与双端业务复验。[TEST 实测](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
   - 2026-12-07 复跑环境预检和 TEST/PROD 配置交付。独立核对发现仓库两组 BFF origin 与回调相同，待按实际目标配置复核。[独立核对](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
   - 隔离补验：从干净提交构建并核验六服务 PROD 离线包。复现并修正 `4c8g` 限额与四个镜像固定初始堆的冲突。六服务使用本地重建后的组合在 `4c8g` 对应限额下就绪，四库、13 项 `PROD_GROUP` 回读及两合成域名 HTTPS 公钥和匿名拒绝检查通过。`8c16g` 的四个调整镜像通过 JVM 复验，显式 `JAVA_OPTS` 可覆盖。[F12 复验](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
   - Swarm 包装脚本按有效限额收敛内存预留。三套模板和单次覆盖的只读渲染通过，含两项内存回归的 28 项环境测试全部通过。[Swarm 复验](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
   - 收尾复验：用修复提交 `a03b97e99` 重建 Linux arm64 全量 PROD 离线包。独立接收、四库初装、13 项配置读回、`4c8g` 下六服务健康及两个合成域名的 HTTPS 检查通过。隔离部署停在待业务验收状态。[修复后的离线包实测](./MANUAL-ACCEPTANCE.md#3-test-与-prod-分别登记--v05)
   - 局域网复验：`v05-prod-lan-20261207-amd64-r2` 在 Linux amd64 测试服务器以 `prod` profile、Docker Compose 和独立材料完成全量离线部署。四库初装、13 项 `PROD_GROUP` 配置回读、六服务健康及双端 HTTPS 冒烟通过。部署留在 `pending-acceptance`，演练资源已清理。[局域网演练证据](./MANUAL-ACCEPTANCE.md#2026-12-07-局域网-amd64-prod-演练)
-  - 待验：实际 PROD 由用户后续人工核对该环境的配置、独立材料、六服务就绪、HTTPS、双端业务与兼容性。如另有正式 TEST 环境，在该环境单独登记结果。[实际 PROD 交接](./MANUAL-ACCEPTANCE.md#6-实际-prod-与-windows-人工交接)
+  - 交接：实际 PROD 的配置、独立材料、六服务就绪、HTTPS、双端业务与兼容性由发布专项验收。如另有正式 TEST 环境，在该环境单独登记结果。[实际 PROD 交接](./MANUAL-ACCEPTANCE.md#prod-handoff)
   - 依赖：V01–V03、T12/V07。配置和模板可先独立核对，实际运行按环境和选用的拓扑登记。
-  - 验收：对应 A06/A09/A11。核对六服务模板、profile、Group、端口、健康、秘密消费者、HTTPS、CA、目标地址和目录。按实例登记演练和目标运行结果，实际 PROD 通过后勾选 V05。
+  - 验收：对应 A06/A09/A11。核对六服务模板、profile、Group、端口、健康、秘密消费者、HTTPS、CA、目标地址和目录。按 D33 以独立 TEST、隔离演练及正式交接结案。实际 PROD 的通过结论只在目标专项登记。
 - [x] V06：相关回归、兼容/回滚和证据审查。
   - 已通过：49 项 Java、5 项 Python 的原回归，以及显式模式阶段 67 项 Java、8 项 Python、六制品与静态检查。12 月完成定向回归及隔离配置回退。2026-12-07 独立 amd64 TEST 单机实例通过升级失败续办、IAM 单服务回退、整套回退及重启，复核历史密钥、账本实例、撤销记录、配置与持久数据。[回退实测](./MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)
   - 2026-12-07 在 `a03b97e99` 复跑 123 项 Java、42 项 Python 以及 12 项 Linux 交付和恢复测试，均通过。三项原生 Windows 测试跳过。已核对配置清理处置、DEV 兼容基线、独立 amd64 TEST 回退和 V07 的真实 GR 证据。[复跑与审查结果](./MANUAL-ACCEPTANCE.md#5-一次汇总结论)
-  - 依赖：V01–V04、V05 的已验部分及 V07。实际 PROD 兼容性随 V05 人工验收记录。
+  - 依赖：V01–V04、V05 的已验部分及 V07。实际 PROD 兼容性随 V05 移交。
   - 验收：变更相关模块测试通过，原安全边界/历史密钥/TTL/缓存/provider/事件行为与非秘密基线一致；迁移与成套回退可执行；无效清单逐项收口；外部性能/目标发布阻断继续明确保留。
 - [x] V07：显式模式矩阵与真实数据库兼容验证。
   - 已通过：三种 profile × 两种模式的实际 Nacos ConfigData 绑定、守卫矩阵及真实单机 MySQL 检查。本机 DEV 与独立 amd64 TEST 的 Auth/IAM 使用 `standalone`，已有账本启用、双端登录注销及撤销状态的实测证据。[模式验证](./STORAGE-MODE-VALIDATION.md) · [单机事务与回退](./MANUAL-ACCEPTANCE.md#4-拓扑和回退--v07v06)
@@ -201,35 +201,26 @@
 
 ## 验收与归档
 
-- [ ] C01：提交本地结果供用户验收，验收后更新 current。
-  - 交接进度：回归、兼容性和回退证据已汇总，五处基线的更新位置已列在下方。待用户确认 V05 实际 PROD 和 V14 原生 Windows 结果后同步。
-  - 依赖：原 T01–T12、V01–V07 及获批修订 T13–T26、V08–V16 完成，用户确认本变更验收范围。账本 L01–L06 单独交接。
-  - 验收：更新 security/config-governance（清理旧 PMS 命名并写真实矩阵）、security/transport-crypto（正确前缀）、framework/security-event-recording（新归属）；按实际结果更新session-ledger的已验收拓扑、核对same-origin-login运行引用。归档待办只交接，不提前写为已实现。不得提前修改 current。
-- [ ] C02：完成记录并归档。
-  - 交接进度：完成记录已补充关联提交和已验范围。待 C01 完成后记录日期、更新索引并归档。
-  - 依赖：C01。
-  - 验收：README 记录完成日期、证据、与设计差异、更新基线；设 completed 后移入 archive/2026，更新索引；未完成/取消项记录原因并按工作流处理，禁止删除。仍不提交，除非用户另有明确要求。
+- [x] C01 用户于 2026-12-13 确认收尾方案及 Windows 免验。按 D33 复核 S01–S07、T01–T29 和 V01–V19 的证据与适用范围后，更新下表五处 current。L01–L06 保留后续评审，不计作实施完成。
+- [x] C02 [完成记录](./README.md#完成记录)已列出日期、关联提交、基线和差异。状态改为 `completed`，归档至 `archive/2026` 并更新索引及引用。
 
-### C01 验收后的基线更新位置
+### C01 已同步的基线
 
-下表供验收后核对。本轮没有修改 current。
-
-| 基线 | 验收后同步内容 |
+| 基线 | 同步内容 |
 |---|---|
-| [配置治理](../../../current/security/config-governance/SPEC.md) | 按[配置地图](./CONFIGURATION-MAP.md)更新 13 文件和六服务导入，PMS 改为 IAM，区分共享连接、调用方身份和 Auth 登记。补充统一入口、目录切换和生效方式 |
-| [传输加密](../../../current/security/transport-crypto/SPEC.md) | 核对 `ingot.security.crypto`、公钥端点条件、BFF/IAM/Member 消费范围和历史版本 |
-| [安全事件](../../../current/framework/security-event-recording/SPEC.md) | delivery/mysql 共用默认在 common。来源、目标、保留与目录按服务说明，记录实例独占要求 |
-| [会话账本](../../../current/security/session-ledger/SPEC.md) | 按真实验收结果描述显式模式、共同约束、GR 专属条件与维护边界。L01–L06 保持后续评审 |
-| [同源登录](../../../current/security/same-origin-login/SPEC.md) | 核对部署引用、六服务和成套回退说明。保留独立发布门禁 |
+| [配置治理](../../../../current/security/config-governance/SPEC.md) | 按[配置地图](./CONFIGURATION-MAP.md)记录 13 文件和六服务导入，使用 IAM 命名，区分共享连接、调用方身份和 Auth 登记。补充统一入口、目录切换和生效方式 |
+| [传输加密](../../../../current/security/transport-crypto/SPEC.md) | 按 h2 核对 `ingot.security.crypto.hybrid`、固定清单端点、BFF/IAM/Member 消费范围和有效历史版本 |
+| [安全事件](../../../../current/framework/security-event-recording/SPEC.md) | delivery/mysql 共用默认在 common。来源、目标、保留与目录按服务说明，记录实例独占要求 |
+| [会话账本](../../../../current/security/session-ledger/SPEC.md) | 按真实验收结果描述显式模式、共同约束、GR 专属条件与维护边界。L01–L06 保持后续评审 |
+| [同源登录](../../../../current/security/same-origin-login/SPEC.md) | 核对部署引用、六服务和成套回退说明。保留独立发布门禁 |
 
 ## 完成检查
 
-- [x] S02 已获得用户批准。
-- [ ] 原任务及本次修订 S05–S07、T13–T26、V08–V16 均有可追溯证据。旧完成项与新增待办不混计。
-- [ ] REQUIREMENTS 的 A01–A27 全部满足。A14 仅覆盖规格层的账本说明。
-- [x] 2026-12-07 已登记本机 DEV、IDEA 和独立 amd64 TEST 证据。归档前复核各场次的脱敏记录、环境操作授权及关联提交。
-- [ ] current 已在验收后更新，change 完整归档。
+- [x] 已核对 S01–S07、T01–T29 的实施或批准依据，V01–V19 按实际范围登记。V05 已移交实际 PROD，V14 原生 Windows 免验。
+- [x] [A01–A30](./REQUIREMENTS.md) 按 D33 逐项核对。A14 只验收账本说明，A28–A30 见 V17–V19。
+- [x] 复核 DEV、IDEA、独立 amd64 TEST、GR 和演练的脱敏证据、操作授权及关联提交。
+- [x] 更新 current 并归档。AGENTS.md 与相关技能的只读检查、授权和发布边界仍适用。已修订 Nacos 使用手册和人工验收示例，环境模板及运行配置无需改动。
 
 ## 2026-12-12 Auth 配置交接
 
-- [ ] 在剩余环境验收时，核对实际发布的 `in-service-auth.yml` 已与[独立登录页下线](../../archive/2026/20261212-security-retire-auth-login/README.md)同步。移除旧 Thymeleaf、登录资源映射和 `/static/**`、`/favicon.ico` 放行条目，保留退出和错误处理规则。旧环境的回读记录不能证明本次配置已生效。
+- [x] 已核对三组仓库模板，并将[独立登录页下线](../20261212-security-retire-auth-login/README.md)后的目标回读交给[发布专项 E04](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)。现场仍须核对 `in-service-auth.yml` 移除旧 Thymeleaf、登录资源映射和 `/static/**`、`/favicon.ico` 放行条目，保留退出和错误处理。旧环境回读不能证明新配置已生效。
