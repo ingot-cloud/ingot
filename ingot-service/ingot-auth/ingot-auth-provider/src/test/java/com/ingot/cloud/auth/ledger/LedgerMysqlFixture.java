@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -58,9 +59,15 @@ abstract class LedgerMysqlFixture {
     }
 
     protected JdbcSecurityLedger store(String incarnation, boolean standalone, boolean clusterOutbox) {
+        return store(incarnation, standalone, clusterOutbox, dataSource);
+    }
+
+    protected JdbcSecurityLedger store(String incarnation, boolean standalone, boolean clusterOutbox, DataSource source) {
+        // 查询和物理事务必须使用同一个数据源。
+        var template = new JdbcTemplate(source);
         byte[] first = new byte[32]; java.util.Arrays.fill(first, (byte) 1);
         byte[] second = new byte[32]; java.util.Arrays.fill(second, (byte) 2);
         var crypto = new LedgerCryptography("test", Map.of("test", Base64.getEncoder().encodeToString(first)), Base64.getEncoder().encodeToString(second));
-        return new JdbcSecurityLedger(jdbc, new DataSourceTransactionManager(dataSource), new LedgerStorageGuard(jdbc, standalone ? LedgerStorageMode.STANDALONE : LedgerStorageMode.GROUP_REPLICATION), crypto, incarnation, clusterOutbox);
+        return new JdbcSecurityLedger(template, new DataSourceTransactionManager(source), new LedgerStorageGuard(template, standalone ? LedgerStorageMode.STANDALONE : LedgerStorageMode.GROUP_REPLICATION), crypto, incarnation, clusterOutbox);
     }
 }

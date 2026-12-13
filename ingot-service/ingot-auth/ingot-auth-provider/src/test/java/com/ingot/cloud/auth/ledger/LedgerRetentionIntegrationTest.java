@@ -53,6 +53,39 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void outboxBacklogDrainsInBoundedBatchesWithoutDeletingProtectedTasks() {
+        var delivered = Map.of(LedgerField.STATUS, LedgerOutboxStatus.DONE.getValue());
+        var old = LocalDateTime.ofInstant(Instant.now().minus(Duration.ofDays(400)), ZoneOffset.UTC);
+        insert(LedgerTable.CONTEXT, "live", Instant.now().plus(Duration.ofDays(1)), Map.of());
+        insert(LedgerTable.OUTBOX, "protected", null, Map.of(LedgerField.ROOT_ID, "live",
+                LedgerField.STATUS, LedgerOutboxStatus.DONE.getValue()));
+        insert(LedgerTable.OUTBOX, "not-delivered", null, Map.of(LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue()));
+        insert(LedgerTable.OUTBOX, "leased", null, Map.of(LedgerField.STATUS, LedgerOutboxStatus.RUNNING.getValue()));
+        ledger.transaction(tx -> {
+            for (int i = 0; i < 225; i++) {
+                assertTrue(tx.insert(LedgerTable.OUTBOX, new LedgerEntry("audit-" + i, 0, null, "{}", delivered)));
+            }
+            return null;
+        });
+        jdbc.update("UPDATE auth_security_outbox SET updated_at = ?", old);
+        var retention = new LedgerRetention(ledger);
+        for (int remaining : new int[]{125, 50, 0}) {
+            retention.clean();
+            assertEquals(remaining, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM auth_security_outbox WHERE id LIKE 'audit-%'", Integer.class));
+            if (remaining == 125) {
+                // A second cohort becomes eligible while the first one is still being drained.
+                for (int i = 0; i < 25; i++) insert(LedgerTable.OUTBOX, "audit-new-" + i, null, delivered);
+                jdbc.update("UPDATE auth_security_outbox SET updated_at = ? WHERE id LIKE 'audit-new-%'", old);
+            }
+            insert(LedgerTable.OUTBOX, "recent-" + remaining, null, delivered);
+            for (String id : new String[]{"protected", "not-delivered", "leased"}) assertPresent(LedgerTable.OUTBOX, id);
+        }
+        retention.clean();
+        assertEquals(6, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox", Integer.class));
+    }
+
+    @Test
     void signingKeysRetainCurrentPointerAndActualVerificationDeadline() {
         Instant old = Instant.now().minus(Duration.ofDays(40));
         insert(LedgerTable.SIGNING_KEY, "old-key", old, Map.of(LedgerField.STATUS, LedgerKeyStatus.VERIFY.getValue(), LedgerField.RETIRE_AFTER, old.toString()));
