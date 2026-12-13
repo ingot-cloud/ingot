@@ -1,4 +1,6 @@
-# 发布前待验
+# 原核验任务
+
+本专项于 2026-12-13 取消。以下四项在实际 Runner 上均未执行，保留原始状态供追溯。接入 GitLab 时使用 [CI 手册中的实机核验清单](../../../../../deploy/release/ci/README.md#实机核验清单)。
 
 - [ ] 确认实际 GitLab 项目、受控来源、组装 Runner 身份、平台和配置挂载。核实 `envRoot` 指向 test、prod 的父目录，发布凭据与中转存储隔离。
 - [ ] 在组装账户下定位 `ageTool` 或 PATH 中的 `ingot-age`，用 `go version -m` 与 SHA-256 对照受控构建清单和当前 go.mod。用同一作业的 `ci-build.json` 核对 `ageToolSha256`。

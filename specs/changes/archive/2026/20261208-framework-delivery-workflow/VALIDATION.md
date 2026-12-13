@@ -1,6 +1,6 @@
 # 环境与交付入口验收
 
-2026-12-13，在 macOS arm64 的隔离 TEST 检出和断开外网的 Linux arm64 Docker 实例完成复查。以下为开发验收。按用户决定，实际 GitLab Runner 另列为[发布前待验](../../../active/20261213-framework-delivery-runner-verification/TASKS.md)。未向客户或外部镜像仓库发布。
+2026-12-13，在 macOS arm64 的隔离 TEST 检出和断开外网的 Linux arm64 Docker 实例完成复查。以下为开发验收。按用户决定，实际 GitLab Runner 另列为[发布前待验](../20261213-framework-delivery-runner-verification/TASKS.md)。未向客户或外部镜像仓库发布。
 
 ## 配置、任务与制品
 

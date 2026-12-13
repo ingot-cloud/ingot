@@ -49,7 +49,7 @@ CI 客户配置使用绝对路径 `envRoot`，受保护组装显式开启 `inclu
 
 ## 验收边界
 
-已验证 arm64 准备机上的 amd64 离线交付、隔离仓库在线交付、受保护组装和 MySQL 单组件升级。见[交付复查](../../../changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)。实际组装账户和工具身份按[远端 Runner 核验](../../../changes/active/20261213-framework-delivery-runner-verification/README.md)单列，受保护发布前须通过。
+已验证 arm64 准备机上的 amd64 离线交付、隔离仓库在线交付、受保护组装和 MySQL 单组件升级。见[交付复查](../../../changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)。实际 GitLab Runner 尚未核验。接入后，各环境首次通过 Runner 进行受保护发布前，须完成 [CI 手册中的实机核验](../../../../deploy/release/ci/README.md#实机核验清单)。
 
 环境初始化已使用本机隔离 Linux arm64 TEST 完成冷启动、单服务升级和整套回退，详见[实例验收记录](../../../changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md)。
 

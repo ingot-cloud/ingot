@@ -190,8 +190,6 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [交付 Runner 发布前核验](./changes/active/20261213-framework-delivery-runner-verification/README.md)（draft，受保护发布前待验）。
-
 - [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
 - [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（implementing，P01 和 P02 已确认，P03 本机验证已完成，正式压测挂起，环境和时间待确认，发布等待性能验收）。
@@ -202,7 +200,9 @@ current/<domain>/<capability>/
 
 ### 2026-12-13 归档
 
-- [环境与交付入口精简](./changes/archive/2026/20261208-framework-delivery-workflow/README.md) · [验证记录](./changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)（completed，2026-12-13，远端 Runner 核验单列）。
+- [交付 Runner 发布前核验](./changes/archive/2026/20261213-framework-delivery-runner-verification/README.md)（cancelled，2026-12-13，暂无可用 GitLab 环境，实机核验清单移入 CI 手册）。
+
+- [环境与交付入口精简](./changes/archive/2026/20261208-framework-delivery-workflow/README.md) · [验证记录](./changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)（completed，2026-12-13）。
 
 - [环境初始化](./changes/archive/2026/20261208-framework-environment-initialization/README.md) · [实例验收](./changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md) · [当前能力](./current/framework/release-delivery/SPEC.md)
 

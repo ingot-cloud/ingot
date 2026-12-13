@@ -53,9 +53,20 @@ include:
 }
 ```
 
-`envRoot` 必须是环境根目录的绝对路径，示例读取 `/materials/alpha/test/env.gradle`。旧的 `envDir` 会在调用 Wrapper 前被拒绝。受保护组装须在 Runner 配置里显式启用 `includeEnvironment`。构建作业解析指定的 `ageTool` 或 PATH 中的 `ingot-age`，把实际绝对路径交给 Wrapper，在构建前后核对 SHA-256，摘要记在 `output/ci-build.json` 的 `ageToolSha256`。发布前在目标 Runner 按[实机核验清单](../../../specs/changes/active/20261213-framework-delivery-runner-verification/TASKS.md)复核版本、依赖及摘要。仅含组件的包由准备机生成，CI 不接受空服务交付。
+`envRoot` 必须是环境根目录的绝对路径，示例读取 `/materials/alpha/test/env.gradle`。旧的 `envDir` 会在调用 Wrapper 前被拒绝。受保护组装须在 Runner 配置里显式启用 `includeEnvironment`。构建作业解析指定的 `ageTool` 或 PATH 中的 `ingot-age`，把实际绝对路径交给 Wrapper，在构建前后核对 SHA-256，摘要记在 `output/ci-build.json` 的 `ageToolSha256`。首次使用该环境的 Runner 进行受保护发布前，完成[实机核验清单](#实机核验清单)。仅含组件的包由准备机生成，CI 不接受空服务交付。
 
 Package、Publish 可配置 platform、registry、immutableTags。客户组装可追加 middleware、middlewareDir 和 frontend。口令模式使用 encryptionMode=PASSPHRASE 及 passphraseFile。环境文件、私钥和口令只通过对应准备机或目标机受限文件提供。跨准备机搬移配置时，将 env.gradle 的 importDir 等受控来源映射到该机可读的挂载点。迁移来源时按环境手册核对来源确认值，对准备副本运行 Setup，再用组装账户运行只读 Check。把需要长期留存的输入放在受控目录，临时凭据随作业回收。示例只上传发布目录中的指定文件。
+
+### 实机核验清单
+
+接入 GitLab 后，按发布环境和工具镜像分别执行并留证。本机隔离演练可用于验证脚本，实际 Runner 的身份、权限和工具来源须在组装账户下核实。
+
+- [ ] **确认执行环境。** 记录 GitLab 项目、受控分支或标签、提交、Runner 身份、账户和架构。检查配置挂载及权限，确认 `envRoot` 指向 `test`、`prod` 的父目录，发布凭据目录与中转制品、长期存储相互隔离。
+- [ ] **核对加密工具。** 在实际组装账户下定位 `ageTool` 或 PATH 中的 `ingot-age`。对该文件执行 `go version -m` 并独立计算 SHA-256。按平台与编译器对照受控构建清单和 [go.mod](../tool/age/go.mod)，确认摘要与同一作业 `output/ci-build.json` 的 `ageToolSha256` 一致。
+- [ ] **验证组装和归档。** 使用专用测试凭据在实际 Runner 运行受保护组装和归档，复读归档并核对大小与摘要。REUSE 还须核对原标准包版本、架构和工具来源。在目标平台核实包内工具身份，离线解密并校验逐文件摘要。演练不向客户发包。
+- [ ] **留证并清理。** 登记流水线及作业号、环境、提交、架构、工具链与模块版本、工具及制品摘要和结果。清理本次作业的测试数据、临时镜像、容器和凭据，由发布负责人确认。记录中不得包含凭据、私有配置、解密明文或业务数据。
+
+任一项未通过或证据不完整时，暂停该环境的受保护发布。全部通过后仍须遵守既有发布审批流程。
 
 ### 前端交接
 
