@@ -37,7 +37,7 @@
 
 ## 关联
 
-- 依赖 [环境初始化](../20261208-framework-environment-initialization/README.md)。其中的 `deploy/middleware/package-components.sh` 由本变更的插件任务取代，离线交付路径按本变更的手册一并验收。
+- 依赖 [环境初始化](../../archive/2026/20261208-framework-environment-initialization/README.md)。其中的 `deploy/middleware/package-components.sh` 由本变更的插件任务取代，离线交付路径按本变更的手册一并验收。
 - 调整 [构建、交付与 Docker 部署](../../archive/2026/20261205-framework-release-delivery/README.md) 的决策 D01-3：TEST、PROD 不再分别指定目录。
 
 ## 工件

@@ -12,8 +12,6 @@
 
 当前变更：
 
-- [环境初始化：数据库、Nacos 与账本](./20261208-framework-environment-initialization/README.md)（implementing）。
-
 - [环境与交付入口精简](./20261208-framework-delivery-workflow/README.md)（implementing）。
 
 - [Nacos 配置归属、有效性与环境使用治理](./20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
@@ -23,6 +21,8 @@
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
 
 本轮已验收归档：
+
+- [环境初始化](../archive/2026/20261208-framework-environment-initialization/README.md)（completed，2026-12-13）
 
 - [交付加密工具依赖升级](../archive/2026/20261212-framework-release-age-dependencies/README.md)（completed，2026-12-12）
 

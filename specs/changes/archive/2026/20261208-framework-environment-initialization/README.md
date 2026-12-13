@@ -1,6 +1,6 @@
 # 环境初始化：数据库、Nacos 与账本
 
-> 状态：implementing
+> 状态：completed
 
 ## 元数据
 
@@ -40,11 +40,11 @@
 - [需求](./REQUIREMENTS.md)
 - [设计](./DESIGN.md)
 - [任务](./TASKS.md)
+- [实例验收](./VALIDATION.md)
 
 ## 完成记录
 
-- 完成日期：
-- 关联提交或 PR：
-- 更新的 current capability：
-- 与原设计的差异：
-- 取消原因：
+- 完成日期：2026-12-13
+- 关联提交或 PR：实现提交 `af34f7e7`。
+- 更新的 current capability：[构建、交付与 Docker 部署](../../../../current/framework/release-delivery/SPEC.md)。
+- 与原设计的差异：交付工作流已接替 D9 的导出脚本和旧目录参数。服务器先启动缺失的随包组件，再预检四库与 Nacos。仅本次全新安装的随包 MySQL 和 Nacos 可用独立交接的管理员凭据执行首次设置。复验记录详见[实例验收](./VALIDATION.md)。

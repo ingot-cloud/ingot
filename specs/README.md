@@ -188,9 +188,7 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [环境初始化：数据库、Nacos 与账本](./changes/active/20261208-framework-environment-initialization/README.md)（implementing）。
-
-- [环境与交付入口精简](./changes/active/20261208-framework-delivery-workflow/README.md)（implementing，T7 离线交付演练待验）。
+- [环境与交付入口精简](./changes/active/20261208-framework-delivery-workflow/README.md)（implementing，T7 离线交付演练已通过，远端 CI 工具待核对）。
 
 - [Nacos 配置归属、有效性与环境使用治理](./changes/active/20261116-framework-nacos-configuration-governance/README.md)（validating，DEV、IDEA、独立 amd64 TEST 单机和真实三节点 GR 已验收，原生 Windows 与实际 PROD 待验。[统一人工验收](./changes/active/20261116-framework-nacos-configuration-governance/MANUAL-ACCEPTANCE.md)）。
 
@@ -199,6 +197,10 @@ current/<domain>/<capability>/
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft；双域首次部署，复用已有验收，CA/真实休眠与目标发布恢复待验）
 
 已归档（2026）：
+
+### 2026-12-13 归档
+
+- [环境初始化](./changes/archive/2026/20261208-framework-environment-initialization/README.md) · [实例验收](./changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md) · [当前能力](./current/framework/release-delivery/SPEC.md)
 
 ### 2026-12-12 归档
 
