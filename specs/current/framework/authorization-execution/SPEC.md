@@ -2,13 +2,13 @@
 
 ## 同源事实与执行
 
-IAM 是业务授权事实来源。当前可信域、成员与完整 ResourceKey 决定精确操作、对象范围及字段结论。AuthorizationAccess、@IamAction、对象 Guard 和 SQL 范围执行分别承担功能准入、目标与两端归属；前端按钮和 JWT 角色文本不能替代实时判断。
+IAM 是业务授权事实来源。当前可信域、成员与完整 ResourceKey 决定精确操作、对象范围及字段结论。AuthorizationAccess、@RequireIamAction、对象 Guard 和 SQL 范围执行分别承担功能准入、目标与两端归属；前端按钮和 JWT 角色文本不能替代实时判断。
 
 MyBatis DataScope 注解、过滤器及既有默认 IN/OR 谓词仍供已接入消费者使用，不把旧 PMS 数据表/角色来源模型带回 IAM。未接入资源不会自动获得行过滤。超大谓词改写独立评估，不由本能力引入闭包表或 UNION。
 
 ## SDK 缓存与失败
 
-SDK 配置键归 ingot.iam.authorization；既有 MyBatis 消费键 ingot.mybatis.scope 保留归属。统一分层框架装配 L1、刷新通知、L2 和 loader，不启用授权 LKG/地板。读热窗口最长 30 秒并截断到源端绝对截止，不能在回填时延长期限；关键写必须 fresh。合法空授权与不可用分开，空值不进热缓存。
+SDK 配置键归 ingot.iam.authorization；既有 MyBatis 消费键 ingot.mybatis.scope 保留归属。[租户授权](../../iam/tenant-live-authorization/SPEC.md)的读取、预览和写入按请求重新求值，绕过跨请求授权缓存。平台授权的可缓存读取使用统一分层框架，热窗口最长 30 秒并截断到源端绝对截止，回填不得延长期限。平台实际写入必须 fresh，预览与执行结论隔离。两域均不启用授权 LKG 或地板降级。合法空授权与不可用分开，空值不进热缓存。
 
 授权失效协调器在事件总线之后装配。提交方先清本地并广播，远端热节点收到后失效；广播丢失仍受绝对截止。依赖失败使用明确拒绝/503，不由旧 JWT 或过期缓存恢复授权。SDK 将项目 Feign 的已知 IAM reasonCode 保留，未知错误按 unavailable；IAM v2 的稳定状态映射限于现有指定内部授权契约，不改全局旧内部协议。
 

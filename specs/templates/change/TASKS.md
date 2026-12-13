@@ -14,6 +14,7 @@
 
 - [ ] 实现与 DESIGN 一致
 - [ ] REQUIREMENTS 验收标准全部满足
+- [ ] 已核对 AGENTS.md、技能、样例和操作手册的影响，记录独立待验项
 - [ ] Current 已更新
 - [ ] Change 已记录完成信息并归档
 

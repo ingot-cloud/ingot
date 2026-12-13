@@ -1,6 +1,6 @@
 # 业务枚举
 
-新增或修改业务枚举时按本规范落盘。形态对齐 `CommonStatusEnum`，查找对齐 `IamAction` 的索引，不要每个枚举再手写 `HashMap` 循环。
+新增或修改业务枚举时按本规范落盘。形态对齐 `MemberStatus`，编码字段查找参考 `IamAction` 的索引，不要每个枚举再手写 `HashMap` 循环。
 
 ```java
 @Getter
@@ -25,7 +25,7 @@ public enum MemberStatus {
 }
 ```
 
-示例只展示形态；实际源码同时遵循仓库 JavaDoc 规范。参考 `com.ingot.framework.commons.model.iam.MemberStatus`、`IamAction`。
+示例只展示形态；实际源码同时遵循仓库 JavaDoc 规范。参考 [MemberStatus](../../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/domain/organization/MemberStatus.java) 和 [IamAction](../../../../ingot-framework/ingot-commons/src/main/java/com/ingot/framework/commons/model/iam/IamAction.java)。
 
 1. 读目标枚举、调用点、JSON 夹具和实体字段，确认稳定字面量是枚举名还是独立编码。
 2. 类上使用 `@Getter`、`@RequiredArgsConstructor`。稳定字面量字段同时标 `@JsonValue`、`@EnumValue`。

@@ -10,7 +10,9 @@
 
 开始实施前，change 必须具备 `README.md`、`REQUIREMENTS.md`、`DESIGN.md` 和 `TASKS.md`，且状态为 `approved`。
 
-当前变更：
+当前变更（以各目录 README、任务与最新暂停记录为准）
+
+- [持久会话账本性能专项](./20261115-security-session-ledger-performance/README.md)（implementing，正式压测挂起，发布等待性能验收）。
 
 - [环境与交付入口精简](./20261208-framework-delivery-workflow/README.md)（implementing）。
 

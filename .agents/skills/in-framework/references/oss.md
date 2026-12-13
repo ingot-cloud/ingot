@@ -1,27 +1,15 @@
-# OSS
+# OSS 对象字段与业务图片
 
-头像、附件、图标等对象字段入库只保存相对路径，响应再签发时效 URL。不要在库里持久化带 host 的预签名链接，也不要在前端自己拼对象地址。
+## 先区分新增、保留和清空
 
-## 写入
+[IAM 与 Member 图片契约](../../../../specs/current/iam/platform-capabilities/SPEC.md#业务图片上传)适用于成员头像、组织头像、应用 Logo 等已接入的图片字段。其他附件先查所属业务的上传协议，不擅自套用图片协议。
 
-1. 客户端可以提交预签名 URL 或 `bucket/objectName`。
-2. 入库前规范成 `bucket/objectName`：IAM 写路径用 `IamOssPaths.store(...)`；请求 DTO 字段标 `@OssSaveUrl`（`com.ingot.framework.oss.common.OssSaveUrl`），由 `OssSaveUrlDeserializer` 还原路径。
-3. DTO 在 `ingot-commons`、不能依赖 OSS 模块时，在消费模块用 Jackson mixin 挂 `@OssSaveUrl`，参考 `IamOssJacksonConfiguration.SaveAvatar`。
-4. 禁止把带 query 的时效链接原样写入数据库。
+- 新增或换图时，客户端按用途向 IAM 或 Member 的 `/v1/assets/uploads` 提交文件，更新已有对象还需目标标识。业务请求只提交一次性 `avatarUploadId` 或 `iconUploadId`，不同时提交对应原字段。不要把任意路径、预签名 URL 或本地预览当作新图凭证。
+- [StagedImageUploads](../../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/java/com/ingot/framework/oss/upload/StagedImageUploads.java) 负责暂存和绑定。服务端从可信身份及实际操作确定归属、用途和目标，上传和绑定都检查资格，锁定未过期凭证并与业务写入同事务消费。未绑定的过期对象由清理任务处理。
+- 原图只允许保留当前引用。PATCH 未提交的字段不改，清空按该 DTO 的明确语义处理。仅允许图标名的场景保留 Iconify 分支。
 
-## 读取
+## 存储与回显
 
-1. 库存值是 `bucket/objectName`（可空）。
-2. 响应字段标 `@OssUrl`（`com.ingot.framework.oss.common.OssUrl`），由 `OssUrlSerializer` 调用 `OssService.getObjectURL` 签发时效链接。
-3. commons DTO 同样用 mixin 挂 `@OssUrl`，参考 `IamOssJacksonConfiguration.ReadAvatar`。
-4. 签发失败时序列化器会回退原值；业务代码不要再手写一层 URL 拼接。
+对象入库只存 `bucket/objectName`。`IamOssPaths.store` 和 `@OssSaveUrl` 处理路径规范化，不能承担授权或凭证消费。响应使用 `@OssUrl`，无法依赖 OSS 模块的 DTO 在消费模块使用 Jackson mixin，参考 `IamOssJacksonConfiguration`。签发失败遵循[预签名回退契约](../../../../specs/current/framework/oss/SPEC.md)，前端不拼 host，不长期缓存签名 URL。
 
-## 前端
-
-前端把接口返回的时效 URL 直接交给 `in-avatar` / `in-detail-identity` / `<img>`。上传成功后把服务返回的 `url` 写入表单，提交时原样回传。对象键用业务目录 + 文件名。不要根据相对路径拼 host，也不要把过期链接缓存成长期地址。
-
-## 检查
-
-- 新字段同时覆盖写路径（`store` 或 `@OssSaveUrl`）和读路径（`@OssUrl` 或 mixin）。
-- 创建接口如果接受头像，初始化插入必须写入规范化后的路径，不要只在 PATCH 里落库。
-- 补一条往返测试：请求预签名 URL → 库存 `bucket/objectName`；响应库存路径 → 时效 URL。
+验证创建与更新、保持原图与显式清空、用途或目标错配、跨身份、过期和重复消费、事务回滚及读取签发。参考 [StagedImageUploadsTest](../../../../ingot-service/ingot-iam/ingot-iam-provider/src/test/java/com/ingot/cloud/iam/application/asset/StagedImageUploadsTest.java)。

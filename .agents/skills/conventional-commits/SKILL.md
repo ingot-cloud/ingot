@@ -15,8 +15,8 @@ Spec: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v
 2. Pick **one** `type` from the table below by the change's primary intent, not by file count.
 3. Add `scope` only when the change is clearly one module or domain.
 4. Write a Chinese subject that states **why**, then an optional body for context the diff does not show.
-5. Mark breaking API / compatibility changes with `!` and a `BREAKING CHANGE:` footer.
-6. Pass the message via HEREDOC. Do not use `-m` twice to fake title/body.
+5. For breaking changes, follow [Breaking changes](#breaking-changes).
+6. Exclude private environment files, keys and unrelated edits. Confirm the staged diff. Pass the message via HEREDOC. Do not use `-m` twice to fake title/body. After a requested commit, check `git status`.
 
 ## Format
 
@@ -57,7 +57,7 @@ If the tree mixes unrelated kinds (for example feature code and an unrelated spe
 
 Optional. Omit when the change is cross-cutting or the subject already names the area.
 
-When used: one lowercase noun in parentheses, matching a module or domain (`oss`, `cache`, `security`, `pms`, `gateway`, `specs`). Do not use PascalCase (`User`, `TSS`).
+When used: one lowercase noun in parentheses, matching a module or domain (`oss`, `cache`, `security`, `iam`, `gateway`, `specs`). Do not use PascalCase (`User`, `TSS`).
 
 ```
 feat(oss): ...
@@ -72,7 +72,7 @@ Any type may be breaking. Mark it:
 - `feat(api)!: ...` or `refactor!: ...` immediately before `:`, and/or
 - a footer `BREAKING CHANGE: <what callers must change>`
 
-Prefer both when callers need migration detail.
+Use at least one marker. Include both when callers need migration instructions.
 
 ## Anti-patterns
 
@@ -98,7 +98,7 @@ feat: 菜单 view_path 改为页面注册键并下线 customViewPath
 **Fix**
 
 ```
-fix: OSS 预签名失败回退原始路径，避免拖死业务读接口
+fix: OSS 预签名失败回退原始路径，避免中断业务读取
 
 MinIO 配置 region 与连接超时，预签名改为本地签名，不再依赖 GetBucketLocation。
 ```

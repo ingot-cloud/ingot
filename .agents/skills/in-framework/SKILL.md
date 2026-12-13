@@ -1,32 +1,15 @@
 ---
 name: in-framework
-description: >-
-  Enforces Ingot backend framework coding rules: ISO-8601 API instants with UTC processing and storage, business enums, JavaDoc, OSS object paths,
-  constructor injection, named constants, and association-list queries. Use when
-  writing or changing Java business code, time fields, createdAt/updatedAt,
-  enums, JavaDoc, OSS/avatar/attachment fields, Spring Bean injection, magic
-  literals, IAM custom-resource integration, APIs that list a target's bound or related records,
-  or batch import/export (xlsx workbook, template, download center, import task).
+description: 编写或审查 Ingot 后端 Java 业务代码时使用。覆盖模块归属、业务枚举、时间、OSS 图片、构造注入、Javadoc、常量、关联查询与批量导入导出。
 ---
 
-# Ingot 框架编码规范
+# Ingot 后端编码规范
 
-## Instructions
+按本次改动读取下列参考，保留目标模块约定。只处理本次涉及的契约和依赖，避免顺带重构历史实现。
 
-写或改本仓库 Java 业务代码时按本 skill 落盘。先对照检查清单，再按改动主题阅读 [references/](references/) 对应篇，不要凭记忆补全细则。
+## 模块归属
 
-读多写少、来自远端的参考数据（策略、配置、字典、租户参数）走 [layered-cache](../layered-cache/SKILL.md)。提交信息走 [conventional-commits](../conventional-commits/SKILL.md)。
-
-```
-- [ ] 时间：API 带偏移 ISO，响应 UTC Z，无偏移输入 400；存储和到期判断 UTC；前端本地展示；Cron 显式业务时区
-- [ ] 枚举：@Getter + @RequiredArgsConstructor，@JsonValue/@EnumValue，getEnum 走 EnumUtils
-- [ ] 魔法值：条件、装配、YAML、跨类比较不裸写字面量
-- [ ] OSS：入库 bucket/objectName，响应 @OssUrl
-- [ ] 注入：private final + @RequiredArgsConstructor；不新增字段/Setter 注入
-- [ ] JavaDoc：类型、对外方法、对外字段按 docs/standards/Javadoc.md 一并写上
-- [ ] 关联列表：target 的绑定数据走独立接口，SQL 按关联表过滤分页，禁止用 ids 回查父列表
-- [ ] 批量导入导出：导出走 DownloadCenter；导入同步预检、提交后异步、逐行复用单条入口独立失败；敏感产物只取一次
-```
+先看同一用例的入口、事务和持久化测试。以 [IAM Provider](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/) 为例，`interfaces` 适配 HTTP/RPC，`application` 编排用例和事务，`domain` 定义业务规则与状态，`infrastructure` 负责存储与外部适配。其他服务沿用各自组织。可复用框架能力进入对应框架模块，只有跨模块共享的契约才放进 `ingot-commons`。
 
 ## 索引
 
@@ -38,12 +21,15 @@ description: >-
 | 头像、附件、OSS | [references/oss.md](references/oss.md) |
 | Spring Bean 依赖 | [references/injection.md](references/injection.md) |
 | 类型或对外 API 注释 | [references/javadoc.md](references/javadoc.md) |
-| 自定义资源、多应用权限、对象范围、字段脱敏/编辑控制 | [references/iam-resource-extension.md](references/iam-resource-extension.md) |
+| 自定义资源、多应用权限、对象范围、字段脱敏/编辑控制 | [in-iam](../in-iam/SKILL.md) |
 | 关联对象列表、绑定查询、ids 回显 | [references/association-lists.md](references/association-lists.md) |
 | 批量导入、导出、xlsx 模板、导入任务 | [references/batch-import-export.md](references/batch-import-export.md) |
+| 远端策略、字典或配置缓存 | [layered-cache](../layered-cache/SKILL.md) |
+| 传输加密、BFF、会话 | [in-security](../in-security/SKILL.md) |
+| 环境、迁移、发版 | [in-deployment](../in-deployment/SKILL.md) |
 
-## Examples
+## 示例
 
-新增租户状态枚举：按 [业务枚举](references/enum.md) 用 `EnumUtils` 建索引，不要手写 `HashMap`。
+新增租户状态枚举时按 [业务枚举](references/enum.md) 用 `EnumUtils` 建索引，不要手写 `HashMap`。
 
-接口返回 `createdAt`：按 [接口时间](references/time.md) 输出 ISO-8601 UTC，前端本地格式化。到期判断用 `Instant` / UTC，日期、日内时间和 Cron 单独表达业务语义。
+接口返回 `createdAt` 时按 [接口时间](references/time.md) 输出 ISO-8601 UTC，前端本地格式化。到期判断用 `Instant` / UTC，日期、日内时间和 Cron 单独表达业务语义。

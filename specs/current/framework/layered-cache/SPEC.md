@@ -54,7 +54,8 @@
 | 字典 | `dict` | `in:dict:items:{code}:{scope}:{tenant}:{app}:{flag}` | 无 | `ingot.dict.client.cache-*` / `redis-*` | 无（仅汇总端点） |
 | 会话并发 | `session-concurrency-policy` | `in:sec:session:concurrency` | `in:sec:session:concurrency:lkg` | `ingot.security.session.policy.cache.*` | 无（仅汇总端点） |
 | 账号锁定策略 | `account-lockout-policy` | `in:sec:account:policy:snapshot` | `in:sec:account:policy:lkg` | `ingot.security.account.policy.cache.*` | `accountlockoutpolicy` |
-| 授权快照 | `authorization-snapshot` | `in:auth:snapshot:{tenantId}:{userId}` | 无 | `ingot.mybatis.scope.*` | 无（仅汇总端点） |
+| 授权 SDK | `iam-authorization-fields-v3` | `in:iam:fields-v3:` + 序列化的身份、请求与预览标志 | 无 | `ingot.iam.authorization.*` | 无（仅汇总端点） |
+| MyBatis 授权快照 | `authorization-snapshot` | `in:auth:snapshot:{tenantId}:{userId}` | 无 | `ingot.mybatis.scope.*` | 无（仅汇总端点） |
 
 ### 4.1 登录失败
 
@@ -74,6 +75,8 @@ L2 自定义 `l2(...)` 键映射，按 code 失效走 `evictMatching`。
 
 `mode=remote` 装配 L1+L2+Resilient，空列表当远端不可用。`mode=local` 直接读 Nacos，不走分层缓存。失效域 `ACCOUNT_LOCKOUT`。
 
-### 4.5 授权快照
+### 4.5 授权决策与快照
 
-装配 L1+L2，**关闭** Resilient/LKG/地板。空授权不写热缓存。TTL cap 到 30s。写路径事务提交后本节点 `evictAll` 并广播 `authorization.invalidate`。过期刷新失败 fail-closed（503），不以旧授权放行。配置键归属 `ingot.mybatis.scope`，见 [data-authorization](../authorization-execution/SPEC.md)。
+[租户即时授权](../../iam/tenant-live-authorization/SPEC.md)按请求读取当前事实。SDK 的租户决策和 MyBatis 的租户快照均绕过跨请求缓存。平台 SDK 按完整身份、请求与预览标志区分缓存，实际写入直接重验。MyBatis 快照使用独立的键与配置。见[授权执行](../authorization-execution/SPEC.md)。
+
+允许缓存的读取使用 L1 和 L2，**关闭** Resilient、LKG 和地板。空授权不写热缓存。热窗口最长 30 秒，受源端绝对截止限制。授权变更事务提交后先在本节点 `evictAll` 再广播 `authorization.invalidate`。过期刷新失败返回不可用（503），不以旧授权放行。

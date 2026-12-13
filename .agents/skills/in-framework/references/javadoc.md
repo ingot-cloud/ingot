@@ -3,7 +3,7 @@
 动笔前先读仓库 [docs/standards/Javadoc.md](../../../../docs/standards/Javadoc.md)，与本篇冲突时以该文件为准。
 
 1. 读完整目标类型及足够上下文，确认职责、协作者、生命周期、约束和调用方。
-2. 必须注释：类型（`class` / `interface` / `enum` / `record` / `@interface` 及嵌套类型）；对外方法（接口方法、供其他模块使用的 `public` 方法）；对外字段（`@ConfigurationProperties`、会被其他模块 get/set 的 field）。不注释 private helper、Lombok getter/setter（注释写在 field 上）。
+2. 必须注释：类型（`class` / `interface` / `enum` / `record` / `@interface` 及嵌套类型）；对外方法（接口方法、供其他模块使用的 `public` 方法）；对外字段（`@ConfigurationProperties`、会被其他模块 get/set 的 field）。不强制注释 private helper，不给 Lombok getter/setter 重复写注释（注释写在 field 上）。
 3. 按代码事实写简洁中文 JavaDoc，写职责和边界，不要复述名字或罗列成员。
 4. 校验每个链接、示例、标签和断言后再落盘。新增或修改对外契约时注释一并写入；用户只要审查时只给建议不改源码。
 

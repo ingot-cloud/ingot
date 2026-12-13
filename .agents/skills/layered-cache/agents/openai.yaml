@@ -1,4 +1,4 @@
 interface:
   display_name: "Layered Cache"
-  short_description: "按统一分层缓存框架接入或迁移缓存：L1 + L2 + LKG + 地板降级 + 跨节点失效"
-  default_prompt: "使用 $layered-cache，把目标读路径接入 ingot-framework/ingot-cache 的分层缓存与降级机制。"
+  short_description: "按数据类型接入分层缓存，核对跨节点失效、降级边界与租户授权例外"
+  default_prompt: "使用 $layered-cache，检查目标读路径能否跨请求缓存，并按业务契约选择缓存层与失效策略。"

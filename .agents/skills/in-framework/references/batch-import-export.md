@@ -1,6 +1,6 @@
 # 批量导入导出
 
-新增或修改任何业务对象的批量导入、批量导出、模板下载时遵循本篇。参考实现是成员表格：`MemberWorkbookService`、`MemberWorkbookExcel`、`MemberWorkbookPaths`、`ingot-commons` 的 `MemberWorkbook*` 常量与模型。下载中心契约见 [download-center](../../../../specs/current/framework/download-center/SPEC.md)。
+新增或修改任何业务对象的批量导入、批量导出、模板下载时遵循本篇。参考实现是成员表格：`MemberWorkbookService`、`MemberWorkbookExcel`、`MemberWorkbookPaths`、[IAM Provider](../../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/) 的 `domain/workbook` 常量及枚举、`application/workbook/model` 输入输出模型、`infrastructure/persistence` 任务存储。下载中心契约见 [download-center](../../../../specs/current/framework/download-center/SPEC.md)。
 
 ## 1. 接口形状
 

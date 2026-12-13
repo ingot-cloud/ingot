@@ -6,4 +6,4 @@ Gradle 接入使用 `implementation project(ingot.framework_access_control)`；�
 
 业务服务通过 `AuthorizationAccess` / `@RequireIamAction` 检查精确操作准入，通过 `ScopeSql` 与对象校验执行数据范围，通过 `FieldPolicyProcessor` 执行字段投影及读写检查。当前注解只检查操作准入，范围与字段处理需要业务接口显式调用。
 
-完整接入样板见 [iam-ops](../../examples/iam-ops/README.md)；当前执行契约见 [资源接入规范](../../.agents/skills/in-framework/references/iam-resource-extension.md)。
+完整接入样板见 [iam-ops](../../examples/iam-ops/README.md)；当前执行契约见 [资源接入规范](../../.agents/skills/in-iam/SKILL.md)。
