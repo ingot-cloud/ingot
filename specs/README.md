@@ -356,3 +356,7 @@ current/<domain>/<capability>/
 ## 2026-12-12 密钥生命周期归档
 
 - [密钥与敏感凭据生命周期](./changes/archive/2026/20261210-security-secrets-lifecycle/README.md)（completed，开发及隔离模拟验收）。[当前开发基线](./current/security/secrets-lifecycle/README.md)
+
+## 2026-12-13 密钥管理易用性归档
+
+- [密钥管理易用性](./changes/archive/2026/20261213-security-secrets-usability/README.md)（completed，开发及隔离模拟验收）。[当前开发基线](./current/security/secrets-lifecycle/README.md)
