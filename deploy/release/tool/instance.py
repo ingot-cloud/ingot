@@ -563,7 +563,7 @@ def proceed(a):
         if result is not None:
             return result
         a.pop("maintenance", None)
-    if os.environ.get("INGOT_BOOTSTRAP") == "1" and prior is None and a.get("kind") == "install":
+    if a.get("bootstrapReady") and ctx.op == "install" and prior is None:
         host("network", "create")
         ensure_images(r, ["auth"])
         outcome = host("ledger", r["id"])

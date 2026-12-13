@@ -139,7 +139,8 @@ public final class Main {
         if (INIT.equals(action)) {
             TargetInit.LedgerJob ledger;
             try (var ignored = store.session(true)) {
-                ledger = new TargetInit(root, base, env).run();
+                DevSettings settings = new Preparation(store, env).configured(config(store), true, Map.of());
+                ledger = new TargetInit(root, base, env).run(settings.initialize());
             }
             if (ledger != null) ledger.finish(root);
             System.out.println("[已完成] " + env + " 初始化已处理所选目标");
@@ -149,17 +150,19 @@ public final class Main {
         boolean checking = CHECK.equals(action);
         if (checking && Files.notExists(base))
             throw new Problem("尚未准备环境。请先运行 ingotSetup" + suffix + " 或 setup.sh setup --env " + env);
+        TargetInit.LedgerJob job = null;
         DevSettings prepared;
         try (var ignored = store.session(checking)) {
             var preparation = new Preparation(store, env);
             prepared = preparation.configured(config(store), checking, options);
-            if (!checking) new SecretsConsole(store, env, config(store)).afterSetup(preparation);
+            if (checking) return;
+            new SecretsConsole(store, env, config(store)).afterSetup(preparation);
+            if (prepared.initialize().apply() && prepared.mode() == DevSettings.Mode.NEW)
+                job = new TargetInit(root, base, env).run(prepared.initialize());
         }
-        if (checking) return;
         if (prepared.initialize().apply()) {
             if (prepared.mode() == DevSettings.Mode.NEW) {
-                TargetInit.LedgerJob ledger = new TargetInit(root, base, env).run();
-                if (ledger != null) ledger.finish(root);
+                if (job != null) job.finish(root);
                 System.out.println("[已完成] " + env + " 初始化已处理所选目标");
             } else System.out.println("只有 NEW 会在 Setup 后自动初始化。需要时运行 init --env " + env);
         } else if (prepared.initialize().selected()) {

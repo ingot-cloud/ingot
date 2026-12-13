@@ -48,7 +48,7 @@ def environment(cfg):
     incarnation = str(ledger["incarnation"])
     need(incarnation != PLACEHOLDER and re.fullmatch(r"[A-Za-z0-9_-]{16,64}", incarnation), "账本实例仍未生成")
     database = yaml.safe_load((cfg / "nacos" / group / "in-database.yml").read_text())
-    mode = ledger.get("storage-mode") or database["ingot"]["security"]["ledger"]["storage-mode"]
+    mode = auth.get("INGOT_SECURITY_LEDGER_STORAGE_MODE") or ledger.get("storage-mode") or database["ingot"]["security"]["ledger"]["storage-mode"]
     need(mode in ("standalone", "group-replication"), "请核对 storage-mode")
     keys = {version: secret(reference, auth) for version, reference in ledger["encryption-keys"].items()}
     need(str(ledger["current-key-id"]) in keys, "current-key-id 不在密钥环中")

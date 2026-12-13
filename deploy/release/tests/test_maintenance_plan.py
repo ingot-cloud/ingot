@@ -118,6 +118,7 @@ class MaintenancePlanTest(unittest.TestCase):
             seen.append(request.get("apply"))
             if request.get("apply"):
                 self.assertEqual(request.get("authorization"), "bootstrap")
+                self.assertEqual(request["plan"], read(self.folder / "db-plan.json")["id"])
                 return json.dumps({"result": {"target": self.target, "steps": []}})
             return json.dumps(fresh)
 
@@ -132,6 +133,104 @@ class MaintenancePlanTest(unittest.TestCase):
         self.assertIn(True, seen)
         self.assertEqual(read(self.folder / "db-bootstrap.json")["backup"], "fresh-instance")
         self.assertTrue((self.folder / "db-auth-verified.json").exists())
+
+    def test_bootstrap_requires_initialize_per_database(self):
+        init = ["initial-v1", "initialize", "a" * 64]
+        migration = ["004.sql", "migrate", "b" * 64]
+        fresh = dict(steps=[init, migration])
+        self.assertTrue(change_plan.automatic("db", {"auth": fresh}))
+        for steps in ([migration], [migration, init], [init, init], [], [["unknown", "initialize", "h"]]):
+            with self.subTest(steps=steps):
+                self.assertFalse(change_plan.automatic("db", {"member": fresh, "auth": dict(steps=steps)}))
+
+    @patch.dict(os.environ, INGOT_BOOTSTRAP="1")
+    def test_cold_boot_starts_missing_mysql_before_probe_and_checks_nacos_before_database_write(self):
+        self.ctx.platform = "linux/arm64"
+        self.record["middleware"] = {"mysql": dict(
+            bundle="application", transport="offline",
+            definition=dict(dependencies=[], images=[dict(platform=self.ctx.platform, reference="mysql", imageId="id")]),
+        )}
+        started = []
+        probes = []
+
+        def host(verb, *args):
+            if verb == "component-status":
+                return "unchanged" if started else "missing"
+            if verb == "component-fingerprint":
+                return "empty"
+            if verb == "image":
+                return ""
+            if verb == "component-up":
+                started.append(args[1])
+                return ""
+            self.assertEqual(verb, "maintenance")
+            self.assertEqual(started, ["mysql"])
+            self.assertFalse(json.loads(args[-1])["apply"])
+            probes.append(args[0])
+            if args[0] == "nacos":
+                steps = {"in-database.yml": dict(before={"sha256": "old"}, after={"sha256": "new"})}
+            else:
+                steps = [["initial-v1", "initialize", "a" * 64]]
+            return json.dumps({"result": dict(target=self.target, steps=steps)})
+
+        def pending(_, kind, plan):
+            raise Paused(kind)
+
+        def requests(kind, *_):
+            req = dict(kind=kind, imports=["in-database.yml"], identity=self.target, expected=self.expected, apply=False)
+            return [("auth", self.row, req, "-")]
+
+        with patch.object(change_plan, "requests", requests), self.assertRaisesRegex(Paused, "^db$"):
+            change_plan.process(self.ctx, self.attempt, self.record, None, self.folder, self.folder,
+                                host, lambda *_: self.fail("不应自动授权"), pending)
+        self.assertEqual(started, ["mysql"])
+        self.assertEqual(probes, ["db", "nacos"])
+        self.assertTrue(self.attempt["manualMaintenance"])
+        self.assertFalse((self.folder / "db-bootstrap.json").exists())
+        receipt = read(self.folder / "middleware-mysql-verified.json")
+        self.assertTrue(receipt["bootstrap"])
+        self.assertEqual(receipt["plan"], read(self.folder / "middleware-plan.json")["id"])
+
+    @patch.dict(os.environ, INGOT_BOOTSTRAP="1")
+    def test_manual_approval_cannot_be_replaced_by_bootstrap_on_retry(self):
+        self.reply = {"result": dict(target=self.target, steps=[["baseline", "register", "a" * 64]])}
+        with self.assertRaises(Paused):
+            self.execute()
+        self.reply = {"result": dict(target=self.target, steps=[["initial-v1", "initialize", "a" * 64]])}
+        with self.assertRaises(Paused):
+            self.execute()
+        self.assertFalse((self.folder / "db-bootstrap.json").exists())
+
+    @patch.dict(os.environ, INGOT_BOOTSTRAP="1")
+    def test_unchanged_component_requires_this_install_receipt(self):
+        self.record["middleware"] = {"mysql": dict(definition=dict(dependencies=[]))}
+
+        def host(verb, *args):
+            if verb == "component-status":
+                return "unchanged"
+            self.assertEqual(verb, "maintenance")
+            return json.dumps({"result": dict(target=self.target, installedHere=True, steps=[])})
+
+        for receipt, eligible in ((None, False), (False, False), (True, True)):
+            with self.subTest(receipt=receipt):
+                if receipt is not None:
+                    (self.folder / "middleware-mysql-verified.json").write_text(json.dumps(dict(bootstrap=receipt)))
+                change_plan.process(self.ctx, self.attempt, self.record, None, self.folder, self.folder,
+                                    host, self.fail, self.fail)
+                self.assertEqual(self.attempt["bootstrapReady"], eligible)
+
+    def test_only_missing_middleware_is_eligible(self):
+        for state in ("retained", "changed", "unchanged", "stopped"):
+            self.assertFalse(change_plan.automatic("middleware", {"mysql": dict(state=state)}))
+
+    @patch.dict(os.environ, INGOT_BOOTSTRAP="1")
+    def test_existing_verified_db_cannot_authorize_ledger(self):
+        self.reply = {"result": dict(target=self.target, steps=[], installedHere=False)}
+        self.assertIsNone(self.execute())
+        self.assertFalse(self.attempt["bootstrapReady"])
+        self.reply["result"]["installedHere"] = True
+        self.assertIsNone(self.execute())
+        self.assertTrue(self.attempt["bootstrapReady"])
 
     def test_bootstrap_stops_when_database_is_not_a_fresh_install(self):
         os.environ["INGOT_BOOTSTRAP"] = "1"

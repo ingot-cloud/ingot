@@ -104,6 +104,17 @@ class DevSettingsTest {
     }
 
     @Test
+    void installAndLedgerFollowTheSelectedService() {
+        var service = Map.of("MYSQL_HOST", "db-member", "MYSQL_PORT", "3336", "MYSQL_SSL", "true");
+        String url = TargetInit.jdbcUrl(service, "", true);
+        assertTrue(url.startsWith("jdbc:mysql://db-member:3336/?allowMultiQueries=true&"));
+        assertTrue(url.endsWith("useSSL=true"));
+        assertTrue(TargetInit.jdbcUrl(service, "custom_auth", false).startsWith("jdbc:mysql://db-member:3336/custom_auth?characterEncoding"));
+        assertTrue(TargetInit.jdbcUrl(Map.of(), "", false).startsWith("jdbc:mysql://mysql-db:3306/"));
+        assertThrows(Formats.Problem.class, () -> TargetInit.jdbcUrl(Map.of("MYSQL_SSL", "unknown"), "", true));
+    }
+
+    @Test
     void shapeIgnoresAutoIncrementValue() {
         String ddl = "CREATE TABLE t (\n  id bigint\n) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4";
         assertEquals(DatabaseInstaller.shape(ddl), DatabaseInstaller.shape(ddl.replace("AUTO_INCREMENT=12 ", "AUTO_INCREMENT=99 ")));

@@ -93,7 +93,7 @@ ingotEnvironment {
 
 ## 2. 运行一次并查看结果
 
-运行上表任一准备入口。工具生成文件后自动执行本地一致性检查。看到「已完成」后不用再单独运行 Check。看到「待填写」「待确认」或其他错误时，按提示处理并重跑。只读检查可用于判断编辑后的配置是否已应用。Setup 和 Check 只处理本机文件，不连接数据库或 Nacos，也不启动服务。要初装空库、发布快照或启用空账本，先完成 Setup，再运行同一环境的 init。
+运行上表任一准备入口。工具生成文件后自动执行本地一致性检查。看到「已完成」后不用再单独运行 Check。看到「待填写」「待确认」或其他错误时，按提示处理并重跑。只读检查可用于判断编辑后的配置是否已应用。Check 只读本机文件。Setup 默认只准备本地环境。仅当 NEW 显式设置 `initialize.apply = true` 时，Setup 才会接着初始化所选目标。也可以在准备完成后单独运行同一环境的 init。
 
 默认生成六个独立 **Spring Boot** 运行项。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
 
@@ -123,7 +123,7 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 ## 3. 核对发布与首次启动
 
 1. 对照真实 namespace 和 Group，逐项比较生成的 13 个 Data ID。重点核对地址、issuer、回调、拓扑、Auth 实例、版本与 HYBRID 公钥。保留目标的其他条目。由有权限的负责人按发布流程更新并确认生效，已一致则跳过。不要直接发布仓库占位模板。
-2. 按 [Nacos 数据库准备说明](../nacos/README.md)和 [Auth 账本手册](../databases/auth/README.md)核对实际库、迁移、持久性、UTC、时钟和控制状态。需要把所选空库、Nacos 快照和空账本一次做完时，在 `env.gradle` 填写 `initialize`，先 Setup，再运行 `./services-env/setup.sh init --env dev` 或 `ingotInitDev`。init 读取已经生成的运行文件和快照，执行 [databases/init](../databases/README.md) 里的空库 SQL。已有结构与权威指纹一致则跳过，不一致则停止且不删库。已有就绪库不要纳入 `initialize.databases`。三个环境均可显式选择 `standalone` 或 `group-replication`，主配置在 `in-database.yml`，Auth、IAM 可分别覆盖。字段见 [initialize](#initialize)。
+2. 按 [Nacos 数据库准备说明](../nacos/README.md)和 [Auth 账本手册](../databases/auth/README.md)核对实际库、迁移、持久性、UTC、时钟和控制状态。需要把所选空库、Nacos 快照和空账本一次做完时，在 `env.gradle` 填写 `initialize`，先 Setup，再运行 `./services-env/setup.sh init --env dev` 或 `ingotInitDev`。init 读取已经生成的运行文件和快照，执行 [databases/init](../databases/README.md) 里的空库 SQL。已有结构与权威指纹一致则跳过，不一致则停止且不删库。init 先核对本地运行文件及快照。它按服务合并公共变量和服务变量，再使用对应的地址、端口、库名和凭据。已有就绪库无需纳入 `initialize.databases`。三个环境均可显式选择 `standalone` 或 `group-replication`，主配置在 `in-database.yml`，Auth、IAM 可分别覆盖。字段见 [initialize](#initialize)。
 3. 如需重新核对本地文件，可运行 `./services-env/setup.sh check --env dev`。**本地通过不能证明远端已发布、账本就绪或服务已启动**。
 4. IDEA 刷新 Gradle 项目，选择以下运行项 Run。需要断点时选 Debug。每项使用对应模块目录、dev profile和显式进程环境，关闭继承父环境。自建调试参数请另存到自建配置。核对 IDE 本身附加的 VM 参数和实际进程 profile，避免覆盖。
 

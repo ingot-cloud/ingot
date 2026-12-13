@@ -2,6 +2,11 @@ services:
   mysql:
     image: ${INGOT_COMPONENT_IMAGE}
     env_file: ["${INGOT_COMPONENT_ENV_FILE}"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
     networks:
       shared:
         aliases: [mysql]

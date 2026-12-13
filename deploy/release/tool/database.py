@@ -276,9 +276,16 @@ class Database:
             for n in [BASELINE, *migrations]:
                 if n not in completed:
                     steps.append([n, "register" if n in present else "migrate", digests[n]])
+        # 已有历史只能为同一部署的中断续办提供初装证明。
+        installed_here = bool(rows) and self.req.get("fresh") and bool(self.query(
+            "SELECT 1 FROM ingot_schema_history WHERE module=%s AND step_id=%s "
+            "AND deployment=%s AND source='initialize' AND status='verified' LIMIT 1",
+            (self.module, BASELINE, self.req["record"]),
+        ))
         return dict(
             target=self.target,
             exists=exists,
+            installedHere=installed_here,
             inventory=key([sorted(tables), sorted(live.items())]),
             steps=steps,
             baseline=self.baseline,

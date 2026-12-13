@@ -4,13 +4,11 @@ import at.favre.lib.crypto.bcrypt.BCrypt;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.bootstrap.SchemaGate;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,12 +57,7 @@ final class TargetInit {
      *
      * @return 需要执行的账本维护；没有或已经是 REQUIRED 时为空
      */
-    LedgerJob run() throws Exception {
-        Path config = (DEV.equals(env) ? root.resolve("services-env") : base).resolve(DevSettings.FILE);
-        String text = OS.read(config);
-        require(text != null, "缺少 " + config + "。请先运行 Setup");
-        DevSettings settings = DevSettings.parse(config, text, env);
-        DevSettings.Initialize selected = settings.initialize();
+    LedgerJob run(DevSettings.Initialize selected) throws Exception {
         require(selected.present() && selected.selected(), "请在 env.gradle 的 initialize 中选择数据库、Nacos 或账本");
         Map<String, String> common = envFile("common");
         if (!selected.databases().isEmpty()) databases(selected, common);
@@ -77,19 +70,14 @@ final class TargetInit {
         boolean adminUser = !selected.adminUsername().isBlank();
         boolean adminPassword = !selected.adminPassword().isBlank();
         require(adminUser == adminPassword, "initialize 的管理账号和密码必须同时填写");
-        String host = common.getOrDefault("MYSQL_HOST", "localhost");
-        int port = port(common.getOrDefault("MYSQL_PORT", "3306"));
-        require(host.matches("[A-Za-z0-9._-]{1,253}"), "MySQL 地址无效");
-        boolean ssl = Boolean.parseBoolean(common.getOrDefault("MYSQL_SSL", "false"));
-        String url = "jdbc:mysql://" + host + ":" + port + "/?allowMultiQueries=true&characterEncoding=UTF-8"
-                + "&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=" + ssl;
         Map<String, String[]> clients = Map.of();
         for (String module : selected.databases()) {
             Map<String, String> service = merged(module, common);
             String database = databaseName(module, service);
+            String url = jdbcUrl(service, "", DEV.equals(env));
             String user = credential(selected.adminUsername(), service.get("MYSQL_USERNAME"), "MySQL 账号");
             String password = credential(selected.adminPassword(), service.get("MYSQL_PASSWORD"), "MySQL 密码");
-            if ("auth".equals(module) && clients.isEmpty()) clients = clients();
+            if (AUTH.equals(module) && clients.isEmpty()) clients = clients();
             Map<String, String[]> oauth = clients;
             String result = DatabaseInstaller.apply(root, module, database, url, user, password, () -> platformHash(selected), oauth);
             System.out.println(database + (SchemaGate.INITIALIZE.equals(result) ? " 已初装" : " 结构已一致，跳过"));
@@ -110,12 +98,7 @@ final class TargetInit {
         String database = databaseName(AUTH, auth);
         String user = credential("", auth.get("MYSQL_USERNAME"), "MySQL 账号");
         String password = credential("", auth.get("MYSQL_PASSWORD"), "MySQL 密码");
-        String host = auth.getOrDefault("MYSQL_HOST", common.getOrDefault("MYSQL_HOST", "localhost"));
-        int port = port(auth.getOrDefault("MYSQL_PORT", common.getOrDefault("MYSQL_PORT", "3306")));
-        boolean ssl = Boolean.parseBoolean(auth.getOrDefault("MYSQL_SSL", "false"));
-        String url = "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
-                + "&allowPublicKeyRetrieval=true&useSSL=" + ssl;
+        String url = jdbcUrl(auth, database, DEV.equals(env));
         List<String> operations = ledgerOperations(url, user, password);
         if (operations.isEmpty()) {
             System.out.println("账本已是 REQUIRED，跳过");
@@ -133,7 +116,7 @@ final class TargetInit {
         Map<String, String> ring = keys(map(ledger.get(RING)), auth, stored);
         require(ring.containsKey(current), "current-key-id 不在密钥环中");
         var environment = new TreeMap<String, String>();
-        environment.put("LEDGER_STORAGE_MODE", storageMode(authDoc));
+        environment.put("LEDGER_STORAGE_MODE", storageMode(authDoc, auth));
         environment.put("LEDGER_JDBC_URL", url);
         environment.put("LEDGER_JDBC_USER", user);
         environment.put("LEDGER_JDBC_PASSWORD", password);
@@ -184,13 +167,13 @@ final class TargetInit {
         }
     }
 
-    private String storageMode(Map<String, Object> authDoc) throws Exception {
+    private String storageMode(Map<String, Object> authDoc, Map<String, String> auth) throws Exception {
         Object mode = map(map(map(authDoc.get("ingot")).get("security")).get("ledger")).get("storage-mode");
         if (mode == null) {
             Map<String, Object> database = yaml(file(snapshot().resolve("in-database.yml")), "in-database.yml");
             mode = map(map(map(database.get("ingot")).get("security")).get("ledger")).get("storage-mode");
         }
-        String value = String.valueOf(mode);
+        String value = auth.getOrDefault(MODE, String.valueOf(mode));
         require(value.equals("standalone") || value.equals("group-replication"), "请核对 storage-mode");
         return value;
     }
@@ -247,7 +230,7 @@ final class TargetInit {
     }
 
     private static String databaseName(String module, Map<String, String> env) {
-        String name = "iam".equals(module) ? env.get(DATABASE) : env.getOrDefault(MYSQL_DATABASE, "ingot_" + module);
+        String name = IAM.equals(module) ? env.get(DATABASE) : env.getOrDefault(MYSQL_DATABASE, "ingot_" + module);
         require(name != null && name.matches("[A-Za-z0-9_-]{1,64}"), module + " 数据库名无效");
         return name;
     }
@@ -256,6 +239,18 @@ final class TargetInit {
         String value = override == null || override.isBlank() ? fallback : override;
         require(value != null && !value.isBlank(), "缺少" + label + "。请先在 env.gradle 填写并重新 Setup");
         return value;
+    }
+
+    static String jdbcUrl(Map<String, String> service, String database, boolean dev) {
+        String host = service.getOrDefault("MYSQL_HOST", dev ? "localhost" : "mysql-db");
+        require(host.matches("[A-Za-z0-9._-]{1,253}"), "MySQL 地址无效");
+        int port = port(service.getOrDefault("MYSQL_PORT", "3306"));
+        String ssl = service.getOrDefault("MYSQL_SSL", "false");
+        require(ssl.equalsIgnoreCase("true") || ssl.equalsIgnoreCase("false"), "MYSQL_SSL 无效");
+        String options = database.isEmpty() ? "allowMultiQueries=true&" : "";
+        return "jdbc:mysql://" + host + ":" + port + "/" + database + "?" + options
+                + "characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+                + "&allowPublicKeyRetrieval=true&useSSL=" + ssl;
     }
 
     private static int port(String value) {

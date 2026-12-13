@@ -107,19 +107,16 @@ def automatic(kind, doc):
     if kind == "middleware":
         return bool(doc) and all(item.get("state") == "missing" for item in doc.values())
     if kind == "db":
-        actions = []
+        # 增量仅能跟随同库的本次初装，另一库的 initialize 不能授权存量库迁移。
         for item in doc.values():
-            if "reason" in item:
+            rows = item.get("steps")
+            if "reason" in item or not isinstance(rows, list) or not rows:
                 return False
-            rows = item.get("steps") or []
-            if not rows:
+            if any(not isinstance(row, (list, tuple)) or len(row) != 3 for row in rows):
                 return False
-            for row in rows:
-                action = row[1] if isinstance(row, (list, tuple)) and len(row) > 1 else None
-                if action not in ("initialize", "migrate"):
-                    return False
-                actions.append(action)
-        return "initialize" in actions
+            if tuple(rows[0][:2]) != ("initial-v1", "initialize") or any(row[1] != "migrate" for row in rows[1:]):
+                return False
+        return bool(doc)
     if kind == "nacos":
         found = False
         for item in doc.values():
@@ -137,14 +134,22 @@ def automatic(kind, doc):
 
 
 def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
-    bootstrap = os.environ.get("INGOT_BOOTSTRAP") == "1" and prior is None and getattr(ctx, "op", "") == "install"
+    bootstrap = os.environ.get("INGOT_BOOTSTRAP") == "1" and prior is None and ctx.op == a["kind"] == "install" and not a.get("manualMaintenance")
+
+    def installed_here(name):
+        receipt = folder / ("middleware-" + name + "-verified.json")
+        return receipt.is_file() and read(receipt).get("bootstrap") is True
 
     def inspect(kind):
+        nonlocal bootstrap
         doc, inputs, observed = {}, {}, {}
         if kind == "middleware":
             for name in ordered(r.get("middleware", {})):
                 state = host("component-status", r["id"], name)
-                need(state in ("missing", "stopped", "unchanged", "changed"), "无法识别中间件现场")
+                need(state in ("missing", "retained", "stopped", "unchanged", "changed"), "无法识别中间件现场")
+                if bootstrap and state == "unchanged" and not installed_here(name):
+                    # 已有组件不能被当作本次中断后的续办。
+                    bootstrap = False
                 if state != "unchanged":
                     doc[name] = dict(
                         state=state,
@@ -161,9 +166,14 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 a["kind"] == "install",
             ):
                 req["record"] = r["id"]
+                if bootstrap and kind == "nacos":
+                    req["bootstrap"] = True
+                    req["newBundledNacos"] = installed_here("nacos") and installed_here("mysql")
                 actual = probe(host, kind, s, row, r["id"], req, bff)
                 inputs[s] = (row, req, bff)
                 observed[s] = actual["target"]
+                if bootstrap and kind == "db" and not actual["steps"] and not actual.get("installedHere"):
+                    bootstrap = False
                 if "reason" in actual:
                     proof = folder / (kind + "-" + s + "-external.json")
                     if proof.is_file() and valid_external(
@@ -174,14 +184,15 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                     doc[s] = actual
         return doc, inputs, observed
 
-    if bootstrap:
-        for kind in ("middleware", "db", "nacos"):
-            preview, _, _ = inspect(kind)
-            if preview and not automatic(kind, preview):
-                bootstrap = False
-                break
     for kind in ("middleware", "db", "nacos"):
+        # 新实例依赖随包组件。先启动缺失组件，再在任何业务库写入前核对全部库和配置。
         doc, inputs, observed = inspect(kind)
+        if bootstrap and doc and not automatic(kind, doc):
+            bootstrap = False
+        if bootstrap and kind == "db" and doc:
+            preview, _, _ = inspect("nacos")
+            if preview and not automatic("nacos", preview):
+                bootstrap = False
         file = folder / (kind + "-plan.json")
         old = read(file) if file.is_file() else None
         applying = ctx.op == kind + "-apply"
@@ -201,9 +212,10 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 write(folder / (old["id"] + ".json"), old)
             write(file, plan)
             a["maintenance"] = dict(action=kind, plan=plan["id"], steps=doc)
-            if bootstrap and automatic(kind, doc):
+            if bootstrap:
                 old = plan
             else:
+                a["manualMaintenance"] = True
                 pending(a, kind, plan)
         for s, value in doc.items():
             approved = old["steps"].get(s)
@@ -218,7 +230,7 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 need(all(approved["steps"].get(n) == v for n, v in value["steps"].items()), "配置计划漂移")
             else:
                 need(False, "现场已变化，请重跑原部署命令并重新审批")
-        if bootstrap and not applying and automatic(kind, doc):
+        if bootstrap:
             approval = dict(
                 plan=plan["id"],
                 action=kind + "-apply",
@@ -265,16 +277,17 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                     req.update(
                         apply=True,
                         approved=old["steps"][s],
-                        plan=ctx.plan,
+                        plan=old["id"],
                         authorization=approval["reference"],
                     )
                     verified = probe(host, kind, s, row, r["id"], req, bff)
                     need(not verified["steps"], "写入后仍有未验证步骤 " + s)
             write(
                 folder / (kind + "-" + s + "-verified.json"),
-                dict(plan=ctx.plan, target=s, result="verified", timeUnix=int(time.time())),
+                dict(plan=old["id"], target=s, result="verified", bootstrap=bootstrap, timeUnix=int(time.time())),
             )
         if bootstrap and not applying:
             continue
         return dict(plan=ctx.plan, action=kind, result="verified")
+    a["bootstrapReady"] = bootstrap
     return None

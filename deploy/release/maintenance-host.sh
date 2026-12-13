@@ -80,6 +80,11 @@ component_action() {
     config_hash=$("${compose[@]}" config --format json | sha256sum) || return 1
     config_hash=${config_hash%% *}
     runtime_identity=missing
+    local data="$dest/data/middleware/$name"
+    if [[ -z "$container" && ( -e "$data" || -L "$data" ) ]]; then
+        # 容器缺失不等于数据目录全新。旧目录只允许人工核实后复用。
+        runtime_identity=retained
+    fi
     if [[ -n "$container" ]]; then
         runtime_identity=$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.Image}} {{index .Config.Labels "io.ingot.component-config"}}' "$container") || return 1
     fi
@@ -91,7 +96,7 @@ component_action() {
         # config --hash 与 up 对 env_file 的展开会因 Compose 版本而异，保存实际展开编排的摘要。
         printf -v overlay '{"services":{"%s":{"labels":{"io.ingot.component-config":"%s"}}}}' "$name" "$config_hash"
         "${compose[@]}" -f - up -d --no-deps --pull never --no-build --wait --wait-timeout "$timeout" "$name" <<<"$overlay" >/dev/null
-    elif [[ -z "$container" ]]; then echo missing
+    elif [[ -z "$container" ]]; then echo "$runtime_identity"
     else
         wanted=$("${compose[@]}" config --images) || return 1
         actual=$(docker inspect -f '{{.Image}}' "$container") || return 1

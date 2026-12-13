@@ -24,6 +24,10 @@
 /srv/ingot/test/deploy.sh install
 ~~~
 
+全新实例先启动缺失的随包组件，等 MySQL、Nacos 就绪，再预检全部目标库和 Nacos 差异。只有本次初装的库能自动执行紧随初装的增量。保留的数据目录、存量库迁移、需登记的基线和已有不同配置均要人工核对。中断后使用同一安装根续办，已核验的步骤保留原计划号。遇到分步审批后，重跑 `--bootstrap` 不能替代审批。
+
+随包 MySQL 和 Nacos 都由本次全新安装启动时，在 `deploy.env` 配置 `NACOS_ADMIN_USERNAME=nacos` 和指向 0600 文件的 `NACOS_ADMIN_PASSWORD_FILE`。工具先登录，仅对随包地址 `nacos:8848` 调用首次设置接口，不能重置已有密码。确保运行账号已可读取快照。全新安装可在发布前创建缺失的业务 namespace。外部 Nacos 请事先配置管理员与运行账号权限。
+
 审批文件为 0600 JSON，字段为 plan、owner、action（middleware-apply、db-apply 或 nacos-apply）、operator、reference、expiresUnix 和 backup。backup 填可恢复快照或核实的空库备份引用。Nacos 另填布尔值 exclusiveWindow 并在目标侧实际协调独占。也可使用终端确认。审批依据与步骤结果分别位于 state/authorizations 和 releases/<记录>/。中断先回读现场。部分 DDL 需由 DBA 对照历史、结构与备份修复，重新预览并授权登记实际结果。应用回退保留数据库和账本的真实位点。
 
 各库优先取 DB_<服务大写>_ADMIN_USERNAME 与 DB_<服务大写>_ADMIN_PASSWORD_FILE，其次取 DB_ADMIN_USERNAME / DB_ADMIN_PASSWORD_FILE，最后取运行凭据。Nacos 可覆盖 NACOS_ADMIN_USERNAME / NACOS_ADMIN_PASSWORD_FILE。维护工具使用实例网络。数据库账号须能读取目标库的完整结构。写入还需要建库（仅库不存在时）、建表、迁移、种子及历史权限。
@@ -32,7 +36,7 @@
 
 IAM 初装前，将环境负责人独立交接的每实例一次性平台口令放入受限文件，在 deploy.env 设置 INITIAL_PLATFORM_PASSWORD_FILE。目标端生成 BCrypt 种子并要求首次改密。已有账号保留原密码。两端 OAuth 客户端的 ID、scope 和回调 URI 取本实例的 in-bff-apps.yml。
 
-在四库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
+在四库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。账本维护优先使用 Auth 运行变量 `INGOT_SECURITY_LEDGER_STORAGE_MODE`，再读取服务和公共快照。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
 
 ~~~bash
 docker run --rm --pull=never --network "$INSTANCE_NETWORK" --env-file "$PRIVATE_LEDGER_ENV" \
@@ -41,7 +45,7 @@ docker run --rm --pull=never --network "$INSTANCE_NETWORK" --env-file "$PRIVATE_
   org.springframework.boot.loader.launch.PropertiesLauncher initialize
 ~~~
 
-按目标机手册提交外部核验回执。将候选记录中的 frontend/platform、frontend/tenant 和 frontend/proxy 交给站点维护方，配套发布域名、TLS 信任和两端同源 /api、/login/ 路由。单端变更同时核对另一端及后端兼容性。通过正式管理入口使用初始平台账号登录并改密，创建演练租户及测试账号，再分别验登录、受保护资源和注销。全部必需项通过后提交验收回执，current 原子切换。
+按目标机手册提交外部核验回执。将候选记录中的 frontend/platform、frontend/tenant 和 frontend/proxy 交给站点维护方，配套发布域名、TLS 信任和两端同源 /api、/login/ 路由。前端构建只注入本实例核验过的清单根及最低世代。将快照中标准 Base64 编码的 P-256 SPKI 解码为 DER，核对指纹后按无填充 Base64url 编码到前端信任配置。单端变更同时核对另一端及后端兼容性。通过正式管理入口使用初始平台账号登录并改密，创建演练租户及测试账号，再分别验登录、受保护资源和注销。全部必需项通过后提交验收回执，current 原子切换。
 
 ## DBA 或配置平台执行
 

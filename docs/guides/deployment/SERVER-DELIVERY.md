@@ -135,7 +135,7 @@ cd /srv/incoming/ingot-…/
 | `$INSTALL_DIR/config/middleware/<组件>.env` | 包内 `middleware/<组件>/env.example` | 每个随包中间件一份，权限 `0600`。账号口令要和 `env.gradle` 上半部分填的一致 |
 | `$INSTALL_DIR/deploy.env` | 包内 `services/deploy.env.example` | 权限 `0600`。至少设置 `INITIAL_PLATFORM_PASSWORD_FILE`，指向平台管理员的初始口令文件 |
 
-Nacos 管理员的首次登录需要在 Nacos 控制台手工完成一次，完成后重跑原 `install` 命令继续。
+本次全新安装同时启动随包 MySQL 和 Nacos 时，可在 `deploy.env` 设置 `NACOS_ADMIN_USERNAME=nacos` 和 `NACOS_ADMIN_PASSWORD_FILE`，指向另行交接的 0600 文件。使用随包地址 `nacos:8848` 时，工具可完成首次管理员设置并创建缺失的业务 namespace。已有管理员密码不会被重置。也可先通过控制台完成设置并核对运行账号权限，再重跑原 `install` 命令。详见[初装与维护](../../../deploy/release/MAINTENANCE.md)。
 
 服务器不是全新时去掉 `--bootstrap`。安装会停在待办上，用 `"$INSTALL_DIR/deploy.sh" status` 查看计划，逐项确认后重跑。
 
