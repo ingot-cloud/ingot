@@ -97,7 +97,7 @@ class ServiceImage {
 
     private Map local(Map data) {
         def image = inspect(plan.reference)
-        require(image.Id == data.imageId && image.Id ==~ /sha256:[0-9a-f]{64}/, '本地镜像 ID 与批次记录不符')
+        require(image.Id == (data.localId ?: data.imageId) && image.Id ==~ /sha256:[0-9a-f]{64}/, '本地镜像 ID 与批次记录不符')
         String actual = "${image.Os}/${image.Architecture}"
         require(actual == plan.platform, "实际镜像平台 ${actual} 与 ${plan.platform} 不符")
         String options = image.Config.Env.findAll { it.startsWith('JAVA_OPTS=') || it.startsWith('JAVA_TOOL_OPTIONS=') ||
@@ -115,10 +115,12 @@ class ServiceImage {
         def pull = requiresBasePull() ? ['--pull'] : []
         Path iid = directory.resolve('.iid-' + UUID.randomUUID())
         try {
-            command('buildx 构建服务镜像', ['buildx','build'] + pull + ['--platform',plan.platform,'--load','--iidfile',iid,
+            command('buildx 构建服务镜像', ['buildx','build','--provenance=false'] + pull + ['--platform',plan.platform,'--load','--iidfile',iid,
                     '-t',plan.reference,context])
-            data.imageId = Files.readString(iid).trim()
+            data.localId = Files.readString(iid).trim()
             def actual = local(data)
+            // containerd 镜像存储的本机 ID 可以是 manifest 摘要，交付始终绑定 TAR 内的 config。
+            data.imageId = actual.Descriptor?.annotations?.get('config.digest') ?: actual.Id
             data.actualPlatform = "${actual.Os}/${actual.Architecture}".toString()
             write(record, data)
         } finally {

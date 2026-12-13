@@ -20,11 +20,11 @@ class ReceiveTest(unittest.TestCase):
         self.destination = self.base / "destination"
         self.destination.mkdir()
 
-    def make(self, extra=None):
-        content = b"public payload"
-        checks = hashlib.sha256(content).hexdigest() + "  doc/sample.txt\n"
+    def make(self, extra=None, files=None):
+        files = files or {"doc/sample.txt": b"public payload"}
+        checks = "".join(f"{hashlib.sha256(body).hexdigest()}  {name}\n" for name, body in files.items())
         with tarfile.open(self.archive, "w:gz") as archive:
-            for name, data in [("doc/sample.txt", content), ("SHA256SUMS", checks.encode())]:
+            for name, data in [*files.items(), ("SHA256SUMS", checks.encode())]:
                 entry = tarfile.TarInfo(STEM + "/" + name)
                 entry.size = len(data)
                 archive.addfile(entry, io.BytesIO(data))
@@ -44,6 +44,15 @@ class ReceiveTest(unittest.TestCase):
         self.assertEqual(self.receive(expected), 0)
         self.assertEqual((self.destination / STEM / "doc/sample.txt").read_bytes(), b"public payload")
         self.assertNotEqual(self.receive(expected), 0)
+
+    def test_mysql_bind_mounts_only(self):
+        script = "middleware/mysql/01-accounts.sh"
+        schema = "middleware/mysql/nacos-schema.sql"
+        protected = "protected/environment.tar.age"
+        self.assertEqual(self.receive(self.make(files={script: b"script", schema: b"sql", protected: b"sealed"})), 0)
+        root = self.destination / STEM
+        for name, mode in [(script, 0o755), (schema, 0o644), (protected, 0o600), ("middleware/mysql", 0o700)]:
+            self.assertEqual((root / name).stat().st_mode & 0o777, mode, name)
 
     def test_reject_undeclared_duplicate_or_link(self):
         link = tarfile.TarInfo(STEM + "/link")

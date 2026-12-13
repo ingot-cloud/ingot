@@ -155,7 +155,7 @@ class ReleaseMaterials {
         }
     }
 
-    Map supplements(Path dir, Map choices, List platforms, String transport) {
+    Map frontend(Path dir, Map choices) {
         Map components = externalComponents(job.repo)
         ['platform','tenant'].each { end ->
             Path dist = choices[end + 'Dist']
@@ -169,6 +169,22 @@ class ReleaseMaterials {
                                compatibility:'verify-other-frontend-and-backend-before-update']
         }
         if (choices.platformDist || choices.tenantDist) PROXY.each { n -> copy(choices.proxyDir.resolve(n),dir.resolve('frontend/proxy/' + n)) }
+        if (choices.platformDist || choices.tenantDist) components.proxy = [state:'included', templates:PROXY,
+                sha256:sha(json(inventory(dir.resolve('frontend/proxy'), PROXY)).getBytes('UTF-8')),
+                prerequisites:['目标域名或 IP 双端口','TLS 证书及私钥由目标机提供','两端 /login/ 和 /api 同源路由']]
+        scan(dir)
+        if (choices.platformDist || choices.tenantDist) {
+            def trust = new FrontendTrust(choices.frontendTrust, job.env)
+            ['platform','tenant'].each { end ->
+                if (choices[end + 'Dist']) components[end].h2 = trust.verify(dir.resolve("frontend/" + end), end)
+            }
+        }
+        return components
+    }
+
+    /** 核对组件身份及编排，离线收集 TAR，在线收集固定引用。 */
+    void middleware(Path dir, Map choices, List platforms, String transport, Map components) {
+        if (!choices.middleware) return
         Map catalog = catalog(job.repo)
         choices.middleware.each { component ->
             // 组件清单内的上游镜像只核对身份和结构；其它来源的镜像继续做内容扫描。
@@ -239,10 +255,6 @@ class ReleaseMaterials {
         }
         // 大型镜像已按 Docker 层、config 和 ID 逐项核验。
         def scannedImages = components.values().collectMany { c -> (c.images ?: []).collect { it.file }.findAll() }.toSet()
-        files(dir).findAll { !(it in scannedImages) }.each { job.options.session.scanPublic(dir.resolve(it), it) }
-        if (choices.platformDist || choices.tenantDist) components.proxy = [state:'included', templates:PROXY,
-                sha256:sha(json(inventory(dir.resolve('frontend/proxy'), PROXY)).getBytes('UTF-8')),
-                prerequisites:['目标域名或 IP 双端口','TLS 证书及私钥由目标机提供','两端 /login/ 和 /api 同源路由']]
-        return components
+        files(dir).findAll { it.startsWith('middleware/') && !(it in scannedImages) }.each { job.options.session.scanPublic(dir.resolve(it), it) }
     }
 }

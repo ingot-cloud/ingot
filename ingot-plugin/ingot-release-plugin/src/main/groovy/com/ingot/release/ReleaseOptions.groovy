@@ -50,6 +50,7 @@ class ReleaseOptions {
         List explicit = null
         if (root.hasProperty('ingotServices')) explicit = session.selected()
         else if (local('delivery.services') != null) explicit = names(local('delivery.services'), session.modules.keySet(), 'delivery.services')
+        check(!reuse || explicit == null || !explicit.empty, 'REUSE 不能指定空服务范围，请改用 OFFLINE 或 ONLINE')
         if (explicit != null) return explicit
         return reuse ? [] : session.modules.keySet().toList().sort()
     }
@@ -100,7 +101,7 @@ class ReleaseOptions {
                     '口令文件须在检出和输出根之外')
             opts.age = root.findProperty('ingotAgeTool') ?: 'ingot-age'
         }
-        ['platformDist','tenantDist','proxyDir','middlewareDir'].each { field ->
+        ['platformDist','tenantDist','frontendTrust','proxyDir','middlewareDir'].each { field ->
             def value = option('ingot' + field.capitalize(),'delivery.' + field)
             if (value != null) opts[field] = path(value, field)
         }
@@ -110,6 +111,7 @@ class ReleaseOptions {
         }
         opts.middleware = middleware()
         check(!(opts.platformDist || opts.tenantDist) || opts.proxyDir, '前端需要配套的 proxyDir')
+        check(!(opts.platformDist || opts.tenantDist) || opts.frontendTrust, '前端需要独立核验的 frontendTrust')
         return opts
     }
 }

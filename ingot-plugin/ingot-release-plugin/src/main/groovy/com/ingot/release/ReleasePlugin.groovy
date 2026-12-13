@@ -45,13 +45,13 @@ class ReleasePlugin implements Plugin<Project> {
             }
             session.modules.values().each { module ->
                 module.tasks.matching { it.name in ['jar','bootJar','ingotAssemble'] }.configureEach {
-                    mustRunAfter(jobs.values()*.prepare)
+                    mustRunAfter(jobs.values()*.prepare, jobs.values()*.export)
                 }
             }
             session.operations.each { path, op ->
                 def module = session.modules[op.service]
                 module.tasks.named(path.tokenize(':').last()).configure {
-                    mustRunAfter(jobs.values()*.prepare)
+                    mustRunAfter(jobs.values()*.prepare, jobs.values()*.export)
                     doFirst {
                         jobs.keySet().findAll { it.actions }.each { check(it.ready, '发布输入尚未通过，停止镜像操作') }
                     }
@@ -83,16 +83,18 @@ class ReleasePlugin implements Plugin<Project> {
             }
         }
         tasks.export = register('ExportMiddleware', "按 ${label} 的目标平台导出所选中间件组件，已导出则跳过", false) {
-            doLast { new MiddlewareExport(job).run() }
+            doLast { job.exportMiddleware() }
         }
         tasks.prepare = register('PrepareRelease', "${label} 交付输入检查", false) {
-            mustRunAfter tasks.deliveryInputs, tasks.export
+            mustRunAfter tasks.deliveryInputs
             doLast { job.prepare(resources.get()) }
         }
+        tasks.export.configure { mustRunAfter tasks.prepare }
         Map summaries = [Package:"生成 ${label} 离线标准包，只含服务镜像和部署工具", Publish:"推送镜像并生成 ${label} 在线标准包"]
         ['Package':'Save','Publish':'Push'].each { action, step ->
             tasks[action] = register(action, summaries[action], false) {
                 dependsOn tasks.prepare
+                mustRunAfter tasks.export
                 dependsOn { job.options.scope(false).collect { session.modules[it].tasks.named("docker${step}${job.suffix}") } }
                 doLast { job.standard(action == 'Package' ? 'offline' : 'online') }
             }

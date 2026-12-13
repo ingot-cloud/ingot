@@ -18,18 +18,21 @@ class MiddlewareExport {
         session = job.options.session
     }
 
-    /** 交付预检前按配置推算目标平台。预检确定实际平台后会再核对一次。 */
+    /** 独立调用导出任务时按本次选定服务的平台映射导出。 */
     List<String> platforms() {
-        def planned = job.options.scope(false).collect { session.images[job.env + '/' + it]?.plan?.platform }.findAll()
-        if (planned) return planned.unique(false).sort(false)
         def fallback = job.root.findProperty('ingotPlatform') ?: job.options.local('platform') ?: 'linux/amd64'
         check(fallback in ['linux/amd64','linux/arm64'], '目标平台仅支持 linux/amd64 或 linux/arm64')
-        return [fallback]
+        def selected = job.options.scope(false)
+        if (!selected) return [fallback]
+        return selected.collect { name ->
+            job.root.findProperty("ingotPlatform.${name}") ?: job.options.local('platforms.' + name) ?: fallback
+        }.unique(false).sort(false)
     }
 
     void run(List<String> platforms = platforms()) {
         List<String> names = job.options.exported()
         if (!names) return
+        check(platforms && platforms.every { it in ['linux/amd64','linux/arm64'] }, '目标平台仅支持 linux/amd64 或 linux/arm64')
         Map catalog = ReleaseMaterials.catalog(job.repo)
         def missing = names.findAll { !catalog.components.containsKey(it) }
         check(!missing, "${missing} 不随仓库提供，请用 middlewareDir 指定已准备好的组件目录")
@@ -117,7 +120,15 @@ class MiddlewareExport {
         command(['pull','--platform',platform,pinned], "拉取 ${reference}（${platform}）")
         def image = identify(pinned)
         check(image && "${image.Os}/${image.Architecture}".toString() == platform, "${reference} 的实际平台不是 ${platform}")
-        Map row = [platform:platform, reference:reference, imageId:image.Id]
+        Path manifest = dir.resolve("references/${arch}.json")
+        Files.deleteIfExists(manifest)
+        session.commands.captureManifest(cwd, docker, pinned, manifest)
+        check(sha(manifest) == digest.tokenize(':').last(), '中间件仓库清单摘要不符')
+        String config = read(manifest).config?.digest
+        check(config ==~ /sha256:[0-9a-f]{64}/ && image.Id in [digest, config],
+                "${reference} 的仓库清单与镜像 ID 不符")
+        Map row = [platform:platform, reference:reference, imageId:config, repoDigest:pinned,
+                   manifest:"references/${arch}.json".toString()]
         session.locks.get().lock(Path.of(System.getProperty('user.home'), '.gradle', 'ingot-image-locks', sha(reference.getBytes('UTF-8'))))
         Files.createDirectories(dir.resolve('images'))
         Path pending = Files.createTempFile(dir.resolve('images'), '.export-', '.tmp')
@@ -135,13 +146,6 @@ class MiddlewareExport {
             row.sha256 = sha(pending)
             Files.move(pending, dir.resolve(row.tar), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { Files.deleteIfExists(pending) }
-        row.repoDigest = pinned
-        row.manifest = "references/${arch}.json".toString()
-        Path manifest = dir.resolve(row.manifest)
-        Files.deleteIfExists(manifest)
-        session.commands.captureManifest(cwd, docker, pinned, manifest)
-        check(sha(manifest) == digest.tokenize(':').last() && read(manifest).config?.digest == image.Id,
-                "${reference} 的仓库清单与镜像 ID 不符")
         return row
     }
 }

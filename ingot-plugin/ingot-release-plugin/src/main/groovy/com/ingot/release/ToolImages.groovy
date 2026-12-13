@@ -44,12 +44,14 @@ class ToolImages {
                     def image = info(selected)
                     check("${image.Os}/${image.Architecture}".toString() == platform, '已有部署工具平台错误')
                     command(['image','tag',image.Id,ref])
-                } else command(['buildx','build','--platform',platform,'--load','--tag',ref,context])
-                data = [recipe:recipe, selected:selected, reference:ref, platform:platform, imageId:info(ref).Id]
+                } else command(['buildx','build','--provenance=false','--platform',platform,'--load','--tag',ref,context])
+                def built = info(ref)
+                data = [recipe:recipe, selected:selected, reference:ref, platform:platform, localId:built.Id,
+                        imageId:built.Descriptor?.annotations?.get('config.digest') ?: built.Id]
                 session.commands.write(record, data)
             }
             def actual = info(ref)
-            check(actual.Id == data.imageId && "${actual.Os}/${actual.Architecture}".toString() == platform, '本地工具镜像与记录不符')
+            check(actual.Id == (data.localId ?: data.imageId) && "${actual.Os}/${actual.Architecture}".toString() == platform, '本地工具镜像与记录不符')
             Path tar = dir.resolve('ingot-deploy-tools.tar')
             if (data.tarSha256 || Files.exists(tar)) {
                 check(data.tarSha256 && Files.isRegularFile(tar, LinkOption.NOFOLLOW_LINKS) && sha(tar) == data.tarSha256, '工具 TAR 冲突')
@@ -64,7 +66,7 @@ class ToolImages {
                     session.commands.write(record, data)
                 } finally { Files.deleteIfExists(pending) }
             }
-            def versions = new JsonSlurper().parseText(command(['run','--rm','--pull=never','--network','none','--read-only','--user','65532:65532',data.imageId,'versions']))
+            def versions = new JsonSlurper().parseText(command(['run','--rm','--pull=never','--network','none','--read-only','--user','65532:65532',actual.Id,'versions']))
             check(versions.targetProtocol == 2 && ['python','yaml','openssl','mysql','age','nacos'].every { versions[it] instanceof String && versions[it] }, '工具能力不完整')
             if (online) {
                 backend.login()
@@ -81,7 +83,7 @@ class ToolImages {
             if (transport == 'online') {
                 def raw = job.options.session.commands.checked(job.root.rootDir, [item.backend.docker,'image','inspect',data.reference], '推送前核对工具镜像')
                 def local = new JsonSlurper().parseText(raw).first()
-                check(local.Id == data.imageId && "${local.Os}/${local.Architecture}".toString() == platform, '工具标签已变化')
+                check(local.Id == (data.localId ?: data.imageId) && "${local.Os}/${local.Architecture}".toString() == platform, '工具标签已变化')
                 item.backend.pushRecord(item.state, data, data.reference)
                 row.repoDigest = data.repoDigest
                 job.captureReference(folder,row,"references/tools-${platform.tokenize('/').last()}.json",item.backend.docker)

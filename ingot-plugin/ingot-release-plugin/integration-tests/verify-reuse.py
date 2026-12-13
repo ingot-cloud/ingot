@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """用可信 TEST 在线标准包验证 REUSE 输入、来源和整批推送前置检查。"""
 import argparse
+import base64
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 
@@ -43,7 +46,7 @@ def exercise(base, trusted, tmp):
     for customer in ["one","two"]:
         gradle("ingotDeliverTest", *args, "-PingotCustomer=" + customer, "-PingotDeliveryBatch=a")
         result = json.loads(next((tmp / "out").glob(f"**/deliveries/{customer}/a/result.json")).read_text())
-        subprocess.run(["python3", Path(__file__).with_name("verify-package.py"), result["archive"], result["sha256"],
+        subprocess.run([sys.executable, Path(__file__).with_name("verify-package.py"), result["archive"], result["sha256"],
                         "--application-sha256", trusted], check=True)
     gradle("ingotDeliverProd", *args, failure="环境、来源或交付方式不符")
     gradle("ingotDeliverTest", *args, "-PingotServices=auth", failure="范围或平台映射不符")
@@ -87,10 +90,43 @@ def exercise(base, trusted, tmp):
     proxy.mkdir()
     for n in ("nginx-domains.conf","nginx-ip.conf","application.locations.conf","application.security.conf","README.md"):
         (proxy / n).write_text("# fixture\n")
+    gradle("ingotDeliverTest", *args, "-PingotServices=none", failure="REUSE 不能指定空服务范围")
+    frontend = ["-PingotTenantDist=" + str(dist), "-PingotTenantVersion=1.0", "-PingotProxyDir=" + str(proxy)]
+    gradle("ingotDeliverTest", *args, *frontend, failure="frontendTrust")
+    policy = tmp / "policy.json"
+    roots = re.findall(r"^ +- (MFkwEwYH[^ ]+?==)$",
+                       (ROOT / "nacos/TEST_GROUP/in-security-crypto.yml").read_text(), re.M)
+    policy.write_text(json.dumps(dict(environment="test", minimumGeneration=3, roots=roots[:1])))
+    frontend.append("-PingotFrontendTrust=" + str(policy))
     gradle("ingotDeliverTest", "-PingotDeliveryMode=ONLINE", "-PingotRegistry=localhost:1", "-PingotImmutableTags=true",
-           "-PingotServices=gateway", "-PingotTenantDist=" + str(dist), "-PingotTenantVersion=1.0",
-           "-PingotProxyDir=" + str(proxy), failure="发现敏感材料")
-    print("PASS 两客户复用、独立摘要、清单及路径拒绝、凭据互斥、敏感输入在首个镜像操作前阻断")
+           "-PingotServices=gateway", "-PingotMiddleware=redis", *frontend, failure="发现敏感材料")
+    (dist / "index.html").write_text('<script src="app.js"></script>')
+    script = dist / "app.js"
+    generated = subprocess.check_output([sys.executable, ROOT / "deploy/release/frontend-trust.py", policy], text=True)
+    marker = generated.splitlines()[0]
+    foreign = base64.urlsafe_b64encode(base64.b64decode(roots[1])).decode().rstrip("=")
+    for content, reason in [
+        ("// missing", "缺少唯一"),
+        (marker.replace(":test:", ":prod:"), "最低世代或根不匹配"),
+        (marker.replace(":3:", ":2:"), "最低世代或根不匹配"),
+        (marker + foreign, "未授权的 h2 根"),
+        (marker + "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEH", "私钥材料"),
+    ]:
+        script.write_text(content)
+        gradle("ingotDeliverTest", *args, *frontend, failure=reason)
+    script.write_text(marker)
+    settings = dist / "test.properties"
+    # 长配置键应在线性时间内完成检查，同时保留对带前缀赋值的拒绝。
+    settings.write_text("app." + "word_" * 80 + "setting=value")
+    gradle("ingotDeliverTest", *args, *frontend, "-PingotCustomer=frontend", "-PingotDeliveryBatch=checked")
+    result = json.loads(next((tmp / "out").glob("**/deliveries/frontend/checked/result.json")).read_text())
+    with tarfile.open(result["archive"]) as archive:
+        doc = json.load(archive.extractfile(Path(result["archive"]).name[:-7] + "/manifest.json"))
+        assert doc["components"]["tenant"]["h2"] == dict(environment="test", minimumGeneration=3,
+            rootSpkiSha256=[hashlib.sha256(base64.b64decode(roots[0])).hexdigest()])
+    settings.write_text("app." + "word-" * 80 + "private_key=fixture")
+    gradle("ingotDeliverTest", *args, *frontend, failure="发现敏感材料")
+    print("PASS 两客户复用、来源、凭据、h2 前端、配置扫描及首次 Docker 操作前阻断")
 
 
 if __name__ == "__main__":

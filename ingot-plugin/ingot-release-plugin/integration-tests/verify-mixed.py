@@ -97,7 +97,7 @@ except instance.Invalid as exc:
 else: sys.exit("mixed host plan unexpectedly accepted")
 """
             subprocess.run(["docker","run","--rm","--pull=never","--read-only","--network","none","-i",
-                            "--platform",tool["platform"],"--entrypoint","python3",tool["imageId"],
+                            "--platform",tool["platform"],"--entrypoint","python3",tool["reference"],
                             "-B","-c",script,tool["platform"],tool["imageId"]],
                            input=json.dumps(manifest),text=True,check=True)
         args = ["-PingotDeliveryMode=REUSE","-PingotBasePackage=" + str(base),"-PingotBasePackageSha256=" + result["sha256"]]
@@ -144,13 +144,15 @@ else: sys.exit("mixed host plan unexpectedly accepted")
         context.mkdir()
         (context / "Dockerfile").write_text("FROM scratch\nCOPY marker /marker\n")
         (context / "marker").write_text("fixture\n")
-        subprocess.run(["docker","buildx","build","--platform","linux/amd64","--load","-t",reference,str(context)],
+        subprocess.run(["docker","buildx","build","--provenance=false","--platform","linux/amd64","--load","-t",reference,str(context)],
                        env=env, check=True, capture_output=True)
         extra.append(reference)
         kit = work / "kits/redis"
         (kit / "images").mkdir(parents=True)
         subprocess.run(["docker","image","save","--output",str(kit / "images/amd64.tar"),reference], env=env, check=True)
-        image = subprocess.check_output(["docker","image","inspect","-f","{{.Id}}",reference], env=env, text=True).strip()
+        with tarfile.open(kit / "images/amd64.tar") as archive:
+            config_entry = json.load(archive.extractfile("manifest.json"))[0]["Config"]
+            image = "sha256:" + hashlib.sha256(archive.extractfile(config_entry).read()).hexdigest()
         (kit / "compose.yml").write_text("services:\n  redis:\n    image: ${INGOT_COMPONENT_IMAGE}\n")
         digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
         (kit / "component.json").write_text(json.dumps(dict(
@@ -190,7 +192,7 @@ except instance.Invalid as exc: assert "基线" in str(exc)
 else: sys.exit("components package accepted without baseline")
 """
         subprocess.run(["docker","run","--rm","--pull=never","--read-only","--network","none","-i",
-                        "--platform","linux/amd64","--entrypoint","python3",tool["imageId"],"-B","-c",script,tool["imageId"]],
+                        "--platform","linux/amd64","--entrypoint","python3",tool["reference"],"-B","-c",script,tool["imageId"]],
                        input=json.dumps(delivered),text=True,check=True)
         declare(only + "; includeEnvironment = true")
         run("ingotDeliverProd", "-PingotBuildId=" + batch + "-parts", failure="不包含环境材料")

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
-from build import choices, files_digest, frontend_inputs, push_results
+from build import choices, files_digest, frontend_inputs, profile_properties, push_results
 from handoff import Invalid, publish, read, sha, stage, write
 
 
@@ -70,6 +70,34 @@ class Delivery(unittest.TestCase):
 
     def archive(self):
         return publish(self.transfer, self.proofs, self.store, "test", self.pipeline)
+
+    def test_runner_profile_uses_environment_root_and_records_selected_age(self):
+        audit = {}
+        tool = self.base / "ingot-age"
+        tool.write_text("#!/bin/sh\nexit 0\n")
+        tool.chmod(0o700)
+        profile = dict(includeEnvironment=True, ageTool=str(tool), envRoot=str(self.base),
+                       frontendTrust=str(self.base / "policy.json"), frontend={})
+        props = profile_properties(profile, "deliver", "REUSE", audit)
+        self.assertEqual(props["envRoot"], str(self.base))
+        self.assertEqual(props["frontendTrust"], profile["frontendTrust"])
+        self.assertNotIn("frontend", props)
+        self.assertEqual(props["ageTool"], str(tool.resolve()))
+        self.assertEqual(audit, {"ageToolSha256": sha(tool)})
+        tool.chmod(0o600)
+        with self.assertRaisesRegex(Invalid, "可执行"):
+            profile_properties(profile, "deliver", "REUSE", {})
+
+    def test_runner_rejects_retired_and_inapplicable_inputs(self):
+        for profile in ({"envDir": "/tmp/test"}, {"envRoot": "relative"}, {"envRoot": True},
+                        {"registry": "unused"}, {"platform": "linux/amd64"}):
+            with self.subTest(profile=profile), self.assertRaises(Invalid):
+                profile_properties(profile, "deliver", "REUSE", {})
+        with self.assertRaises(Invalid):
+            profile_properties({"includeEnvironment": True}, "package", "", {})
+        audit = {}
+        self.assertEqual(profile_properties({}, "deliver", "OFFLINE", audit), {"includeEnvironment": False})
+        self.assertEqual(audit, {})
 
     def test_upload_retry_and_tamper(self):
         proof = self.build()

@@ -204,7 +204,7 @@ run_instance() {
     if [[ -z "$installed" ]]; then
         if [[ "$mode" == external ]]; then
             [[ -z "$credential" ]] || fail '普通包不需要解密凭据'
-            if [[ -n "$input" || "$op" == install || ! -L "$dest/current" ]]; then
+            if [[ -n "$input" || "$op" == install || ( "$scope" != components && ! -L "$dest/current" ) ]]; then
                 input=$(host_path "${input:-${configured:-config/input}}")
                 [[ -d "$input" && "$input" == "$(realpath "$input")" ]] || fail '缺少已准备好的配置目录'
                 mounts+=(-v "$input:/input:ro"); use_config=true

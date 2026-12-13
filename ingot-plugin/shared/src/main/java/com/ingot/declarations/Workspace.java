@@ -23,7 +23,7 @@ public final class Workspace {
     private static final Pattern LEGACY = Pattern.compile("(?m)^\\s*ingotRelease\\b");
     private static final Set<String> TOP = Set.of("platform", "registry", "immutableTags", "basePackage", "basePackageSha256");
     private static final Set<String> DELIVERY = Set.of("services", "middleware", "mode", "customer", "batch",
-            "platformDist", "tenantDist", "proxyDir", "platformVersion", "tenantVersion", "middlewareDir",
+            "platformDist", "tenantDist", "frontendTrust", "proxyDir", "platformVersion", "tenantVersion", "middlewareDir",
             "includeEnvironment", "encryptionMode", "recipientFile", "passphraseFile");
 
     private Workspace() {}

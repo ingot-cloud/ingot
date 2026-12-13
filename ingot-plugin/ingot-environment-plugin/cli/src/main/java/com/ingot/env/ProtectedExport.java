@@ -5,6 +5,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.security.MessageDigest;
 import java.util.*;
 import static com.ingot.env.Formats.*;
 import static com.ingot.env.PrivateFiles.OS;
@@ -25,6 +26,18 @@ public final class ProtectedExport {
         tar.putArchiveEntry(member);
         tar.write(data);
         tar.closeArchiveEntry();
+    }
+
+    private static void verifyFrontend(Contract contract, long minimum, String expected) throws Exception {
+        var manifest = TransportManifest.verify(contract, contract.hybrid);
+        var actual = new TreeSet<String>();
+        var sha = MessageDigest.getInstance("SHA-256");
+        for (var root : (List<?>) contract.hybrid.get(Contract.TRUSTED_ROOTS)) {
+            var der = Base64.getDecoder().decode((String) root);
+            actual.add(HexFormat.of().formatHex(sha.digest(der)));
+        }
+        require(String.join(",", actual).equals(expected) && ((Number) manifest.get("generation")).longValue() >= minimum,
+                "前端根或最低世代与本次加密快照不一致");
     }
 
     /** 由发布插件以独立进程启动。控制管道仅传输非敏感标识。 */
@@ -57,6 +70,10 @@ public final class ProtectedExport {
                     var tracked = strings(store.inspect().get("files"));
                     String prefix = "nacos/" + Contract.group(env) + "/";
                     var contract = new Contract(root, env, base.resolve(prefix));
+                    if (args.length > 14) {
+                        require(args.length == 16, "前端核验参数不完整");
+                        verifyFrontend(contract, Long.parseLong(args[14]), args[15]);
+                    }
                     instance = (String) contract.ledger.get(Contract.INCARNATION);
                     var names = new TreeSet<>(List.of(ComposeInput.FILE, Outputs.runtimePath(Environment.COMMON)));
                     for (String service : services) {

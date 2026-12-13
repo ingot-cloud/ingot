@@ -34,6 +34,10 @@ tar --extract --gzip --no-same-owner --no-same-permissions --keep-old-files --di
     done <SHA256SUMS
     (( ${#seen[@]} == ${#checks[@]} + 1 ))
     sha256sum --status -c SHA256SUMS
+    # MySQL 以容器内的 mysql 用户读取两个单文件只读挂载。仅恢复这两个已验公开文件的权限。
+    # 上层目录仍为 0700，其他文件沿用接收时的私有权限。
+    if [[ -f middleware/mysql/01-accounts.sh ]]; then chmod 0755 middleware/mysql/01-accounts.sh; fi
+    if [[ -f middleware/mysql/nacos-schema.sql ]]; then chmod 0644 middleware/mysql/nacos-schema.sql; fi
 )
 mv -Tn -- "$tmp/tree/$stem" "$parent/$stem"
 [[ ! -e "$tmp/tree/$stem" ]]

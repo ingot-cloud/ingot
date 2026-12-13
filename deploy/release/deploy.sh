@@ -75,6 +75,8 @@ elif [[ "$op" == install || "$op" == upgrade || -n "$archive" || -n "$expected" 
     IFS=/ read -r stem _ <"$scratch/members"
     [[ "$stem" =~ ^ingot-[A-Za-z0-9_.-]+$ ]] || fail '归档根无效'
     tar -xzOf "$archive" "$stem/SHA256SUMS" | cmp -s - "$pkg/SHA256SUMS" || fail '解包目录不属于该归档'
+    # 原件仍由交接方保留。校验完立即释放私有副本，避免在 tmpfs 上挤占启动服务所需内存。
+    rm -- "$scratch/package"
 elif [[ "$op" != check && "$op" != prepare-tools ]]; then
     fail '请使用安装根的稳定入口'
 fi
@@ -112,6 +114,10 @@ if [[ "$op" == prepare-tools ]]; then echo '制品与工具引导记录核验通
 IFS=$'\t' read -r env mode scope < release.tsv
 [[ "$env" == test || "$env" == prod ]] || fail '未知环境'
 [[ "$mode" == external || "$mode" == PUBLIC_KEY || "$mode" == PASSPHRASE ]] || fail '未知配置保护方式'
+if [[ "$scope" == components ]]; then
+    [[ "$op" != install ]] || fail '首次安装需要六服务全量包'
+    [[ -z "$input" && -z "$credential" ]] || fail '只含组件的更新沿用已验证配置，不接受配置或解密参数'
+fi
 dest=${dest:-/srv/ingot/$env}
 [[ "$dest" == /* && "$dest" != / && "$dest" != *:* && "$dest" != *,* && "$dest" != *$'\n'* ]] || fail '安装根须为独立绝对路径'
 [[ "$(realpath -m -- "$dest")" == "$dest" ]] || fail '安装根包含链接或非标准路径'

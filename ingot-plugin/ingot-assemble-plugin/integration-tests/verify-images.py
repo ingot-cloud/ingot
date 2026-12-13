@@ -38,7 +38,8 @@ def docker_fixture():
             calls.write(ref + "\n")
         if ref.split("/")[-1].split(":")[0] == os.getenv("INGOT_TEST_FAIL_PUSH"):
             return 1
-        config = subprocess.check_output(["docker", "image", "inspect", "-f", "{{.Id}}", ref], text=True).strip()
+        image = json.loads(subprocess.check_output(["docker", "image", "inspect", ref]))[0]
+        config = image.get("Descriptor", {}).get("annotations", {}).get("config.digest", image["Id"])
         raw = json.dumps({"config": {"digest": config}}).encode()
         digest = "sha256:" + sha(raw)
         (store / sha(ref.encode())).write_text(digest)

@@ -14,7 +14,8 @@ class ReleaseJob {
     List actions = []
     boolean ready
     Path temp, output
-    List services, images
+    List services, images, platforms
+    String transport
     Map choices, compatibility, components, protection, reused
     Map bases = [:]
     ToolImages tools
@@ -136,8 +137,7 @@ class ReleaseJob {
         }
         choices = delivering ? options.customer() : [:]
         def extras = Files.createDirectory(temp.resolve('extras'))
-        String transport = choices.mode == 'ONLINE' ? 'online' : 'offline'
-        List platforms
+        transport = choices.mode == 'ONLINE' ? 'online' : 'offline'
         if (reuse) {
             reused = unpack(choices.base, choices.digest, temp)
             validateReuse()
@@ -155,13 +155,29 @@ class ReleaseJob {
             compatibility = materials.standard(Files.createDirectory(temp.resolve('public')), services)
         }
         if (choices) {
-            // 导出任务按配置推算平台；这里按实际平台再核对，缺少的平台在此补齐。
-            new MiddlewareExport(this).run(platforms)
-            components = materials.supplements(extras, choices, platforms, transport)
+            components = materials.frontend(extras, choices)
             if (choices.protect) startExporter(work)
         }
-        root.logger.lifecycle("交付预检 ${env} ${scope(services)} ${platforms}，方式 ${choices.mode ?: actions}，交付 ${transport}，来源 ${reuse ? '可信标准包' : '本次检出'}，附加 ${components?.findAll { k,v -> v.state == 'included' }?.keySet() ?: []}，推送 ${'Publish' in actions}")
-        if (!reuse) {
+        def ends = components?.findAll { k,v -> v.state == 'included' }?.keySet() ?: []
+        root.logger.lifecycle("交付预检 ${env} ${scope(services)} ${platforms}，方式 ${choices.mode ?: actions}，交付 ${transport}，来源 ${reuse ? '可信标准包' : '本次检出'}，服务 ${services}，中间件 ${choices.middleware ?: []}，前端 ${ends}，推送 ${'Publish' in actions}")
+        if (!delivering || !options.exported()) finishPreparation()
+    }
+
+    /** 独立执行时按配置导出，交付时按预检确定的实际平台导出一次。 */
+    void exportMiddleware() {
+        def exporter = new MiddlewareExport(this)
+        if (!('Deliver' in actions)) {
+            exporter.run()
+            return
+        }
+        check(platforms && choices, '中间件导出需要先完成交付预检')
+        exporter.run(platforms)
+        finishPreparation()
+    }
+
+    private void finishPreparation() {
+        if (choices) new ReleaseMaterials(this).middleware(temp.resolve('extras'), choices, platforms, transport, components)
+        if (!reused) {
             tools = new ToolImages(this)
             tools.prepare(images ?: [host], 'Publish' in actions)
         }
@@ -178,6 +194,8 @@ class ReleaseJob {
                        (reused?.root ?: temp.resolve('public')).resolve('nacos/requirements.json'),output,
                        reused?.manifest?.version ?: plan().rootVersion,
                        reused?.manifest?.buildId ?: plan().buildId]
+        def h2 = components.platform.h2 ?: components.tenant.h2
+        if (h2) command.addAll([h2.minimumGeneration, h2.rootSpkiSha256.join(',')])
         exporter = new ProcessBuilder(command.collect { it.toString() }).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         work.track(exporter)
         def signal = exporter.inputReader().readLine()

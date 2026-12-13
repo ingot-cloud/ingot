@@ -20,7 +20,8 @@ CUSTOMER = {
     "middlewareDir",
     "frontend",
     "includeEnvironment",
-    "envDir",
+    "envRoot",
+    "frontendTrust",
     "ageTool",
     "encryptionMode",
     "recipientFile",
@@ -93,6 +94,32 @@ def push_results(work):
     return rows
 
 
+def profile_properties(opts, action, mode, audit):
+    """只映射受支持的 Runner 参数，登记本次加密实际使用的文件。"""
+    require(isinstance(opts, dict), "配置文件必须为对象")
+    require("envDir" not in opts, "envDir 已停用，请用 envRoot 指向 test、prod 的父目录")
+    allowed = PUBLIC | (CUSTOMER if action == "deliver" else set())
+    if mode == "REUSE":
+        allowed = CUSTOMER | {"basePackage", "basePackageSha256"}
+    require(opts.keys() <= allowed, "配置文件含不适用的参数")
+    props = {k: v for k, v in opts.items() if k != "frontend"}
+    require(all(isinstance(v, (str, bool)) for v in props.values()), "Gradle 参数类型无效")
+    if "envRoot" in props:
+        require(isinstance(props["envRoot"], str) and Path(props["envRoot"]).is_absolute(),
+                "envRoot 需要环境根目录的绝对路径")
+    # 受保护组装必须由 Runner 显式选中，避免本机 env.gradle 默认值绕过工具登记。
+    if action == "deliver":
+        props.setdefault("includeEnvironment", False)
+    if props.get("includeEnvironment") in (True, "true"):
+        name = props.get("ageTool", "ingot-age")
+        tool = shutil.which(name) if isinstance(name, str) else None
+        require(tool, "受保护配置需要可执行的 ingot-age")
+        path = plain(Path(tool).resolve())
+        props["ageTool"] = str(path)
+        audit["ageToolSha256"] = sha(path)
+    return props
+
+
 def build(e, audit):
     env, action, mode, services, producer = choices(e)
     audit.update(environment=env, action=action, mode=mode, producer=producer, actor=e["GITLAB_USER_LOGIN"])
@@ -106,12 +133,7 @@ def build(e, audit):
     profile_dir = Path(e.get("INGOT_PROFILE_DIR", "/etc/ingot-ci/profiles"))
     profile = profile_dir / env / ((mode.lower() if mode else action) + ".json")
     opts = read(plain(profile)) if profile.exists() else {}
-    allowed = PUBLIC | (CUSTOMER if action == "deliver" else set())
-    if mode == "REUSE":
-        allowed = CUSTOMER | {"basePackage", "basePackageSha256"}
-    require(isinstance(opts, dict) and opts.keys() <= allowed, "配置文件含不适用的参数")
-    props = {k: v for k, v in opts.items() if k != "frontend"}
-    require(all(isinstance(v, (str, bool)) for v in props.values()), "Gradle 参数类型无效")
+    props = profile_properties(opts, action, mode, audit)
     props["outputDir"] = str(work)
     build_id = producer
     scope = "full" if not services or set(services) == SERVICES else "update-" + "-".join(services)
@@ -148,6 +170,8 @@ def build(e, audit):
         finally:
             if push:
                 audit["images"] = push_results(work / ".work" / env / producer)
+    if "ageToolSha256" in audit:
+        require(sha(plain(Path(props["ageTool"]))) == audit["ageToolSha256"], "构建期间 ingot-age 已变化")
     audit["phase"] = "handoff"
     kind = "delivery" if action == "deliver" else "standard"
     pattern = "deliveries/*/*" if kind == "delivery" else "standard"

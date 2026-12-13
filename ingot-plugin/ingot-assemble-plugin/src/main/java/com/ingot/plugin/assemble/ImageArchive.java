@@ -23,7 +23,8 @@ public final class ImageArchive {
     private ImageArchive() {}
 
     private static final Pattern PRIVATE = Pattern.compile("-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----[\\s\\\\nr]+[A-Za-z0-9+/=]{24,}|AGE-SECRET-KEY-1[0-9A-Z]{45,}|INGOT_SECRET_CANARY_");
-    private static final Pattern ASSIGNMENT = Pattern.compile("(?im)^[ \\t]*(?:(?:[\\w-]+[._-])+)?(?:password|private[-_]?key|client[-_]?secret|access[-_]?token)[ \\t]*[:=][ \\t]*[\"']?(?![\\s$\"'#{}]|$)[^\\r\\n #'\"}]+");
+    // 仅在点号处分段。下划线和连字符也属于单词，反复按它们分段会让长配置键产生指数级回溯。
+    private static final Pattern ASSIGNMENT = Pattern.compile("(?im)^[ \\t]*(?:[\\w-]+(?:\\.[\\w-]+)*[._-])?(?:password|private[-_]?key|client[-_]?secret|access[-_]?token)[ \\t]*[:=][ \\t]*[\"']?(?![\\s$\"'#{}]|$)[^\\r\\n #'\"}]+");
     // Quoted values in public JS, JSON and SQL can embed credentials away from a line boundary.
     private static final Pattern PUBLIC_LITERAL = Pattern.compile("(?i)(?<![a-z0-9_])(?:password|passwd|client[_-]?secret|private[_-]?key|access[_-]?token)[\"']?\\s*[:=]\\s*([\"'])((?!\\$\\{|<|REPLACE_|CHANGE_ME)[^\\s\"']{4,})\\1");
     private static final Pattern STORED_PASSWORD = Pattern.compile("\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}");
