@@ -32,6 +32,11 @@ final class TransportManifest {
     }
 
     static Map<String, Object> verify(Contract c, Map<String, Object> hybrid) {
+        return verify(c, hybrid, false);
+    }
+
+    /** 仅本机原根续签允许检查过期的来源。服务和盘点始终严格检查有效期。 */
+    static Map<String, Object> verify(Contract c, Map<String, Object> hybrid, boolean renewalSource) {
         try {
             var roots = new HashSet<PublicKey>();
             var factory = KeyFactory.getInstance("EC");
@@ -74,7 +79,7 @@ final class TransportManifest {
                     "notBefore", "expiresAt", "activeKid", "keys")) && Integer.valueOf(1).equals(doc.get("version"))
                     && PURPOSE.equals(doc.get("purpose")) && AUDIENCE.equals(doc.get("audience"))
                     && generation >= 1 && generation <= MAX_GENERATION
-                    && issued >= 0 && issued <= start && start <= now && now < end && end - start <= MAX_LIFETIME
+                    && issued >= 0 && issued <= start && start <= now && start < end && (renewalSource || now < end) && end - start <= MAX_LIFETIME
                     && hybrid.get(ACTIVE_KID).equals(doc.get("activeKid")), INVALID);
             var pairs = map(hybrid.get(PAIRS));
             require(doc.get("keys") instanceof List<?> keys && keys.size() == pairs.size(), INVALID);

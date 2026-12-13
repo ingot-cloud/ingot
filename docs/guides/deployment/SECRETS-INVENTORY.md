@@ -8,7 +8,7 @@
 ./gradlew -q --no-configuration-cache ingotSecretsInventoryProd -PingotEnvRoot=/path/to/ingot-env
 ```
 
-Windows 用 `services-env\setup.bat inventory --env dev` 或 `gradlew.bat` 的对应任务。在 IDEA 的 **Tasks → ingot** 中选择 `ingotSecretsInventoryDev`、`ingotSecretsInventoryTest` 或 `ingotSecretsInventoryProd`。如需机器读取 JSON，用 CLI 单独执行，核对退出码后才接收输出。清单含环境结构和实例标识，仅存放在受控台账。
+Windows 用 `services-env\setup.bat inventory --env dev` 或 `gradlew.bat` 的对应任务。在 IDEA 的 **Tasks → ingot** 中双击 `ingotSecretsDev`、`ingotSecretsTest` 或 `ingotSecretsProd` 看摘要。完整盘点的 `ingotSecretsInventoryDev/Test/Prod` 在 **Tasks → other**。如需机器读取 JSON，用 CLI 单独执行，核对退出码后才接收输出。清单含环境结构和实例标识，仅存放在受控台账。
 
 ## 如何读报告
 

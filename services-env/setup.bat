@@ -32,6 +32,7 @@ exit /b %errorlevel%
 echo Ingot DEV setup. See "%~dp0README.md"
 echo setup.bat                         Prepare and check DEV from services-env/env.gradle
 echo setup.bat setup --env ENV [--env-root DIR]
+echo setup.bat secrets --env ENV [--env-root DIR] [--report]  Console wizard or read-only report
 echo setup.bat inventory --env ENV [--env-root DIR]  Read-only redacted JSON inventory
 echo setup.bat plan^|rotate^|revoke^|status^|resume^|retire^|restore^|bootstrap^|publish --env ENV
 echo setup.bat init --env ENV [--env-root DIR]

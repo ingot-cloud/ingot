@@ -49,7 +49,8 @@ final class Store {
     private void ignored() throws IOException, InterruptedException {
         if (Files.notExists(root.resolve(".git"))) return;
         var names = new TreeSet<String>();
-        var paths = new ArrayList<>(List.of(base.resolve(PENDING), base.resolve(PREVIOUS)));
+        var paths = new ArrayList<>(List.of(base.resolve(PENDING), base.resolve(PREVIOUS),
+                base.resolve(SecretsConsole.SETTINGS), base.resolve(SecretBackup.STAMP)));
         if (dev) paths.add(root.resolve("services-env").resolve(DevSettings.FILE));
         allowed.forEach(k -> paths.add(path(k)));
         for (Path p : paths) if (p.startsWith(root)) names.add(root.relativize(p).toString().replace('\\', '/'));

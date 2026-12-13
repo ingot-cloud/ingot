@@ -22,6 +22,31 @@
 
 仅首次建站运行 `services-env/setup.sh bootstrap --env test`。之后用 `status` 查询。Windows 用 `setup.bat`，Gradle 可用同一动作的 `ingotSecretsStatusTest` 等任务。签发端至少每 20 秒执行一次 `publish` 并同步到节点。以首次成功读取为起点持续监控，进程每秒重读，签名自签发起 60 秒失效。只拷贝旧文件不能延长租约。签发端停机后停止受影响业务，恢复时先查独立检查点和时钟。提交中断后重新执行 `publish` 可从最新已提交状态生成投递件。
 
+## 向导与站点调度
+
+完成上述一次性建站后，操作人、节点和签发机在各自受控环境运行。站点已有调度可接入下列单次命令，不需要常驻进程。使用 Python 3.9+、cryptography 和 PyYAML。各角色只配置所需变量。
+
+### 先配置一次投递
+
+1. 签发机设置 `INGOT_SECRETS_HOME` 和 `INGOT_SECRETS_CHECKPOINT`，使用真实绝对目录。预建独立交换目录和每个部署节点的公开策略目录，彼此不得嵌套。交换目录只传签名工单和回执，可由站点的受控同步通道传递。保持工作文件名和内容不变，确保各账号可读自己的文件。不要把交换目录、签发目录或签名私钥挂载进业务容器。
+2. 在签发机运行 `./services-env/setup.sh secrets --env test`，选择 `8 → 2`。按提示填写目录，按节点选择实际部署的镜像摘要，输入 `configure test`。也可直接运行 `python3 -B services-env/secrets_ops.py configure --env test`。工具把站点摘要、目录和镜像写到签发目录的 `automation.json`。镜像更新后重做此步。若同时有本机准备材料，向导会比对实例标识。
+3. 先运行一次下面的 `sync`。核对节点目录内的 `latest.json`、`policy.json`、更新时间和访问权限。检查签发目录中的 `overlay-节点名.json` 后按原流程部署。仅交付本次成功生成且通过准入的覆盖文件。调度每 20 秒调用一次 `sync`，监控退出码和从签发至节点生效的耗时。单节点失败时仍尝试其他节点，失败返回非零。检查超时立即排查或隔离，60 秒租约保持不变。
+
+```bash
+python3 -B services-env/secrets_ops.py sync --env test
+```
+
+### 轮换、吊销和续办
+
+- 操作人在受控签发环境临时指定自己的 `INGOT_SIGNING_KEY`，进入向导，选 `5` 轮换或 `6` 吊销。选用途、填工单号、核对真实旧版本、新版本、节点和窗口。工具从签名检查点读取修订、生成操作号和待签内容。确认 `rotate test` 或 `revoke test` 后登记并执行。不要在输入框填写秘密。应用材料按下文逐用途预装或禁用。
+- 节点签名环境配置自己的 `INGOT_SIGNING_KEY`、`INGOT_SECRETS_NODE`、`INGOT_SECRETS_EXCHANGE` 和独立固定的 `INGOT_TRUST_SCOPE`、`INGOT_TRUST_ANCHOR`。从向导选 `7` 或调用 `python3 -B services-env/secrets_ops.py ack --env test`。先按工单核实每项检查，填证据编号并输入 `ack test`。工单按策略短租约刷新，回执须在签名后 60 秒内送达。超时请重验后重签。节点不需要策略私钥。
+- `sync` 校验计划摘要、阶段、签名、时间和当前修订。准备回执齐全才切换，业务确认齐全才完成。吊销直接更新策略，仍跟踪拒绝或独立隔离证明。文件写入、镜像准入和业务验证分开记录。签发机选 `7` 查看缺失节点、输入操作号续办。调度不会自动启动仅登记的计划。没有配置投递时按下文使用原命令。签名工单仅用于轮换与吊销，恢复、重置、销毁和隔离证明保留独立复核流程。
+- 站点策略摘要可用 `python3 -B services-env/secrets_ops.py summary --env test` 只读查看。中止自动化前先恢复人工续签与投递，保留最新独立检查点。操作记录和已收回执按站点审计要求归档。
+
+### 单独授权 h2 续签
+
+在独立签发机按下文准备 `operation=manifest` 的配置文件和可信记录，设置 `INGOT_H2_CONFIG` 为该文件的绝对路径。前次签发记录须含 `bindings`，首次建立绑定或换根换钥用原签发流程。使用最新已投递的公开策略与对应检查点。向导 `4` 可明确确认 `renew test` 手动续签。经授权后才在该私有配置中加入 `"autoRenew": true`，由签发机独立调度 `python3 -B services-env/secrets_ops.py renew --env test`。到期条件为已签发 14 天或剩余不超过 7 天，重复运行不增加世代。核对记录文件中的新 `manifest`、`generation` 和 `roots`，再交付公开材料并核验三服务。调度不会换根、切换活动 kid 或直接发布 Nacos。
+
 ## 计划和回执
 
 1. 运行 `status` 查当前修订。下例演示签名前的计划结构，时间字段为 UTC Unix 秒。替换示例中的实际站点、修订、过期时间和唯一操作号。

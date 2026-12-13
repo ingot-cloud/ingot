@@ -17,8 +17,10 @@ import static com.ingot.env.Store.*;
  */
 public final class Main {
     static final String CHECK = "check", SETUP = "setup", INIT = "init", INVENTORY = "inventory";
+    private static final String SECRETS = "secrets", REPORT = "--report", INTERACTIVE = "--interactive";
     static final String CONFIG = "--config-dir", COMPOSE = "--compose-env";
     private static final String ROOT = "--root", ENV = "--env", SERVICE = "--service", PROCESS = "--process-env";
+    private static final Set<String> SWITCHES = Set.of(PROCESS, REPORT, INTERACTIVE);
     static final String STATUS = "远端 Nacos 发布、账本就绪、真实服务启动均未验证。";
     private static final Set<String> LIFECYCLE = Set.of("plan", "rotate", "revoke", "status", "resume",
             "retire", "restore", "publish", "bootstrap");
@@ -56,17 +58,18 @@ public final class Main {
         }
         require(!old.contains(EnvironmentDirectories.LEGACY_OPTION),
                 "--env-dir 已停用。请改用 --env-root <环境根目录>，其下固定 test、prod 子目录；缺省为仓库同级的 ingot-env");
-        require(SETUP.equals(action) || CHECK.equals(action) || INIT.equals(action) || INVENTORY.equals(action) || LIFECYCLE.contains(action),
+        require(SETUP.equals(action) || CHECK.equals(action) || INIT.equals(action) || INVENTORY.equals(action) || LIFECYCLE.contains(action) || SECRETS.equals(action),
                 "请通过 --help 查看环境与密钥操作。新建和导入请配置 env.gradle 后运行 setup。");
         var allowed = new HashSet<>(Set.of(ENV, EnvironmentDirectories.OPTION));
+        if (SECRETS.equals(action)) allowed.addAll(List.of(REPORT, INTERACTIVE));
         if (CHECK.equals(action)) allowed.addAll(List.of(CONFIG, COMPOSE, SERVICE, PROCESS));
         var values = new HashMap<String, String>();
         for (int i = 1; i < args.length; i++) {
             String name = args[i];
             require(allowed.contains(name) && !values.containsKey(name), "参数无效或重复，请查看 --help");
-            if (!PROCESS.equals(name))
+            if (!SWITCHES.contains(name))
                 require(++i < args.length && !args[i].isBlank() && !args[i].startsWith("--"), name + " 缺少值");
-            values.put(name, PROCESS.equals(name) ? "" : args[i]);
+            values.put(name, SWITCHES.contains(name) ? "" : args[i]);
         }
         require(ENVS.contains(values.getOrDefault(ENV, "")), "请指定 --env dev|test|prod");
         require(!values.containsKey(SERVICE) || values.containsKey(PROCESS), "--service 仅用于 --process-env");
@@ -92,6 +95,14 @@ public final class Main {
             return;
         }
         String env = options.get(ENV);
+        if (SECRETS.equals(action)) {
+            require(!options.containsKey(REPORT) || !options.containsKey(INTERACTIVE), "报告与交互模式不可同时指定");
+            Path base = EnvironmentDirectories.resolve(root, env, options.get(EnvironmentDirectories.OPTION), System.getenv(), true);
+            var store = new Store(root, base, env);
+            boolean menu = !options.containsKey(REPORT) && (System.console() != null || options.containsKey(INTERACTIVE));
+            new SecretsConsole(store, env, config(store)).run(menu);
+            return;
+        }
         if (LIFECYCLE.contains(action)) {
             require(options.size() == 1, "密钥操作仅接受 --env，使用受控签发目录");
             String python = File.separatorChar == '/' ? "python3" : "python";
@@ -140,7 +151,9 @@ public final class Main {
             throw new Problem("尚未准备环境。请先运行 ingotSetup" + suffix + " 或 setup.sh setup --env " + env);
         DevSettings prepared;
         try (var ignored = store.session(checking)) {
-            prepared = new Preparation(store, env).configured(config(store), checking, options);
+            var preparation = new Preparation(store, env);
+            prepared = preparation.configured(config(store), checking, options);
+            if (!checking) new SecretsConsole(store, env, config(store)).afterSetup(preparation);
         }
         if (checking) return;
         if (prepared.initialize().apply()) {

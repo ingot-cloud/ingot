@@ -150,6 +150,8 @@ public final class SetupSmoke {
         checkDatabaseDefaults(base, "TEST_GROUP");
         gradle(root, true, "ingotCheckTest");
         String inventory = gradle(root, true, "ingotSecretsInventoryTest");
+        String testHealth = gradle(root, true, "ingotSecretsTest");
+        require(testHealth.contains("密钥健康") && !testHealth.contains("选择操作"), "invalid Test testHealth report");
         require(inventory.contains("local-verified") && inventory.contains("rootSpkiSha256")
                 && !inventory.contains(base.toString()), "invalid TEST inventory");
         // 调整发布选项不影响已准备好的环境。未定义的字段会被指出。
@@ -165,6 +167,8 @@ public final class SetupSmoke {
         Files.writeString(prod.resolve("env.gradle"), release.replace("mysql {", "mysql { " + CUSTOM_DATABASES + ";"));
         run(root, true, wrapper, "-q", "ingotSetupProd", override);
         run(from, true, script, "check", "--env", "prod", "--env-root", "../另一 环境");
+        String prodHealth = run(root, true, wrapper, "-q", "ingotSecretsProd", override);
+        require(prodHealth.contains("密钥健康") && !prodHealth.contains("选择操作"), "invalid Prod prodHealth report");
         require(!stable.equals(Files.readString(prod.resolve("secrets.json"))), "independent materials");
         require(Files.readString(prod.resolve("compose.env")).contains("IAM_DATABASE=fixture_iam"), "compose custom IAM database");
         checkCustomDatabases(prod);
@@ -217,6 +221,8 @@ public final class SetupSmoke {
         Files.writeString(first.resolve(CONFIG), "\uFEFF" + DATA);
         gradle(first, true, SETUP);
         String stable = Files.readString(first.resolve(MATERIAL));
+        String devHealth = gradle(first, true, "ingotSecretsDev");
+        require(devHealth.contains("密钥健康") && !devHealth.contains("选择操作"), "invalid Dev devHealth report");
         checkDatabaseDefaults(first.resolve(DEV), "DEV_GROUP");
         checkCli(first, true);
         run(first.resolve("services-env"), true, WINDOWS ? "setup.bat" : "./setup.sh");

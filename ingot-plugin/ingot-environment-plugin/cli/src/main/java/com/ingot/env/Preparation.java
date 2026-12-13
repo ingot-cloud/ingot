@@ -23,13 +23,14 @@ final class Preparation {
     private static final String IDENTITY = "identity", FILES = "files", ORIGIN = "origin", CONTENT = "content";
     private static final String INPUT_HASH = "inputHash", MODE_KEY = "mode", IDEA_TYPE = "idea";
     /**
-     * <p>区分本地写入、一致性检查和检查后的脱敏输出。只有 PREPARE 可以保存文件。</p>
+     * <p>区分本地写入、一致性检查和检查后的脱敏输出。只有准备与显式续签可以保存文件。</p>
      *
      * @author jy
      * @since 1.0.0
      */
-    private enum Operation { PREPARE, CHECK, INVENTORY }
+    private enum Operation { PREPARE, CHECK, INVENTORY, RENEW }
 
+    private boolean renewed;
     private final String retry;
     private final Store store;
     private final String env;
@@ -84,6 +85,17 @@ final class Preparation {
             require(Files.notExists(store.base.resolve(name)), "已有环境请恢复或导入原材料");
     }
 
+    boolean renewed() {
+        return renewed;
+    }
+
+    /** 显式续签不触发初始化、远端发布或环境切换。 */
+    void renew(Path path) throws Exception {
+        var settings = DevSettings.parse(path, OS.read(path), env);
+        execute(Operation.RENEW, Map.of(), settings);
+        execute(Operation.INVENTORY, Map.of(), settings);
+    }
+
     String inventory(Path path) throws Exception {
         String text = OS.read(path);
         require(text != null, "缺少环境配置");
@@ -92,7 +104,8 @@ final class Preparation {
 
     private String execute(Operation action, Map<String, String> options, DevSettings settings) throws Exception {
         boolean inventory = action == Operation.INVENTORY;
-        boolean checking = action != Operation.PREPARE;
+        boolean checking = action == Operation.CHECK || inventory;
+        boolean manual = action == Operation.RENEW;
         var manifest = store.inspect();
         require(manifest.isEmpty() || manifest.containsKey(STATE), "托管清单缺少配置记录，请从成套备份恢复");
         var previous = manifest.isEmpty() ? Map.<String, String>of() : strings(manifest.get(STATE));
@@ -107,6 +120,8 @@ final class Preparation {
         boolean fresh = settings.mode() == Mode.NEW && !ready;
         boolean provision = settings.mode() == Mode.NEW && settings.config() != null
                 && Boolean.TRUE.equals(saved.get("provision")) && manifest.isEmpty();
+        if (manual) require(ready && !previous.isEmpty() && SecretsConsole.personal(store, settings),
+                "只能为本人独立准备的非受管 DEV 续签");
         checkOwnership(settings, previous, original, ready, checking, provision);
         Map<String, String> inputs = settings.inputs();
         Path folder = null;
@@ -153,6 +168,12 @@ final class Preparation {
         next.put(STATE, sourceState(settings, previous, c, folder, imported, inputText));
         material.put(SOURCE, source.toString());
         material.put(DIGEST, c.digest);
+        if (!checking && ready && !previous.isEmpty() && SecretsConsole.personal(store, settings)
+                && (manual || SecretsConsole.autoRenew(store, material))) {
+            if (manual) require(inputText.equals(original) && next.get(STATE).equals(previous),
+                    "本机配置或来源已变化，请先核对 Setup");
+            renewed = Materials.renew(c, material, OS.read(store.path(Outputs.SNAPSHOT + c.group + "/" + CRYPTO_FILE)), manual);
+        }
         var snapshot = render(c, material);
         var keys = strings(material.get(KEYS));
         var rows = environment.expand(inputs);
@@ -175,6 +196,7 @@ final class Preparation {
             System.out.println("[检查通过] 输入与实际文件一致。" + STATUS);
             return "";
         }
+        if (renewed) SecretInventory.report(c, snapshot, material, rows, settings);
         var updates = new TreeMap<String, String>();
         updates.put(MATERIAL, dump(material));
         updates.put(INPUT, inputText);

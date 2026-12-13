@@ -26,6 +26,8 @@ java "$tests/SetupSmoke.java"
 unset IAM_DATABASE INGOT_SERVICE_ENV_DIR
 python3 -B deploy/services/test_preflight.py
 python3 -B tools/iam/test_service_naming.py
+python3 -B services-env/test_lifecycle.py
+python3 -B services-env/test_secrets_ops.py
 INGOT_TEST_BOOT_JARS=1 python3 -B services-env/test_setup.py -v
 git diff --check
 git diff --cached --check

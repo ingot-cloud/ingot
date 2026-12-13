@@ -10,6 +10,23 @@
 
 脚本会调用仓库的 Gradle Wrapper，独立构建并运行环境工具。可通过绝对路径从其他目录调用，业务工程暂时无法同步时也能使用。准备 JDK 21 和 Git，Unix 还需要 Bash，Windows 使用本地 NTFS。首次运行需能获取 Wrapper 和工具依赖或已有缓存。用 `./services-env/setup.sh --help` 或 `.\services-env\setup.bat --help` 查看命令。构建和维护者回归见[插件说明](../ingot-plugin/ingot-environment-plugin/README.md)。
 
+## 密钥日常操作
+
+已有环境时，双击 **Tasks → ingot → `ingotSecretsDev`** 查看密钥版本、清单剩余时间和最近备份。TEST、PROD 分别用 `ingotSecretsTest`、`ingotSecretsProd`。这三个任务只读，每次 Setup 也会显示健康摘要。
+
+从仓库根目录进入终端向导。Windows 用 `.\services-env\setup.bat secrets --env dev`。
+
+```bash
+./services-env/setup.sh secrets --env dev
+```
+
+1. **个人 DEV 首次配置**。选 `8`。只有自己独占的 NEW 环境才对自动续签回答 `y`。暂时没有 age 公钥时，对加密备份回答 `n` 也能启用续签。输入 `save dev` 保存。修改设置会替换上次选择。
+2. **日常使用**。照常跑 `ingotSetupDev`。清单签发满 14 天或只剩 7 天时，已授权的 Setup 使用原根签发更高世代，保留原密钥。续签只更新本地快照。按原发布流程交付并复核 BFF、IAM、Member。Setup 仅在原有 `initialize.apply` 显式开启时继续初始化。
+3. **备份与恢复**。按[备份手册](../docs/guides/deployment/SECRETS-RECOVERY.md)准备独立公钥和目录。在 `8` 中开启自动备份，或选 `2` 立即备份。选 `3` 只还原到全新隔离目录。签发根齐全但清单已过期时，个人 DEV 可选 `4` 手动续签，再运行 Setup。
+4. **共享环境**。选 `1` 查看盘点，选 `5` 轮换、`6` 紧急吊销或 `7` 查看历史及续办。先完成[受管站点配置](../docs/guides/deployment/SECRETS-LIFECYCLE.md#向导与站点调度)。独立签名节点的 `7` 用于签署回执。选 `0` 退出。
+
+无终端输入时默认只读。脚本明确加 `--report` 可固定报告模式，自动化读取 JSON 继续用 `inventory`。受控终端不能自动识别交互时可显式加 `--interactive`。清单、密钥和备份不随 Gradle 同步更新。
+
 ## 1. 准备本机配置
 
 1. 运行上表的准备入口。空目录首次运行会创建私有 `env.gradle`，输出「待填写」及文件路径，Gradle 此时可能显示 `BUILD FAILED`。也可预先从[模板](./env.gradle.example)准备文件。macOS/Linux 可在确认目标不存在后用 `install -m 600 services-env/env.gradle.example services-env/env.gradle` 创建。Windows 建议让工具创建私有文件。
@@ -281,6 +298,7 @@ Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose
 | `setup --env <环境>`、`ingotSetupDev/Test/Prod` | 生成或更新对应环境的材料，并执行本地 Check。环境可选 `dev`、`test`、`prod`，脚本无参等同 `setup --env dev`。 |
 | `init --env <环境>`、`ingotInitDev/Test/Prod` | 读取该环境已经生成的运行文件和快照，按 [initialize](#initialize) 初装所选空库、发布 Nacos 或启用空账本。 |
 | `check --env <环境>`、`ingotCheckDev/Test/Prod` | 只读核对配置、已生成材料和清单。 |
+| `secrets --env <环境>`、`ingotSecretsDev/Test/Prod` | [健康报告与终端向导](#密钥日常操作)。Gradle 始终只读。 |
 | `inventory --env <环境>`、`ingotSecretsInventoryDev/Test/Prod` | 只读检查后输出[脱敏盘点清单](../docs/guides/deployment/SECRETS-INVENTORY.md)，不连接远端。 |
 | `--env-root`、`-PingotEnvRoot` | 单次指定 TEST/PROD 的环境根目录，其下固定 `test`、`prod` 子目录。DEV 固定使用仓库内位置。 |
 | `check --compose-env <文件>` | 额外检查指定 Compose 插值文件中的 IAM 库名和运行目录。 |
@@ -409,7 +427,7 @@ k-h2-dev-sm2:
   private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_H2_SM2}
 ```
 
-设置唯一的 `active-kid`。初装选择国密时设为 `k-h2-dev-sm2`，RSA 在同一清单中为 `accept`。私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。重复准备复用已签清单，过期需离线续签，不能用 NEW 给已有实例换钥。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。
+设置唯一的 `active-kid`。初装选择国密时设为 `k-h2-dev-sm2`，RSA 在同一清单中为 `accept`。私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。重复准备默认复用已签清单。个人 DEV 可授权原根续签，共享站点由独立签发方续签。不能用 NEW 给已有实例换钥。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。
 
 在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
 

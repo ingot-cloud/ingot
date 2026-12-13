@@ -203,6 +203,21 @@ def required(site, record):
     return sorted(set(site["rules"][body["purpose"]]["nodes"]) - set(record["receipts"].get(phase, {})))
 
 
+def required_checks(body, phase):
+    """向导和验收端共用检查项，避免提示少于实际要求。"""
+    action = body["action"]
+    needed = {"preinstalled", "readable"} if phase == "prepare" else {"business"}
+    if action == "revoke":
+        needed.add("rejected")
+    if action in {"retire", "destroy"}:
+        needed.update({"online-zero", "backup-zero", "pending-zero", "audit-clear", "corrupt-zero"})
+    if action in {"restore", "reset"}:
+        needed.update({"checkpoint", "impact", "incarnation"})
+    if kind(body["purpose"]) == "external" and phase == "confirm":
+        needed.update({"issuer", "old-disabled", "sessions-closed"})
+    return needed
+
+
 def receipt(site, state, record, request, now):
     phase, body = record["phase"], record["plan"]
     node = identifier(request["actor"])
@@ -221,16 +236,7 @@ def receipt(site, state, record, request, now):
         require(witness != body["actor"])
     else:
         require(witness is None)
-        needed = {"preinstalled", "readable"} if phase == "prepare" else {"business"}
-        if action == "revoke":
-            needed.add("rejected")
-        if action in {"retire", "destroy"}:
-            needed.update({"online-zero", "backup-zero", "pending-zero", "audit-clear", "corrupt-zero"})
-        if action in {"restore", "reset"}:
-            needed.update({"checkpoint", "impact", "incarnation"})
-        if kind(body["purpose"]) == "external" and phase == "confirm":
-            needed.update({"issuer", "old-disabled", "sessions-closed"})
-        require(needed <= checks)
+        require(required_checks(body, phase) <= checks)
     log = record["receipts"].setdefault(phase, {})
     item = {"ref": identifier(proof["ref"]), "time": proof["time"], "isolated": checks == {"isolated"},
             "proof": digest(request)}
@@ -292,14 +298,29 @@ def transition(site, state, command, request, now, suites=SUITES):
     return op
 
 
-def execute(home, checkpoint, env, command, request, now=None):
-    """检查点目录独立于准备机备份。内容寻址的签名状态先落盘，检查点即唯一提交点。"""
+def authority(home, checkpoint, env):
     require(home.resolve() != checkpoint.resolve() and home.is_dir() and checkpoint.is_dir())
     site = json.loads(private(home / "site.json"))
     require(site["scope"] == env + ":" + identifier(site["instance"]))
     key = Ed25519PrivateKey.from_private_bytes(private(home / "policy.key"))
     require(public(key) == site["anchor"] and public(key) not in site["keys"].values())
     require(len(set(site["keys"].values())) == len(site["keys"]))
+    return site, key
+
+
+def snapshot(home, checkpoint, site, now):
+    """按原子提交的独立检查点读取只读状态，不刷新租约。"""
+    seal = verify(site["anchor"], json.loads((checkpoint / "latest.json").read_bytes()))
+    require(seal["scope"] == site["scope"])
+    state = json.loads(private(home / ("state-" + seal["state"] + ".json")))
+    require(digest(state) == seal["state"] and state["site"] == digest(site)
+            and now >= seal["issued"] and state["revision"] == seal["revision"])
+    return seal, state
+
+
+def execute(home, checkpoint, env, command, request, now=None):
+    """检查点目录独立于准备机备份。内容寻址的签名状态先落盘，检查点即唯一提交点。"""
+    site, key = authority(home, checkpoint, env)
     pointer = checkpoint / "latest.json"
     with lock(checkpoint / "writer.lock"):
         now = int(time.time()) if now is None else now
@@ -307,11 +328,7 @@ def execute(home, checkpoint, env, command, request, now=None):
             require(not pointer.exists() and not any(home.glob("state-*.json")))
             state = initial(site, SUITES)
         else:
-            seal = verify(site["anchor"], json.loads(pointer.read_bytes()))
-            require(seal["scope"] == site["scope"])
-            state = json.loads(private(home / ("state-" + seal["state"] + ".json")))
-            require(digest(state) == seal["state"] and state["site"] == digest(site)
-                    and now >= seal["issued"] and state["revision"] == seal["revision"])
+            seal, state = snapshot(home, checkpoint, site, now)
         before = digest(state)
         if command not in {"bootstrap", "status", "publish"}:
             op = transition(site, state, command, request, now)

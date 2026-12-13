@@ -15,7 +15,8 @@
 |---|---|---|---|
 | 生成或更新运行材料，完成后自动校验 | `ingotSetupDev` | `./services-env/setup.sh` | `.\services-env\setup.bat` |
 | 按 `initialize` 初装空库、发布 Nacos 或启用空账本 | `ingotInitDev` | `./services-env/setup.sh init --env dev` | `.\services-env\setup.bat init --env dev` |
-| [盘点密钥与凭据](./SECRETS-INVENTORY.md) | `ingotSecretsInventoryDev` | `./services-env/setup.sh inventory --env dev` | `.\services-env\setup.bat inventory --env dev` |
+| [密钥健康报告与终端向导](../../../services-env/README.md#密钥日常操作) | `ingotSecretsDev`（只读） | `./services-env/setup.sh secrets --env dev` | `.\services-env\setup.bat secrets --env dev` |
+| [盘点密钥与凭据](./SECRETS-INVENTORY.md) | `ingotSecretsInventoryDev`（在 Tasks → other） | `./services-env/setup.sh inventory --env dev` | `.\services-env\setup.bat inventory --env dev` |
 | 只读复查当前配置与生成材料 | `ingotCheckDev`（在 Tasks → other） | `./services-env/setup.sh check --env dev` | `.\services-env\setup.bat check --env dev` |
 
 首次运行 Setup 会创建私有的 `services-env/env.gradle` 并显示「待填写」，IDEA 此时可能显示 `BUILD FAILED`。在 [env.gradle 模板](../../../services-env/env.gradle.example) 里核对字段，编辑实际配置后重跑原入口，直到显示「已完成」。之后只有接入信息变化时才需要改 `env.gradle` 并重跑，模式保持不变，实例密钥也不变。

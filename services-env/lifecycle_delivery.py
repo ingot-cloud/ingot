@@ -39,7 +39,7 @@ def deliver(site, envelope, seal, node, folder, now):
         atomic(folder / "policy.json", envelope)
 
 
-def project(site, envelope, seal, node, current, folder, now):
+def project(site, envelope, seal, node, current, folder, now, *, publish=True):
     """只输出受管服务的 Compose / Swarm 覆盖项，站点清单固定镜像摘要与可读套件。"""
     policy = trusted(site, envelope, seal, now)
     service = site["deploy"][identifier(node)]
@@ -58,7 +58,8 @@ def project(site, envelope, seal, node, current, folder, now):
     directory = str(folder)
     environment = {"INGOT_TRUST_SCOPE": site["scope"], "INGOT_TRUST_ANCHOR": site["anchor"],
                    "INGOT_TRUST_FILE": target + "/policy.json", "INGOT_TRUST_CHECKPOINT": target + "/latest.json"}
-    deliver(site, envelope, seal, node, folder, now)
+    if publish:
+        deliver(site, envelope, seal, node, folder, now)
     return {"services": {identifier(service["name"]): {"image": current, "environment": environment,
             "volumes": [{"type": "bind", "source": directory, "target": target, "read_only": True}]}}}
 
@@ -110,6 +111,32 @@ def sign_manifest(policy, pairs, roots, previous, now, clients, compromised=Fals
     require(not manifest_issues("h2", hybrid))
     return wire, {"scope": policy["scope"], "generation": generation, "active": active, "issued": now,
                   "expires": expires, "renew": now + 14 * DAY, "roots": pubs, "dual": dual, "bindings": bindings}
+
+
+def renew_manifest(config, env, scheduled):
+    """独立签发机单轮续签。仅允许同一根、活动版本及已有公钥绑定。"""
+    require(config["operation"] == "manifest" and not config.get("compromised"))
+    require(not scheduled or config.get("autoRenew") is True)
+    site = json.loads(private(Path(config["site"])))
+    require(site["scope"] == env + ":" + identifier(site["instance"]))
+    target = Path(config["record"])
+    with lock(target.with_suffix(".lock")):
+        previous = json.loads(private(target))
+        now = int(time.time())
+        policy = trusted(site, json.loads(Path(config["policy"]).read_bytes()),
+                         json.loads(Path(config["checkpoint"]).read_bytes()), now)
+        rule = policy["rules"]["h2"]
+        require(previous["scope"] == policy["scope"] and previous["active"] == rule["active"]
+                and rule["active"] not in rule["blocked"])
+        if scheduled and now < previous["issued"] + 14 * DAY and previous["expires"] > now + 7 * DAY:
+            return None
+        roots = json.loads(private(Path(config["roots"])))
+        pairs = config["pairs"]
+        require(all(kid in previous["bindings"] for kid in pairs))
+        wire, state = sign_manifest(policy, pairs, roots, previous, now, config["clients"])
+        require(state["roots"] == previous["roots"])
+        atomic(target, dict(state, manifest=wire))
+        return state
 
 
 def main():

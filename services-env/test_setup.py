@@ -2,6 +2,7 @@
 import base64
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -153,6 +154,147 @@ class SetupTest(unittest.TestCase):
         saved.write_text(json.dumps(data))
         saved.chmod(0o600)
         return saved
+
+    def wizard(self, answers, env=None, target="dev"):
+        result = subprocess.run([self.tool / "setup.sh", "secrets", "--env", target, "--interactive"],
+                                input=answers, env=env or self.env, text=True, capture_output=True, timeout=45)
+        log = result.stdout + result.stderr
+        self.assertNotIn("only-in-fixture", log)
+        self.assertNotIn(SPECIAL, log)
+        return log
+
+    def test_secrets_report_and_renewal(self):
+        self.fresh()
+        settings = self.dev / ".secrets-automation.json"
+        saved = self.dev / "secrets.json"
+        material = json.loads(saved.read_bytes())
+        before = {path: path.stat().st_mtime_ns for path in self.dev.rglob("*")}
+        for flags in [[], ["--report"]]:
+            report = self.cmd("secrets", "--env", "dev", *flags)
+            self.assertIn("密钥健康", report)
+            self.assertNotIn("选择操作", report)
+            self.assertNotIn(material["h2_wire"], report)
+        self.cmd("secrets", "--env", "dev", "--report", "--interactive", ok=False)
+        self.wizard("4\ncancel\n8\ny\nn\n")
+        self.assertEqual(before, {path: path.stat().st_mtime_ns for path in self.dev.rglob("*")})
+        self.assertFalse(settings.exists())
+        self.assertIn("已保存", self.wizard("8\ny\nn\nsave dev\n0\n"))
+        self.assertTrue(json.loads(settings.read_bytes())["autoRenew"])
+        self.assertIn("已续签", self.wizard("4\nrenew dev\n0\n"))
+        self.cmd("setup", "--env", "dev")
+        after = json.loads(saved.read_bytes())
+        for name in ("incarnation", "keys", "h2_roots", "h2_public", "h2_root_public"):
+            self.assertTrue(material[name] == after[name])
+        self.assertEqual(2, json.loads(self.cmd("inventory", "--env", "dev"))["h2"]["generation"])
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography"), "requires cryptography")
+    def test_secrets_expired(self):
+        from cryptography.hazmat.primitives.serialization import load_der_private_key
+        from preflight import _sign_jws
+        snapshot = self.fresh() / "in-security-crypto.yml"
+        self.assertIn("已保存", self.wizard("8\ny\nn\nsave dev\n0\n"))
+        saved, manifest = self.dev / "secrets.json", self.dev / ".manifest.json"
+        material, state = json.loads(saved.read_bytes()), json.loads(manifest.read_bytes())
+        old = material["h2_wire"].splitlines()
+        doc = json.loads(base64.urlsafe_b64decode(old[0].split(".")[1] + "=="))
+        doc.update(issuedAt=1700000000, notBefore=1700000000, expiresAt=1700003600)
+        signed = [_sign_jws(load_der_private_key(base64.b64decode(root), None), json.dumps(doc).encode())
+                  for root in material["h2_roots"]]
+        original = snapshot.read_text()
+        for bad in (True, False):
+            lines = [signed[0], signed[0] if bad else signed[1]]
+            text = original
+            for prior, current in zip(old, lines):
+                text = text.replace(prior, current, 1)
+            snapshot.write_text(text)
+            material["h2_wire"] = "\n".join(lines)
+            saved.write_text(json.dumps(material))
+            state["files"]["nacos/DEV_GROUP/" + snapshot.name] = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(state))
+            self.cmd("check", "--env", "dev", ok=False)
+            self.cmd("setup", "--env", "dev", env=dict(self.env, INGOT_TRUST_SCOPE="shared"), ok=False)
+            if bad:
+                self.cmd("setup", "--env", "dev", ok=False)
+        self.assertIn("已续签", self.cmd("setup", "--env", "dev"))
+        self.assertEqual(2, json.loads(self.cmd("inventory", "--env", "dev"))["h2"]["generation"])
+
+    @unittest.skipUnless(shutil.which("ingot-age") and importlib.util.find_spec("pyrage"), "requires age tools")
+    def test_secrets_backup(self):
+        from pyrage.x25519 import Identity
+        self.fresh()
+        root = self.root.parent
+        directory, key, public = root / "backups", root / "identity", root / "recipient"
+        identity = Identity.generate()
+        public.write_text(str(identity.to_public()))
+        key.write_text(str(identity))
+        key.chmod(0o600)
+        self.assertIn("已保存", self.wizard(f"8\nn\ny\n{directory}\n{public}\ny\nsave dev\n0\n"))
+        self.assertIn("已加密", self.cmd("setup", "--env", "dev"))
+        self.cmd("setup", "--env", "dev")
+        archive, = directory.glob("*.age")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.assertTrue(archive.read_bytes().startswith(b"age-encryption.org/v1"))
+        restored = root / "restored"
+        def restore(checksum=digest, target="dev"):
+            return self.wizard(f"3\n{archive}\n{checksum}\n{key}\n{restored}\nrestore {target}\n0\n", target=target)
+        self.assertIn("未完成", restore("0"*64))
+        restored.symlink_to(self.dev, target_is_directory=True)
+        self.assertIn("未完成", restore())
+        restored.unlink()
+        self.assertIn("未完成", restore(target="test"))
+        key.write_text(str(Identity.generate()))
+        self.assertIn("未完成", restore())
+        self.assertFalse(restored.exists())
+        key.write_text(str(identity))
+        self.assertIn("已隔离还原", restore())
+        self.assertTrue((restored / "secrets.json").read_bytes() == (self.dev / "secrets.json").read_bytes())
+        self.assertIn("未完成", restore())
+        public.write_text(str(Identity.generate().to_public()))
+        self.assertIn("自动备份失败", self.cmd("setup", "--env", "dev", ok=False))
+        self.assertEqual([archive], list(directory.iterdir()))
+
+    @unittest.skipUnless(shutil.which("ingot-age") and importlib.util.find_spec("pyrage"), "requires age tools")
+    def test_secrets_shared_backup(self):
+        from pyrage.x25519 import Identity
+        root = self.root.parent
+        external = root / "external"
+        base = external / "test"
+        base.mkdir(mode=0o700, parents=True)
+        self.configure("mode = 'NEW'", dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"), path=base / "env.gradle")
+        env = dict(self.env, INGOT_ENV_ROOT=str(external))
+        self.cmd("setup", "--env", "test", env=env)
+        directory, public = root / "backups", root / "recipient"
+        public.write_text(str(Identity.generate().to_public()))
+        log = self.wizard(f"8\ny\n{directory}\n{public}\ny\nsave test\n0\n", env, "test")
+        self.assertIn("已保存", log)
+        self.assertNotIn("授权 Setup 使用原根自动续签", log)
+        self.assertIn("已加密", self.cmd("setup", "--env", "test", env=env))
+        self.assertEqual(1, len(list(directory.glob("*.age"))))
+        self.assertFalse(json.loads((base / ".secrets-automation.json").read_bytes())["autoRenew"])
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography"), "requires cryptography")
+    def test_secrets_managed_wizard(self):
+        from test_lifecycle import site_fixture, IMAGE
+        for name in ("lifecycle", "lifecycle_delivery", "secrets_ops"):
+            shutil.copy2(ROOT / "services-env" / (name + ".py"), self.tool)
+        import lifecycle
+        self.fresh()
+        root = self.root.parent
+        site, keys, home, pin = site_fixture(root)
+        site["instance"] = json.loads((self.dev / "secrets.json").read_bytes())["incarnation"]
+        site["scope"] = "dev:" + site["instance"]
+        lifecycle.atomic(home / "site.json", site)
+        lifecycle.execute(home, pin, "dev", "bootstrap", {})
+        env = dict(self.env, INGOT_SECRETS_HOME=str(home), INGOT_SECRETS_CHECKPOINT=str(pin))
+        exchange, gateway = root / "exchange", root / "gateway"
+        exchange.mkdir()
+        gateway.mkdir()
+        log = self.wizard(f"8\n2\n{exchange}\n{gateway}\n{IMAGE}\nconfigure dev\n7\n0\n", env)
+        self.assertIn("已保存", log)
+        self.assertIn(site["scope"], log)
+        self.assertNotIn("Traceback", log)
+        self.assertNotIn("授权 Setup 使用原根自动续签", log)
+        self.assertTrue((home / "automation.json").is_file())
 
     def test_shell_and_literal(self):
         self.assertTrue(os.access(self.tool / "setup.sh", os.X_OK))

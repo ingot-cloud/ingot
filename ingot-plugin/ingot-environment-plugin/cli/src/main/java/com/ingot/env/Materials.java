@@ -19,6 +19,9 @@ final class Materials {
     static final String ROOT_KEYS = "h2_roots";
     private static final String RING_VERSIONS = "ledger_versions", PAIR_VERSIONS = "hybrid_versions";
     private static final String PLACE = "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION";
+    private static final String WIRE = "h2_wire", ROOT_PUBLIC = "h2_root_public", PUBLICS = "h2_public";
+    private static final String GENERATION = "generation", ISSUED = "issuedAt", EXPIRES = "expiresAt";
+    private static final long DAY = 86400L, SKEW = 60L, RENEW_INTERVAL = 14 * DAY, WARNING = 7 * DAY;
     private static final String GENERATED = "generated", TEMPLATE = "template_public";
     // 仓库三个环境初装快照的传输公钥摘要。其他实值视为已有实例材料。
     private static final Map<String, String> INITIAL_PUBLIC = Map.of(
@@ -160,19 +163,19 @@ final class Materials {
 
     /** 同一把传输公钥重复准备时复用已签清单，避免检查阶段每次得到不同签名。 */
     private static Signed reuseOrSign(Map<String, Object> material, Contract c, Map<String, String> publics) {
-        if (publics.equals(material.get("h2_public")) && material.get("h2_wire") instanceof String wire
-                && material.get("h2_root_public") instanceof List<?> roots
+        if (publics.equals(material.get(PUBLICS)) && material.get(WIRE) instanceof String wire
+                && material.get(ROOT_PUBLIC) instanceof List<?> roots
                 && material.get(ROOT_KEYS) instanceof List<?> privateRoots
                 && roots.size() == 2 && privateRoots.size() == 2) {
             return new Signed(wire, List.of(String.valueOf(roots.get(0)), String.valueOf(roots.get(1))),
                     List.of(String.valueOf(privateRoots.get(0)), String.valueOf(privateRoots.get(1))));
         }
-        require(Collections.disjoint(material.keySet(), Set.of("h2_public", "h2_wire", "h2_root_public", ROOT_KEYS)),
+        require(Collections.disjoint(material.keySet(), Set.of(PUBLICS, WIRE, ROOT_PUBLIC, ROOT_KEYS)),
                 "已有清单材料不完整或公钥变化，请恢复匹配材料");
         Signed signed = signManifest(c, publics);
-        material.put("h2_public", new TreeMap<>(publics));
-        material.put("h2_wire", signed.wire());
-        material.put("h2_root_public", signed.roots());
+        material.put(PUBLICS, new TreeMap<>(publics));
+        material.put(WIRE, signed.wire());
+        material.put(ROOT_PUBLIC, signed.roots());
         material.put(ROOT_KEYS, signed.privateRoots());
         return signed;
     }
@@ -199,6 +202,44 @@ final class Materials {
                             B64.encodeToString(second.getPrivate().getEncoded())));
         } catch (GeneralSecurityException ex) {
             throw new Problem("清单签名失败");
+        }
+    }
+
+    /** 只延长已核对的独立 DEV 清单。原签名、公钥、用途及原根须全部匹配。 */
+    static boolean renew(Contract c, Map<String, Object> material, String snapshot, boolean force) {
+        require(DEV.equals(c.env) && Boolean.TRUE.equals(material.get(GENERATED)) && snapshot != null,
+                "仅允许独立 DEV 使用原签发根续签");
+        var hybrid = map(at(yaml(snapshot, CRYPTO_FILE), HYBRID));
+        require(Objects.equals(hybrid.get(KEY_SET), material.get(WIRE))
+                && Objects.equals(hybrid.get(TRUSTED_ROOTS), material.get(ROOT_PUBLIC)), "清单来源与本机签发记录不一致");
+        require(((String) hybrid.get(KEY_SET)).split("\n", -1).length == 2, "独立 DEV 需保留两份原签名");
+        var prior = TransportManifest.verify(c, hybrid, true);
+        long now = java.time.Instant.now().getEpochSecond();
+        long end = ((Number) prior.get(EXPIRES)).longValue();
+        long issued = ((Number) prior.get(ISSUED)).longValue();
+        if (!force && end - now > WARNING && now - issued < RENEW_INTERVAL) return false;
+        long generation = ((Number) prior.get(GENERATION)).longValue() + 1;
+        var next = new TreeMap<>(prior);
+        next.put(GENERATION, generation);
+        next.put(ISSUED, now - SKEW);
+        next.put("notBefore", now - SKEW);
+        next.put(EXPIRES, now - SKEW + 30 * DAY);
+        byte[] payload = dump(next).strip().getBytes(StandardCharsets.UTF_8);
+        try {
+            var factory = KeyFactory.getInstance("EC");
+            var signatures = new ArrayList<String>();
+            for (Object encoded : (List<?>) material.get(ROOT_KEYS)) {
+                var key = factory.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode((String) encoded)));
+                signatures.add(jws(key, payload));
+            }
+            require(signatures.size() == 2, "缺少独立 DEV 签发根");
+            String wire = String.join("\n", signatures);
+            hybrid.put(KEY_SET, wire);
+            TransportManifest.verify(c, hybrid);
+            material.put(WIRE, wire);
+            return true;
+        } catch (GeneralSecurityException | IllegalArgumentException invalid) {
+            throw new Problem("签发根不可用，请检查原始备份");
         }
     }
 

@@ -6,6 +6,7 @@ usage() {
     printf '%s\n' "Ingot 环境准备手册 $here/README.md" \
         'setup.sh --help  查看用法。无参数读取 services-env/env.gradle，准备并检查 DEV。' \
         'setup.sh setup --env ENV [--env-root DIR]  从 env.gradle 准备并检查' \
+        'setup.sh secrets --env ENV [--env-root DIR] [--report]  终端向导，非交互环境只显示报告' \
         'setup.sh inventory --env ENV [--env-root DIR]  只读检查并输出脱敏 JSON 清单' \
         'setup.sh plan|rotate|revoke|status|resume|retire|restore|bootstrap|publish --env ENV' \
         'setup.sh init --env ENV [--env-root DIR]  按 initialize 分组初始化数据库、Nacos 或账本' \

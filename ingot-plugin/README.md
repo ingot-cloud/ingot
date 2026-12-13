@@ -13,12 +13,12 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 
 ## 任务一览
 
-`ingot` 分组只放日常入口。根项目 11 个：
+`ingot` 分组只放日常入口。根项目有 14 个常用任务。
 
 | 任务 | 作用 | 读取的配置 |
 |---|---|---|
 | `ingotSetupDev` / `Test` / `Prod` | 按 `env.gradle` 生成环境材料并做本地检查 | 该环境的 `env.gradle` |
-| `ingotSecretsInventoryDev` / `Test` / `Prod` | 只读盘点材料版本和服务持有关系 | [已通过检查的环境](../docs/guides/deployment/SECRETS-INVENTORY.md) |
+| `ingotSecretsDev` / `Test` / `Prod` | 只读健康摘要与操作建议 | [已准备环境](../services-env/README.md#密钥日常操作) |
 | `ingotInitDev` / `Test` / `Prod` | 初始化所选空库、Nacos 配置和空账本 | 该环境 `env.gradle` 的 `initialize` 分组 |
 | `ingotPushDev` / `Test` / `Prod` | 构建所选服务的镜像并推送到仓库 | 该环境 `env.gradle` 的 `release` 分组 |
 | `ingotDeliverTest` / `Prod` | 生成可以拿到服务器部署的交付包 | 该环境 `env.gradle` 的 `release` 分组 |
@@ -32,10 +32,12 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 
 模块下另有代码生成插件的 `mybatisPlusGenerator`，与交付无关。
 
-下面这些任务由上面的入口自动带上，不占 `ingot` 分组。IDEA 把它们显示在 **Tasks → other**，终端可以照常按名字调用。
+其他任务按需运行，不占 `ingot` 分组。IDEA 把它们显示在 **Tasks → other**，终端可以照常按名字调用。
 
 | 任务 | 作用 | 什么时候会单独用到 |
 |---|---|---|
+| `ingotSecretsInventoryDev` / `Test` / `Prod` | [只读盘点](../docs/guides/deployment/SECRETS-INVENTORY.md) | 需要材料版本和服务持有关系的 JSON 清单 |
+| `ingotSecrets<动作><环境>` | [受管站点签发操作](../docs/guides/deployment/SECRETS-LIFECYCLE.md) | 按原流程独立调用 |
 | `ingotCheckDev` / `Test` / `Prod` | 只读核对环境配置和已生成材料 | 想确认改动是否已生效，但不想写文件 |
 | `ingotBuildDev` / `Test` / `Prod` | 构建所选服务的镜像，不导出不推送 | 只想验证镜像能否构建 |
 | `ingotSaveDev` / `Test` / `Prod` | 构建并导出镜像 TAR | 只要镜像 TAR，不要交付包 |
@@ -53,6 +55,7 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 
 ```text
 ingotSetup<Env>                    （独立，只读写环境目录）
+ingotSecrets<Env>                  （独立，只读报告）
 ingotInit<Env>                     （独立，需要先 Setup）
 
 ingotPush<Env>
