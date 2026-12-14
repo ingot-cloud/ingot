@@ -1,17 +1,17 @@
 ---
 name: in-iam
-description: 在 Ingot 后端接入或审查 IAM 业务资源、平台角色版本、租户即时授权、对象范围、字段脱敏和编辑权限时使用。登录凭据与 BFF 会话见 in-security。
+description: 接入或审查 Ingot 后端 IAM 资源、角色授权、租户隔离、对象范围与字段权限。
 ---
 
 # IAM 授权与资源接入
 
-先从可信身份确认管理域，用完整资源键和精确操作检查[当前授权模型](../../../specs/current/iam/identity-access-management/SPEC.md)。目录可见、前端按钮、JWT 角色和预览结果都不能单独授权。
+从可信身份确定管理域，按完整资源键和精确操作核对[授权模型](../../../specs/current/iam/identity-access-management/SPEC.md)。目录可见、前端按钮、JWT 角色和预览结果均不能单独授权。租户授权按请求求值，故障不得借用旧授权放行。
 
-| 涉及事项 | 必读参考 |
+| 需要判断的问题 | 参考 |
 | --- | --- |
-| 新资源、候选、独立服务、接口注解 | [资源接入](references/resource-extension.md) |
-| 操作、角色、授权缓存、委派与超管 | [授权执行](references/authorization.md) |
-| 租户、归属变更、列表与计数 | [租户及对象范围](references/tenant-isolation.md) |
-| DTO、筛选、编辑、导出与脱敏 | [字段策略](references/field-policy.md) |
+| 如何注册资源、声明候选、接入独立服务或接口注解 | [资源接入](references/resource-extension.md) |
+| 角色版本、委派、超管、撤权或授权缓存何时生效 | [授权执行](references/authorization.md) |
+| 谁能看哪些对象，列表、计数和归属变更如何保持一致 | [租户及对象范围](references/tenant-isolation.md) |
+| 哪些字段可读、筛选、编辑或导出，何时脱敏 | [字段策略](references/field-policy.md) |
 
-接入新资源需覆盖以上四项。测试至少包含相同编码跨应用隔离、不同租户、普通角色与特权例外、撤权或到期、远端故障和真实写入重验。SDK 改动运行 `./gradlew :ingot-framework:ingot-access-control:test`，并验证相关消费模块。
+新资源覆盖四项。授权变更至少验证跨应用同码、不同租户、普通角色与特权例外、撤权或到期、远端故障和真实写入重验。SDK 改动运行 `./gradlew :ingot-framework:ingot-access-control:test` 并验证相关消费者。
