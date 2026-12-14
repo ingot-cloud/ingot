@@ -48,7 +48,7 @@ class ReleaseMaterials {
         boolean full = services == SERVICES
         def repo = job.repo
         def deploy = repo.resolve('deploy/services')
-        ['README.md','SAME-ORIGIN-LOGIN.md','services-env/README.md','preflight.py','runtime_env.py',
+        ['README.md','SAME-ORIGIN-LOGIN.md','services-env/README.md','preflight.py','runtime_env.py','swarm_deploy.py','swarm_capacity.py',
          'standalone-deploy.sh','swarm-deploy.sh','ingot-net.sh','ingot-overlay.sh'].each { f ->
             copy(deploy.resolve(f),dir.resolve('services/' + f))
         }

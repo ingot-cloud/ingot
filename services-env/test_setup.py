@@ -107,7 +107,7 @@ class SetupTest(unittest.TestCase):
                 shutil.copy2(path, target)
         self.deploy = self.root / "deploy/services"
         self.deploy.mkdir(parents=True)
-        for name in ["preflight.py", "runtime_env.py", "docker-compose.yml", "docker-compose.standalone.yml",
+        for name in ["preflight.py", "runtime_env.py", "swarm_deploy.py", "swarm_capacity.py", "docker-compose.yml", "docker-compose.standalone.yml",
                      "run-iam.sh", "standalone-deploy.sh", "swarm-deploy.sh"]:
             shutil.copy2(DEPLOY / name, self.deploy)
         shutil.copytree(DEPLOY / "env-templates", self.deploy / "env-templates")
@@ -834,7 +834,11 @@ class SetupTest(unittest.TestCase):
             report = json.loads(self.cmd("inventory", *options))
             self.assertEqual(env, report["environment"])
             self.assertEqual("local-verified", report["h2"]["signingRoots"])
-            self.assertEqual("fixture_iam", read_env(base / "compose.env")["IAM_DATABASE"])
+            generated = read_env(base / "compose.env")
+            self.assertEqual("fixture_iam", generated["IAM_DATABASE"])
+            for service in SERVICES:
+                self.assertEqual("0.5", generated[f"{service.upper()}_CPU_RESERVATION"])
+                self.assertEqual("1g", generated[f"{service.upper()}_MEMORY_RESERVATION"])
             self.cmd("check", *options)
             compose = external / "compose.env"
             template = fixture_compose(DEPLOY / "env-templates/env.4c8g.template", env)
@@ -873,11 +877,22 @@ class SetupTest(unittest.TestCase):
         compose = base / "compose.env"
         initial = compose.read_bytes()
         cfg = config.read_text()
-        for invalid in ["REGISTRY_URL = 'private'", "GATEWAY_PORT = 65536", "IAM_MEMORY = 'invalid'"]:
+        for invalid in ["REGISTRY_URL = 'private'", "GATEWAY_PORT = 65536", "IAM_MEMORY = 'invalid'",
+                        "IAM_CPU_RESERVATION = '0'", "BFF_MEMORY_RESERVATION = 'invalid'"]:
             config.write_text(cfg.replace("mode = ", "compose { " + invalid + " }; mode = "))
             self.cmd("setup", *options, ok=False)
             self.assertEqual(initial, compose.read_bytes())
+        profile = "compose { resourceProfile = '16c32g'; GATEWAY_CPU_RESERVATION = '0.75'; BFF_MEMORY_RESERVATION = '900m' }"
+        config.write_text(cfg.replace("mode = ", profile + "; mode = "))
+        self.cmd("setup", *options)
+        generated = read_env(compose)
+        self.assertEqual("0.75", generated["GATEWAY_CPU_RESERVATION"])
+        self.assertEqual("900m", generated["BFF_MEMORY_RESERVATION"])
+        self.assertNotIn("AUTH_CPU_RESERVATION", generated)
+        self.assertTrue(all(generated[s.upper() + "_REPLICAS"] == "2" for s in SERVICES))
         config.write_text(cfg)
+        self.cmd("setup", *options)
+        self.assertEqual(initial, compose.read_bytes())
         compose.unlink()
         self.cmd("check", *options, ok=False)
         self.assertFalse(compose.exists())
@@ -1011,8 +1026,17 @@ class SetupTest(unittest.TestCase):
         stub = self.root / "docker"
         stub.write_text("""#!/bin/sh
 case "$1 $2" in
-    'info ') echo 'Swarm: active' ;;
-    'network ls') echo ingot-overlay ;;
+    'info --format') echo '{"LocalNodeState":"active","ControlAvailable":true}' ;;
+    'node ls') echo worker ;;
+    'node inspect') echo 'w1 worker active ready linux 4000000000 8000000000' ;;
+    'node ps'|'service ls') exit 0 ;;
+    'service inspect') echo 'ingot_ingot-auth idle' ;;
+    'stack services') echo 'ingot_ingot-auth 1/1' ;;
+    'network ls') echo 'netid ingot-overlay' ;;
+    'network inspect') echo '{"Id":"netid","Name":"ingot-overlay","Driver":"overlay","Scope":"swarm","Options":{"encrypted":""}}' ;;
+    'stack config')
+        cat >/dev/null
+        echo '{"services":{"ingot-auth":{"image":"test:1","deploy":{"resources":{"reservations":{"cpus":"1","memory":"1g"}}},"healthcheck":{"test":["CMD","true"]},"networks":{"extnet":null}}},"networks":{"extnet":{"name":"ingot-overlay","external":true}}}' ;;
     'stack deploy')
         test "$AUTH_VERSION" = shell-override && test "$IAM_DATABASE" = fixture_iam &&
         test "$PWD" = "$EXPECTED_DIR" && test -r "$INGOT_SERVICE_ENV_DIR/iam.env" || exit 2
@@ -1048,7 +1072,8 @@ esac
                         name = f"{service.upper()}_MEMORY"
                         limit = memory_bytes(overrides.get(name, limits[name]))
                         resources = services[f"ingot-{service}"]["deploy"]["resources"]
-                        expected_reservation = min(limit, memory_bytes(defaults[service])) if limit else memory_bytes(defaults[service])
+                        reserved = memory_bytes(limits.get(name + "_RESERVATION", defaults[service]))
+                        expected_reservation = min(limit, reserved) if limit else reserved
                         self.assertEqual(limit, memory_bytes(str(resources["limits"].get("memory", 0))))
                         self.assertEqual(expected_reservation,
                                          memory_bytes(str(resources["reservations"]["memory"])))
@@ -1117,6 +1142,10 @@ esac
     def test_delivery_excludes_local_state(self):
         delivery = self.unpack_delivery()
         self.assertTrue((delivery / "runtime_env.py").is_file())
+        self.assertTrue((delivery / "swarm_deploy.py").is_file())
+        self.assertTrue((delivery / "swarm_capacity.py").is_file())
+        for script in ("swarm-deploy.sh", "ingot-overlay.sh"):
+            self.assertIn("usage:", self.cmd("--help", program=[delivery / script]))
         self.assertEqual(3, len(list((delivery / "env-templates").glob("*.template"))))
 
     @unittest.skipUnless(shutil.which("docker"), "Docker CLI needed for isolated deployment migration")

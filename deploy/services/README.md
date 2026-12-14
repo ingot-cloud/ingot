@@ -15,6 +15,7 @@
 | env-templates/*.template → .env | Compose 插值：镜像版本、CPU/内存、副本、卷、公开端口、显式 IAM_DATABASE |
 | 选定目录的 common.env 和六个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
 | runtime_env.py | 部署脚本共用的 Python 3 目录解析与插值工具。Swarm 通过该入口将 Compose 引号转换为临时字面量文件 |
+| swarm-deploy.sh、ingot-overlay.sh、swarm_deploy.py、swarm_capacity.py | Linux Swarm 节点、加密网络、容量预检和堆栈操作，与 runtime_env.py 配套使用 |
 | preflight.py | 只读环境/配置预检，不发布配置、不输出秘密 |
 
 实际 .env 和 services-env/*.env 不提交；已有本地文件保留，不能复制示例覆盖在用秘密。模板中的 CHANGE_ME 值必须替换。环境文件的后项覆盖前项，Compose 的 environment 也会覆盖 env_file；请按手册查看实际来源。
@@ -23,7 +24,7 @@
 
 在仓库根目录运行 `./deploy/services/package.sh /path/to/new-services.tar.gz`。目标父目录须已存在，脚本拒绝覆盖同名文件。压缩包只包含列明的部署脚本、两份编排、三份资源模板、Python 工具和部署说明。解压到独立目录。实际 .env、运行目录和目标快照通过受控渠道另行提供。包内指向上级目录的手册链接在完整仓库中查看。
 
-部署机需要 Bash、Python 3 和对应 Docker CLI。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，将内存预留限制在对应的 `*_MEMORY` 内，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML、cryptography 和支持所选套件的 OpenSSL。不要将展开后的编排内容写入日志。
+部署机需要 Bash、Python 3.9+ 和对应 Docker CLI。Swarm 的 `check` 和 `deploy` 还需 PyYAML。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，将内存预留限制在对应的 `*_MEMORY` 内，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML、cryptography 和支持所选套件的 OpenSSL。不要将展开后的编排内容写入日志。
 
 IAM 库名可沿用编排 .env 的显式值。若已在统一入口核实过，只需在同一个部署 Shell 中执行下面的命令，再运行预检和部署。仅从工具生成并检查过的 iam.env 提取库名，不执行文件。切换或回退时同步更新或取消两个导出值。
 
@@ -84,11 +85,84 @@ python3 deploy/services/preflight.py --group TEST_GROUP \
 cd deploy/services
 ./standalone-deploy.sh deploy
 ./standalone-deploy.sh status
-# 或使用已有 Swarm 集群：
-# ./swarm-deploy.sh deploy
+# 或按下节准备 Swarm 集群，再使用 Swarm 入口。
 ```
 
 单服务脚本可启动 auth/bff/gateway/iam/member/security；也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
+
+## Linux Swarm 部署
+
+### 节点和防火墙
+
+先核对 Docker 上下文和节点角色。跨公网主机先接入私网或 VPN，集群端口只允许可信节点互通。Manager 需 TCP 2377，节点发现需 TCP/UDP 7946，默认数据端口为 UDP 4789，加密 Overlay 还需允许 IP 协议 50（ESP）。禁止向互联网开放 VXLAN，显式指定数据地址也不会替代防火墙。见 [Docker 节点通信要求](https://docs.docker.com/engine/swarm/swarm-tutorial/#open-protocols-and-ports-between-the-hosts)。
+
+在各节点本机执行对应命令。下列地址仅作示例，末尾可追加该节点的数据 IP，默认沿用管理 IP。已有集群跳过初始化。
+
+```bash
+# 第一台 Manager
+./swarm-deploy.sh init-manager 10.20.0.10
+
+# 每台 Worker，按提示输入 Worker 令牌
+./swarm-deploy.sh init-worker 10.20.0.10:2377 10.20.0.11
+```
+
+在受控 Manager 终端使用 `docker swarm join-token -q worker` 单独获取 Worker 令牌，通过受保护通道交接。避免终端录制和 CI 输出。自动化可将仅执行用户可读的令牌文件重定向至 `init-worker` 的标准输入。旧版整段 join 命令和命令行令牌不再接收。Docker CLI 子进程参数会短时包含令牌，仅在可信主机操作。令牌决定入群角色，误用 Manager 令牌后需人工核对成员和仲裁。
+
+### Worker 容量与滚动策略
+
+默认编排只调度 Ready、Active 的 Linux Worker。Manager 的资源不计入下表。选择模板后核对实际镜像、卷路径、权限、spool 和受管策略挂载。
+
+| 编排模板 | 每服务副本 | 六服务 CPU 预留合计 | 内存预留合计 |
+| --- | ---: | ---: | ---: |
+| `env.4c8g.template` | 1 | 3 核 | 6 GiB |
+| `env.8c16g.template` | 1 | 5.25 核 | 9.5 GiB |
+| `env.16c32g.template` | 2 | 10.5 核 | 19 GiB |
+
+`*_CPU_RESERVATION` 和 `*_MEMORY_RESERVATION` 控制 Swarm 调度，`*_CPUS` 和 `*_MEMORY` 控制单容器上限。4 核模板用于低负载开发测试，所有上限之和可能超过主机容量。生产模板默认双副本，旧 .env 不会自动更新。升级时对照新模板合并预留和副本数，保留原目录及版本配置，按实际峰值和节点故障预留余量。
+
+`check`、`deploy`、`update` 和 `scale` 逐台核算可用资源。脚本从节点总量扣除其他任务的预留，保留未变副本的位置，并按 CPU 和内存从大到小尝试放置目标副本。试排失败时先复核实际资源分布，再调整预留或增加 Worker。仅支持普通 replicated 服务及默认 Worker 约束。额外的节点约束或每节点副本上限会阻止提交。估算不覆盖瞬时负载、独立容器、系统开销和并发调度。两个副本仍可能在同一台机器上，节点容灾须另行设计并实测。
+
+更新和回滚均采用 `parallelism: 1` 和 `order: stop-first`。旧任务先释放槽位的 spool 独占锁，避免新旧进程争用。单副本仍有中断窗口。多副本目录保留 `{{.Task.Slot}}`，包括 BFF 可选的 `BFF_SECURITY_SPOOL_DIRECTORY`。跨节点重调度前确认新节点可恢复该槽位的历史数据和消费位点。
+
+### 业务网络与入口
+
+先在 Manager 执行 `./ingot-overlay.sh`。脚本创建加密的 `ingot-overlay`，仅允许服务连接。Docker 默认分配子网。首次建网可指定 `--subnet 10.30.0.0/24`，先排除与节点、VPN 和现有地址池的冲突。按入口拓扑选用以下一种方式。
+
+**入口一　反代通过加密业务网直连 Gateway**
+
+在默认明文 ingress 集群中优先采用此方式。先让可信的 HTTPS 反代作为 Swarm 服务接入 `ingot-overlay`，使用 `http://ingot-gateway:7980` 作为上游。反代自身的公网入口和跨节点路径也要保护，避免把明文入口移到反代。以下命令不创建反代，也不发布 Gateway 宿主机端口。
+
+```bash
+./swarm-deploy.sh check --internal-gateway
+./swarm-deploy.sh deploy --internal-gateway
+./swarm-deploy.sh status
+```
+
+每次重新部署都要带相同参数，或在站点编排中移除 Gateway 的 `ports`。已发布的 Gateway 切换前先验证反代，安排入口切流。重新部署会撤下原端口。
+
+**入口二　通过已加密的 Swarm 路由网格发布 Gateway**
+
+只允许 Gateway 发布目标 `7980/tcp`，宿主机端口由 `GATEWAY_PORT` 指定。脚本根据真实 Ingress 标记识别网络，核对加密选项、Manager 本地端点和 Peers 数量。默认明文、端点缺失或成员不足会阻止发布。不要在生产集群直接删除入口网络。
+
+```bash
+./swarm-deploy.sh check
+./swarm-deploy.sh deploy
+./swarm-deploy.sh status
+```
+
+全局 ingress 由集群管理员维护。新集群可在首次发布任何端口之前按 [Docker 路由网格定制步骤](https://docs.docker.com/engine/swarm/networking/#customize-the-ingress-network) 准备网络。核对各节点引擎版本、维护窗口、其他堆栈、原有子网及回退方案。仅在管理员确认集群已无 ingress、没有依赖服务后，才可用 `docker network create --driver overlay --ingress --opt encrypted ingress` 创建。等各节点 `docker network inspect ingress` 中的端点及 Peers 收敛再发布，自定义名称时替换为实际网络名。成员数量只能作为预检，必须从每台入口节点实测转发到其他节点的 Gateway。
+
+`check` 只读，缺少业务网时提示先建网。`deploy` 可在其他检查通过后创建缺失的业务网。两个命令可追加自定义编排路径，各服务只引用外部业务网络 `ingot-overlay`。受管站点先核对只读策略挂载和镜像摘要。不得将展开的敏感环境用于日志或发布模板。
+
+脚本不会重建全局 ingress、配置 VPN 或修改防火墙。只向公网开放 HTTPS，Gateway 发布端口限可信反代访问。Overlay 加密只保护经过对应网络的跨节点传输，须分别保护同机、反代到入口、外部数据库及配置中心链路。上线前按 [Docker 加密说明](https://docs.docker.com/engine/swarm/networking/#configure-encryption-of-application-data) 实测跨主机连通、加密、MTU 和性能。
+
+### 更新和恢复
+
+- 版本或环境变化使用匹配的编排和入口参数重新 `deploy`。Swarm 按服务的更新策略执行，多个服务可能同时变更。`update` 按现有规格逐服务滚动重启，开始前要求副本齐全，前一服务完成后再动下一服务。
+- `scale ingot-gateway 2` 调整当前副本，下次部署重新采用编排值。缩容前排空对应槽位并核对未消费记录。`update` 和 `scale` 都复核在役网络、端口、预留及滚动策略。
+- 脚本等待目标副本就绪，单次等待上限 15 分钟，逐服务重启分别计时。暂停、回滚、Docker 命令超时或副本长期不足会停止后续步骤，已提交的操作仍可能继续。用 `status` 核实任务状态和调度错误，然后验证实际入口、Auth 和 IAM readiness 及两端登录。仅在授权终端查看 `logs ingot-gateway`。
+- 同名明文、类型错误、同名冲突、网络 ID 不一致或检查失败时停止。不要删除在用网络。先核对网络和使用者，保留原栈、已验镜像、配置、策略、持久账本和 spool。优先在隔离集群建加密网络并预演，按站点维护方案排空入口、协调状态和切流。失败时暂停切流，在已核验的安全通道上恢复匹配版本，禁止降级明文或回滚撤销事实。
+- `stop` 经确认移除堆栈并保留网络。先排空 Worker，再在对应 Worker 上执行 `leave` 并确认。Manager 变更要单独评估仲裁，脚本不强制退群。
 
 ## 端口与目录
 

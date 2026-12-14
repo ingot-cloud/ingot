@@ -15,6 +15,8 @@ import static com.ingot.env.Formats.*;
 final class ComposeInput {
     static final String FILE = "compose.env";
     private static final String PROFILE = "resourceProfile", PORT = "GATEWAY_PORT";
+    private static final String CPU_RESERVATION = "_CPU_RESERVATION";
+    private static final String MEMORY_RESERVATION = "_MEMORY_RESERVATION";
     private static final String POSITIVE = "(?:[1-9][0-9]{0,8}(?:[.][0-9]{1,6})?|0[.](?=[0-9]*[1-9])[0-9]{1,6})";
     private static final Set<String> PROFILES = Set.of("4c8g", "8c16g", "16c32g");
 
@@ -23,9 +25,16 @@ final class ComposeInput {
         require(PROFILES.contains(profile), "compose.resourceProfile 须为 " + PROFILES);
         var template = parse(file(root.resolve("deploy/services/env-templates/env." + profile + ".template")), profile);
         var allowed = new TreeSet<>(Set.of(PORT));
-        for (String service : SERVICES)
-            for (String field : List.of("CPUS", "MEMORY", "REPLICAS"))
-                allowed.add(service.toUpperCase(Locale.ROOT) + "_" + field);
+        for (String service : SERVICES) {
+            String prefix = service.toUpperCase(Locale.ROOT);
+            for (String field : List.of("_CPUS", "_MEMORY", "_REPLICAS"))
+                allowed.add(prefix + field);
+            // 缺省时沿用 Swarm 编排的预留，不为其他规格补写开发模板值。
+            for (String suffix : List.of(CPU_RESERVATION, MEMORY_RESERVATION)) {
+                String key = prefix + suffix;
+                if (template.containsKey(key) || settings.containsKey(key)) allowed.add(key);
+            }
+        }
         require(settings.keySet().stream().allMatch(k -> PROFILE.equals(k) || allowed.contains(k)),
                 "compose 仅支持 resourceProfile、网关端口及各服务资源参数");
         var output = new TreeMap<String, String>();
@@ -33,8 +42,10 @@ final class ComposeInput {
             String value = settings.getOrDefault(key, template.get(key));
             boolean valid;
             if (key.equals(PORT)) valid = value != null && value.matches("[1-9][0-9]{0,4}") && Integer.parseInt(value) <= 65535;
-            else if (key.endsWith("_CPUS")) valid = value != null && value.matches(POSITIVE);
-            else if (key.endsWith("_MEMORY")) valid = value != null && value.matches(POSITIVE + "(?i:[bkmg])");
+            else if (key.endsWith("_CPUS") || key.endsWith(CPU_RESERVATION))
+                valid = value != null && value.matches(POSITIVE);
+            else if (key.endsWith("_MEMORY") || key.endsWith(MEMORY_RESERVATION))
+                valid = value != null && value.matches(POSITIVE + "(?i:[bkmg])");
             else valid = value != null && value.matches("[1-9][0-9]{0,8}");
             require(valid, "请核对 compose." + key);
             output.put(key, value);

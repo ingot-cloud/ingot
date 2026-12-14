@@ -1,4 +1,5 @@
 """Literal environment files and directory selection shared by deployment and preflight."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
@@ -103,32 +104,30 @@ def bound_stack_reservations(env, template):
             env[reservation] = env[limit]
 
 
-def docker(args):
-    """Stack reads raw env_file lines. Decode Compose quoting privately for this invocation."""
-    if args[0] == "check":
-        template = Path(args[1]).resolve()
-    else:
-        index = args.index("-c" if args[0] == "stack" else "-f") + 1
-        template = Path(args[index]).resolve()
-        args[index] = str(template)
+@contextmanager
+def deployment_env(template, mode):
+    """Use a single private snapshot for both Swarm validation and submission."""
     require(template.is_file(), f"找不到编排文件 {template}")
     values = interpolation(template.parent / ".env")
     folder = runtime_dir(values, base=template.parent)
     files = {name: read_env(folder / (name + ".env")) for name in ("common", *SERVICES)}
     verify_iam(values, {**files["common"], **files["iam"]})
-    if args[0] == "check":
-        return 0
+    if mode == "check":
+        yield None, None
+        return
     env = dict(os.environ)
     text = template.read_text()
     # Export only actual interpolation names. Never execute .env or let it select executables.
     for name in re.findall(r"\$\{([A-Z][A-Z0-9_]*)", text):
         if name in values:
+            if mode == "stack" and name.startswith("DOCKER_") and name != "DOCKER_VOLUME":
+                require(name in os.environ, "Swarm 的 Docker 连接选项必须来自调用环境，不能由 .env 选择")
             env.setdefault(name, values[name])
     env[DIRECTORY] = str(folder)
-    if args[0] == "compose":
-        return subprocess.call(["docker", *args], env=env, cwd=template.parent)
-    if args[0] == "stack":
-        bound_stack_reservations(env, text)
+    if mode == "compose":
+        yield env, text
+        return
+    bound_stack_reservations(env, text)
     with tempfile.TemporaryDirectory(prefix="ingot-stack-") as scratch:
         for name, data in files.items():
             path = Path(scratch) / (name + ".env")
@@ -138,6 +137,21 @@ def docker(args):
                     require(value == value.strip(), f"{key} 有首尾空白，Swarm 无法无损传递")
                     stream.write(f"{key}={value}\n")
         env[DIRECTORY] = scratch
+        yield env, text
+
+
+def docker(args):
+    if args[0] == "check":
+        template = Path(args[1]).resolve()
+    else:
+        require(args[0] == "compose" or args[:2] == ["stack", "config"],
+                "请通过 swarm-deploy.sh 部署 Swarm 服务")
+        index = args.index("-c" if args[0] == "stack" else "-f") + 1
+        template = Path(args[index]).resolve()
+        args[index] = str(template)
+    with deployment_env(template, args[0]) as (env, _):
+        if args[0] == "check":
+            return 0
         return subprocess.call(["docker", *args], env=env, cwd=template.parent)
 
 

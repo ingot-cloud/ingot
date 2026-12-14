@@ -25,7 +25,7 @@ services:
           cpus: '${AUTH_CPUS:-2}'
           memory: ${AUTH_MEMORY:-3g}
         reservations:
-          cpus: '1'
+          cpus: '${AUTH_CPU_RESERVATION:-1}'
           memory: ${AUTH_MEMORY_RESERVATION:-2g}
       restart_policy:
         condition: on-failure
@@ -34,7 +34,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback
@@ -70,7 +74,7 @@ services:
           cpus: '${BFF_CPUS:-2}'
           memory: ${BFF_MEMORY:-1g}
         reservations:
-          cpus: '1'
+          cpus: '${BFF_CPU_RESERVATION:-1}'
           memory: ${BFF_MEMORY_RESERVATION:-1g}
       restart_policy:
         condition: on-failure
@@ -79,7 +83,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback
@@ -123,7 +131,7 @@ services:
           cpus: '${GATEWAY_CPUS:-1.5}'
           memory: ${GATEWAY_MEMORY:-2.5g}
         reservations:
-          cpus: '1'
+          cpus: '${GATEWAY_CPU_RESERVATION:-1}'
           memory: ${GATEWAY_MEMORY_RESERVATION:-2g}
       restart_policy:
         condition: on-failure
@@ -132,7 +140,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback
@@ -171,7 +183,7 @@ services:
           cpus: '${MEMBER_CPUS:-2}'
           memory: ${MEMBER_MEMORY:-3g}
         reservations:
-          cpus: '1'
+          cpus: '${MEMBER_CPU_RESERVATION:-1}'
           memory: ${MEMBER_MEMORY_RESERVATION:-2g}
       restart_policy:
         condition: on-failure
@@ -180,7 +192,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback
@@ -217,7 +233,7 @@ services:
           cpus: '${IAM_CPUS:-2}'
           memory: ${IAM_MEMORY:-3g}
         reservations:
-          cpus: '1'
+          cpus: '${IAM_CPU_RESERVATION:-1}'
           memory: ${IAM_MEMORY_RESERVATION:-2g}
       restart_policy:
         condition: on-failure
@@ -226,7 +242,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback
@@ -262,7 +282,7 @@ services:
           cpus: '${SECURITY_CPUS:-1}'
           memory: ${SECURITY_MEMORY:-1g}
         reservations:
-          cpus: '0.25'
+          cpus: '${SECURITY_CPU_RESERVATION:-0.25}'
           memory: ${SECURITY_MEMORY_RESERVATION:-512m}
       restart_policy:
         condition: on-failure
@@ -271,7 +291,11 @@ services:
       placement:
         constraints:
           - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
       update_config:
+        order: stop-first
         parallelism: 1
         delay: 30s
         failure_action: rollback

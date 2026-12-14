@@ -214,6 +214,8 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | `<服务大写>_CPUS` | 正数。服务名为 `AUTH`、`IAM`、`MEMBER`、`SECURITY`、`BFF`、`GATEWAY`。 |
 | `<服务大写>_MEMORY` | 正数加单位 `b`、`k`、`m` 或 `g`。 |
 | `<服务大写>_REPLICAS` | 正整数。 |
+| `<服务大写>_CPU_RESERVATION` | Swarm 单副本 CPU 预留，正数，不能高于 CPU 上限。 |
+| `<服务大写>_MEMORY_RESERVATION` | Swarm 单副本内存预留，正数且带容量单位。 |
 
 ### release
 
@@ -375,6 +377,8 @@ Windows 直接调用任务时使用 `.\gradlew.bat`。
 Setup 首次在私有目录创建模式留空的模板，按[模式表](#1-准备本机配置)填写后重跑。TEST、PROD 要提供目标环境可达的 Nacos 地址，可由实际配置或 IMPORT 来源提供。准备成功后，在选定目录找到 `compose.env`、`runtime/` 与对应 Group 的 Nacos 快照。普通交付包将这三类材料另行受控交接，随包交付则使用[受保护配置](../deploy/release/README.md#受保护的客户配置)。
 
 ### 编排资源
+
+Swarm 使用 `4c8g` 时，Setup 从模板带出每个副本 0.5 核和 1 GiB 的预留。双副本生产模板须显式选择 `resourceProfile = '16c32g'`，环境名 PROD 不会自动切换规格。旧输入先核对差异并更新受控材料，避免只复制镜像版本而漏掉预留和副本数。容量、反代及加密路由网格见 [Swarm 部署](../deploy/services/README.md#linux-swarm-部署)。
 
 Setup 自动检查运行文件、Nacos 快照和 `compose.env`。编排库名取实际 IAM 输入。资源和网关端口默认从仓库 `4c8g` 模板读取。以下示例放到 `ingotEnvironment` 块中。
 

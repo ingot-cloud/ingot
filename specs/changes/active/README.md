@@ -12,6 +12,7 @@
 
 当前变更（以各目录 README、任务与最新暂停记录为准）
 
+- [Swarm 加密网络与部署检查](./20261214-framework-swarm-deployment/README.md)（validating，第二轮容量、滚动和入口保护待验收）
 - [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能验收和实际 PROD 配置核对，目标环境与失败恢复待验）
 
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
