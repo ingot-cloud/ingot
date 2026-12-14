@@ -10,6 +10,7 @@
 - **中心 ingest**：`InnerSecurityEventAPI` → admission 队列/spool → 异步批量写入；`InnerSecurityPolicyAPI.reportBlacklist` 经同一 admission。
 - **账号域**：`CompositeSecurityEventPort` → 统一 Publisher；仅写 canonical `fw_security_event`（legacy `account_security_event` 已 DROP）。
 - **网关 ACCESS**：`BlacklistEventReporter` → `SecurityEventReportPublisher`；默认 `target=center`。
+- [网关蜜罐](../../../changes/archive/2026/20261214-security-gateway-honeypot/README.md)通过中心接纳，按平台权限独立读取。[查询契约](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)
 - **Retention**：仅 `PurgeCanonicalSecurityEventTask` 清理 canonical 表。
 
 ## 关联模块

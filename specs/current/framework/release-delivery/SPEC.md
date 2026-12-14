@@ -19,6 +19,8 @@ TEST 与 PROD 可以构建全部六个服务，按 `delivery.services` 或 `-Pin
 
 ## 交付物
 
+六服务全量标准包在准备公共材料时比对四库契约中每个 SQL 来源的 SHA-256，并核验配套迁移。初装种子变化也会触发检查。来源摘要不符时停止组装，按[数据库维护说明](../../../../databases/iam/README.md#新建库脚本001007)在隔离库重新生成并复核契约。
+
 | 入口 | 交接契约 |
 |---|---|
 | Package | 生成离线标准包，同时提供独立核验用的 SHA-256 |
@@ -38,6 +40,25 @@ TEST 与 PROD 可以构建全部六个服务，按 `delivery.services` 或 `-Pin
 CI 客户配置使用绝对路径 `envRoot`，受保护组装显式开启 `includeEnvironment`，登记并复核实际加密工具的 SHA-256。准备机或 CI 用 `ingot-age` 加密，目标机使用标准包内对应架构的工具解密。支持 X25519 收件人和独立口令两种模式，保持 age v1 文件格式及原凭据兼容。构建时从 [Go 模块](../../../../deploy/release/tool/age/go.mod)和校验文件解析依赖，最低 Go 1.26.0。部署工具的[构建镜像](../../../../deploy/release/tool/Dockerfile)按多平台摘要固定 Go 1.27.5，目标机不依赖 Go。
 
 工具更新时同时核对准备机可执行文件和 linux/amd64、linux/arm64 镜像中实际使用的版本。REUSE 继承原包的工具，更新解密程序需要以新构建编号重新生成标准包。参见[构建步骤及凭据格式](../../../../deploy/release/README.md#受保护的客户配置)。
+
+## Linux Swarm 直接部署
+
+六服务使用固定堆栈 `ingot`。独立部署包和标准包同时携带`ingot-overlay.sh`、`swarm-deploy.sh`、`runtime_env.py`、`swarm_deploy.py` 和 `swarm_capacity.py`。`swarm-deploy.sh` 按所选编排定位运行材料，用同一份私有临时快照渲染和提交，避免在日志中展开配置。节点初始化须显式指定地址，Worker 令牌只从隐藏输入或受保护的标准输入读取。
+
+- `ingot-overlay.sh` 和 `deploy` 可创建缺失的加密业务网。`check` 只读。按名称和 ID 核实唯一的 `ingot-overlay` 为已加密的外部 Swarm overlay。歧义、明文或核验失败时停止并保留原网。维护前检查堆栈中各服务实际绑定的网络和端口。
+- 仅 Gateway 可经加密 ingress 发布 `7980/tcp`，须核实路由网格标记、Manager 本地端点和成员数量。采用内网反代时，`check` 和 `deploy` 均指定 `--internal-gateway`，Gateway 仅在加密业务网内提供服务。TLS 反代、节点防火墙及外部依赖链路由站点负责。
+- `check`、`deploy`、`update` 和 `scale` 先按 Ready、Active 的 Linux Worker 逐节点试排 CPU 与内存预留，扣除其他负载并避免重复计算已有目标副本。容量不足或约束无法判断时停止。预检仅反映检查时的可调度资源。
+- 更新和回滚采用 `parallelism: 1`、`order: stop-first`，按服务和任务槽位隔离 spool。`update` 按在役规格逐服务重启，等待上一服务更新完成且副本齐全。镜像和环境变更使用 `deploy`。提交后检查收敛，暂停、回滚或超时时停止后续操作。
+
+| 资源模板 | 每服务副本数 | 六服务 CPU 预留 | 六服务内存预留 |
+|---|---:|---:|---:|
+| `4c8g` | 1 | 3 核 | 6 GiB |
+| `8c16g` | 1 | 5.25 核 | 9.5 GiB |
+| `16c32g` | 2 | 10.5 核 | 19 GiB |
+
+Setup 依据 `compose.resourceProfile` 选择模板，默认 `4c8g`，生产双副本须明确选择 `16c32g`。允许按服务覆盖预留，既有编排输入保留原值。双副本可能位于同一节点。迁移和回退须保留历史卷、消费位点与账本状态，禁止降级至明文网络。操作见[直接部署手册](../../../../deploy/services/README.md#linux-swarm-部署)。
+
+[隔离集群验证](../../../changes/archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)使用轻量 HTTP 镜像。真实 Java 服务、入口连通、负载、节点故障和卷恢复按[目标环境清单](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#swarm-deployment)单独验收。
 
 ## 目标机生命周期
 

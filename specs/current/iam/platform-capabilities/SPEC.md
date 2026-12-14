@@ -20,7 +20,7 @@
 
 ## 安全管理面与 SDK 执行
 
-安全资源完整键为 `PLATFORM / platform-security / resourceCode`。七资源二十操作仅支持 ALL，操作码使用 `platform-security:` 前缀。
+安全资源完整键为 `PLATFORM / platform-security / resourceCode`。8 个资源的 21 项操作仅支持 ALL，操作码使用 `platform-security:` 前缀。
 
 | resourceCode | 精确操作后缀 | Security HTTP 前缀 |
 |---|---|---|
@@ -29,12 +29,15 @@
 | `login-failure-policy` | read / update | `/platform/security/access/login-failure-policies` |
 | `access-policy` | read / create / update / delete / refresh | `/platform/security/policy` |
 | `block-event` | read | `/platform/security/policy/events` |
+| `honeypot-event` | read | `/platform/security/policy/honeypot-events` |
 | `session` | read / revoke | `/platform/security/sessions` |
 | `session-concurrency-policy` | read / create / update / delete | `/platform/security/session/concurrency-policies` |
 
 网关前缀为 `/api/security`。并发策略新增、更新及删除分别校验对应操作。刷新访问策略需要读取和刷新两项资格。Security 通过 AuthorizationAccess 和 SecurityGlobalAccess 检查精确操作、资源键、平台身份和 ALL 目标范围。READ_ONLY 读取使用 SDK 最长 30 秒热窗口，MUTATING 写入必须 fresh。到期、停用、撤权和依赖故障按既有授权规则拒绝。
 
-访问防护按访问防护策略、登录失败防护和封禁记录的读取权限取 ANY。会话管理按在线会话和并发策略的读取权限取 ANY。两个入口只展示有读取资格的 Tab，默认首个可访问 Tab，仅请求当前激活且有权限的面板。会话客户端选择需要 `platform-developer:oauth-client:read-list`。
+安全中心根菜单与访问防护菜单均已关联 `platform-security:honeypot-event:read`。访问防护按访问防护策略、登录失败防护、封禁记录和蜜罐命中四项读取权限取 ANY。仅授予蜜罐读取即可进入，其他三项不能授权[蜜罐查询](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)。该资源没有对象候选或可配置字段。
+
+会话管理按在线会话和并发策略的读取权限取 ANY。两个入口只展示有读取资格的 Tab，默认首个可访问 Tab，仅请求当前激活且有权限的面板。会话客户端选择需要 `platform-developer:oauth-client:read-list`。
 
 ## App 用户管理
 
@@ -88,7 +91,7 @@ snapshot 返回实时改密状态，基础授权链不再次调用改密门禁�
 
 ## 目录升级与兼容
 
-正式目录由 `tools/iam/generate_database.py` 和 006 种子生成，包含 5 个应用、44 个资源、181 项启用操作及 41 个菜单节点。既有正式页面 URL、路由名和视图键延续，运行时按新操作码校验。
+正式目录由 `tools/iam/generate_database.py` 和 006 种子生成，包含 5 个应用、45 个资源、182 项启用操作、41 个菜单节点及 82 条菜单操作关联。蜜罐权限按同版空库初装验收，普通角色按需显式授权。既有正式页面 URL、路由名和视图键延续，运行时按新操作码校验。
 
 目录切换使用新版初始化和重建授权的配对环境，普通角色按新目录显式授予所需操作。切换后重新登录并 bootstrap。回退使用旧代码与旧库配对。完整初始化固定重建 `ingot_iam`，直接写入目录、默认平台管理员及治理分配。平台账号首次登录强制改密，租户数据由管理员创建。历史 020、033、034、036 按各自的目标版本留存。部署入口见[数据库脚本索引](../../../../databases/README.md)。
 

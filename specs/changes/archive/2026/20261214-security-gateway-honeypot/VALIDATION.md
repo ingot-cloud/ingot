@@ -22,7 +22,7 @@
 | 中心故障 | 临时停止 Security，诱饵仍返回空 404。查询经网关返回 500，前端显示错误并清除旧行。服务恢复后重试返回 200。此次中断期间的观察事件未补投，符合尽力投递语义 |
 | 停用 | 设为 false 并重启网关后，两个入口均回到普通 404，无新增记录，原有窗口内 38 条仍可分页读取。恢复默认挑战后再分别测试开关和登录，最后恢复关闭 |
 
-独立的 Spring Web DEBUG 日志可记录请求 URI 和查询串。本次使用无敏感信息的测试标记区分原始日志与事件投影。日志管理注意事项见[使用指南](../../../../docs/modules/security-center/GATEWAY-HONEYPOT.md)。
+独立的 Spring Web DEBUG 日志可记录请求 URI 和查询串。本次使用无敏感信息的测试标记区分原始日志与事件投影。日志管理注意事项见[使用指南](../../../../../docs/modules/security-center/GATEWAY-HONEYPOT.md)。
 
 ## 自动检查
 
@@ -36,4 +36,12 @@
 
 本次 6 个 JVM、临时 HTTPS 代理和测试浏览器均已停止。删除 4 个中间件容器及其卷，种子测试容器已自动移除。与验收前逐项对照，容器 7、镜像 11、网络 5、卷 19，标识集合完全一致。未拉取、构建或删除原有镜像。测试库、登录会话、代理证书、临时密钥、服务日志、浏览器截图与临时构建副本均随隔离环境清理。
 
-本次按用户明确的首次部署范围移除蜜罐增量脚本，保留正式初装投影。已更新三组网关示例、[Nacos 索引](../../../../nacos/README.md#蜜罐观察)、模块和运维指南。未引入新的工程规则，AGENTS 和技能无需改动。本地验证采用临时反代及证书，不代表目标站点证书、代理、容量、长期运行或正式发布已经验收。独立门禁继续见[发布专项](../20261031-security-same-origin-release-acceptance/TASKS.md)。
+本次按用户明确的首次部署范围移除蜜罐增量脚本，保留正式初装投影。已更新三组网关示例、[Nacos 索引](../../../../../nacos/README.md#蜜罐观察)、模块和运维指南。未引入新的工程规则，AGENTS 和技能无需改动。本地验证采用临时反代及证书，不代表目标站点证书、代理、容量、长期运行或正式发布已经验收。独立门禁继续见[发布专项](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md)。
+
+## 2026-12-14 归档复核
+
+- 蜜罐权限更新了 `006_bootstrap.sql`，原交付契约仍保存旧摘要。四库共 15 个来源中仅这一项不匹配，全量标准包会在准备材料时停止。用本机已有的 `mysql:8.4` 镜像和无网络临时库执行 `python3 deploy/release/database/refresh.py`，仅 [IAM 来源摘要](../../../../../deploy/release/database/iam.json)变化。另起隔离实例执行 `--check`，四库通过，表结构和迁移指纹均未变化。
+- [初装测试](../../../../../databases/iam/test_bootstrap_seed.py)新增无需 Docker 的 `ReleaseSourceTest`。用修复前的清单复测时准确指出 006 摘要不符，当前清单通过。整套 26 项通过，两个 SQL 生成器的 `--check` 均通过。临时库已清理。[初装说明](../../../../../databases/iam/README.md)已同步目录数量和指纹维护流程。
+- 在 JDK 21 上通过仓库 Wrapper 离线执行 Gateway 过滤器、平台授权查询与 MySQL 事件映射三个测试类，12 项通过，无失败或跳过。
+- 发布插件 `check` 通过（无 Gradle 单测）。通过临时 Gradle 项目接口夹具调用真实 `ReleaseMaterials.standard` 及 `ImageArchive.scanPublic`，使用仓库中六服务的 TEST、PROD 配置及 SQL。两个环境各 54 个公共文件通过材料准备和扫描，另核对四库初装、契约、蜜罐权限及 Swarm 脚本。未构建或推送镜像，未签收客户交付包。
+- 本轮未修改业务代码、API 或 Nacos 配置。双入口实测沿用上文，目标站点和性能仍由[发布专项](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)跟踪。

@@ -12,12 +12,14 @@
 
 当前变更（以各目录 README、任务与最新暂停记录为准）
 
-- [Swarm 加密网络与部署检查](./20261214-framework-swarm-deployment/README.md)（validating，第二轮容量、滚动和入口保护待验收）
-- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能验收和实际 PROD 配置核对，目标环境与失败恢复待验）
+- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能、实际 PROD 配置、网关蜜罐与 Swarm 现场验收，目标环境与失败恢复待验）
 
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
 
 本轮归档记录
+
+- [网关蜜罐与命中记录](../archive/2026/20261214-security-gateway-honeypot/README.md)（completed，2026-12-14，[现场待验](./20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)）。
+- [Swarm 加密网络与部署检查](../archive/2026/20261214-framework-swarm-deployment/README.md)（completed，2026-12-14，[现场待验](./20261031-security-same-origin-release-acceptance/TASKS.md#swarm-deployment)）。
 
 - [Nacos 配置归属、有效性与环境使用治理](../archive/2026/20261116-framework-nacos-configuration-governance/README.md)（completed，2026-12-13，原生 Windows 免验，实际 PROD 已[移交发布专项](./20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)）。
 

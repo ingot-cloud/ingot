@@ -30,7 +30,7 @@
 | `in-security-messages.yml` | 面向用户的安全提示 | Auth |
 | `in-service-auth.yml` | 数据源、账本、权威调用方、双向安全变更、issuer、JWK、登录与会话策略 | Auth |
 | `in-service-bff.yml` | 服务身份、登录事务与会话预算、指纹、账号保护 | BFF |
-| `in-service-gateway.yml` | 路由、服务身份、策略开关与来源、账号保护 | Gateway |
+| `in-service-gateway.yml` | 路由、服务身份、策略开关与来源、账号保护、蜜罐观察 | Gateway |
 | `in-service-iam.yml` | 数据源、服务身份、双向安全变更、账号保护、MinIO 与下载中心 | IAM |
 | `in-service-member.yml` | 数据源、服务身份、账号保护与 MinIO | Member |
 | `in-service-security.yml` | 数据源、服务身份、事件接收与本地存储 | Security |
@@ -70,6 +70,7 @@
 | `ingot.security.account.lockout` + `mode` | L1+L2 | `in-service-iam.yml` / `in-service-member.yml` | 各用户体系一份（B/C 可不同） |
 | `ingot.security.account.bff` | L2 | `in-service-bff.yml` | BFF |
 | `ingot.security.account.gateway` | L2 | `in-service-gateway.yml` | Gateway |
+| `ingot.security.honeypot` | L2 | `in-service-gateway.yml` | Gateway 启动时读取。`enabled=false`、`trusted-proxies=[]`，变更后逐实例重启，见[蜜罐观察](../access-protection/SPEC.md#41-网关蜜罐) |
 | `ingot.security.access` | L2+地板 | `in-service-auth.yml` | Auth（登录失败四维，不是 Gateway） |
 | `ingot.security.session` | L2 | `in-service-auth.yml` | Auth |
 | `ingot.security.oauth2` / `jwk` | L2/L0 | `in-service-auth.yml` 或 `in-service-bff.yml` | Auth / BFF |

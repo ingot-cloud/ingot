@@ -2,10 +2,11 @@
 
 字典归平台治理。安全中心和 App 用户管理各有独立平台应用与精确权限。两域审计固定身份域，组织入口承载按资源配置的字段策略。目录升级保留已有标识、配置及固定版本引用。
 
-- 负责人：jy。资源目录、审计和账号候选最近验收日期为 2026-11-07。
+- 负责人：jy。资源目录于 2026-12-14 在本机完成首次部署验收。审计和账号候选验收日期为 2026-11-07。
 - 关联模块：IAM、Security、授权 SDK；关联前端：`ingot-admin/specs/current/base/platform-capabilities/`。
 - [当前接口、权限与兼容约束](SPEC.md)
 - [已验收变更](../../../changes/archive/2026/20261012-iam-platform-capability-completion/README.md)
+- [平台蜜罐命中读取](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md) · [初装与授权验收](../../../changes/archive/2026/20261214-security-gateway-honeypot/VALIDATION.md)
 - [接口矩阵](../../../changes/archive/2026/20261012-iam-platform-capability-completion/API.md)
 - [验收与发布记录](../../../changes/archive/2026/20261012-iam-platform-capability-completion/VALIDATION.md)
 - [数据库升级与回滚](../../../../databases/iam/migrations/README.md)

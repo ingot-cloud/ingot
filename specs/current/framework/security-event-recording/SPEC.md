@@ -1,6 +1,6 @@
 # 安全事件 Recording SPEC
 
-> 记录当前已验收并在线生效的框架事实。
+> 蜜罐事件按本机验收的开发基线记录，实际投递由各站点配置决定。
 
 ## 1. SPI 分层
 
@@ -36,7 +36,7 @@ SecurityEventPublisher (业务唯一写入口)
 
 | 级别 | 事件类型（节选） |
 |---|---|
-| BEST_EFFORT | LOGIN_SUCCESS、LOGIN_FAILURE、RATE_LIMIT_VIOLATION |
+| BEST_EFFORT | LOGIN_SUCCESS、LOGIN_FAILURE、RATE_LIMIT_VIOLATION、HONEYPOT_HIT |
 | DURABLE | ACCOUNT/CREDENTIAL 变更、BLACKLIST_BLOCK、LOGIN_FAIL_*_EXCEED |
 
 ## 4. 生产者触发语义
@@ -47,6 +47,7 @@ SecurityEventPublisher (业务唯一写入口)
 |---|---|---|
 | 状态变更 **边沿** | `ACCOUNT_LOCKED` / `ACCOUNT_UNLOCKED` / `ACCOUNT_ENABLED` / `ACCOUNT_DISABLED` | 仅 false→true / true→false 时 `publishEvent` |
 | 超阈值 **边沿** | `LOGIN_FAIL_*_EXCEED`、`BLACKLIST_BLOCK`、网关升级路径上的 `RATE_LIMIT_VIOLATION` | 同一 key 一次临时封禁生命周期至多 1 条；后续只刷新 TTL |
+| 预留路径命中 | `HONEYPOT_HIT` | [网关蜜罐](../../security/access-protection/SPEC.md#41-网关蜜罐)按实例限量，显式指定 BEST_EFFORT，超限只计数 |
 | 活动 **电平** | `LOGIN_SUCCESS`、`LOGIN_FAILURE` | 每次成功/失败可发；不去重 |
 
 `RATE_LIMIT_VIOLATION` 默认仍为 **BEST_EFFORT**（优先级表不变）；网关限流升级路径改为边沿触发。账号锁定短路与 Redis 信号见 [account-protection](../../security/account-protection/SPEC.md)；Access/Gateway 边沿见 [access-protection](../../security/access-protection/SPEC.md)。

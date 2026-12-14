@@ -4,6 +4,7 @@
 
 - [当前契约与验收边界](./SPEC.md)
 - [环境准备和 IDEA 使用说明](../../../../services-env/README.md)
+- [Linux Swarm 直接部署](../../../../deploy/services/README.md#linux-swarm-部署) · [部署工具归档](../../../changes/archive/2026/20261214-framework-swarm-deployment/README.md) · [隔离验证](../../../changes/archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)
 - [交付包组装](../../../../deploy/release/README.md)
 - [目标机操作](../../../../deploy/release/TARGET.md)及[数据库、配置与账本维护](../../../../deploy/release/MAINTENANCE.md)
 - [CI 与运维交接](../../../../deploy/release/ci/README.md)

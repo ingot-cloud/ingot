@@ -14,6 +14,8 @@
 | 两端登录、退出、切换组织、多标签页 | 2026-10-31 用户本地确认，见[同源登录最终验收](../../archive/2026/20261031-security-same-origin-login/VALIDATION.md#用户本地验收确认与归档2026-10-31)。 | 保留已通过结论；所选目标部署做必要冒烟，不重新要求整套本地验收。 |
 | 真实服务接入、账号与会话规则 | [IAM 验收收口](../../archive/2026/20260912-iam-identity-access-management/ACCEPTANCE-CLOSEOUT.md#原编号处置)已记录真实 Auth/Gateway/BFF、新库首登改密、成功/错误登录、锁定恢复及密码/会话回归；强制表单与退出/返回另有受控 BFF 浏览器证据。[用户最终确认](../../archive/2026/20260912-iam-identity-access-management/USER-ACCEPTANCE.md)于 2026-11-11 通过。 | 按场景复用各自证据类型，目标资格变更、重放、多节点/网络及依赖故障缺口仍由 R03 跟踪，不将夹具结果扩大为真实全链路结果。 |
 | 登录外观、配色与错误提示 | [外观 change](../../../../../ingot-admin/specs/changes/archive/2026/20261030-ingot-login-appearance/README.md#完成记录)与[错误提示 change](../../../../../ingot-admin/specs/changes/archive/2026/20261106-ingot-login-error-feedback/README.md#完成记录)均于 2026-11-06 用户验收并归档。 | 不再列为待完成视觉项目；新环境若出现回归，按实际缺陷处理。 |
+| 网关蜜罐与平台读取 | [后端首次部署实测](../../archive/2026/20261214-security-gateway-honeypot/VALIDATION.md)和[管理台浏览器验收](../../../../../ingot-admin/specs/changes/archive/2026/20261214-security-gateway-honeypot/VALIDATION.md)覆盖本机六服务和临时 HTTPS 入口。 | [现场核验](./TASKS.md#gateway-honeypot)按实际代理、开关、角色与事件投递情况取证。 |
+| 六服务直接 Swarm 部署 | [两轮隔离验证](../../archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)使用轻量 HTTP 镜像，覆盖容量、加密入口和逐槽重启。 | [现场核验](./TASKS.md#swarm-deployment)使用实际镜像、网络、探针和卷，单列服务中断、节点故障和数据恢复结果。 |
 | CA/SAN、反代、真实休眠、目标发布及恢复 | 原本地自动化与受控浏览器结果保留在[同源登录验证记录](../../archive/2026/20261031-security-same-origin-login/VALIDATION.md)。自签证书忽略信任错误和虚拟时钟不构成实际环境证据。 | R01/R02/R04/R05 继续待验；本轮不新增目标环境完成结论。 |
 
 ## 执行与证据记录

@@ -20,6 +20,8 @@
 
 2026-12-13 承接的 [Nacos 实际 PROD 核对](./TASKS.md#nacos-prod) 分别纳入 R01 的入口与回调、R03 的双端业务和策略兼容、R04 的配置与恢复及 R05 的签收。独立 TEST、局域网 prod profile 演练与其他实例的回读记录仅供比对。
 
+2026-12-14 接收[网关蜜罐](./TASKS.md#gateway-honeypot)与[Swarm 部署](./TASKS.md#swarm-deployment)的目标环境验收。R01 核对实际入口和可信代理，R03 核对观察边界与平台读取权限，R04 核对首次部署、实际服务、持久状态与恢复，R05 记录启用范围和签收。关闭观察或不使用 Swarm 的站点须记录实际选择和不适用项，后续启用前补验。
+
 ## 双仓独立性能门禁 L07-P
 
 按[原性能需求](../../archive/2026/20261115-security-session-ledger-performance/REQUIREMENTS.md)与 [LP01–LP05](./TASKS.md#ledger-performance)验收。正式环境、最终制品、容量与发布方签收缺一项即保持待验。E00–E05 的功能和部署结果不能代替 L07-P，L07-P 通过也不能代替其他发布条件。

@@ -1,6 +1,6 @@
 # 访问防护 SPEC
 
-> 记录当前已验收并在线生效的系统事实（L4 As-Built）。
+> 蜜罐按首次部署的本机验收结果记录开发基线。目标站点的开关和代理配置见[发布验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)。
 
 ## 1. 网关策略 SDK
 
@@ -117,7 +117,7 @@ IP / 设备取自 Auth 入站头（`In-Inner-Client-Real-IP` / `In-Ca-Sig`），
 ## 3. 数据库种子
 
 - 分组：`login-auth`（登录路径）、`api-business`（`/pms/**`、`/member/**`、`/security/**`）。
-- 初始限流规则为 `login-ip` 和 `business-ip`，见 [ingot_security.sql](../../../../databases/ingot_security.sql)。
+- 初始限流规则为 `login-ip` 和 `business-ip`，见 [Security 初装 SQL](../../../../databases/init/security.sql)。
 
 ## 4. 安全事件
 
@@ -130,7 +130,19 @@ LOGIN_FAIL_CLIENT_EXCEED, LOGIN_FAIL_ACCOUNT_IP_EXCEED
 
 网关违规仍映射为 `RATE_LIMIT_VIOLATION` / `BLACKLIST_BLOCK`（见 [security-event-center](../security-event-center/SPEC.md)）。`RATE_LIMIT_VIOLATION` 优先级仍为 BEST_EFFORT；**触发**为边沿（见 §1.4）。`BLACKLIST_BLOCK` 同为超阈值边沿。
 
-**封禁审计 Platform API**：`GET /platform/security/policy/events` 仅查 **历史** `gateway_blacklist_event`；新事件请查 `fw_security_event`（Platform 读侧后续 change）。
+封禁审计 `GET /platform/security/policy/events` 只查历史 `gateway_blacklist_event`。蜜罐命中走独立读取接口和权限。
+
+### 4.1 网关蜜罐
+
+平台和租户的同源反代去掉 `/api` 前缀后，Gateway 在路由选择前检查请求。`ingot.security.honeypot.enabled` 默认关闭，修改后重启各实例。关闭时放行至原处理链，保留已接收的事件。
+
+- 只处理登记入口的单个有效 Host 与端口。GET、HEAD、POST 的原始路径须精确匹配 `/.env`、`/.git/config`、`/wp-login.php` 或 `/phpmyadmin/index.php`。忽略查询串，其他请求沿原链处理。
+- 命中直接返回空 404 和 `Cache-Control: no-store`，不转发、不触发会话、挑战、锁定或封禁。每实例两个入口合计每滚动一秒最多尝试上报 10 次。超限、队列满及投递失败不影响响应。
+- 默认使用连接对端 IP。`trusted-proxies` 默认为空，只有显式列出的直连代理可以提供单个有效的 `X-Real-IP`。代理须覆盖外部传入的值，无效或多值时回退到连接对端。事件不保存查询串、正文、Cookie 或账号。
+
+### 4.2 平台命中记录
+
+平台调用 `GET /api/security/platform/security/policy/honeypot-events`，须有 `platform-security:honeypot-event:read` 和有效 ALL 范围。仅返回中心最近 24 小时接收的网关蜜罐命中，按接收时间和主键倒序每页 20 条。首屏不传游标，后续原样传递时间与十进制字符串 ID。字段、错误及路径映射见[查询契约](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)。不提供租户读取、导出或写操作。
 
 ## 5. 与 L2 账号保护交叉
 
@@ -140,6 +152,6 @@ LOGIN_FAIL_CLIENT_EXCEED, LOGIN_FAIL_ACCOUNT_IP_EXCEED
 ## 6. 已知限制
 
 1. HTTP Method 不参与 Sentinel 路径匹配。
-2. Platform 安全事件分页查询 / 封禁审计新 UI 未交付。
+2. 平台蜜罐分页仅覆盖 `HONEYPOT_HIT`，不提供通用安全事件查询。
 3. 同 IP 试多个账号的行为型防爆破未实现。
 4. local 限流与 remote 快照 **独立**：切 `ratelimit.mode=local` 时不读 LKG；共享 Actuator 来源可能仍反映其他 remote 域。

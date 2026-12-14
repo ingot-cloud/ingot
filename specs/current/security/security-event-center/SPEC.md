@@ -1,10 +1,10 @@
 # 统一安全事件中心 SPEC
 
-> 记录当前已验收并在线生效的系统事实（post legacy cleanup）。
+> 蜜罐投递链路已在本机验收。现场启用和投递结果须按实例核对。
 
 ## 1. 配置（`ingot.security.event`）
 
-各服务独立 Nacos dataId。**唯一绑定类**：`com.ingot.framework.security.recording.config.SecurityEventProperties`（`ingot-security-recording` 模块）。完整样例见 [example.yml](../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。
+各服务独立 Nacos dataId。**唯一绑定类**：`com.ingot.framework.security.recording.config.SecurityEventProperties`（`ingot-security-recording` 模块）。完整样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。
 
 ### 1.1 拓扑
 
@@ -23,7 +23,7 @@
 | `auth` | `true` | 登录成功/失败（AUTH） |
 | `account` | `true` | 锁定/解锁/建删账号（ACCOUNT） |
 | `credential` | `true` | 改密/重置（CREDENTIAL） |
-| `access` | `true` | 网关封禁/限流（ACCESS）；Gateway 通常仅开此项 |
+| `access` | `true` | 网关封禁、限流与蜜罐命中（ACCESS）；Gateway 通常仅开此项 |
 
 ### 1.3 投递与 spool（`delivery.*`）
 
@@ -98,6 +98,8 @@ UseCase → SecurityEventPort (CompositeSecurityEventPort)
 ```text
 BlacklistEventReporter → SecurityEventReportPublisher → target=center → 中心 admission
 ```
+
+`HoneypotWebFilter` 通过 `SecurityEventPublisher` 向中心尽力投递 `GATEWAY / ACCESS / HONEYPOT_HIT`。MySQL 读取保留 `extension.method`。平台[蜜罐查询](../access-protection/SPEC.md#42-平台命中记录)固定来源、类别和类型，只投影事件标识、发生和接收时间、入口、来源 IP、方法和路径。无法识别的展示值留空，存储故障返回错误。
 
 ### 2.3 中心 ingest
 

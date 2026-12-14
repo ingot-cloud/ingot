@@ -11,7 +11,7 @@
 
 ## 后续验收
 
-以上使用合成材料，没有初始化或加入真实节点。目标集群须验证 Linux 节点间加密、入口及反代链路、网络隔离、节点资源、镜像可达、策略挂载、服务收敛和回退。真实登录及性能验收仍遵循[发布专项](../20261031-security-same-origin-release-acceptance/TASKS.md)。
+以上使用合成材料，没有初始化或加入真实节点。目标集群须验证 Linux 节点间加密、入口及反代链路、网络隔离、节点资源、镜像可达、策略挂载、服务收敛和回退。真实登录及性能验收仍遵循[发布专项](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md)。
 
 ## 2026-12-14 第二轮隔离集群验证
 
@@ -23,3 +23,9 @@
 - **回归**　Swarm 与环境预检 31 项、services-env 相关 9 项通过。JDK 21 离线执行环境插件 validatePlugins、:cli:test、:cli:installDist 和发布插件 check 通过，发布插件无 Gradle 单测。SetupSmoke.java 在隔离工程中通过。验证 4 核预留传递、16 核双副本、可选预留覆盖、非法值阻断、迁移与恢复、独立包清单。指引和脚本语法检查见最终记录。
 - **边界**　未执行真实 Java 服务、登录、TLS 反代、持久卷故障恢复、跨公网、正式性能或客户交付混合包测试。目标环境需要单独验证防火墙、路由网格、负载、镜像、真实健康探针和跨节点 spool 恢复。未变更 current 或独立的正式发布门禁。
 - **最终核对**　三个 Bash 入口语法、`python3 tools/check_agent_docs.py` 和 `git diff --check` 通过。已更新部署指引、环境手册、模板和随包清单。AGENTS 及本地技能入口无须修改。已移除测试栈和业务网，两个 Worker 离群，三台虚拟机、临时镜像、工具与目录均已删除，宿主 Docker Desktop 仍为 inactive。
+
+## 2026-12-14 归档复核
+
+- 重跑 `test_swarm_deploy` 与 `test_preflight` 共 31 项，通过。`services-env` 的 8 项定向回归通过，覆盖 JVM 预算、TEST/PROD 材料、单机与 Swarm 入口、内存预留、随包排除、旧目录及迁移回退。三个 Bash 入口语法通过。
+- 用 `package.sh` 创建并解压临时独立包，比对两份 Bash 入口、三个 Python 工具与六服务编排，运行随包帮助成功。发布插件的六服务全量公共材料检查在 IAM 摘要修复后通过，详见[两环境复核](../20261214-security-gateway-honeypot/VALIDATION.md#2026-12-14-归档复核)。
+- 本次没有重新创建集群。隔离集群结果沿用第二轮，原有 AGENTS 与技能仍适用。真实 Java 服务、TLS 入口、节点故障和卷恢复等由[目标环境验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md#swarm-deployment)承接。
