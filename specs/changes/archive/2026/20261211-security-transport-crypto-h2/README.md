@@ -53,7 +53,7 @@
 - [Nacos 配置治理](../20261116-framework-nacos-configuration-governance/README.md)（本次交接时为 validating）登记了 `in-security-crypto.yml` 的现有键。本变更增删的键已在 T09 写入该变更的配置地图、环境变量表和无效配置说明，不改变它的验收状态。
 - [交付流程](../20261208-framework-delivery-workflow/TASKS.md)跟踪成品的目标根和最低世代。[同源发布验收](../../../active/20261031-security-same-origin-release-acceptance/TASKS.md)跟踪内网保护、实际证书和滑块挑战。
 - [持久会话账本性能专项](../20261115-security-session-ledger-performance/README.md)（implementing）的发压工具打包了前端加密模块，随前端变更一起切到 `h2`。
-- 前端[登录使用当前公钥](../../../../../../ingot-admin/specs/changes/active/20261204-packages-login-public-key-refresh/README.md)（validating）的“登录时从网络重新取公钥”保留，取回的内容改为签名清单。
+- 前端[登录使用当前公钥](../../../../../../ingot-admin/specs/changes/archive/2026/20261204-packages-login-public-key-refresh/README.md)（completed）保留登录时强制刷新的要求，取回的内容改为签名清单。首次提交和挑战通过后的重新提交各取一次。
 
 ## 已知泄露材料
 
