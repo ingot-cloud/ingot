@@ -15,6 +15,7 @@
 | 平台/租户 origin、HTTPS、OAuth client ID/回调 | [in-bff-apps.yml](./DEV_GROUP/in-bff-apps.yml) | BFF/Gateway 同份，回调与 Auth OAuth 注册精确一致 |
 | 请求/响应加密、HYBRID kid、公钥、私钥引用 | [in-security-crypto.yml](./DEV_GROUP/in-security-crypto.yml) | BFF、IAM、Member 消费 [h2 签名清单](../specs/current/security/transport-crypto/SPEC.md)，按 kid 外置私钥，不使用传统固定 AES 密钥 |
 | 密码强度/历史/过期/初始密码、防重放、账号信号 | [in-security-policy.yml](./DEV_GROUP/in-security-policy.yml) | local 读本地，remote 以安全中心为主、本地为既有地板 |
+| 网关蜜罐开关与可信代理 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 只在网关进程生效，见[蜜罐观察](#蜜罐观察) |
 | 网关限流、名单、违规升级、挑战规则 | [in-security-gateway.yml](./DEV_GROUP/in-security-gateway.yml) | 只放规则；域开关和来源在 Gateway 服务文件 |
 | 用户安全提示 | [in-security-messages.yml](./DEV_GROUP/in-security-messages.yml) | Auth 消费，纯文本，缺省/空白回退默认 |
 | 账本、调用者登记、issuer、会话/登录保护 | [in-service-auth.yml](./DEV_GROUP/in-service-auth.yml) | Auth 自己的数据库 URL、callers、mutation-peer 和 readiness |
@@ -25,6 +26,12 @@
 | 安全中心数据库/服务身份、事件接收/存储/保留 | [in-service-security.yml](./DEV_GROUP/in-service-security.yml) | 当前不消费 Crypto；会话管理 RPC 固定 NONE |
 
 表格链接展示 DEV 文件；TEST/PROD 的对应同名文件在各自 Group 下。安全事件的 delivery/mysql 在 common；各服务自己的 enabled/target/source/categories/retention/priority-overrides 在服务文件。Recording 不等于 Auth 身份账本 outbox。
+
+## 蜜罐观察
+
+[网关蜜罐使用指南](../docs/modules/security-center/GATEWAY-HONEYPOT.md)介绍用途、首次启用、平台授权、验证和排查。默认关闭。修改目标分组 `in-service-gateway.yml` 中的 `ingot.security.honeypot.enabled` 后重启网关。停用时设为 false 并重启，既有记录按中心策略留存。
+
+平台和租户入口只观察经反代送达网关的四条预留路径。命中返回空 404，单实例每秒最多尝试上报 10 条，不触发封禁。默认记录连接对端地址，仅在确认直连代理覆盖 X-Real-IP 时将其 IP 加入 `ingot.security.honeypot.trusted-proxies`。
 
 ## 服务加载关系和覆盖
 

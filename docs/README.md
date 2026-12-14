@@ -44,7 +44,7 @@
 | [认证授权](./modules/authorization-server/) | OAuth2、JWK、Token、BFF 流程 |
 | [凭证安全](./modules/credential-security/) | 密码策略、策略加载器 |
 | [字典](./modules/dict/) | 三级缓存、跨节点失效 |
-| [安全策略中心](./modules/security-center/) | 网关限流、黑白名单 |
+| [安全策略中心](./modules/security-center/) | 网关限流、黑白名单、[网关蜜罐的启用与查看](./modules/security-center/GATEWAY-HONEYPOT.md) |
 | [对象存储](./modules/object-storage-service/) | OSS 架构与迁移 |
 | [任务调度](./modules/task-scheduler-system/) | TSS 架构与用法 |
 | [社交模块](./modules/social/) | InvalidationBus 约定 |

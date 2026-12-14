@@ -190,6 +190,8 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [网关蜜罐与命中记录](./changes/active/20261214-security-gateway-honeypot/README.md)（validating，2026-12-14 [本机功能验收通过](./changes/active/20261214-security-gateway-honeypot/VALIDATION.md)）。
+
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，承接实际 PROD 配置核对，CA、真实休眠与目标发布恢复待验）
 
 已归档（2026）：

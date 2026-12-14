@@ -10,7 +10,7 @@
 | 认证授权 | [authorization-server/](./authorization-server/) | OAuth2、JWK、Token、BFF |
 | 凭证安全 | [credential-security/](./credential-security/) | 密码策略、策略加载器 |
 | 字典 | [dict/](./dict/) | 三级缓存、InvalidationBus |
-| 安全策略中心 | [security-center/](./security-center/) | 网关限流与安全策略 |
+| 安全策略中心 | [security-center/](./security-center/) | 网关限流与安全策略、[蜜罐使用指南](./security-center/GATEWAY-HONEYPOT.md) |
 | 对象存储 | [object-storage-service/](./object-storage-service/) | OSS 架构与迁移 |
 | 任务调度 | [task-scheduler-system/](./task-scheduler-system/) | TSS 框架 |
 | 社交 | [social/](./social/) | 第三方登录 |
