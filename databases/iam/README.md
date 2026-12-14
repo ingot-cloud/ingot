@@ -15,7 +15,7 @@
 | `003_assignment_delegation.sql` | 分配、委派、人群及逐操作上限；已包含LIMITED/UNLIMITED模式。 |
 | `004_policy_audit_migration.sql` | 默认策略、租户资源字段规则、成员导出/工作簿、公共下载任务、授权审计及角色版本应用任务；已包含分配创建审计索引和原007导出建表内容。平台字段权限在角色版本中保存，不再建独立策略表。 |
 | `005_auxiliary.sql` | IAM字典、社交渠道配置、账号社交绑定3表；6张框架表由所属library脚本提供。 |
-| `006_bootstrap.sql` | 治理目录种子，包含 5 个应用、44 个资源、181 项操作、41 个菜单、80 条菜单关联、2 个治理角色及固定版本、默认策略与发号起点。 |
+| `006_bootstrap.sql` | 治理目录种子，包含 5 个应用、45 个资源、182 项操作、41 个菜单、82 条菜单关联、2 个治理角色及固定版本、默认策略与发号起点。 |
 | `007_initial_platform_account.sql` | 在空账号表中创建 `platform`、平台成员和平台系统管理员分配。 |
 
 平台成员的phone/email为独立联系资料；已有库按需执行014一次性增加并回填，新建库001已包含，账号登录资料不与成员资料同步。
@@ -34,6 +34,15 @@ python3 tools/iam/generate_database.py --check
 ```
 
 生成命令同时更新 006、`ingot_iam.sql` 和 `databases/init/iam.sql`，检查模式不写文件。底层 `generate_bootstrap.py` 仅生成正式种子；推荐用上述完整入口避免初始化文件不同步。修改 DDL 或目录生成源后重新生成，不手改生成结果。
+
+全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成四库指纹，再检查差异和初装结果。
+
+```sh
+python3 deploy/release/database/refresh.py
+git diff -- deploy/release/database
+python3 deploy/release/database/refresh.py --check
+python3 databases/iam/test_bootstrap_seed.py
+```
 
 要清空固定库名 `ingot_iam` 时，先停止使用该库的服务，再执行：
 

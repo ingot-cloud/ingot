@@ -4,6 +4,8 @@ Run: python3 databases/iam/test_bootstrap_seed.py
 Requires the mysql:8.4 image locally. Never connects to an existing database.
 """
 
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import time
@@ -16,7 +18,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tools/iam'))
 from schema_comments import normalized
 from tools.iam.generate_bootstrap import ADMIN_ROLE_CODE
-from tools.iam.database_sources import DATABASE_NAME, read_source, schema_files, sources, legacy_schema_files
+from tools.iam.database_sources import (
+    DATABASE_NAME, initialization_files, legacy_schema_files, read_source, schema_files, sources,
+)
 
 
 IMAGE = "mysql:8.4"
@@ -26,6 +30,21 @@ MANUAL_SEED = SCHEMA_DIRECTORY / "seed-manual-verification.sql"
 STARTUP_TIMEOUT_SECONDS = 60
 # The seed reserves identifiers below the allocator start so runtime identifiers never collide.
 RESERVED_CEILING = 1000000
+
+
+class ReleaseSourceTest(unittest.TestCase):
+    def test_iam_release_contract_tracks_initialization_sources(self):
+        """全量交付逐文件核验原始内容，纯种子变动也需要刷新来源摘要。"""
+        contract = json.loads((ROOT / "deploy/release/database/iam.json").read_text())
+        actual = {
+            path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in initialization_files()
+        }
+        self.assertEqual(set(actual), set(contract["sources"]))
+        for name, digest in actual.items():
+            with self.subTest(source=name):
+                self.assertEqual(digest, contract["sources"][name],
+                                 "请用 python3 deploy/release/database/refresh.py 刷新并复核交付指纹")
 
 
 class BootstrapSeedTest(unittest.TestCase):
