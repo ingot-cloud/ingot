@@ -29,6 +29,8 @@ public final class SecurityResources {
     public static final String SECURITY_POLICY = "access-policy";
     /** 访问防护历史封禁记录。 */
     public static final String BLOCK_EVENT = "block-event";
+    /** 网关蜜罐观察记录。 */
+    public static final String HONEYPOT_EVENT = "honeypot-event";
 
     private SecurityResources() {
     }
@@ -56,9 +58,11 @@ public final class SecurityResources {
                     IamAction.PLATFORM_SECURITY_POLICY_REFRESH),
                     IamAction.VALUE_PLATFORM_SECURITY_POLICY_READ),
             descriptor(BLOCK_EVENT, List.of(IamAction.PLATFORM_BLOCK_EVENT_READ),
-                    IamAction.VALUE_PLATFORM_BLOCK_EVENT_READ));
+                    IamAction.VALUE_PLATFORM_BLOCK_EVENT_READ),
+            descriptor(HONEYPOT_EVENT, List.of(IamAction.PLATFORM_HONEYPOT_EVENT_READ),
+                    IamAction.VALUE_PLATFORM_HONEYPOT_EVENT_READ));
 
-    /** 返回安全中心七种 ALL 资源的不可变执行描述。 */
+    /** 返回安全中心 ALL 资源的不可变执行描述。 */
     public static List<ResourceDescriptor> descriptors() {
         return DESCRIPTORS;
     }

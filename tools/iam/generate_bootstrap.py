@@ -23,7 +23,9 @@ APPLICATION_BASE = 100000
 RESOURCE_BASE = 110000
 ACTION_BASE = 120000
 # 新增操作固定保留号；避免改变历史目录操作的标识。
+ADDITIONAL_RESOURCE_IDS = {('platform-security', 'honeypot-event'): 111201}
 ADDITIONAL_ACTION_IDS = {
+    'platform-security:honeypot-event:read': 121300,
     'iam-tenant:department:set-leaders': 120999,
     'iam-tenant:department:export': 121200,
 }
@@ -38,7 +40,7 @@ DEVELOPER_APPLICATION = 'platform-developer'
 SECURITY_APPLICATION = 'platform-security'
 MEMBER_APPLICATION = 'platform-member'
 SECURITY_RESOURCES = {'credential-policy', 'account-lockout-policy', 'login-failure-policy',
-                      'session', 'session-concurrency-policy', 'access-policy', 'block-event'}
+                      'session', 'session-concurrency-policy', 'access-policy', 'block-event', 'honeypot-event'}
 
 APPLICATIONS = {
     'iam-platform': {'id': APPLICATION_BASE + 1, 'domain': 'PLATFORM', 'name': '平台治理', 'icon': 'ep:monitor',
@@ -127,6 +129,7 @@ RESOURCES = {
     'qr-code': ('二维码', SINGLETON_SCOPES, []),
     'workbench': ('组织工作台', SINGLETON_SCOPES, []),
     'block-event': ('历史封禁记录', SINGLETON_SCOPES, []),
+    'honeypot-event': ('蜜罐命中', SINGLETON_SCOPES, []),
 }
 
 # Auth注解与原页面使用的精确码；不得改码或用通配码代替。
@@ -275,7 +278,7 @@ DEVELOPER_MENUS = [
 SECURITY_MENUS = [('安全中心', 'security.root', 'ep:lock', [
     ('凭证策略', 'security.credential.policies', ['platform-security:credential-policy:read']),
     ('账号保护', 'security.account.protection', ['platform-security:account-lockout-policy:read']),
-    ('访问防护', 'security.access.protection', ['platform-security:access-policy:read', 'platform-security:login-failure-policy:read', 'platform-security:block-event:read']),
+    ('访问防护', 'security.access.protection', ['platform-security:access-policy:read', 'platform-security:login-failure-policy:read', 'platform-security:block-event:read', 'platform-security:honeypot-event:read']),
     ('会话管理', 'security.sessions', ['platform-security:session:read', 'platform-security:session-concurrency-policy:read']),
 ])]
 
@@ -340,7 +343,7 @@ RESOURCE_NAMES = {
     'iam-platform': {'account': '全局账号', 'action': '应用操作', 'application': '应用目录', 'role-assignment': '平台角色分配', 'authorization-audit': '平台授权审计', 'authorization-diagnosis': '平台权限诊断', 'delegation': '平台授权委派', 'dictionary': '字典', 'application-entitlement': '租户应用开通', 'group': '平台用户组', 'member': '平台成员', 'menu': '应用菜单', 'plan': '租户套餐', 'resource': '应用资源', 'role': '平台角色', 'shared-role': '共享角色', 'tenant': '租户'},
     'iam-tenant': {'application': '已开通应用', 'role-assignment': '组织角色分配', 'application-audience': '应用可用人群', 'authorization-audit': '组织授权审计', 'authorization-diagnosis': '组织权限诊断', 'delegation': '组织授权委派', 'department': '部门', 'field-policy': '资源字段策略', 'group': '组织用户组', 'member': '组织成员', 'role': '组织角色', 'settings': '组织设置', 'workbench': '组织工作台'},
     'platform-developer': {'oauth-client': 'OAuth 2.0 客户端', 'id-allocation': '业务 ID 发号', 'qr-code': '二维码', 'social-config': '社会化登录配置'},
-    'platform-security': {'credential-policy': '凭证策略', 'account-lockout-policy': '账号锁定策略', 'login-failure-policy': '登录失败防护', 'access-policy': '访问防护策略', 'session': '在线会话', 'session-concurrency-policy': '会话并发策略', 'block-event': '历史封禁记录'},
+    'platform-security': {'credential-policy': '凭证策略', 'account-lockout-policy': '账号锁定策略', 'login-failure-policy': '登录失败防护', 'access-policy': '访问防护策略', 'session': '在线会话', 'session-concurrency-policy': '会话并发策略', 'block-event': '历史封禁记录', 'honeypot-event': '蜜罐命中'},
     'platform-member': {'permission': 'App 权限', 'role': 'App 角色', 'user': 'App 用户'},
 }
 
@@ -477,7 +480,10 @@ def build(check=False):
     lines.append('-- 资源：声明合法范围与字段能力，供角色发布与字段策略校验取值。')
     for application in APPLICATIONS:
         for resource in sorted(catalog[application]):
-            resource_count += 1
+            preferred = ADDITIONAL_RESOURCE_IDS.get((application, resource))
+            if preferred is None:
+                resource_count += 1
+                preferred = RESOURCE_BASE + resource_count
             resources = MEMBER_RESOURCES if application == MEMBER_APPLICATION else RESOURCES
             _, scopes, fields = resources[resource]
             name = RESOURCE_NAMES[application][resource]
@@ -488,7 +494,7 @@ def build(check=False):
                 'iam_resource',
                 ['id', 'application_id', 'code', 'name', 'scope_capabilities', 'field_capabilities',
                  'field_policy', 'enabled'],
-                [reserved_id('iam_resource', RESOURCE_BASE + resource_count, RESOURCE_BASE, ACTION_BASE),
+                [reserved_id('iam_resource', preferred, RESOURCE_BASE, ACTION_BASE),
                  'app.id', quote(resource), quote(name),
                  json_literal(scopes), json_literal(fields),
                  'TRUE' if application == 'iam-tenant' and resource == 'member' else 'FALSE', 'TRUE'],
@@ -500,7 +506,8 @@ def build(check=False):
     for application in APPLICATIONS:
         for resource in sorted(catalog[application]):
             for code in sorted(catalog[application][resource]):
-                action_count += 1
+                if (application, resource) not in ADDITIONAL_RESOURCE_IDS:
+                    action_count += 1
                 lines.append(insert(
                     'iam_action',
                     ['id', 'application_id', 'resource_id', 'code', 'name', 'enabled'],
@@ -666,9 +673,11 @@ def build(check=False):
             raise SystemExit('006_bootstrap.sql differs; run python3 tools/iam/generate_database.py')
     else:
         TARGET.write_text(content)
-    print(f'{len(APPLICATIONS)} applications, {resource_count} resources, {action_count} actions, '
+    resource_total = sum(len(resources) for resources in catalog.values())
+    action_total = sum(len(codes) for resources in catalog.values() for codes in resources.values())
+    print(f'{len(APPLICATIONS)} applications, {resource_total} resources, {action_total} actions, '
           f'{menu_count} menus, {len(menu_links)} menu actions, '
-          f'{sum(1 for app in catalog for resource in catalog[app] for _ in catalog[app][resource])} grants')
+          f'{action_total} grants')
 
 
 if __name__ == '__main__':

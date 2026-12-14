@@ -25,6 +25,12 @@ class DefaultPriorityClassifierTest {
             new DefaultPriorityClassifier(new SecurityEventProperties());
 
     @Test
+    void honeypotUsesMemoryQueue() {
+        var hit = baseRecord(SecurityEventCodes.HONEYPOT_HIT).eventCategory(SecurityEventCategoryCodes.ACCESS).build();
+        assertThat(classifier.classify(hit)).isEqualTo(RecordPriority.BEST_EFFORT);
+    }
+
+    @Test
     @DisplayName("LOGIN_SUCCESS 默认 BEST_EFFORT")
     void loginSuccessIsBestEffort() {
         SecurityEventRecord record = baseRecord(SecurityEventCodes.LOGIN_SUCCESS).build();

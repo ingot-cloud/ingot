@@ -14,6 +14,7 @@ dependencies {
 
     testImplementation(deps.spring.spring_boot.test)
     testImplementation(deps.h2)
+    testImplementation project(ingot.framework_security_event_codes)
 }
 
 test {

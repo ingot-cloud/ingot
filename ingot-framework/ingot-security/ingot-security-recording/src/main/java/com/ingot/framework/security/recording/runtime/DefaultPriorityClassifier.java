@@ -48,7 +48,7 @@ public class DefaultPriorityClassifier implements PriorityClassifier {
         String normalized = eventType.trim().toUpperCase(Locale.ROOT);
         return switch (normalized) {
             case SecurityEventCodes.LOGIN_SUCCESS, SecurityEventCodes.LOGIN_FAILURE,
-                 SecurityEventCodes.RATE_LIMIT_VIOLATION -> DEFAULT_BEST_EFFORT;
+                 SecurityEventCodes.RATE_LIMIT_VIOLATION, SecurityEventCodes.HONEYPOT_HIT -> DEFAULT_BEST_EFFORT;
             case SecurityEventCodes.ACCOUNT_CREATED, SecurityEventCodes.ACCOUNT_ENABLED,
                  SecurityEventCodes.ACCOUNT_DISABLED, SecurityEventCodes.ACCOUNT_LOCKED,
                  SecurityEventCodes.ACCOUNT_UNLOCKED, SecurityEventCodes.ACCOUNT_DELETED,

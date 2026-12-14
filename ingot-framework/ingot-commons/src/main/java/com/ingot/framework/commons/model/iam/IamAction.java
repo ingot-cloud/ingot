@@ -180,6 +180,8 @@ public enum IamAction {
     PLATFORM_SECURITY_POLICY_REFRESH("platform-security:access-policy:refresh", Resources.PLATFORM_SECURITY_ACCESS_POLICY),
     /** 安全中心的独立操作。 */
     PLATFORM_BLOCK_EVENT_READ("platform-security:block-event:read", Resources.PLATFORM_SECURITY_BLOCK_EVENT),
+    /** 平台蜜罐命中只读查询。 */
+    PLATFORM_HONEYPOT_EVENT_READ("platform-security:honeypot-event:read", Resources.PLATFORM_SECURITY_HONEYPOT_EVENT),
     /** 安全中心的独立操作。 */
     PLATFORM_SESSION_POLICY_CREATE("platform-security:session-concurrency-policy:create", Resources.PLATFORM_SECURITY_SESSION_CONCURRENCY_POLICY),
     /** 安全中心的独立操作。 */
@@ -763,6 +765,8 @@ public enum IamAction {
     public static final String VALUE_PLATFORM_SECURITY_POLICY_REFRESH = "platform-security:access-policy:refresh";
     /** 对应精确操作的编译期字面量。 */
     public static final String VALUE_PLATFORM_BLOCK_EVENT_READ = "platform-security:block-event:read";
+    /** 蜜罐命中查询注解使用的编译期字面量。 */
+    public static final String VALUE_PLATFORM_HONEYPOT_EVENT_READ = "platform-security:honeypot-event:read";
     /** 对应精确操作的编译期字面量。 */
     public static final String VALUE_PLATFORM_SESSION_POLICY_CREATE = "platform-security:session-concurrency-policy:create";
     /** 对应精确操作的编译期字面量。 */
@@ -1289,6 +1293,8 @@ public enum IamAction {
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "access-policy");
         private static final ResourceKey PLATFORM_SECURITY_ACCOUNT_LOCKOUT_POLICY =
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "account-lockout-policy");
+        private static final ResourceKey PLATFORM_SECURITY_HONEYPOT_EVENT =
+                new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "honeypot-event");
         private static final ResourceKey PLATFORM_SECURITY_BLOCK_EVENT =
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "block-event");
         private static final ResourceKey PLATFORM_SECURITY_CREDENTIAL_POLICY =

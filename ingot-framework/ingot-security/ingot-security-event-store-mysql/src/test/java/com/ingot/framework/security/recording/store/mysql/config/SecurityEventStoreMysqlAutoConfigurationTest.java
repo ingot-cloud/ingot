@@ -18,6 +18,16 @@ import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import com.ingot.framework.security.event.codes.SecurityEventCategoryCodes;
+import com.ingot.framework.security.event.codes.SecurityEventCodes;
+import com.ingot.framework.security.recording.model.CursorPageRequest;
+import com.ingot.framework.security.recording.model.SecurityEventQuery;
+import com.ingot.framework.security.recording.spi.SecurityEventQueryRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import javax.sql.DataSource;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,9 +60,40 @@ class SecurityEventStoreMysqlAutoConfigurationTest {
                     "ingot.security.event.delivery.spool.enabled=false");
 
     @Test
+    void cursorKeepsExtensionAndIsolatesGatewayEventsAtSameSecond(@TempDir Path spoolDir) {
+        contextRunner.withPropertyValues("ingot.security.event.delivery.spool.directory=" + spoolDir).run(context -> {
+            var jdbc = new JdbcTemplate(context.getBean(DataSource.class));
+            jdbc.execute("CREATE TABLE fw_security_event (id BIGINT PRIMARY KEY, event_id VARCHAR(32), "
+                    + "received_at TIMESTAMP, event_category VARCHAR(40), event_type VARCHAR(40), "
+                    + "source_module VARCHAR(40), extension VARCHAR(256))");
+            var time = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+            String type = SecurityEventCodes.HONEYPOT_HIT;
+            String category = SecurityEventCategoryCodes.ACCESS;
+            for (long i = 1; i <= 6; i++) {
+                jdbc.update("INSERT INTO fw_security_event VALUES(?,?,?,?,?,?,?)", i, String.valueOf(i),
+                        java.time.LocalDateTime.ofInstant(i == 6 ? time.minusSeconds(600) : time, java.time.ZoneOffset.UTC),
+                        i == 5 ? SecurityEventCategoryCodes.AUTH : category,
+                        i == 4 ? SecurityEventCodes.BLACKLIST_BLOCK : type, i == 3 ? "AUTH" : "GATEWAY",
+                        "{\"method\":\"POST\"}");
+            }
+            var query = new SecurityEventQuery(time.minusSeconds(60), time, type, category,
+                    null, null, "GATEWAY", null);
+            var repo = context.getBean(SecurityEventQueryRepository.class);
+            var page = repo.query(query, CursorPageRequest.firstPage(1));
+            assertThat(page.hasMore()).isTrue();
+            assertThat(page.items().getFirst().getEventId()).isEqualTo("2");
+            assertThat(page.items().getFirst().getExtension()).isEqualTo(Map.of("method", "POST"));
+            var last = repo.query(query, new CursorPageRequest(1, page.nextCursorReceivedAt(), page.nextCursorId()));
+            assertThat(last.hasMore()).isFalse();
+            assertThat(last.items().getFirst().getEventId()).isEqualTo("1");
+            jdbc.execute("DROP TABLE fw_security_event");
+        });
+    }
+
+    @Test
     @DisplayName("target=local 时注册 SecurityEventStore 与 dispatcher")
-    void registersSecurityEventStoreBeforeDispatcher() {
-        contextRunner.run(context -> {
+    void registersSecurityEventStoreBeforeDispatcher(@TempDir Path spoolDir) {
+        contextRunner.withPropertyValues("ingot.security.event.delivery.spool.directory=" + spoolDir).run(context -> {
             assertThat(context).hasSingleBean(SecurityEventStore.class);
             assertThat(context.getBean(SecurityEventStore.class).storeId()).isEqualTo("mysql");
             assertThat(context).hasSingleBean(SecurityEventProperties.class);

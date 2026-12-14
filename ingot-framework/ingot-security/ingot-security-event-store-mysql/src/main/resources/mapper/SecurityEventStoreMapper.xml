@@ -27,7 +27,11 @@
         ON DUPLICATE KEY UPDATE event_id = event_id
     </insert>
 
-    <select id="selectByCursor" resultType="com.ingot.framework.security.recording.store.mysql.model.CanonicalSecurityEventEntity">
+    <resultMap id="eventRow" type="com.ingot.framework.security.recording.store.mysql.model.CanonicalSecurityEventEntity" autoMapping="true">
+        <result property="extensionJson" column="extension"/>
+    </resultMap>
+
+    <select id="selectByCursor" resultMap="eventRow">
         SELECT *
         FROM fw_security_event
         WHERE received_at &gt;= #{receivedFrom}

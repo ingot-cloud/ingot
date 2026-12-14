@@ -67,10 +67,10 @@ class SecurityGlobalAccessTest {
         verifyNoInteractions(policy, sessions);
     }
 
-    @Test void registryHasSevenAllResourcesAndTwentyExactActionsWithTrustedModes() {
+    @Test void registryHasAllResourcesAndExactActionsWithTrustedModes() {
         var descriptors=SecurityResources.descriptors();
-        assertEquals(7,descriptors.size());
-        assertEquals(20,descriptors.stream().mapToInt(d -> d.actions().size()).sum());
+        assertEquals(8,descriptors.size());
+        assertEquals(21,descriptors.stream().mapToInt(d -> d.actions().size()).sum());
         for (var resource:descriptors) {
             assertEquals(SecurityResources.APPLICATION,resource.key().applicationCode());
             assertEquals(List.of(ScopeKind.ALL),resource.scopeCapabilities());

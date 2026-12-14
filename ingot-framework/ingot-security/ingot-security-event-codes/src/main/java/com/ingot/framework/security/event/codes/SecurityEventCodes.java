@@ -73,6 +73,9 @@ public final class SecurityEventCodes {
 
     // ── ACCESS ──
 
+    /** 已登记网关入口访问预留诱饵路径。 */
+    public static final String HONEYPOT_HIT = "HONEYPOT_HIT";
+
     /** 黑名单拦截。 */
     public static final String BLACKLIST_BLOCK = "BLACKLIST_BLOCK";
 

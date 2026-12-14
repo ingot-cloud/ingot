@@ -44,6 +44,7 @@ public enum SecurityEventType {
     PASSWORD_EXPIRED(SecurityEventCodes.PASSWORD_EXPIRED, SecurityEventCategory.CREDENTIAL),
     FORCE_CHANGE_PASSWORD(SecurityEventCodes.FORCE_CHANGE_PASSWORD, SecurityEventCategory.CREDENTIAL),
 
+    HONEYPOT_HIT(SecurityEventCodes.HONEYPOT_HIT, SecurityEventCategory.ACCESS),
     BLACKLIST_BLOCK(SecurityEventCodes.BLACKLIST_BLOCK, SecurityEventCategory.ACCESS),
     RATE_LIMIT_VIOLATION(SecurityEventCodes.RATE_LIMIT_VIOLATION, SecurityEventCategory.ACCESS),
     LOGIN_FAIL_IP_EXCEED(SecurityEventCodes.LOGIN_FAIL_IP_EXCEED, SecurityEventCategory.ACCESS),

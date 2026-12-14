@@ -69,6 +69,10 @@ ingot:
       opsLimitGetPerMinute: 20
       opsLimitCheckPerMinute: 40
   security:
+    # 网关预留路径观察，修改后重启。仅列出覆盖 X-Real-IP 的直连反代 IP。
+    honeypot:
+      enabled: false
+      trusted-proxies: []
     # 仅本进程执行配置；IAM/Member 的锁定规则可不同。remote 时安全中心为主，本地是既有地板。
     account:
       gateway:
