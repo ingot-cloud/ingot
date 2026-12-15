@@ -39,7 +39,13 @@
 
 会话管理按在线会话和并发策略的读取权限取 ANY。两个入口只展示有读取资格的 Tab，默认首个可访问 Tab，仅请求当前激活且有权限的面板。会话客户端选择需要 `platform-developer:oauth-client:read-list`。
 
+## 社会化登录配置
+
+平台 `/api/iam/v1/platform/social-configs` 沿用精确操作权限。列表仅返回布尔状态 `secretConfigured`，查询条件不接收密钥。新增时 `appSecret` 必填，修改时省略表示保留，显式空白或 `null` 被拒绝。更新管理端时清除旧页面缓存。
+
 ## App 用户管理
+
+`GET /api/member/v1/platform/member/user/page` 的 `phone` 筛选允许省略、完整 11 位手机号或 4 位数字尾号。其他长度和非数字输入拒绝。尾号保留前导零，允许多个命中并沿用分页，只能用于列表筛选。详见[字段检索规则](../../security/data-crypto/SPEC.md)。
 
 `PLATFORM / platform-member` 是独立应用。根目录 `member.root` 使用 `layout.main`，对三个页面的读取权限按 ANY 判定。每个页面各自要求对应的操作。
 

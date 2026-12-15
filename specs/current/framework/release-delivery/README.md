@@ -12,3 +12,5 @@
 - [交付加密工具依赖升级与互操作验收](../../../changes/archive/2026/20261212-framework-release-age-dependencies/README.md)
 - [环境初始化与离线实例验收](../../../changes/archive/2026/20261208-framework-environment-initialization/VALIDATION.md)
 - [环境与交付入口精简及单组件验收](../../../changes/archive/2026/20261208-framework-delivery-workflow/VALIDATION.md)
+
+[数据库字段密钥交付](./SPEC.md#字段密钥交付) · [单机、Compose、Swarm 和 Docker Desktop 验证](../../../changes/archive/2026/20261214-security-data-crypto/phases/VALIDATION.md)

@@ -41,6 +41,18 @@ CI 客户配置使用绝对路径 `envRoot`，受保护组装显式开启 `inclu
 
 工具更新时同时核对准备机可执行文件和 linux/amd64、linux/arm64 镜像中实际使用的版本。REUSE 继承原包的工具，更新解密程序需要以新构建编号重新生成标准包。参见[构建步骤及凭据格式](../../../../deploy/release/README.md#受保护的客户配置)。
 
+### 镜像身份校验
+
+服务与工具通过 `localId` 固定构建机上的标签身份。交付的 `imageId` 始终为实际配置字节的 SHA-256。经典存储直接核对本机 ID。containerd 返回清单或索引 ID 时，导出校验从 OCI 根核对内容摘要，在索引中选择唯一匹配平台，再核对配置、层和适用的业务 JAR。已有配置摘要注解必须匹配。无注解时通过导出完成核验，仓库和 REUSE 继续核对配置摘要。见[准备机说明](../../../../deploy/release/README.md#docker-desktop-上的镜像摘要)。
+
+### 字段密钥交付
+
+受保护交付仅在选择 IAM 时封装 `field-keys/iam.json`，选择 Member 时封装 `field-keys/member.json`。两份文件均通过 age 加密交付。私有清单绑定文件摘要和配置版本，公开的 `environmentMaterial.fieldKeys` 只列服务名。工具须声明 `versions.fieldKeys = 1`。普通包首次部署时通过外置目录提供原件。Nacos 和镜像中不得写入密钥，服务运行变量只引用文件路径和实例作用域。
+
+- 单机和独立 Compose 按服务保留私有版本，分别只读挂载到 `/run/ingot/field-keys.json`。单机账本和宿主共用运行文件解析规则，带引号的连接凭据按字面量解读。
+- 独立 Compose 与 Swarm 接受验包目录及独立解密凭据。Swarm 由 Manager 创建按服务和内容摘要区分的 Secret，调度时向任务提供本服务文件。独立入口不接管数据库和 Nacos 初始化。
+- 升级前核实实例、服务归属、历史可读性与稳定索引。单服务交付不得覆盖其他服务的材料。回滚应用镜像时保留当前密钥环，旧应用必须能读取已写数据。见[字段密钥运维](../../security/secrets-lifecycle/SPEC.md#业务字段密钥)和[独立部署](../../../../deploy/services/README.md#加密交付)。
+
 ## Linux Swarm 直接部署
 
 六服务使用固定堆栈 `ingot`。独立部署包和标准包同时携带`ingot-overlay.sh`、`swarm-deploy.sh`、`runtime_env.py`、`swarm_deploy.py` 和 `swarm_capacity.py`。`swarm-deploy.sh` 按所选编排定位运行材料，用同一份私有临时快照渲染和提交，避免在日志中展开配置。节点初始化须显式指定地址，Worker 令牌只从隐藏输入或受保护的标准输入读取。
@@ -50,6 +62,8 @@ CI 客户配置使用绝对路径 `envRoot`，受保护组装显式开启 `inclu
 - `check`、`deploy`、`update` 和 `scale` 先按 Ready、Active 的 Linux Worker 逐节点试排 CPU 与内存预留，扣除其他负载并避免重复计算已有目标副本。容量不足或约束无法判断时停止。预检仅反映检查时的可调度资源。
 - 更新和回滚采用 `parallelism: 1`、`order: stop-first`，按服务和任务槽位隔离 spool。`update` 按在役规格逐服务重启，等待上一服务更新完成且副本齐全。镜像和环境变更使用 `deploy`。提交后检查收敛，暂停、回滚或超时时停止后续操作。
 
+就绪检查按服务 ID、期望副本和任务槽位核对实际运行状态及节点 Ready 状态。失联节点上已要求关停的旧任务不占用副本数，就绪节点上的旧任务须退出，目标为零时同样核实。保留更新暂停、回滚和超时保护。不能仅凭堆栈汇总数判定成功。
+
 | 资源模板 | 每服务副本数 | 六服务 CPU 预留 | 六服务内存预留 |
 |---|---:|---:|---:|
 | `4c8g` | 1 | 3 核 | 6 GiB |
@@ -58,7 +72,7 @@ CI 客户配置使用绝对路径 `envRoot`，受保护组装显式开启 `inclu
 
 Setup 依据 `compose.resourceProfile` 选择模板，默认 `4c8g`，生产双副本须明确选择 `16c32g`。允许按服务覆盖预留，既有编排输入保留原值。双副本可能位于同一节点。迁移和回退须保留历史卷、消费位点与账本状态，禁止降级至明文网络。操作见[直接部署手册](../../../../deploy/services/README.md#linux-swarm-部署)。
 
-[隔离集群验证](../../../changes/archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)使用轻量 HTTP 镜像。真实 Java 服务、入口连通、负载、节点故障和卷恢复按[目标环境清单](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#swarm-deployment)单独验收。
+[基础编排验证](../../../changes/archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)和 [IAM、Member 多 Worker 验证](../../../changes/archive/2026/20261214-security-data-crypto/phases/VALIDATION.md)覆盖隔离部署和故障后业务解密。站点入口、实际负载、节点故障和卷恢复按[目标环境清单](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#swarm-deployment)单独验收。
 
 ## 目标机生命周期
 

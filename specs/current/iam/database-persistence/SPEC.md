@@ -2,7 +2,7 @@
 
 ## 权威定义与说明
 
-`databases/iam/manifest.json` 管理 60 张运行表和 514 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
+`databases/iam/manifest.json` 管理 60 张运行表和 519 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
 
 | 框架模块 | 共享表 |
 |---|---|
@@ -73,6 +73,12 @@ Provider 由 `com.ingot.cloud.iam.InIamApplication` 启动并扫描模块根包�
 `iam_authorization_audit` 按租户、发生时间和 ID 排序。平台域使用 `tenant_id IS NULL`。操作者和具体对象查询分别使用 `(tenant_id, actor_member_id, occurred_at, id)`、`(tenant_id, target_type, target_id, occurred_at, id)` 索引。已有库通过 032 增量安装两条索引，支持重复执行及回滚。
 
 IAM 与 Member 在业务所属库的 `fw_oss_asset_upload` 记录短时图片凭证，业务绑定与凭证消费同事务提交。清理按到期索引定位超时记录，并在锁定后复核状态。
+
+## 敏感字段与种子
+
+账号表新增 `username_idx`、`phone_idx`、`email_idx`，租户成员表新增 `phone_idx`、`email_idx`。登录名唯一约束落在索引列，初装平台种子由 IAM 首次启动时完成转换。平台成员联系方式和社会化配置密钥只保存密文。成员工作簿、错误报告及一次性密码文件使用 `LONGBLOB` 保存密文字节。字段绑定和清空规则见[数据库字段保护契约](../../security/data-crypto/SPEC.md)。
+
+字段加密仅覆盖首次部署。交付使用 [IAM 初装文件](../../../../databases/init/iam.sql)，已有库不得用初装脚本转换明文。
 
 ## 维护与兼容
 

@@ -17,3 +17,5 @@
 
 - [组织资源字段策略](../tenant-field-policy/README.md)
 - [普通通讯录下线验收](../../../changes/archive/2026/20261024-iam-remove-directory-browse/README.md)
+
+[社会化配置与会员检索契约](../../../changes/archive/2026/20261214-security-data-crypto/API.md) · [字段保护范围](../../security/data-crypto/SPEC.md)

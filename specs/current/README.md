@@ -13,6 +13,7 @@
 
 ## 能力基线
 
+- [security / data-crypto](./security/data-crypto/README.md) 记录 IAM、Member 新库的字段保护、检索和服务接入规则。
 - [security / config-governance](./security/config-governance/README.md) 记录三组 Nacos 配置、六服务导入顺序及运行变量归属。
 - [framework / security-event-recording](./framework/security-event-recording/README.md) 记录事件投递、队列、持久目录与存储。
 - [security / same-origin-login](./security/same-origin-login/README.md) 记录双入口登录、会话隔离和目标环境验收边界。
