@@ -7,6 +7,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
+import tempfile
 
 
 def checksum(stream):
@@ -14,6 +15,23 @@ def checksum(stream):
     while chunk := stream.read(1024 * 1024):
         h.update(chunk)
     return h.hexdigest()
+
+
+def local_tool(row):
+    """用本机不可变 ID 运行工具，交接口令前独立核对导出配置。"""
+    expected = row["imageId"]
+    local_id = expected
+    if subprocess.run(["docker", "image", "inspect", expected], capture_output=True).returncode:
+        ref = row.get("repoDigest") or row["reference"]
+        local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", ref], text=True).strip()
+    with tempfile.TemporaryFile() as saved:
+        subprocess.run(["docker", "image", "save", local_id], stdout=saved, check=True)
+        saved.seek(0)
+        with tarfile.open(fileobj=saved) as archive:
+            image, = json.load(archive.extractfile("manifest.json"))
+            if "sha256:" + checksum(archive.extractfile(image["Config"])) != expected:
+                raise ValueError("本机工具配置摘要与交付包不符")
+    return local_id
 
 
 def verify(args):
@@ -26,6 +44,7 @@ def verify(args):
             path = PurePosixPath(entry.name)
             assert path.parts[0] == stem and entry.isfile() and ".." not in path.parts
             name = "/".join(path.parts[1:])
+            assert "field-keys" not in path.parts
             assert name not in index
             stream = archive.extractfile(entry)
             if name.startswith("references/") or name in {"manifest.json", "tools.tsv", "release.tsv", "SHA256SUMS", "provenance/application-manifest.json",
@@ -89,7 +108,7 @@ def verify(args):
         decrypted = subprocess.run([args.helper, "decrypt", info["mode"], args.credential],
                                    input=cipher, stdout=subprocess.PIPE, check=True)
         if args.tool_decrypt:
-            image = next(t["imageId"] for t in m["tools"] if t["platform"] == args.tool_decrypt)
+            image = local_tool(next(t for t in m["tools"] if t["platform"] == args.tool_decrypt))
             container = subprocess.run(["docker","run","--rm","--pull=never","--read-only","--network","none","-i",
                 "--entrypoint","ingot-age","-v",str(args.credential.resolve())+":/credential:ro",image,
                 "decrypt",info["mode"],"/credential"], input=cipher, capture_output=True, check=True)
@@ -97,11 +116,19 @@ def verify(args):
         imports = json.loads(data["nacos/requirements.json"])
         if m["scope"] == "full":
             assert len({n for names in imports["imports"].values() for n in names}) == 13
-        required = {"compose.env", "runtime/common.env"}
+        fields = sorted(set(services) & {"iam", "member"})
+        assert info.get("fieldKeys", []) == fields
+        assert not fields or all(t["versions"]["fieldKeys"] == 1 for t in m["tools"])
+        required = {"compose.env", "runtime/common.env", *(f"field-keys/{s}.json" for s in fields)}
         for service in services:
             required.add(f"runtime/{service}.env")
             required.update(f"nacos/{imports['group']}/{item}" for item in imports["imports"][service])
         with tarfile.open(fileobj=io.BytesIO(decrypted.stdout)) as private:
+            assert len(private.getnames()) == len(required) + 1
+            for service in fields:
+                entry = private.getmember(f"field-keys/{service}.json")
+                assert entry.isfile() and entry.mode == 0o600
+                assert json.load(private.extractfile(entry))["domain"] == service
             assert set(private.getnames()) == required | {"manifest.json"}
             record = json.load(private.extractfile("manifest.json"))
             assert record["applicationSha256"] == args.application_sha256 and record["services"] == services

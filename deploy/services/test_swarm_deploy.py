@@ -41,6 +41,8 @@ class SwarmTest(unittest.TestCase):
         self.actual_ports = []
         self.state_after = "completed"
         self.replicas = {}
+        self.task_states = None
+        self.node_states = "w1 Ready"
         self.model = dict(services={"ingot-auth": dict(image="fixture:1", networks={"extnet": None},
                                                         healthcheck={"test": ["CMD", "true"]},
                                                         deploy={"resources": {"reservations": {"cpus": "1", "memory": "1g"}}})},
@@ -65,6 +67,8 @@ class SwarmTest(unittest.TestCase):
         if op == "info --format":
             return json.dumps(self.state)
         if op == "node ls":
+            if ".ID" in args[-1]:
+                return self.node_states
             if "--format" in args:
                 return "Ready\nReady"
             return "\n".join(line.split()[0] for line in self.nodes.splitlines())
@@ -72,9 +76,18 @@ class SwarmTest(unittest.TestCase):
             return self.nodes
         if op == "node ps":
             return " ".join(list(self.tasks) * 2)
+        if op == "service ps":
+            self.current = self.task_states if self.task_states is not None else {
+                f"{sid}-{slot}": f"{sid} {slot} running running w1"
+                for sid in args[4:] for slot in range(1, self.replicas.get(sid.removeprefix("id-"), 1) + 1)}
+            return "\n".join(self.current)
         if op == "inspect --type":
+            if ".DesiredState" in args[4]:
+                return "\n".join(self.current[k] for k in args[5:])
             return "\n".join(self.tasks[k] for k in args[5:])
         if op == "service ls":
+            if "label=io.ingot.direct.owner" in args:
+                return getattr(self, "managed", "")
             return "\n".join(self.targets)
         if op == "network ls":
             if "--filter" in args:
@@ -105,13 +118,10 @@ class SwarmTest(unittest.TestCase):
             self.assertEqual(args[-1], "ingot")
             return ""
         if op == "stack services":
-            if ".Replicas" in args[-1]:
-                names = set(self.targets) | {swarm.service_name(n) for n in self.model["services"]}
-                return "\n".join(f"{n} {self.replicas.get(n, 1)}/{self.replicas.get(n, 1)}" for n in names)
             return "\n".join(self.targets)
         if op == "service inspect":
             if ".UpdateStatus" in args[3]:
-                return "\n".join(f"{n} {self.state_after}" for n in args[4:])
+                return "\n".join(f"id-{n} {n} ingot {self.replicas.get(n, 1)} {self.state_after}" for n in args[4:])
             if ".ID" in args[3]:
                 return "\n".join(f"id-{n} {n}" for n in args[4:])
             return json.dumps(dict(
@@ -148,11 +158,17 @@ class SwarmTest(unittest.TestCase):
     def test_encrypted_creation_after_exact_lookup_and_idempotent_reuse(self):
         self.listing = "net2 ingot-overlay-dev"
         self.invoke("deploy", self.template)
-        self.assertEqual(self.events[-6:-2], ["network create", "network ls", "network inspect", "stack deploy"])
+        submit = self.events.index("stack deploy")
+        self.assertEqual(self.events[submit - 3:submit + 1], ["network create", "network ls", "network inspect", "stack deploy"])
         self.assertFalse(self.snapshot[1].exists())
         self.invoke("network", "--subnet", "10.30.0.0/24")
         self.assertNotIn("network create", self.events)
         self.invoke("network", "--subnet", "10.31.0.0/24", reject=True)
+
+    def test_external_deploy_cannot_replace_managed_secrets(self):
+        self.managed = "ingot_ingot-iam"
+        self.invoke("deploy", self.template, reject=True)
+        self.assertNotIn("network create", self.events)
 
     def test_check_is_read_only_even_when_missing(self):
         self.invoke("check", self.template)
@@ -223,7 +239,8 @@ class SwarmTest(unittest.TestCase):
     def test_maintenance_prechecks_all_targets_and_does_not_create_network(self):
         self.invoke("update")
         self.assertEqual(self.events.count("service update"), 2)
-        self.assertEqual(self.events[-6:], ["service update", "service inspect", "stack services"] * 2)
+        self.assertEqual(self.events[-10:], ["service update", "service inspect", "service ps",
+                                             "node ls", "inspect --type"] * 2)
         self.invoke("scale", "ingot-iam", 2)
         self.cli.assert_any_call("service", "scale", "--detach=true", "ingot_ingot-iam=2")
         self.targets["ingot_ingot-iam"] = "other"
@@ -316,15 +333,64 @@ class SwarmTest(unittest.TestCase):
     def test_wait_for_both_status_and_count_with_a_deadline(self):
         demand = {"ingot_ingot-auth": Demand(1, 10**9, 2**30)}
         with redirect_stdout(io.StringIO()), patch.object(swarm.time, "sleep") as sleep:
-            self.cli.side_effect = ["ingot_ingot-auth updating", "ingot_ingot-auth 1/1",
-                                    "ingot_ingot-auth completed", "ingot_ingot-auth 0/1",
-                                    "ingot_ingot-auth completed", "ingot_ingot-auth 1/1"]
+            self.state_after = "updating"
+
+            def advance(_):
+                self.state_after = "completed"
+                self.task_states = {} if sleep.call_count == 1 else None
+
+            sleep.side_effect = advance
             swarm.wait_ready(demand, restart=True)
             self.assertEqual(sleep.call_count, 2)
-            self.cli.side_effect = ["ingot_ingot-auth idle", "ingot_ingot-auth 1/1"]
+            self.state_after = "idle"
             with patch.object(swarm.time, "monotonic", side_effect=[0, 3]):
                 with self.assertRaisesRegex(swarm.Problem, "等待超时"):
                     swarm.wait_ready(demand, restart=True, timeout=2)
+
+    def test_worker_loss_and_replacement_require_live_distinct_slots(self):
+        name = "ingot_ingot-auth"
+        demand = {name: Demand(2, 10**9, 2**30)}
+        self.replicas[name] = 2
+        self.node_states = "w1 Ready\nw2 Down\nw3 Ready"
+        prefix = "id-" + name + " "
+        self.task_states = {"stable": prefix + "1 running running w1"}
+        for state in ("2 running running w2", "2 running starting w3", "2 running pending -",
+                      "1 running running w3", "2 shutdown running w2"):
+            with self.subTest(state=state):
+                self.task_states["lost"] = prefix + state
+                self.assertEqual(swarm.pending_services(demand, False), [name])
+        self.task_states["lost"] = prefix + "2 shutdown running w2"
+        self.task_states["new"] = prefix + "2 running running w3"
+        self.assertEqual(swarm.pending_services(demand, False), [])
+        self.replicas[name] = 1
+        self.assertEqual(swarm.pending_services(demand, False), [name])
+
+    def test_large_service_and_incomplete_task_inspection(self):
+        name = "ingot_ingot-auth"
+        demand = {name: Demand(101, 10**9, 2**30)}
+        self.replicas[name] = 101
+        self.assertEqual(swarm.pending_services(demand, False), [])
+        self.assertEqual(self.events.count("inspect --type"), 2)
+
+        def changed(*args, **kwargs):
+            if args[:2] == ("inspect", "--type"):
+                return ""
+            return self.docker(*args, **kwargs)
+
+        self.cli.side_effect = changed
+        with self.assertRaisesRegex(swarm.Problem, "任务清单"):
+            swarm.pending_services(demand, False)
+
+    def test_scale_to_zero_waits_for_online_tasks_only(self):
+        name = "ingot_ingot-auth"
+        demand = {name: Demand(0, 10**9, 2**30)}
+        self.replicas[name] = 0
+        self.task_states = {"old": f"id-{name} 1 shutdown running w1"}
+        self.assertEqual(swarm.pending_services(demand, False), [name])
+        self.node_states = "w1 Down\nw2 Ready"
+        self.assertEqual(swarm.pending_services(demand, False), [])
+        self.task_states = {}
+        self.assertEqual(swarm.pending_services(demand, False), [])
 
     @unittest.skipUnless(shutil.which("docker"), "Requires Docker CLI for offline stack config")
     def test_templates_reservations_replicas_and_internal_proxy(self):

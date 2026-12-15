@@ -81,7 +81,7 @@ final class Preparation {
     private void requireEmptyOutputs() {
         for (String owner : SERVICES)
             require(Files.notExists(store.base.resolve(owner + ".env")), "发现已有运行材料，请成套导入");
-        for (String name : List.of(MATERIAL, MANIFEST, PREVIOUS, RUNTIME, "nacos", COMMON + ".env"))
+        for (String name : List.of(MATERIAL, MANIFEST, PREVIOUS, RUNTIME, "nacos", FieldKeyRings.DIRECTORY, COMMON + ".env"))
             require(Files.notExists(store.base.resolve(name)), "已有环境请恢复或导入原材料");
     }
 
@@ -149,7 +149,8 @@ final class Preparation {
         if (importing) {
             folder = folder.toRealPath();
             require(!folder.startsWith(store.base) && !store.base.startsWith(folder), "运行来源必须与托管目录隔离");
-            imported = environment.merge(folder, inputs, inventory);
+            String scope = Objects.requireNonNullElse(settings.fieldCrypto().scope(), env + ":" + c.ledger.get(INCARNATION));
+            imported = environment.merge(folder, inputs, inventory, scope);
             inputs = imported.inputs();
         }
         inputs = environment.databaseInputs(inputs, original, settings.mode() == Mode.NEW && previous.isEmpty());
@@ -165,7 +166,13 @@ final class Preparation {
         var next = new TreeMap<String, Object>();
         String inputText = env(inputs);
         require(Formats.parse(inputText, INPUT).equals(inputs), "接入值不能无损生成 inputs.env");
-        next.put(STATE, sourceState(settings, previous, c, folder, imported, inputText));
+        var fields = FieldKeyRings.prepare(store, settings, material, manifest, action == Operation.PREPARE);
+        var fieldReport = FieldKeyRings.inspect(fields, material, settings.fieldCrypto());
+        String binding = FieldKeyRings.binding(fields, material);
+        require(binding.equals(manifest.getOrDefault(FieldKeyRings.BINDING, binding)), "字段密钥绑定与实例不符");
+        next.put(FieldKeyRings.BINDING, binding);
+        String importedDigest = imported == null ? "" : fingerprint(List.of(imported.sourceDigest(), fields));
+        next.put(STATE, sourceState(settings, previous, c, folder, importedDigest, inputText));
         material.put(SOURCE, source.toString());
         material.put(DIGEST, c.digest);
         if (!checking && ready && !previous.isEmpty() && SecretsConsole.personal(store, settings)
@@ -183,7 +190,13 @@ final class Preparation {
             });
             environment.validate(s, row, false);
         });
+        for (String domain : FieldKeyRings.DOMAINS) {
+            String location = store.dev ? store.path(FieldKeyRings.fileName(domain)).toString() : FieldKeyRings.MOUNT;
+            rows.get(domain).put(FieldKeyRings.variable(domain), location);
+            rows.get(domain).put(FieldKeyRings.SCOPE, (String) map(fieldReport.get(domain)).get("scope"));
+        }
         var files = Outputs.build(c, snapshot, rows, settings.idea());
+        files.putAll(fields);
         if (!store.dev)
             files.put(ComposeInput.FILE, ComposeInput.render(store.root, settings.compose(), rows.get(IAM).get(DATABASE)));
         if (checking) {
@@ -192,11 +205,11 @@ final class Preparation {
             for (var e : files.entrySet())
                 require(e.getValue().equals(OS.read(store.path(e.getKey()))), e.getKey() + " 缺失或已过期，请重新准备");
             if (options.containsKey(COMPOSE)) environment.compose(store.base, absolute(options.get(COMPOSE)), rows);
-            if (inventory) return SecretInventory.report(c, snapshot, material, rows, settings);
+            if (inventory) return SecretInventory.report(c, snapshot, material, rows, settings, fieldReport);
             System.out.println("[检查通过] 输入与实际文件一致。" + STATUS);
             return "";
         }
-        if (renewed) SecretInventory.report(c, snapshot, material, rows, settings);
+        if (renewed) SecretInventory.report(c, snapshot, material, rows, settings, fieldReport);
         var updates = new TreeMap<String, String>();
         updates.put(MATERIAL, dump(material));
         updates.put(INPUT, inputText);
@@ -227,11 +240,10 @@ final class Preparation {
     }
 
     private Map<String, String> sourceState(DevSettings settings, Map<String, String> previous, Contract c, Path folder,
-                                            Environment.Imported imported, String inputText) {
+                                            String importedDigest, String inputText) {
         Path source = c.source;
         String origin = fingerprint(List.of(source.toString(), Objects.toString(folder, "")));
-        String content = fingerprint(List.of(store.base.toString(), origin, c.digest,
-                imported == null ? "" : imported.sourceDigest()));
+        String content = fingerprint(List.of(store.base.toString(), origin, c.digest, importedDigest));
         boolean changed = !previous.isEmpty() && !content.equals(previous.get(CONTENT));
         if (changed && !content.equals(settings.confirmSource()))
             throw new Problem("[待确认] 来源内容变化，尚未更新。请核对 " + source

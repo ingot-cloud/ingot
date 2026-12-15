@@ -19,7 +19,7 @@ import static com.ingot.env.Formats.*;
  * @since 1.0.0
  */
 record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confirmSource, Map<String, String> inputs,
-                   Map<String, String> compose, Initialize initialize) {
+                   Map<String, String> compose, Initialize initialize, FieldKeys fieldCrypto) {
     static final String FILE = "env.gradle", TEMPLATE = FILE + ".example", STATE = "devSettings";
     private static final String ROOT = "ingotEnvironment", EXTRA = "overrides";
     private static final Map<String, Map<String, String>> FIELDS = Map.of(
@@ -63,6 +63,13 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             return !databases.isEmpty() || nacos || ledger;
         }
     }
+
+    /**
+     * <p>只有算法、作用域、来源路径和版本选择。禁止在声明文件中填写密钥。</p>
+     * @author jy
+     * @since 1.0.0
+     */
+    record FieldKeys(String suite, String scope, Path source, String stage, String active) {}
 
     static DevSettings parse(Path path, String text, String environment) {
         var values = new TreeMap<String, String>();
@@ -109,6 +116,12 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
         }
         require(mode == Mode.IMPORT ? runtime != null && config != null : runtime == null,
                 "IMPORT 需要配套运行文件和快照。只有 NEW 预制材料可单独指定 configDir");
+        var fieldCrypto = new FieldKeys(values.remove("fieldCrypto.suite"), values.remove("fieldCrypto.scope"),
+                directory(path, values.remove("fieldCrypto.sourceDir")), values.remove("fieldCrypto.stageVersion"),
+                values.remove("fieldCrypto.activeVersion"));
+        require(mode == Mode.NEW && fieldCrypto.source() == null
+                        || fieldCrypto.stage() == null && fieldCrypto.active() == null,
+                "IMPORT 和接管原材料时不能本地轮换字段密钥");
         String confirm = values.remove("confirmSource");
         var inputs = new TreeMap<String, String>();
         FIELDS.forEach((group, fields) -> fields.forEach((name, key) -> {
@@ -127,7 +140,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             require(!key.startsWith("SETUP_") && inputs.putIfAbsent(key, value) == null, "重复或无效的覆盖项 " + key);
         });
         env(inputs);
-        return new DevSettings(mode, runtime, config, idea, confirm, inputs, compose, initialize);
+        return new DevSettings(mode, runtime, config, idea, confirm, inputs, compose, initialize, fieldCrypto);
     }
 
     private static Initialize initialize(Map<String, String> values) {

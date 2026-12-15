@@ -110,7 +110,7 @@ class ServiceImage {
     void build() {
         def data = read(record)
         checkContext(data.inputs)
-        if (data.imageId) { local(data); return }
+        if (data.localId || data.imageId) { local(data); return }
         require(inspect(plan.reference, true) == null, '本地目标标签已存在且无匹配构建记录')
         def pull = requiresBasePull() ? ['--pull'] : []
         Path iid = directory.resolve('.iid-' + UUID.randomUUID())
@@ -119,8 +119,8 @@ class ServiceImage {
                     '-t',plan.reference,context])
             data.localId = Files.readString(iid).trim()
             def actual = local(data)
-            // containerd 镜像存储的本机 ID 可以是 manifest 摘要，交付始终绑定 TAR 内的 config。
-            data.imageId = actual.Descriptor?.annotations?.get('config.digest') ?: actual.Id
+            // 无注解时等导出校验后再记配置摘要，不能把本机清单 ID 当成配置 ID。
+            data.imageId = actual.Descriptor?.annotations?.get('config.digest')
             data.actualPlatform = "${actual.Os}/${actual.Architecture}".toString()
             write(record, data)
         } finally {
@@ -128,9 +128,18 @@ class ServiceImage {
         }
     }
 
+    /** 工具和服务共用本机身份校验。旧版失败的首次导出可能把 localId 暂记为了 imageId。 */
+    void verifyLocalArchive(Path tar, Map data, Map image, String reference, String jarSha) {
+        String configId = ImageArchive.verifyLocal(tar, reference, image.Id, plan.platform,
+                image.Descriptor?.annotations?.get('config.digest'), jarSha, image.RootFS.Layers as List)
+        boolean pending = !data.tarSha256 && !data.pushStatus && !data.repoDigest
+        if (!pending || (data.imageId != null && data.imageId != data.localId))
+            require(data.imageId == configId, '镜像配置摘要与批次记录不符')
+        data.imageId = configId
+    }
+
     private void inspectArchive(Path tar, Map data) {
-        def image = local(data)
-        ImageArchive.verify(tar, plan.reference, data.imageId, data.inputs.jarSha256, image.RootFS.Layers as List)
+        verifyLocalArchive(tar, data, local(data), plan.reference, data.inputs.jarSha256)
     }
 
     private Path exportArchive(Map data) {
@@ -174,6 +183,7 @@ class ServiceImage {
             inspectArchive(tar, data)
         } else {
             Files.delete(exportArchive(data))
+            write(record, data)
         }
     }
 

@@ -35,8 +35,8 @@ final class ComposeInput {
                 if (template.containsKey(key) || settings.containsKey(key)) allowed.add(key);
             }
         }
-        require(settings.keySet().stream().allMatch(k -> PROFILE.equals(k) || allowed.contains(k)),
-                "compose 仅支持 resourceProfile、网关端口及各服务资源参数");
+        require(settings.keySet().stream().allMatch(k -> PROFILE.equals(k) || FieldKeyRings.HOST_DIR.equals(k) || allowed.contains(k)),
+                "compose 仅支持 resourceProfile、网关端口、字段密钥目录及各服务资源参数");
         var output = new TreeMap<String, String>();
         for (String key : allowed) {
             String value = settings.getOrDefault(key, template.get(key));
@@ -50,6 +50,11 @@ final class ComposeInput {
             require(valid, "请核对 compose." + key);
             output.put(key, value);
         }
+        String directory = settings.getOrDefault(FieldKeyRings.HOST_DIR, FieldKeyRings.DEFAULT_DIR);
+        require(directory.matches("(/[A-Za-z0-9_.-]+)+")
+                        && Collections.disjoint(Arrays.asList(directory.split("/")), Set.of(".", "..")),
+                "compose.INGOT_FIELD_KEY_DIR 须为目标节点的规范绝对目录");
+        output.put(FieldKeyRings.HOST_DIR, directory);
         output.put(DATABASE, database);
         return env(output);
     }

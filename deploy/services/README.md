@@ -2,7 +2,66 @@
 
 本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
 
-先按[首次使用和迁移手册](../../services-env/README.md)准备运行文件。编排 .env 或 Shell 用 INGOT_SERVICE_ENV_DIR 指定绝对目录，未设置时仅使用本目录旁的 services-env。两处选择和 IAM_DATABASE 须一致。
+TEST 和 PROD 可以直接使用带有[受保护配置](../release/README.md#受保护的客户配置)的客户包。独立 Compose 或 Swarm 入口自动安装本次服务的运行配置和字段密钥。仅需单独持有 age 解密凭据，Worker 无需接收任何字段密钥文件。需要由工具编排数据库、Nacos 或中间件安装时，选择包根的 `deploy.sh` 流程。
+
+## 加密交付
+
+### 前提和验包
+
+1. 准备机完成目标环境 Setup 和 Check，在 `release.delivery` 设置 `includeEnvironment = true`，指定收件人或口令后执行 `ingotDeliverTest` 或 `ingotDeliverProd`。确认所选服务、架构、环境、客户、批次和 `environmentMaterial.fieldKeys`。首次六服务部署用全量包，后续可只交付 IAM 等选中服务。发布共享配置时一并选中受影响的服务。
+2. 在 Linux 部署机或 Swarm Manager 上使用 Bash、Python 3.9+、PyYAML 和本机 Docker Engine，单机另需支持 `up --wait` 的 Compose 插件。部署前独立核验整包 SHA-256，保持解包目录原样。准备同架构的服务和工具，核实数据库、Nacos 快照、入口和持久卷已就绪。独立入口只部署服务，不执行 SQL、发布 Nacos 或安装其他组件。
+3. 使用同一维护账号。解密文件须放在包外，权限 `0600`，禁止软硬链接。以下命令使用公钥加密的客户包。口令包把 `--identity` 换成 `--passphrase-file`，禁止把口令写在命令行。脚本可直接使用新包中的 `services/`，或用匹配版本的独立工具包。REUSE 的旧标准包缺少脚本时重新构建。
+
+```bash
+RELEASE_DIR=$(/opt/trusted/receive.sh "$ARCHIVE" "$TRUSTED_SHA256" /srv/incoming)
+"$RELEASE_DIR/deploy.sh" prepare-tools
+BIN="$RELEASE_DIR/services"
+CREDENTIAL=/srv/credentials/test.agekey
+```
+
+逐步执行，任一步失败即停止。`check` 会启动一次性只读工具容器，在临时内存里解密和验证材料，不安装版本、不创建 Secret 或网络。`deploy` 重新检查后提交。初装与更新使用同一命令。以下两种方式任选其一。
+
+### 独立 Compose
+
+```bash
+STATE=/srv/ingot-state/test-compose
+ARGS=(--release-dir "$RELEASE_DIR" --identity "$CREDENTIAL" --state-dir "$STATE")
+"$BIN/standalone-deploy.sh" check "${ARGS[@]}"
+"$BIN/standalone-deploy.sh" deploy "${ARGS[@]}"
+"$BIN/standalone-deploy.sh" status --state-dir "$STATE"
+```
+
+使用独立 Compose 项目和 `ingot-net` 桥接网络。在线按摘要拉取，离线校验并载入服务 TAR。私有目录下 `runtime/` 和 `field-keys/` 按摘要分版本，目录 `0700`、文件 `0600`。IAM 和 Member 各只读挂载自己的单个文件到 `/run/ingot/field-keys.json`。`start`、`stop`、`restart` 和 `status` 都要指定 `--state-dir`，可加 `--service iam`。只重启不会更换密钥。
+
+### Linux Swarm 加密交付
+
+先按下文建好集群及加密业务网络。在线使用仓库摘要，各节点须有相应拉取能力。离线时在所有候选 Worker 预载已校验的业务镜像，逐台核对清单中的 `reference` 和 `imageId`，禁止复用可变标签。离线服务使用清单中的镜像 ID 启动，Manager 无法代查 Worker 本地镜像。预建可用的业务卷目录。下面选择内网网关，需要加密业务网上的可信 HTTPS 反代。要发布端口则去掉两次命令共用的 `--internal-gateway` 并核实加密 ingress。
+
+```bash
+STATE=/srv/ingot-state/test-swarm
+"$BIN/ingot-overlay.sh"
+ARGS=(--release-dir "$RELEASE_DIR" --identity "$CREDENTIAL" --state-dir "$STATE" --internal-gateway)
+"$BIN/swarm-deploy.sh" check "${ARGS[@]}"
+"$BIN/swarm-deploy.sh" deploy "${ARGS[@]}"
+"$BIN/swarm-deploy.sh" status
+# 按容量需要调整当前副本
+"$BIN/swarm-deploy.sh" scale ingot-iam 2
+```
+
+Manager 经标准输入创建独立的版本化 Docker Secret，仅给相应服务挂载 `/run/ingot/field-keys.json`，模式 `0400`。Worker 调度时由 Swarm 分发。扩容或滚动重启继续使用当前 Secret。下一次部署该服务会采用包中 `compose.env` 的副本数，长期扩容要同步修改准备机的 `compose.IAM_REPLICAS` 等配置。每个集群使用固定堆栈 `ingot`。部署状态由同一 Manager 上的维护账号保管，避免多处并发操作。
+
+### 更新、换钥和恢复
+
+- 保持部署目录与 Docker 目标稳定。省略 `--state-dir` 时默认使用 `~/.ingot/direct/compose` 或 `~/.ingot/direct/swarm`。状态目录须在包外且部署账号独占。数据卷默认分别为 `$STATE/data` 和各 Worker 的 `/ingot-data`。需定制时用独立工具目录，在脚本旁的 `.env` 设置 `DOCKER_VOLUME`、`VIRTUAL_HOST`。业务卷不得包含部署状态、密钥、交付包或解密凭据。资源、库名和端口来自加密包。字段密钥不进入环境变量、镜像、Nacos 或日志。原有的其他服务环境变量仍须限制 Docker 管理权限和检查输出。
+- 新包重复验包与 `prepare-tools`，重新设置 `RELEASE_DIR`、`BIN` 和 `ARGS`。换钥分两次交付。先保留原写版本并预装新密钥，确认全部读者和副本就绪，再只切换写版本并重新交付。不能删历史版本、替换原版本或更改索引密钥。核对每个服务的只读挂载、版本、登录、历史密文读取和检索，不打印密钥。
+- 部署中断时保留状态，核对已运行服务和失败原因后用原包和原参数再次 `deploy`。单服务镜像更新失败且运行输入不变时，可直接回退。涉及密钥或配置变化时先完成原包续办。已完成部署仅在确认上个镜像兼容当前配置、数据库和密钥后执行 `"$BIN/standalone-deploy.sh" rollback --state-dir "$STATE" --service iam`，Swarm 用 `"$BIN/swarm-deploy.sh" rollback --state-dir "$STATE" --service iam`。回退只切换应用镜像，保留当前配置和最新密钥。不要用旧包覆盖密钥或直接回滚整份 Swarm 服务规格。
+- 保留受控的密钥备份、原包、镜像、私有状态和仍需恢复的旧版本。Swarm 的 `state.json` 保存摘要和 Secret ID，无法从中恢复密钥。状态丢失、Secret 身份变化、已有其他来源堆栈时停止并核实备份。未经核实不要删状态、删除 Secret 或执行移除堆栈的 `stop`。已有外置部署切换前先隔离演练，使用原密钥，单独安排切流。两个模式不互相接管。
+
+## 外置运行文件
+
+先按[首次使用和迁移手册](../../services-env/README.md)准备运行文件。未传入加密交付参数时，编排 .env 或 Shell 用 INGOT_SERVICE_ENV_DIR 指定绝对目录，未设置时仅使用本目录旁的 services-env。两处选择和 IAM_DATABASE 须一致。
+
+外置模式需将准备机生成的 `field-keys/iam.json`、`field-keys/member.json` 分别投递到目标节点的 `INGOT_FIELD_KEY_DIR`。默认 `/etc/ingot/field-keys`，按实例隔离，须与准备机生成的 compose.env 一致。两个服务各只读挂载自身文件到 `/run/ingot/field-keys.json`。Swarm 所有候选节点先核对版本与权限。轮换后重建容器。
 
 完整的配置归属、IDE 操作、三套环境变量及迁移清单统一维护在 [Nacos 配置使用手册](../../nacos/README.md)。本页只说明部署文件和命令，不再维护另一份密码/密钥清单。
 
@@ -16,13 +75,14 @@
 | 选定目录的 common.env 和六个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
 | runtime_env.py | 部署脚本共用的 Python 3 目录解析与插值工具。Swarm 通过该入口将 Compose 引号转换为临时字面量文件 |
 | swarm-deploy.sh、ingot-overlay.sh、swarm_deploy.py、swarm_capacity.py | Linux Swarm 节点、加密网络、容量预检和堆栈操作，与 runtime_env.py 配套使用 |
+| direct_delivery.py、direct_material.py | 加密交付的宿主机入口与只读工具容器入口。配合已验包的客户目录使用 |
 | preflight.py | 只读环境/配置预检，不发布配置、不输出秘密 |
 
 实际 .env 和 services-env/*.env 不提交；已有本地文件保留，不能复制示例覆盖在用秘密。模板中的 CHANGE_ME 值必须替换。环境文件的后项覆盖前项，Compose 的 environment 也会覆盖 env_file；请按手册查看实际来源。
 
 ## 单独交付
 
-在仓库根目录运行 `./deploy/services/package.sh /path/to/new-services.tar.gz`。目标父目录须已存在，脚本拒绝覆盖同名文件。压缩包只包含列明的部署脚本、两份编排、三份资源模板、Python 工具和部署说明。解压到独立目录。实际 .env、运行目录和目标快照通过受控渠道另行提供。包内指向上级目录的手册链接在完整仓库中查看。
+在仓库根目录运行 `./deploy/services/package.sh /path/to/new-services.tar.gz`。目标父目录须已存在，脚本拒绝覆盖同名文件。压缩包只包含列明的部署脚本、两份编排、三份资源模板、Python 工具和部署说明。解压到独立目录。加密模式另交已验客户包。外置模式下实际 .env、运行目录和目标快照通过受控渠道另行提供。包内指向上级目录的手册链接在完整仓库中查看。
 
 部署机需要 Bash、Python 3.9+ 和对应 Docker CLI。Swarm 的 `check` 和 `deploy` 还需 PyYAML。默认编排相对脚本定位，显式传入的相对路径从调用目录解析。.env 和兼容目录均跟随选中的编排文件。Swarm 请使用包装脚本，它会显式传入插值，将内存预留限制在对应的 `*_MEMORY` 内，并在私有临时目录转换 env_file 引号。完整预检在交付前从仓库执行，另需 PyYAML、cryptography 和支持所选套件的 OpenSSL。不要将展开后的编排内容写入日志。
 
@@ -34,7 +94,7 @@ IAM_DATABASE=$(sed -n 's/^IAM_DATABASE=//p' "$INGOT_SERVICE_ENV_DIR/iam.env")
 export IAM_DATABASE
 ```
 
-## TEST 和 PROD 从准备到启动
+## 外置模式下 TEST 和 PROD 从准备到启动
 
 在有 JDK 21 和完整仓库的准备机上生成运行文件并预检，再在部署机使用本目录的脚本。容器部署和独立 Python 预检继续沿用原工具。每个环境使用独立部署目录、编排 `.env`、运行目录和 Nacos 分组。以下以 TEST 为例。PROD 将 `test`、`TEST_GROUP` 和镜像分别切换为 `prod`、`PROD_GROUP` 和对应构建。单机与 Swarm 均可用于任一环境。
 
@@ -66,7 +126,7 @@ export IAM_DATABASE
 
 Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保存旧编排与 `ingot/credential` 的实际版本、摘要或离线 TAR；新版编排与新镜像同步切换。退回旧部署时使用其历史编排和镜像记录。
 
-## 准备和部署
+## 外置模式的准备和部署
 
 1. 构建并选择匹配 test/prod profile 的六服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。
 2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。六服务资源总量和并发容量按目标规格验证。
@@ -160,6 +220,8 @@ cd deploy/services
 
 - 版本或环境变化使用匹配的编排和入口参数重新 `deploy`。Swarm 按服务的更新策略执行，多个服务可能同时变更。`update` 按现有规格逐服务滚动重启，开始前要求副本齐全，前一服务完成后再动下一服务。
 - `scale ingot-gateway 2` 调整当前副本，下次部署重新采用编排值。缩容前排空对应槽位并核对未消费记录。`update` 和 `scale` 都复核在役网络、端口、预留及滚动策略。
+- Worker 失联后，`docker stack services ingot` 可能仍计入旧任务，实际缺少副本时显示 `2/2`，补齐后显示 `3/2`。两个入口均按服务 ID、目标副本数、任务槽位和节点状态核对。只有 Ready 节点上期望和实际状态均为 Running 的任务计入，重复槽位或仍在启动的任务会阻止放行。缩容时等待在线节点的旧任务退出。旧包内的脚本不会自动更新，可从新版独立工具目录执行，保留原验包目录和私有状态。
+- 故障时先用 `docker node ls` 和 `docker service ps --filter desired-state=running ingot_ingot-iam ingot_ingot-member` 核对当前任务，再逐副本验证业务。离线部署在所有备用 Worker 上预载匹配镜像并准备持久卷。节点失联时先确认旧节点已隔离，Manager 看到的 Down 无法保证网络分区另一侧的进程已停止。所有在役副本都丢失时，新任务启动期间服务可能中断。不要为修正汇总数字删除密钥或重建堆栈。
 - 脚本等待目标副本就绪，单次等待上限 15 分钟，逐服务重启分别计时。暂停、回滚、Docker 命令超时或副本长期不足会停止后续步骤，已提交的操作仍可能继续。用 `status` 核实任务状态和调度错误，然后验证实际入口、Auth 和 IAM readiness 及两端登录。仅在授权终端查看 `logs ingot-gateway`。
 - 同名明文、类型错误、同名冲突、网络 ID 不一致或检查失败时停止。不要删除在用网络。先核对网络和使用者，保留原栈、已验镜像、配置、策略、持久账本和 spool。优先在隔离集群建加密网络并预演，按站点维护方案排空入口、协调状态和切流。失败时暂停切流，在已核验的安全通道上恢复匹配版本，禁止降级明文或回滚撤销事实。
 - `stop` 经确认移除堆栈并保留网络。先排空 Worker，再在对应 Worker 上执行 `leave` 并确认。Manager 变更要单独评估仲裁，脚本不强制退群。

@@ -2,6 +2,8 @@
 
 适用于 Linux amd64 / arm64 单机。准备 Bash、GNU 基础文件工具、tar/gzip、Docker Engine 和 Compose v2。Docker Engine 架构必须与主机、服务镜像和包内工具匹配。由同一维护账号操作，安装根目录权限为 `0700`，凭据和回执为 `0600`。首次安装使用全量包。按包内 README 确认已随包提供的组件和由目标方负责的组件。
 
+收到加密交付包时，对照包内 README 和清单 `environmentMaterial.fieldKeys` 核对 IAM、Member 范围。只需另行取得 age 解密凭据，**无需复制数据库字段密钥**。首次使用普通包时请按下文准备外置文件。
+
 ## 1. 接收并验证归档
 
 从发布方接收原始 `.tar.gz`，再通过独立可信渠道取得整包 SHA-256 和目标环境。以下按 TEST 举例。把变量替换为实际值，`/srv/incoming` 应是维护账号可写的接收目录。
@@ -33,6 +35,10 @@ else
 fi
 ```
 
+### 已有基础设施时使用独立部署
+
+受保护的客户包也可由独立 Compose 或 Linux Swarm 直接部署服务。在部署机或 Manager 先执行 `"$RELEASE_DIR/deploy.sh" prepare-tools`，然后按已解包目录中的 `services/README.md`「加密交付」执行 `check` 和 `deploy`。两个入口分别使用 `services/standalone-deploy.sh` 和 `services/swarm-deploy.sh`。选择此路径时，后续操作沿用对应入口和同一私有状态目录，跳过下方单机安装步骤。Worker 无需取得交付包、age 身份或字段密钥文件。数据库、Nacos 和其他组件须另行就绪。
+
 ## 2. 准备本实例配置
 
 | 包内 README 标记 | 目标机需要准备 |
@@ -40,6 +46,16 @@ fi
 | `external` | 另行交付与目标实例匹配的 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`。用 `--config-dir` 指向三类材料同处的目录，或放在安装根的 `config/input`。 |
 | `PUBLIC_KEY` | 单独取得 age 私钥文件，以 `--identity /受控/私钥` 指定。 |
 | `PASSPHRASE` | 单独取得口令文件，以 `--passphrase-file /受控/口令文件` 指定，也可按交互提示隐藏输入。 |
+
+### 字段密钥的安装与核验
+
+- 加密包的 `check` 校验密文、实例、服务范围、作用域及密钥环。检查结束后不保留解密的密钥。`install` 和 `upgrade` 将文件放入 `<安装根>/config/revisions/<版本>/field-keys/<服务>.json`，目录权限 0700，文件 0600。主机上存放的是可供服务读取的明文密钥文件，请保护安装根和备份。无需创建 `/etc/ingot/field-keys`。
+- 普通包首次安装时，通过受控渠道将 `iam.json` 和 `member.json` 放到该实例 `compose.env` 中的 `INGOT_FIELD_KEY_DIR`，默认 `/etc/ingot/field-keys`。分实例隔离并确认容器可读。首次改用加密包时保留原容器和挂载文件，先交付相同的原件。工具核对实际只读挂载的文件摘要，不一致时停止。切换成功后再单独安排轮换。
+- 容器内统一使用 `/run/ingot/field-keys.json`。IAM 和 Member 各只挂本服务文件，其他服务不挂载。用下列命令核对单个容器的挂载类型、目的路径和写权限，预期为 `bind /run/ingot/field-keys.json false`。不要打印整个 inspect、运行环境或文件内容。
+
+```bash
+docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/ingot/field-keys.json"}}{{.Type}} {{.Destination}} {{.RW}}{{end}}{{end}}' "$CONTAINER_ID"
+```
 
 如需指定实例名、维护账号、首次平台账号口令文件或探针时限，从包内 `services/deploy.env.example` 复制一份到安装根，命名为 `deploy.env`，权限设为 `0600`，再填写实际值。不同实例使用不同安装根、`INSTANCE_NAME`、网关端口和隔离的数据空间。安装根默认是 `/srv/ingot/<环境>`，单次 `--install-dir` 优先于 `INGOT_INSTALL_DIR`。在线包首次准备工具前，先在目标主机上登录目标镜像仓库。
 
@@ -52,6 +68,16 @@ cd "${RELEASE_DIR:?请先验包和解包}" &&
 ./deploy.sh prepare-tools &&
 ./deploy.sh check --install-dir "$INSTALL_DIR" --config-dir "$CONFIG_DIR" &&
 ./deploy.sh install --install-dir "$INSTALL_DIR" --config-dir "$CONFIG_DIR" \
+  --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
+```
+
+公钥加密包的首次安装示例中，`IDENTITY` 指向受控的 age 私钥文件。若在安装根 `deploy.env` 中已设 `IDENTITY_FILE`，可省略 `--identity`。口令模式使用 `PASSPHRASE_FILE` 或 `--passphrase-file`。从新包升级时将 `install` 换成 `upgrade`。
+
+```bash
+cd "${RELEASE_DIR:?请先验包和解包}" &&
+./deploy.sh prepare-tools &&
+./deploy.sh check --install-dir "$INSTALL_DIR" --identity "$IDENTITY" &&
+./deploy.sh install --install-dir "$INSTALL_DIR" --identity "$IDENTITY" \
   --archive "$ARCHIVE" --sha256 "$TRUSTED_SHA256"
 ```
 
@@ -96,5 +122,7 @@ cd "${RELEASE_DIR:?请先验包和解包}" &&
 ```
 
 回退和清理都先预览，再显式执行。交互执行须键入完整计划号。自动化可用 --approval 传 0600 的受控 JSON 文件，包括 plan、action（rollback 或 cleanup）、owner（预览输出的实例标识）、operator、reference、expiresUnix。现场、范围或恢复目标改变时重新预览。单服务回退沿历史寻找该服务上一次不同的镜像、编排或配置，保留现场其他服务。历史材料不完整、共享配置冲突或缺少兼容性证明时停止。回退同样需要外部核验、健康与人工验收。
+
+已接管后，普通升级沿用当前密钥。加密升级可加入数据密钥版本，禁止改变原作用域、索引或替换、删除历史数据密钥。回退应用仍使用最新密钥环，包括失败升级中已开始替换的服务。回退前确认旧应用支持全部已写套件与当前策略。目标缺少挂载、密钥损坏或作用域不同均需先恢复匹配材料。应用回退不能撤销换钥或吊销。恢复时按服务核对部署记录中的 `config` 与 `fieldRevision`，两者可能不同。禁止手工覆盖版本目录。
 
 默认保留当前及以前 3 个已验证版本。可在 state/keep/ 下以记录 ID 建立保留标记。清理预览列出可删除的版本和解除全部引用的制品，执行时复算计划。数据、备份、审计及含历史密钥的私有配置版本独立保留。前端 dist 和代理模板随对应 artifacts/<应用包摘要>/frontend 保留，切换证书、上游及代理由目标机运维负责。

@@ -51,7 +51,7 @@ def exercise(work):
     for path in (ROOT / "deploy/release").rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
             copy(path.relative_to(ROOT))
-    for name in ("README.md","SAME-ORIGIN-LOGIN.md","services-env/README.md","preflight.py","runtime_env.py","swarm_deploy.py", "swarm_capacity.py",
+    for name in ("README.md","SAME-ORIGIN-LOGIN.md","services-env/README.md","preflight.py","runtime_env.py","direct_delivery.py", "direct_material.py", "swarm_deploy.py", "swarm_capacity.py",
                  "standalone-deploy.sh","swarm-deploy.sh","ingot-net.sh","ingot-overlay.sh","run-gateway.sh","run-iam.sh",
                  "docker-compose.yml","docker-compose.standalone.yml"):
         copy("deploy/services/" + name)
@@ -82,6 +82,8 @@ def exercise(work):
         subprocess.run([sys.executable, TESTS / "verify-package.py", base, result["sha256"]], check=True)
         with tarfile.open(base) as package:
             manifest = json.load(package.extractfile(base.name.removesuffix(".tar.gz") + "/manifest.json"))
+            assert "services/direct_delivery.py" in manifest["files"]
+            assert "services/direct_material.py" in manifest["files"]
             assert "services/swarm_capacity.py" in manifest["files"]
             assert "services/swarm_deploy.py" in manifest["files"]
         # 同一混合包在两种候选工具下都必须先拒绝不兼容的整套计划。

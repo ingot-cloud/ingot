@@ -17,7 +17,7 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 
 | 任务 | 作用 | 读取的配置 |
 |---|---|---|
-| `ingotSetupDev` / `Test` / `Prod` | 按 `env.gradle` 生成环境材料并做本地检查 | 该环境的 `env.gradle` |
+| `ingotSetupDev` / `Test` / `Prod` | 按 `env.gradle` 生成或接管环境材料及[字段密钥](../services-env/README.md#fieldcrypto)，完成本地检查 | 该环境的 `env.gradle` |
 | `ingotSecretsDev` / `Test` / `Prod` | 只读健康摘要与操作建议 | [已准备环境](../services-env/README.md#密钥日常操作) |
 | `ingotInitDev` / `Test` / `Prod` | 初始化所选空库、Nacos 配置和空账本 | 该环境 `env.gradle` 的 `initialize` 分组 |
 | `ingotPushDev` / `Test` / `Prod` | 构建所选服务的镜像并推送到仓库 | 该环境 `env.gradle` 的 `release` 分组 |
@@ -74,7 +74,7 @@ ingotDeliver<Env>
    └─ REUSE   → 不构建镜像，直接使用 basePackage 指定的标准包
 ```
 
-中间件导出后先验证组件，再准备工具与服务镜像。本机镜像存储可能返回 manifest 摘要作为 ID。构建记录用 `localId` 核对本机标签，交付清单中的 `imageId` 绑定镜像配置摘要，分别与离线 TAR 或仓库 manifest 核对。
+中间件导出后先验证组件，再准备工具与服务镜像。构建记录用 `localId` 核对本机标签。若 Docker 未提供配置摘要注解，构建阶段可暂缺 `imageId`，导出或推送前从已核验的 TAR 确定。服务和工具使用相同的校验逻辑。交付清单的 `imageId` 始终绑定配置摘要，REUSE 和在线仓库核对沿用此值。详见 [Docker Desktop 上的镜像摘要](../deploy/release/README.md#docker-desktop-上的镜像摘要)。
 
 `services = []` 时不会有任何服务的构建任务入图。执行前加 `--dry-run` 可以看到本次实际的任务清单。
 
@@ -125,7 +125,7 @@ ingot-plugin/
 
 ```bash
 # 编译和单元测试
-./gradlew -p ingot-plugin/ingot-environment-plugin build :cli:test
+./gradlew -p ingot-plugin/ingot-environment-plugin build :cli:test :cli:installDist
 ./gradlew -p ingot-plugin/ingot-assemble-plugin compileGroovy
 ./gradlew -p ingot-plugin/ingot-release-plugin compileGroovy
 
@@ -137,6 +137,10 @@ ingot-plugin/
 java ingot-plugin/ingot-environment-plugin/integration-tests/SetupSmoke.java
 python3 ingot-plugin/ingot-assemble-plugin/integration-tests/verify-images.py
 python3 ingot-plugin/ingot-release-plugin/integration-tests/verify-mixed.py
+
+# 字段密钥加密交付。使用 Python 3.11+、PyYAML、cryptography、pyrage 和 PATH 中的 ingot-age。
+# 先执行上面的 :cli:installDist。检查测试结果，工具缺失时集成用例会跳过。
+python3 -B -m unittest discover -s deploy/release/tests -p test_field_delivery.py -v
 ```
 
 装配和代码生成插件可以发布到本地 Maven 供外部项目使用：

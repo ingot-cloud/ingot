@@ -115,7 +115,7 @@ class ReleaseJob {
         check((rows + m.tools)*.reference.toSet().size() == rows.size() + m.tools.size(), '镜像引用重复')
         def imageFiles = (rows + m.tools).collect { it.file }.findAll().toSet()
         check(m.files.keySet().findAll { it.startsWith('images/') }.toSet() == imageFiles &&
-                !m.files.keySet().any { it.tokenize('/')[0] in ['protected','frontend','middleware','provenance'] ||
+                !m.files.keySet().any { 'field-keys' in it.tokenize('/') || it.tokenize('/')[0] in ['protected','frontend','middleware','provenance'] ||
                         (m.scope != 'full' && it.startsWith('databases/init/')) }, '标准包载荷与范围不符')
         check(m.files.keySet().containsAll(['README.md','deploy.sh','tools.tsv','nacos/requirements.json','docs/operations.md']) &&
                 Files.readString(reused.root.resolve('tools.tsv')) == bootstrap(m.tools), '标准包缺少引导材料或工具记录不符')
@@ -141,6 +141,10 @@ class ReleaseJob {
         if (reuse) {
             reused = unpack(choices.base, choices.digest, temp)
             validateReuse()
+            if (choices.protect && fieldServices()) {
+                check(reused.manifest.tools.every { it.versions.fieldKeys == 1 },
+                        '已有工具不支持字段密钥交付，请用当前版本重新生成标准包')
+            }
             transport = reused.manifest.transport
             platforms = reused.manifest.tools*.platform
         } else {
@@ -186,6 +190,10 @@ class ReleaseJob {
 
     private Map plan() { images ? images.first().plan : host.plan }
 
+    private List fieldServices() {
+        services.findAll { it in ['iam', 'member'] }.sort(false)
+    }
+
     private void startExporter(ReleaseWork work) {
         def libs = root.gradle.includedBuild('ingot-environment-plugin').projectDir.toPath().resolve('cli/build/install/cli/lib/*')
         def command = [Path.of(System.getProperty('java.home'),'bin','java'),'-cp',libs,'com.ingot.env.ProtectedExport',
@@ -202,7 +210,8 @@ class ReleaseJob {
         def pattern = choices.encryption == 'PUBLIC_KEY' ? /READY [a-f0-9]{64} [a-f0-9]{64}/ : /READY [a-f0-9]{64}/
         check(signal != null && signal ==~ pattern, '受保护配置预检失败，请核对环境 Check、凭据及本机 ingot-age')
         def fields = signal.split(' ')
-        protection = [state:'included', mode:choices.encryption, configVersion:fields.last(), file:'protected/environment.tar.age']
+        protection = [state:'included', mode:choices.encryption, configVersion:fields.last(),
+                      fieldKeys:fieldServices(), file:'protected/environment.tar.age']
         if (fields.length == 3) protection.recipientFingerprint = fields[1]
     }
 
@@ -219,9 +228,15 @@ class ReleaseJob {
         }
     }
 
-    private static String guide(Map m) {
+    private static String guide(Map m, Path dir) {
         String services = m.services.collect { "- ${it.service} ${it.version}（${it.platform}）" }.join('\n') ?: '本包不含服务。'
         String configuration = m.environmentMaterial.mode ?: 'external'
+        String fieldNote = ''
+        if (m.environmentMaterial.fieldKeys) {
+            fieldNote = '（随密文交付字段密钥 ' + m.environmentMaterial.fieldKeys.join('、') + '，自动安装并按服务只读挂载，无需另行复制）'
+        } else if (configuration == 'external' && m.services.any { it.service in ['iam','member'] }) {
+            fieldNote = '（首次部署请另行准备各服务的字段密钥文件，已接管的实例升级沿用原密钥）'
+        }
         String operations = m.scope == 'components' ? '''
 1. 从发布方独立取得整包 SHA-256，校验原归档后解包。保留原 `.tar.gz` 供升级复验。校验和接收命令见[接收并验证归档](docs/target.md)。
 2. 本包只更新所列中间件或前端，不含服务，也不需要实例配置。目标实例须已有验证过的安装，主机架构须与镜像一致。
@@ -239,9 +254,12 @@ class ReleaseJob {
 '''.strip() : m.phase == 'P4' ?
                 '从独立可信渠道取得整包 SHA-256，核验后解包。已有基础设施的部署见[目标机手册](docs/target.md)。' :
                 '本包用于验证组装和制品来源。先用独立渠道取得的 SHA-256 核对原归档，再阅读[包内操作说明](docs/operations.md)。'
+        if (m.environmentMaterial.state == 'included' && Files.isRegularFile(dir.resolve('services/direct_delivery.py'))) {
+            operations += '\n\n已有数据库和 Nacos 时，也可按[独立 Compose 或 Swarm 加密交付](services/README.md#加密交付)部署服务。'
+        }
         return """# Ingot ${m.version} ${m.environment} 交付包
 
-构建 ${m.buildId}，范围 ${m.scope}，方式 ${m.mode} / ${m.transport}，配置 `${configuration}`。Git ${m.commit}，dirty=${m.dirty}。
+构建 ${m.buildId}，范围 ${m.scope}，方式 ${m.mode} / ${m.transport}，配置 `${configuration}`${fieldNote}。Git ${m.commit}，dirty=${m.dirty}。
 
 ## 运维开始
 
@@ -291,7 +309,7 @@ ${services}
                             '客户配置、证书、外置数据库及中间件健康检查','经核对的升级来源或初装基线']]
         put(dir,'tools.tsv',bootstrap(manifest.tools))
         put(dir,'release.tsv',env + '\texternal\t' + manifest.scope + '\n')
-        put(dir,'README.md',guide(manifest))
+        put(dir,'README.md',guide(manifest,dir))
         Map result = publish(dir,manifest,output)
         bases[transport] = [root:dir,manifest:manifest,sha256:result.sha256]
         announce(result)
@@ -324,7 +342,7 @@ ${services}
             Files.delete(dir.resolve('release.tsv'))
             put(dir,'release.tsv',env + '\t' + (protection?.mode ?: 'external') + '\t' + manifest.scope + '\n')
         }
-        put(dir,'README.md',guide(manifest))
+        put(dir,'README.md',guide(manifest,dir))
         announce(publish(dir,manifest,output))
     }
 

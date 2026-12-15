@@ -24,7 +24,7 @@ public final class LiteralDeclarations {
     public static Set<String> environmentGroups() {
         var groups = new HashSet<String>();
         groups.add("ingotEnvironment");
-        for (String group : List.of("nacos", "mysql", "redis", "minio", "overrides", "idea", "compose", "initialize",
+        for (String group : List.of("nacos", "mysql", "redis", "minio", "overrides", "idea", "compose", "initialize", "fieldCrypto",
                 "release", "release.platforms", "release.delivery"))
             groups.add("ingotEnvironment." + group);
         return groups;

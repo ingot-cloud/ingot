@@ -39,7 +39,7 @@ final class SecretsConsole {
         backup = new SecretBackup(store, env);
     }
 
-    private static boolean managed() {
+    static boolean managed() {
         return System.getenv().keySet().stream().anyMatch(name -> name.equals(HOME) || name.equals(CHECKPOINT)
                 || name.equals(H2_CONFIG) || name.equals(NODE) || name.equals("INGOT_SIGNING_KEY") || name.startsWith("INGOT_TRUST_"));
     }
@@ -90,9 +90,17 @@ final class SecretsConsole {
         System.out.printf("账本写入版本 %s  |  h2 %s  第 %s 代  [%s] 剩余 %s，到期 %s%n",
                 map(report.get(LEDGER_REPORT)).get(CURRENT_KEY), transport.get(ACTIVE_KID), transport.get(GENERATION),
                 warning, remaining, end.atZone(ZoneId.systemDefault()).toOffsetDateTime());
+        var fields = map(report.get(FieldKeyRings.REPORT));
+        for (String domain : FieldKeyRings.DOMAINS) {
+            var ring = map(fields.get(domain));
+            var versions = strings(ring.get("versions"));
+            System.out.printf("数据库字段 %s  |  文件活动版 %s %s  |  共 %d 版  |  索引 %s %s%n",
+                    domain, ring.get("active"), versions.get(ring.get("active")), versions.size(),
+                    ring.get("indexId"), ring.get("indexSuite"));
+        }
         boolean renew = Boolean.TRUE.equals(prefs.get(AUTO_RENEW)) && !managed() && store.dev;
         System.out.printf("最近备份 %s  |  自动备份 %s  |  个人自动续签 %s%n",
-                backup.latest(), enabled(prefs.get(AUTO_BACKUP)), enabled(renew));
+                backup.latest(config, prefs), enabled(prefs.get(AUTO_BACKUP)), enabled(renew));
         if (seconds <= WEEK) System.out.println("建议尽快续签高世代清单并核对实际投递，过期将拒绝新加密请求。");
         if (!prefs.containsKey(SecretBackup.DIRECTORY)) System.out.println("建议在终端向导中配置首次加密备份。");
         if (managed()) System.out.println("受管环境请另核对签发进度和业务回执。");

@@ -29,7 +29,8 @@ final class SecretInventory {
     private SecretInventory() {}
 
     static String report(Contract c, Map<String, String> snapshot, Map<String, Object> material,
-                         Map<String, Map<String, String>> rows, DevSettings settings) throws Exception {
+                         Map<String, Map<String, String>> rows, DevSettings settings,
+                         Map<String, Object> fields) throws Exception {
         // 只投影白名单元数据，禁止序列化原始材料、配置、来源路径和口令摘要。
         require(c.ring.keySet().stream().allMatch(id -> id.matches("[A-Za-z0-9_-]{1,64}")), "请核对账本版本标识");
         var report = new TreeMap<String, Object>();
@@ -53,6 +54,7 @@ final class SecretInventory {
         report.put("hmacFromTo", directions);
         report.put("ledger", Map.of(CURRENT_KEY, c.ledger.get(CURRENT_KEY), RING, c.ring, "index-key", INDEX));
         report.put("h2", transport(c, snapshot, material));
+        report.put(FieldKeyRings.REPORT, fields);
         var init = settings.initialize();
         report.put("initializationInputs", Map.of("nacosAdmin", !init.adminPassword().isBlank(),
                 "platformPassword", !init.platformPassword().isBlank()));

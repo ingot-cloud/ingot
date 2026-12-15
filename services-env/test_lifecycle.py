@@ -31,6 +31,8 @@ def site_fixture(folder):
     key = control.Ed25519PrivateKey.generate()
     rules = {"jwt": dict(active="first", suite="RS256", nodes=NODES),
              "ledger": dict(active="legacy", suite="AES256GCM-1", nodes=["auth1", "auth2", "worker"]),
+             "field-iam": dict(active="d1", suite="AES256GCM", nodes=["iam"]),
+             "fieldindex-iam": dict(active="i1", suite="HMAC-SHA256", nodes=["iam"]),
              "index": dict(active="idx", suite="HMAC-SHA256", nodes=["auth1", "auth2"]),
              "external-db": dict(active="one", suite="issuer", nodes=["issuer", "auth1"]),
              "h2": dict(active="k1", suite="RSA_AES256GCM", nodes=["bff", "iam", "member"], generation=1)}
@@ -99,6 +101,17 @@ class LifecycleTest(unittest.TestCase):
     def advance(self, body, nodes=None):
         nodes = self.site["rules"][body["purpose"]]["nodes"] if nodes is None else nodes
         return self.run_op("resume", id=body["id"], receipts=[self.proof(body, n) for n in nodes])["operations"][body["id"]]
+
+    def test_field_suite_rotation_and_fixed_index(self):
+        for purpose, old, suite in (("field-iam", "d1", "ECB"), ("fieldindex-iam", "i1", "HMAC-SHA256")):
+            with self.assertRaises(ValueError):
+                self.start("rotate", purpose, old, new="d2", suite=suite)
+        body = self.start("rotate", "field-iam", "d1", new="d2", suite="SM4GCM")
+        self.advance(body)
+        self.assertEqual("complete", self.advance(body)["phase"])
+        rule = self.policy()["rules"]["field-iam"]
+        self.assertEqual("d2", rule["active"])
+        self.assertEqual({"d1": "AES256GCM", "d2": "SM4GCM"}, rule["used"])
 
     def test_partial_failure_stale_receipts_and_rollback(self):
         before = self.copies()

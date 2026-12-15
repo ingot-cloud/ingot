@@ -14,7 +14,7 @@ files=(README.md SAME-ORIGIN-LOGIN.md services-env/README.md
        env-templates/env.{4c8g,8c16g,16c32g}.template
        ingot-net.sh ingot-overlay.sh standalone-deploy.sh swarm-deploy.sh
        run-{auth,bff,gateway,iam,member,security}.sh
-       runtime_env.py swarm_deploy.py swarm_capacity.py preflight.py)
+       runtime_env.py direct_delivery.py direct_material.py swarm_deploy.py swarm_capacity.py preflight.py)
 for file in "${files[@]}"; do
     if [[ ! -f $file || -L $file || -L ${file%/*} ]]; then
         echo "请核对交付文件 $file" >&2

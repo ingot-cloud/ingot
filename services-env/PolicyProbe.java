@@ -76,6 +76,11 @@ public final class PolicyProbe {
                     check(SecretPolicy.permittedHeader(next));
                     check(SecretPolicy.allows("h2", "k1") != denied);
                     check(SecretPolicy.allows("ledger", "legacy") != denied);
+                    check(SecretPolicy.matchesScope("test:sim") && !SecretPolicy.matchesScope("prod:sim"));
+                    check(SecretPolicy.permitsSuite("field-iam", "d1", "AES256GCM") != denied);
+                    check(!SecretPolicy.permitsSuite("field-iam", "d1", "SM4GCM"));
+                    check(SecretPolicy.permitsSuite("field-iam", "d2", "SM4GCM") != initial);
+                    check(SecretPolicy.permitsSuite("fieldindex-iam", "i1", "HMAC-SHA256"));
                     for (String caller : CALLERS) {
                         String signature = SessionAuthoritySignature.sign(SECRET, caller, SIGNED, METHOD, PATH, Map.of());
                         if (initial) OLD.put(caller, signature);

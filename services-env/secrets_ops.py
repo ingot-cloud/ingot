@@ -65,7 +65,7 @@ def describe(plan):
 
 
 def draft(site, state, action, actor):
-    choices = [name for name in state["rules"] if action == "revoke" or kind(name) != "index"]
+    choices = [name for name in state["rules"] if action == "revoke" or kind(name) not in {"index", "fieldindex"}]
     name = choose("选择用途", choices)
     rule, group = state["rules"][name], kind(name)
     old = rule["active"]
@@ -80,6 +80,8 @@ def draft(site, state, action, actor):
         plan["new"] = identifier(input(f"新版本 [{version}] > ").strip() or version)
         if group == "jwt":
             require(str(uuid.UUID(plan["new"])) == plan["new"])
+        if group == "field":
+            plan["suite"] = choose("选择字段加密套件", control.SUITES["field"])
         if group == "hmac":
             seconds = int(input("旧版重叠秒数 [3600] > ").strip() or 3600)
             plan.update(suite="HS256-v2", until=now() + seconds)

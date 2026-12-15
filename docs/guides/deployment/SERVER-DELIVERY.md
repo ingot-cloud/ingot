@@ -69,15 +69,16 @@ ingotEnvironment {
 
 ## 2. 生成环境材料
 
-运行 `ingotSetupTest`。看到「已完成」后，`ingot-env/test/` 下会有三类材料：
+运行 `ingotSetupTest`。看到「已完成」后，`ingot-env/test/` 下会有以下材料。
 
 | 材料 | 用途 |
 |---|---|
 | `compose.env` | 服务器编排使用的变量 |
 | `runtime/` | 六个服务的运行变量 |
+| `field-keys/` | IAM、Member 的私有文件。加密随包按服务自动选取，普通包初装另行投递 |
 | `nacos/TEST_GROUP/` | 13 份要发布到 Nacos 的配置 |
 
-同一目录的 `secrets.json` 是这个实例的密钥，请成套备份整个 `test` 目录。它丢失后无法重新生成同一套密钥。
+同一目录的 `secrets.json` 和 `field-keys/` 都要纳入[成套备份](./SECRETS-RECOVERY.md)。丢失后无法重新生成同一套密钥。
 
 只改 `release` 分组不需要重跑 Setup。改了上半部分的接入信息才需要。
 
@@ -106,11 +107,15 @@ SHA-256 <64 位摘要>
 | 单独交接（缺省） | 把 `ingot-env/test/` 下的 `compose.env`、`runtime/`、`nacos/TEST_GROUP/` 通过受控渠道传给运维 | 放在同一个目录，安装时用 `--config-dir` 指向它 |
 | 加密随包 | 在 `delivery` 里加 `includeEnvironment = true` 和 `recipientFile = '<对方公钥文件>'` | 安装时用 `--identity <私钥文件>` |
 
+**推荐加密随包。** 全量交付自动带上 IAM、Member 的[字段密钥](./FIELD-CRYPTO.md)，只选 IAM 时仅带 `iam.json`。单机部署和[独立 Compose](../../../deploy/services/README.md#加密交付)验包解密后按实例保存，独立 Swarm 在 Manager 上创建 Docker Secret。容器仅能只读挂载自己的文件，Worker 无需手工接收密钥。首次使用普通包时，另行受控投递对应文件到 `compose.env` 指定的 `INGOT_FIELD_KEY_DIR`，默认 `/etc/ingot/field-keys`。
+
 加密随包的细节见[受保护的客户配置](../../../deploy/release/README.md#受保护的客户配置)。
 
 ## 4. 在服务器上安装
 
 服务器需要 Linux、Bash、Docker Engine 和 Compose v2，架构与 `platform` 一致。不需要源码、JDK 或外网。
+
+下例使用普通包。**加密随包时**，把 `check` 和 `install` 两处的 `--config-dir "$CONFIG_DIR"` 换为 `--identity "$IDENTITY"` 或 `--passphrase-file "$PASSPHRASE_FILE"`。也可在 `deploy.env` 预置 `IDENTITY_FILE` 或 `PASSPHRASE_FILE` 后省略配置和解密参数。参见[单机示例](../../../deploy/release/TARGET.md#3-检查并安装)。
 
 ```bash
 ARCHIVE=/srv/incoming/ingot-….tar.gz
@@ -167,7 +172,7 @@ cd /srv/incoming/ingot-…/
 ./gradlew ingotDeliverTest -PingotServices=none -PingotMiddleware=mysql
 ```
 
-服务器上用新包执行 `upgrade`，不再需要 `--config-dir`，已生效的配置会被沿用：
+服务器上用新包执行 `upgrade`。普通包可沿用已生效的配置与已接管的密钥。加密包在下面的 `check` 和 `upgrade` 两处都使用初装时的解密参数或 `deploy.env`。首次接管外置密钥时请保留原容器，先交付相同文件，待接管成功后再轮换。
 
 ```bash
 ./deploy.sh prepare-tools
@@ -189,6 +194,7 @@ cd /srv/incoming/ingot-…/
 | 找不到 `env.gradle` 或用了缺省值 | 交付任务开头会打印 `TEST 发布选项 <路径>`。路径不对时检查 `local.gradle` 和 `INGOT_ENV_ROOT` |
 | `--env-dir`、`-PingotEnvDir`、`ingotRelease` 已停用 | 按[迁移表](../../../services-env/README.md#test-和-prod)改成环境根目录的写法 |
 | 无法读取中间件的仓库清单 | 先 `docker login docker-registry.ingotcloud.top`，并确认该版本的镜像存在 |
+| Docker Desktop 上本地 ID 和包内 `imageId` 不同 | 本地 ID 可能指向镜像清单，包内记录配置摘要。使用当前插件即可自动核对。旧版首次导出报“镜像配置摘要错误”时，按[镜像摘要说明](../../../deploy/release/README.md#docker-desktop-上的镜像摘要)检查并重试。 |
 | `没有 linux/arm64 的镜像` | 仓库里的中间件镜像缺少这个架构，需要先把对应架构的镜像推到仓库 |
 | PROD 提示需要干净的 Git 检出 | 使用已提交且工作区干净的检出，暂存的改动也会触发拒绝 |
 | 推送提示需要标签不可变保护 | 在仓库开启标签不可变后，在 `release` 里填 `immutableTags = true` |

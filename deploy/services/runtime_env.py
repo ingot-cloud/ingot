@@ -59,11 +59,15 @@ def encode_env(values):
 
 def interpolation(compose):
     values = read_env(compose) if compose and compose.exists() else {}
-    for name in (DIRECTORY, "IAM_DATABASE"):
+    for name in (DIRECTORY, "IAM_DATABASE", "INGOT_FIELD_KEY_DIR"):
         if name in os.environ:
             require(not values.get(name) or values[name] == os.environ[name],
                     f"{name} 在 Shell 与编排文件中冲突，请统一")
             values[name] = os.environ[name]
+    if "INGOT_FIELD_KEY_DIR" in values:
+        directory = values["INGOT_FIELD_KEY_DIR"]
+        require(re.fullmatch(r"(/[A-Za-z0-9_.-]+)+", directory) and not {".", ".."}.intersection(directory.split("/")),
+                "INGOT_FIELD_KEY_DIR 必须是目标节点的规范绝对路径")
     return values
 
 

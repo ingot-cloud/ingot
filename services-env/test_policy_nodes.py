@@ -68,6 +68,8 @@ class NodeTest(unittest.TestCase):
                     check(node, "legacy")
                 for name in CALLERS:
                     rules["hmac-"+name].update(active="next", history={"v1": int(time.time())+180}, suite="HS256-v2")
+                rules["field-iam"].update(active="d2", history={"d1": 0}, suite="SM4GCM",
+                                          used={"d1": "AES256GCM", "d2": "SM4GCM"})
                 start = int(time.time())
                 for node in NODES:
                     send(node, 1, start)
@@ -75,7 +77,7 @@ class NodeTest(unittest.TestCase):
                 for node in NODES:
                     check(node, "overlap")
                 for name, item in rules.items():
-                    if name.startswith("hmac-") or name in {"jwt", "ledger", "h2"}:
+                    if name.startswith("hmac-") or name in {"jwt", "ledger", "h2", "field-iam"}:
                         item["blocked"] = [site["rules"][name]["active"]]
                 revoked = int(time.time())
                 for node in NODES[:-1]:

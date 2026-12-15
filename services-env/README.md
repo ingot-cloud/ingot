@@ -1,5 +1,7 @@
 # Ingot 环境准备与配置
 
+Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
+
 **有 IDEA 时，在右侧 Gradle 面板双击任务。只用终端时，从仓库根目录执行对应脚本。** 两种入口使用相同的环境配置和验证逻辑。每个环境只有一个配置文件：DEV 是 `services-env/env.gradle`，TEST、PROD 是[环境根目录](#test-和-prod)下的 `test/env.gradle` 和 `prod/env.gradle`。环境接入、初始化和镜像交付选项都写在这一个文件里。
 
 | 入口 | 准备并校验 | 初始化所选目标 | 可选的只读检查 |
@@ -35,12 +37,12 @@
 
 | 模式 | 适用场景 | Setup 如何取得实例密钥 |
 |---|---|---|
-| `NEW` | 这套环境第一次准备：自己的独立 DEV，或为 TEST/PROD 创建新实例 | 首次运行生成实例标识、整套密钥和快照，保存到环境目录的 `secrets.json`。之后重跑只更新接入信息，密钥不变。 |
+| `NEW` | 这套环境第一次准备：自己的独立 DEV，或为 TEST/PROD 创建新实例 | 首次运行生成实例标识、整套密钥和快照，保存在 `secrets.json` 及 `field-keys/`。日常重跑复用原密钥。 |
 | `IMPORT` | 这套环境已经在用，本机要接入它，例如团队共用的 DEV | 从环境目录之外的一份成套材料取得同一套实例标识和密钥，不生成新的。可在 `env.gradle` 补齐来源缺少的接入值。 |
 
 模式只决定实例密钥的来源。地址、端口及账号凭据由文件里的分组填写，两种模式都可以随时修改后重跑 Setup。首次 Setup 成功后模式固定，改接入信息时保持原模式。
 
-数据库和 Nacos 里已经有这套环境的账本数据和配置时，新生成的密钥与它们对不上，所以接入已在使用的环境一律用 `IMPORT`。服务器上的各个节点直接使用准备机交付的同一份 `runtime/`、Nacos 快照和 `compose.env`，不需要各自运行 Setup。
+数据库和 Nacos 里已经有这套环境的账本数据和配置时，新生成的密钥与它们对不上，所以接入已在使用的环境一律用 `IMPORT`。服务器上的各个节点直接使用准备机交付的同一份 `runtime/`、Nacos 快照、`compose.env` 及本服务的字段密钥，不需要各自运行 Setup。
 
 实际配置由 Git 忽略，请保持私有权限。若 IDEA 隐藏了文件，可用 Finder 或资源管理器定位。
 
@@ -55,7 +57,7 @@ ingotEnvironment {
 }
 ```
 
-目录内要有 `runtime/common.env`、六份服务文件及 `nacos/DEV_GROUP/` 下的 13 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
+目录内要有 `runtime/common.env`、六份服务文件、`field-keys/iam.json`、`field-keys/member.json` 及 `nacos/DEV_GROUP/` 下的 13 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
 
 已有导出覆盖的接入值沿用导出内容。来源是更早部署留下的运行文件时，先按[旧配置迁移](../nacos/README.md#旧配置迁移)补齐变量。要为其他实例准备 DEV 时使用独立检出。
 
@@ -113,6 +115,7 @@ idea {
 | env.gradle | 唯一需要手动维护的本机 DEV 配置，受控备份 |
 | dev/inputs.env | 自动生成，勿手改 |
 | dev/secrets.json、原始配套导出 | 稳定实例、历史版本和来源，必须成套受控备份 |
+| dev/field-keys/ | iam.json 与 member.json 各自含独立数据密钥环和索引密钥，必须备份，丢失不能补造 |
 | dev/runtime/ | 自动分发的 common.env 与六份服务文件，可重建 |
 | dev/nacos/DEV_GROUP/ | 13 份待比对的配置，保留注释和环境引用 |
 | .idea/runConfigurations/Ingot_DEV_*.xml | 本地运行配置，含明文环境值，只在 DEV 生成 |
@@ -149,10 +152,24 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `mode` | 是 | `NEW` 或 `IMPORT`。首次 Setup 成功后记入清单，之后不能改成另一种。 |
-| `importDir` | IMPORT 时与下面两项二选一 | 导出根目录，里面要有 `runtime/` 和 `nacos/<环境>_GROUP/`。相对路径从 `env.gradle` 所在目录解析。 |
+| `importDir` | IMPORT 时与下面两项二选一 | 导出根目录，里面要有 `runtime/`、`field-keys/` 和 `nacos/<环境>_GROUP/`。相对路径从 `env.gradle` 所在目录解析。 |
 | `runtimeDir` | 与 `importDir` 二选一 | 只放运行文件的目录。填写时必须同时填 `configDir`。 |
 | `configDir` | 与 `importDir` 二选一 | 直接指向某一组快照，例如 `DEV_GROUP`。NEW 只有在放入预制 `secrets.json` 时可以单独填它。 |
 | `confirmSource` | 来源变化时 | 工具提示摘要后填入，再重跑 Setup。每次来源内容变化都要重新核对。 |
+
+### fieldCrypto
+
+分组可省略。全新库执行原来的 Setup 即可。已准备过的旧环境必须先取得原密钥，按[接管、备份与轮换](../docs/guides/deployment/FIELD-CRYPTO.md)操作。私钥和密钥内容不得放进此分组。
+
+| 字段 | 说明 |
+|---|---|
+| `suite` | 首次生成默认 `SM4GCM`，可填 `AES256GCM`。已有材料时指定套件用于核对，单改此项不能换钥。 |
+| `scope` | 默认 `环境:incarnation`。独立签发站点填其登记值，接管旧文件填实际原值，禁止事后改动。 |
+| `sourceDir` | 私有来源目录，包含 iam.json 和 member.json。相对路径以 env.gradle 所在目录为准。NEW 一次性接管后移除此项。IMPORT 默认取 runtime 同级的 field-keys。 |
+| `stageVersion` | NEW 显式预装数据密钥，例如填 `d2` 并指定 suite。保留当前写版本和所有旧数据密钥。 |
+| `activeVersion` | 非受管 NEW 在已完成双读预装后另一步指定文件活动版本。受管站点按签名策略切换。 |
+
+`ingotCheckDev` 和 `ingotInitDev` 及其 Test、Prod 入口会核对托管文件。DEV 的 IDEA 和服务运行文件仅包含本服务路径与作用域，不含字段密钥内容。索引 HMAC 固定，禁止普通轮换。向导选项 8 配置自动备份，选项 2 立即备份，选项 3 隔离恢复。
 
 ### nacos
 
@@ -211,6 +228,7 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 |---|---|
 | `resourceProfile` | `4c8g`、`8c16g` 或 `16c32g`。决定未单独覆盖的 CPU、内存和副本。 |
 | `GATEWAY_PORT` | 1–65535 的整数。 |
+| `INGOT_FIELD_KEY_DIR` | 普通包首次安装和外置编排的字段密钥目录。加密部署自动选择实例私有路径，Swarm 使用 Docker Secret。外置目录默认 `/etc/ingot/field-keys`，只接受由字母、数字、点、下划线和短横线组成的规范 Linux 绝对路径。 |
 | `<服务大写>_CPUS` | 正数。服务名为 `AUTH`、`IAM`、`MEMBER`、`SECURITY`、`BFF`、`GATEWAY`。 |
 | `<服务大写>_MEMORY` | 正数加单位 `b`、`k`、`m` 或 `g`。 |
 | `<服务大写>_REPLICAS` | 正整数。 |
@@ -254,7 +272,7 @@ release {
 | `frontendTrust` | `ingotFrontendTrust` | 不带 | [目标前端构建](../deploy/release/README.md#目标前端构建)使用的独立策略 JSON，含环境、最低世代和公开根。 |
 | `platformVersion`、`tenantVersion` | 同名加 `ingot` 前缀 | 取 dist 上级 `package.json` | 前端版本。 |
 | `middlewareDir` | `ingotMiddlewareDir` | 自动导出 | 使用自行准备的组件目录。填写后不再自动导出。 |
-| `includeEnvironment` | `ingotIncludeEnvironment` | `false` | 把本环境的运行材料加密后随包交付。需要先完成该环境的 Setup。 |
+| `includeEnvironment` | `ingotIncludeEnvironment` | `false` | 先完成该环境的 Setup。启用后连同所选 IAM、Member 的字段密钥一起用 age 加密，交付包内的 deploy.sh 自动安装。 |
 | `encryptionMode`、`recipientFile`、`passphraseFile` | 同名加 `ingot` 前缀 | `PUBLIC_KEY` | 随包材料的加密方式和凭据文件。 |
 
 各种交付场景的写法见[服务器交付手册](../docs/guides/deployment/SERVER-DELIVERY.md)。
@@ -304,16 +322,16 @@ Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose
 | `secrets --env <环境>`、`ingotSecretsDev/Test/Prod` | [健康报告与终端向导](#密钥日常操作)。Gradle 始终只读。 |
 | `inventory --env <环境>`、`ingotSecretsInventoryDev/Test/Prod` | 只读检查后输出[脱敏盘点清单](../docs/guides/deployment/SECRETS-INVENTORY.md)，不连接远端。 |
 | `--env-root`、`-PingotEnvRoot` | 单次指定 TEST/PROD 的环境根目录，其下固定 `test`、`prod` 子目录。DEV 固定使用仓库内位置。 |
-| `check --compose-env <文件>` | 额外检查指定 Compose 插值文件中的 IAM 库名和运行目录。 |
+| `check --compose-env <文件>` | 额外检查指定 Compose 插值文件中的 IAM 库名、运行目录及字段密钥挂载。 |
 | `check --process-env --service <服务> --config-dir <Group目录>` | 对照已加载的进程变量和给定快照检查一个服务。需同时传 `--env`，具体示例见 [TEST 和 PROD](#test-和-prod)。 |
 
 ## 备份与中断恢复
 
-按[准备材料备份与恢复](../docs/guides/deployment/SECRETS-RECOVERY.md)成套备份 `env.gradle`、`secrets.json`、托管清单、输入、运行材料及快照，IMPORT 另外保留原始导出。恢复先核实独立吊销记录与备份，再在隔离目标按原路径还原并只读检查。丢失的原钥无法通过重新运行 NEW 找回。
+按[准备材料备份与恢复](../docs/guides/deployment/SECRETS-RECOVERY.md)成套备份 `env.gradle`、`secrets.json`、`field-keys/`、托管清单、输入、运行材料及快照，IMPORT 另外保留原始导出。恢复先核实独立吊销记录与备份，再在隔离目标按原路径还原并只读检查。丢失的原钥无法通过重新运行 NEW 找回。
 
 - 准备中断后重跑原准备命令，工具按恢复记录补完未写完的文件。只读检查发现未完成记录会停止。不要手工删除 `.pending.json`。
 - 提示「已有环境材料但本机配置丢失」「已有 secrets.json 但没有托管清单」或「缺少 secrets.json」时，目录里只剩一部分材料，工具不会在上面另起一套密钥。从同一次备份整套恢复。
-- 确认放弃原实例时，删除环境目录里 Setup 生成的全部文件，保留 `env.gradle`，再用 NEW 重跑 Setup。新密钥读不了原账本数据，Nacos 快照也要重新发布。DEV 仍带托管标记的 IDEA 运行项会被自动替换。
+- 确认放弃原实例时，删除环境目录里 Setup 生成的全部文件，保留 `env.gradle`，再用 NEW 重跑 Setup。新密钥读不了原账本和加密业务数据，Nacos 快照也要重新发布。DEV 仍带托管标记的 IDEA 运行项会被自动替换。
 
 ## TEST 和 PROD
 
@@ -323,7 +341,7 @@ TEST 和 PROD 放在仓库之外的**环境根目录**里，目录名固定为 `
 <环境根目录>/
 ├── test/
 │   ├── env.gradle        ← 唯一需要手动维护的文件
-│   ├── secrets.json、compose.env、runtime/、nacos/TEST_GROUP/   ← Setup 生成
+│   ├── secrets.json、field-keys/、compose.env、runtime/、nacos/TEST_GROUP/   ← Setup 生成
 └── prod/
     └── env.gradle …
 ```
@@ -374,7 +392,7 @@ Windows 直接调用任务时使用 `.\gradlew.bat`。
 
 原目录名不是 `test`、`prod`，或两个环境不在同一个父目录时，先备份，再把目录整体移动或改名到 `<环境根目录>/test`、`<环境根目录>/prod`，然后运行 Setup。位置变化会被当作来源变化，Setup 提示「待确认」并给出一行 `confirmSource = '…'`，把它填进该环境的 `env.gradle` 后重跑 Setup 即可。实例密钥和已生成材料保持不变。
 
-Setup 首次在私有目录创建模式留空的模板，按[模式表](#1-准备本机配置)填写后重跑。TEST、PROD 要提供目标环境可达的 Nacos 地址，可由实际配置或 IMPORT 来源提供。准备成功后，在选定目录找到 `compose.env`、`runtime/` 与对应 Group 的 Nacos 快照。普通交付包将这三类材料另行受控交接，随包交付则使用[受保护配置](../deploy/release/README.md#受保护的客户配置)。
+Setup 首次在私有目录创建模式留空的模板，按[模式表](#1-准备本机配置)填写后重跑。TEST、PROD 要提供目标环境可达的 Nacos 地址，可由实际配置或 IMPORT 来源提供。准备成功后，在选定目录找到 `compose.env`、`runtime/` 与对应 Group 的 Nacos 快照。普通交付包将这三类材料另行受控交接，随包交付则使用[受保护配置](../deploy/release/README.md#受保护的客户配置)。加密交付从 `field-keys/` 自动选取所需文件，目标机只需提供已有的 age 解密凭据。[独立 Compose 和 Swarm](../deploy/services/README.md#加密交付) 也使用同一客户包，Worker 无需单独投递密钥。只有普通包初装和外置编排才需受控投递各服务文件。
 
 ### 编排资源
 
@@ -400,7 +418,7 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
 
 ### 预制初装材料
 
-环境负责人可预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。
+环境负责人可预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。仅限独立空库首装。没有原字段材料时生成首套密钥，已有预制字段密钥时须同时指定 `fieldCrypto.sourceDir` 和匹配作用域。
 
 预制材料的字段结构如下。空串仅表示填写位置，版本映射取自对应环境的基础快照。
 
@@ -434,11 +452,11 @@ k-h2-dev-sm2:
 
 设置唯一的 `active-kid`。初装选择国密时设为 `k-h2-dev-sm2`，RSA 在同一清单中为 `accept`。私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。重复准备默认复用已签清单。个人 DEV 可授权原根续签，共享站点由独立签发方续签。不能用 NEW 给已有实例换钥。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。
 
-在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
+选择外置模式时，在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。额外核对 `INGOT_FIELD_KEY_DIR` 与生成的 `compose.env` 一致。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
 
 单独交付时用 `./deploy/services/package.sh /path/to/new-services.tar.gz` 打包脚本和模板，另行受控传递运行目录。Swarm 必须使用包装脚本转换引号并显式传递插值。环境变更后重建容器。PROD 改用 prod、PROD_GROUP、独立目录和材料。两者均须核对实际镜像内 profile、网络地址、证书、各实例持久目录和备份恢复能力。
 
-平台直接注入时，在有 JDK 21、完整仓库和目标服务相同进程输入的受控环境执行以下只读检查，无需本地保存生产秘密。单进程无法核对另一端，另行核对双方配对。
+平台直接注入时，在有 JDK 21、完整仓库和目标服务相同进程输入的受控环境执行以下只读检查，无需本地保存生产秘密。IAM 和 Member 需要对本服务私有字段密钥文件具有读权限。单进程无法核对另一端，另行核对双方配对。
 
 ```bash
 ./services-env/setup.sh check --env prod --process-env --service gateway --config-dir /srv/controlled/PROD_GROUP
@@ -459,7 +477,7 @@ python3 preflight.py --process-env --service gateway --group PROD_GROUP --config
 | 缺项、未知变量或空值 | 按文件名和变量名检查 env.gradle、源副本及对应 Group，确认服务前缀和 IAM 目标库 |
 | 配对、版本或来源冲突 | 暂停切换，向环境负责人核对原材料和快照。移动配套来源后核对本次确认摘要；实例或历史密钥冲突时恢复成套备份 |
 | 重新准备独立 DEV 后无法登录 | 先刷新页面加载新版管理端，再主动登录。新版每次提交都会重新获取当前公钥。旧版可能在原标签页保留同名旧公钥，可用独立新标签页核对。若仍失败，核对实际下发公钥、Nacos 快照和各实例加载的配套材料。不要重新初始化账本 |
-| 误删 `dev` 目录后仍提示拒绝覆盖 IDEA 运行项 | `services-env/dev` 中的清单、`secrets.json` 和未完成写入都已不在时，直接重跑 `ingotSetupDev`。它会生成新的实例密钥，并覆盖仍带托管标记的 `Ingot_DEV_*.xml`。去掉标记或自建的同名文件不会被覆盖，请先另存。密钥删除后无法回到原实例 |
+| 误删 `dev` 目录后仍提示拒绝覆盖 IDEA 运行项 | 保留原库时先从同一次备份恢复完整环境和字段密钥，禁止对原库重新生成。仅放弃原实例并另建空库时，确认目录已清空后再运行 `ingotSetupDev`。它会生成新的实例密钥，并覆盖仍带托管标记的 `Ingot_DEV_*.xml`。去掉标记或自建的同名文件不会被覆盖，请先另存。密钥删除后无法回到原实例 |
 | 提示配置丢失、没有托管清单或缺少 `secrets.json` | 环境目录只剩一部分材料。按[备份与中断恢复](#备份与中断恢复)整套恢复，或确认放弃原实例后清掉生成文件重新准备 |
 | IDEA 看不到运行项 | 确认以仓库根为项目、Gradle 同步完成，刷新项目文件。自建或改掉托管标记的同名配置请先另存，再重新准备 |
 | Windows 权限或占用错误 | 使用本地 NTFS，关闭占用目标的编辑器，核对托管文件及所在私有目录的所有者和访问权限。勿递归改整个项目权限 |

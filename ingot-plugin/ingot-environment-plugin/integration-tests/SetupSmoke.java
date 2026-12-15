@@ -251,9 +251,17 @@ public final class SetupSmoke {
             var configs = files.filter(p -> p.toString().endsWith(".xml")).toList();
             require(configs.size() == 6, "expected six independent configurations");
             require(Files.readString(configs.getFirst()).contains("SpringBootApplicationConfigurationType"), "Spring Boot");
-            for (Path config : configs)
-                require(Files.mismatch(first.resolve(idea).resolve(config.getFileName()), config) == -1,
-                        "different IDE output");
+            for (Path config : configs) {
+                String previous = Files.readString(first.resolve(idea).resolve(config.getFileName()));
+                require(previous.replace(first.toString(), second.toString()).equals(Files.readString(config)),
+                        "different IDE output beyond checkout-specific paths");
+            }
+            for (String domain : List.of("iam", "member")) {
+                String file = DEV + "field-keys/" + domain + ".json";
+                require(Files.mismatch(first.resolve(file), second.resolve(file)) == -1, "IMPORT changed field keys");
+                require(Files.readString(second.resolve(idea).resolve("Ingot_DEV_" + domain + ".xml"))
+                        .contains(second.resolve(file).toString()), "IDEA did not use local key path");
+            }
         }
         Path custom = second.resolve(idea).resolve("mine.xml");
         Files.writeString(custom, "<configuration name=\"Mine\"/>");

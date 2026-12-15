@@ -1,5 +1,7 @@
 # CI 发布与运维交接
 
+独立 Compose 与 Swarm 可直接接收流水线生成的受保护客户包。选择归档交接后按[独立部署说明](../../services/README.md#加密交付)在目标机或 Manager 验包和部署，解密身份由目标端保管。原有 CI 远程部署作业仍使用单机 `deploy.sh`。
+
 发布人先选 TEST 或 PROD、在线或离线、标准包或客户包，再决定由谁部署。GitLab 示例默认结束于归档。构建机用 JDK 21、项目 Wrapper、Docker CLI 和 Buildx。构建器须支持所选架构。流水线辅助脚本使用 Python 3.11+。目标机沿用 Linux、Bash、GNU 基础工具和 Docker Compose v2，SSH 路径另需 OpenSSH 服务。[制品和组件选项](../README.md) · [目标机手册](../TARGET.md)
 
 带受保护配置的组装作业使用准备机上的 `ageTool`。按[构建与更新说明](../README.md#受保护的客户配置)核对该文件和标准包内解密工具的版本。
@@ -54,6 +56,8 @@ include:
 ```
 
 `envRoot` 必须是环境根目录的绝对路径，示例读取 `/materials/alpha/test/env.gradle`。旧的 `envDir` 会在调用 Wrapper 前被拒绝。受保护组装须在 Runner 配置里显式启用 `includeEnvironment`。构建作业解析指定的 `ageTool` 或 PATH 中的 `ingot-age`，把实际绝对路径交给 Wrapper，在构建前后核对 SHA-256，摘要记在 `output/ci-build.json` 的 `ageToolSha256`。首次使用该环境的 Runner 进行受保护发布前，完成[实机核验清单](#实机核验清单)。仅含组件的包由准备机生成，CI 不接受空服务交付。
+
+选择 IAM 或 Member 时，受保护组装自动包含准备机该环境 `field-keys/` 下的对应文件。Runner 须能按原权限读取完整的 Setup 结果，禁止把字段密钥放入 CI 变量、日志或明文制品。目标机 `deploy.env` 使用原有的 `IDENTITY_FILE` 或 `PASSPHRASE_FILE`，无需为每个服务维护额外的复制任务。
 
 Package、Publish 可配置 platform、registry、immutableTags。客户组装可追加 middleware、middlewareDir 和 frontend。口令模式使用 encryptionMode=PASSPHRASE 及 passphraseFile。环境文件、私钥和口令只通过对应准备机或目标机受限文件提供。跨准备机搬移配置时，将 env.gradle 的 importDir 等受控来源映射到该机可读的挂载点。迁移来源时按环境手册核对来源确认值，对准备副本运行 Setup，再用组装账户运行只读 Check。把需要长期留存的输入放在受控目录，临时凭据随作业回收。示例只上传发布目录中的指定文件。
 

@@ -23,6 +23,8 @@ public final class ImageArchive {
     private ImageArchive() {}
 
     private static final Pattern PRIVATE = Pattern.compile("-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----[\\s\\\\nr]+[A-Za-z0-9+/=]{24,}|AGE-SECRET-KEY-1[0-9A-Z]{45,}|INGOT_SECRET_CANARY_");
+    // 即使文件被改名，仍阻止包含标准 32 字节索引密钥的字段密钥环进入公开材料。
+    private static final Pattern FIELD_INDEX = Pattern.compile("\"indexKey\"\\s*:\\s*\"[A-Za-z0-9+/]{43}=\"");
     // 仅在点号处分段。下划线和连字符也属于单词，反复按它们分段会让长配置键产生指数级回溯。
     private static final Pattern ASSIGNMENT = Pattern.compile("(?im)^[ \\t]*(?:[\\w-]+(?:\\.[\\w-]+)*[._-])?(?:password|private[-_]?key|client[-_]?secret|access[-_]?token)[ \\t]*[:=][ \\t]*[\"']?(?![\\s$\"'#{}]|$)[^\\r\\n #'\"}]+");
     // Quoted values in public JS, JSON and SQL can embed credentials away from a line boundary.
@@ -78,22 +80,68 @@ public final class ImageArchive {
      * @param diffIds 按镜像清单顺序排列的未压缩层摘要
      */
     public static void verify(Path path, String reference, String imageId, String jarSha, List<String> diffIds) throws IOException {
-        verify(path, reference, imageId, jarSha, diffIds, true);
+        verify(path, reference, imageId, jarSha, diffIds, true, null);
+    }
+
+    /** 首次导出时以本机 ID 为锚点。只有校验过的配置字节摘要可写入交付清单。 */
+    public static String verifyLocal(Path path, String reference, String localId, String platform,
+                                     String annotatedId, String jarSha, List<String> diffIds) throws IOException {
+        return verify(path, reference, annotatedId, jarSha, diffIds, true, new LocalIdentity(localId, platform));
+    }
+
+    // docker save 中的 OCI 元数据顺序不固定。只保留已验摘要的清单关系，不缓存层或整个 JSON。
+    private static final class LocalIdentity {
+        private final String id;
+        private final String platform;
+        private final Map<String, String> configs = new HashMap<>();
+        private String root;
+        private String selected;
+
+        LocalIdentity(String id, String platform) {
+            check(id != null && id.matches("sha256:[0-9a-f]{64}"), "本机镜像 ID 无效");
+            this.id = id;
+            this.platform = platform;
+        }
+
+        void metadata(String digest, Map<?, ?> value) {
+            if (!Integer.valueOf(2).equals(value.get("schemaVersion"))) return;
+            if (digest == null) {
+                if (value.get("manifests") instanceof List<?> roots && roots.size() == 1
+                        && roots.getFirst() instanceof Map<?, ?> descriptor)
+                    root = (String) descriptor.get("digest");
+            } else if (id.equals(digest) && value.get("manifests") instanceof List<?> manifests) {
+                for (Object item : manifests) {
+                    if (!(item instanceof Map<?, ?> descriptor) || !(descriptor.get("platform") instanceof Map<?, ?> target)
+                            || !platform.equals(target.get("os") + "/" + target.get("architecture"))) continue;
+                    check(selected == null && descriptor.get("digest") instanceof String, "镜像索引的目标平台清单不唯一或无效");
+                    selected = (String) descriptor.get("digest");
+                }
+                check(selected != null, "镜像索引缺少目标平台");
+            } else if (value.get("config") instanceof Map<?, ?> config && value.get("layers") instanceof List<?>) {
+                configs.put(digest, (String) config.get("digest"));
+            }
+        }
+
+        void verify(String configId) {
+            if (id.equals(configId)) return; // 经典存储直接以配置摘要作为本机 ID。
+            check(id.equals(root), "归档根清单与本机镜像 ID 不符");
+            check(configId.equals(configs.get(selected == null ? id : selected)), "镜像清单与配置摘要不符");
+        }
     }
 
     /**
      * @param inspect 是否扫描层内文件。本仓库构建的镜像必须扫描；
      *                组件清单内的上游镜像只核对身份、平台、层摘要和归档结构
      */
-    private static void verify(Path path, String reference, String imageId, String jarSha, List<String> diffIds,
-                               boolean inspect) throws IOException {
+    private static String verify(Path path, String reference, String imageId, String jarSha, List<String> diffIds,
+                                 boolean inspect, LocalIdentity local) throws IOException {
         var manifest = manifest(path, reference);
         var layers = (List<?>) manifest.get("Layers");
         check(layers.size() == diffIds.size(), "归档层数与实际镜像不符");
         var expected = new HashMap<String, String>();
         for (int i = 0; i < layers.size(); i++) expected.put((String) layers.get(i), diffIds.get(i));
         var seen = new HashSet<String>();
-        boolean config = false;
+        String configId = null;
         boolean jar = false;
         try (var input = tar(path)) {
             TarArchiveEntry entry;
@@ -104,18 +152,25 @@ public final class ImageArchive {
                 if (entry.isDirectory()) continue;
                 check(entry.isFile() && !entry.isLink() && !entry.isSymbolicLink() && !entry.isSparse(), "镜像归档含非常规文件");
                 if (name.equals(manifest.get("Config"))) {
-                    check(!config && entry.getSize() < 16L * 1024 * 1024, "镜像配置重复或过大");
+                    check(configId == null && entry.getSize() < 16L * 1024 * 1024, "镜像配置重复或过大");
                     byte[] bytes = input.readAllBytes();
-                    check(imageId.equals("sha256:" + HexFormat.of().formatHex(digest().digest(bytes))), "镜像配置摘要错误");
+                    configId = "sha256:" + HexFormat.of().formatHex(digest().digest(bytes));
+                    check(configId.equals(imageId) || (local != null && imageId == null), "镜像配置摘要错误");
+                    if (name.startsWith("blobs/sha256/"))
+                        check(name.equals("blobs/sha256/" + configId.substring(7)), "镜像配置路径与摘要不符");
                     if (inspect) {
                         Map<?, ?> metadata = (Map<?, ?>) new JsonSlurper().parse(bytes);
+                        if (local != null) {
+                            check(local.platform.equals(metadata.get("os") + "/" + metadata.get("architecture")), "归档平台不符");
+                            check(metadata.get("rootfs") instanceof Map<?, ?> fs && diffIds.equals(fs.get("diff_ids")),
+                                    "镜像配置中的层摘要与本机不符");
+                        }
                         var runtime = (Map<?, ?>) metadata.get("config");
                         for (Object value : runtime.get("Env") instanceof List<?> env ? env : List.of()) {
                             check(!ASSIGNMENT.matcher(value.toString()).find(), "镜像环境含敏感字段赋值");
                         }
                         scan(new ByteArrayInputStream(bytes), "image config", false);
                     }
-                    config = true;
                 } else if (expected.containsKey(name)) {
                     var stored = new DigestInputStream(input, digest());
                     var buffered = new BufferedInputStream(stored);
@@ -136,14 +191,21 @@ public final class ImageArchive {
                             || name.matches("[0-9a-f]{64}/(?:VERSION|json)")), "未声明的镜像归档载荷");
                     byte[] metadata = input.readAllBytes();
                     if (blob) {
-                        check(name.endsWith(HexFormat.of().formatHex(digest().digest(metadata))), "镜像元数据摘要错误");
-                        check(new JsonSlurper().parse(metadata) instanceof Map, "镜像元数据格式错误");
+                        String hash = HexFormat.of().formatHex(digest().digest(metadata));
+                        check(name.endsWith(hash), "镜像元数据摘要错误");
+                        Object value = new JsonSlurper().parse(metadata);
+                        check(value instanceof Map, "镜像元数据格式错误");
+                        if (local != null) local.metadata("sha256:" + hash, (Map<?, ?>) value);
+                    } else if (local != null && name.equals("index.json")) {
+                        local.metadata(null, (Map<?, ?>) new JsonSlurper().parse(metadata));
                     }
                     if (inspect) scan(new ByteArrayInputStream(metadata), name, false);
                 }
             }
         }
-        check(config && (jarSha == null || jar) && expected.isEmpty(), "镜像缺少本批次的配置、JAR 或层");
+        check(configId != null && (jarSha == null || jar) && expected.isEmpty(), "镜像缺少本批次的配置、JAR 或层");
+        if (local != null) local.verify(configId);
+        return configId;
     }
 
     /** 从离线归档本身核对 ID、原生平台、profile、层和应用 JAR，无需 Docker daemon。 */
@@ -179,7 +241,7 @@ public final class ImageArchive {
                     check(profiles.equals(List.of("-Dspring.profiles.active=" + profile)), "归档 profile 不符");
                 }
                 var layers = (List<?>) ((Map<?, ?>) image.get("rootfs")).get("diff_ids");
-                verify(path, reference, id, jarSha, layers.stream().map(Object::toString).toList(), inspect);
+                verify(path, reference, id, jarSha, layers.stream().map(Object::toString).toList(), inspect, null);
                 return;
             }
         }
@@ -243,7 +305,8 @@ public final class ImageArchive {
 
     private static void checkName(String path) {
         String basename = path.substring(path.lastIndexOf('/') + 1);
-        check(!PRIVATE_FILES.contains(basename), "镜像包含受控配置文件 " + basename);
+        check(!PRIVATE_FILES.contains(basename) && !basename.equalsIgnoreCase("field-keys.json")
+                && !("/" + path.toLowerCase(Locale.ROOT)).contains("/field-keys/"), "镜像包含受控配置文件 " + basename);
     }
 
     private static void scanJar(InputStream input, int depth) throws IOException {
@@ -283,7 +346,7 @@ public final class ImageArchive {
         int size;
         while ((size = input.read(block)) != -1) {
             String text = tail + new String(block, 0, size, StandardCharsets.ISO_8859_1);
-            check(!PRIVATE.matcher(text).find() && (!settings || !ASSIGNMENT.matcher(text).find())
+            check(!PRIVATE.matcher(text).find() && !FIELD_INDEX.matcher(text).find() && (!settings || !ASSIGNMENT.matcher(text).find())
                     && (!publicLiterals || !PUBLIC_LITERAL.matcher(text).find() && !STORED_PASSWORD.matcher(text).find()), "镜像内容扫描发现敏感材料 " + name);
             tail = text.substring(Math.max(0, text.length() - 256));
         }

@@ -78,6 +78,7 @@ public final class ProtectedExport {
                     var names = new TreeSet<>(List.of(ComposeInput.FILE, Outputs.runtimePath(Environment.COMMON)));
                     for (String service : services) {
                         names.add(Outputs.runtimePath(service));
+                        if (FieldKeyRings.DOMAINS.contains(service)) names.add(FieldKeyRings.fileName(service));
                         require(contract.imports.get(service).equals(imports.get(service)), "已有包与准备机的配置范围不符");
                         contract.imports.get(service).forEach(n -> names.add(prefix + n));
                     }

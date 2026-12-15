@@ -36,6 +36,7 @@ final class Store {
         }
         String group = group(env);
         for (String n : names(root, group)) generated.add(SNAPSHOT + group + "/" + n);
+        FieldKeyRings.DOMAINS.forEach(s -> generated.add(FieldKeyRings.fileName(s)));
         allowed.addAll(generated);
         allowed.addAll(Set.of(INPUT, MATERIAL, MANIFEST));
         if (!dev) allowed.add(ComposeInput.FILE);
@@ -113,8 +114,11 @@ final class Store {
                 && DevSettings.Idea.DISABLED.name().equals(map(manifest.get(DevSettings.STATE)).get("idea")))
             expected.removeIf(k -> k.startsWith(IDEA));
         if (!dev) expected.add(ComposeInput.FILE);
+        // 老清单只能通过显式接管升级。新清单缺文件不得当成旧版本重建。
+        if (!manifest.containsKey(FieldKeyRings.BINDING))
+            FieldKeyRings.DOMAINS.forEach(s -> expected.remove(FieldKeyRings.fileName(s)));
         require(raw == null || previous.keySet().equals(expected), "托管清单不完整，请恢复备份");
-        for (String folder : List.of(RUNTIME, "nacos")) {
+        for (String folder : List.of(RUNTIME, "nacos", FieldKeyRings.DIRECTORY)) {
             Path dir = base.resolve(folder);
             OS.safe(dir);
             if (Files.notExists(dir)) continue;
@@ -139,7 +143,11 @@ final class Store {
         for (String key : inspected) {
             Path path = path(key);
             String old = OS.read(path);
-            if (old == null) continue;
+            if (old == null) {
+                require(!previous.containsKey(key) || !key.startsWith(FieldKeyRings.DIRECTORY + "/"),
+                        "托管字段密钥缺失，请恢复成套备份");
+                continue;
+            }
             if (!previous.containsKey(key)) {
                 require(abandonedIdea(key, old), "拒绝覆盖非托管文件 " + path);
                 continue;

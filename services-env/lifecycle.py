@@ -18,7 +18,8 @@ LEASE = 60
 DAY = 86400
 OPS = {"rotate", "revoke", "retire", "destroy", "restore", "reset"}
 REVIEW = {"restore", "reset", "destroy"}
-SUITES = {"jwt": {"RS256"}, "ledger": {"AES256GCM-1"}, "hmac": {"HS256-v1", "HS256-v2"},
+SUITES = {"field": {"AES256GCM", "SM4GCM"}, "fieldindex": {"HMAC-SHA256"},
+          "jwt": {"RS256"}, "ledger": {"AES256GCM-1"}, "hmac": {"HS256-v1", "HS256-v2"},
           "h2": {"RSA_AES256GCM", "SM2_SM4GCM"}, "external": {"issuer"}, "index": {"HMAC-SHA256"}}
 TERMINAL = {"complete", "superseded"}
 ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}")
@@ -104,13 +105,15 @@ def lock(path):
 
 
 def kind(purpose):
-    return identifier(purpose).split("-", 1)[0] if purpose.startswith(("external-", "hmac-")) else identifier(purpose)
+    return identifier(purpose).split("-", 1)[0] if purpose.startswith(("external-", "hmac-", "field-", "fieldindex-")) else identifier(purpose)
 
 
 def validate_rule(name, item, suites):
     group = kind(name)
     require(item["suite"] in suites[group])
     identifier(item["active"])
+    if group in {"field", "fieldindex"}:
+        require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", item["active"]))
     if group == "hmac":
         require((item["active"] == "v1") == (item["suite"] == "HS256-v1"))
     nodes = item["nodes"]
@@ -165,10 +168,11 @@ def plan(site, state, request, now, suites):
         require(not ({"until", "limit", "generation"} & set(body)) - {
             "hmac": {"until"}, "ledger": {"limit"}, "h2": {"until", "generation"}}.get(group, set()))
         new = identifier(body["new"])
-        require(group != "index" and (old == rule["active"] or group == "jwt")
+        require(group not in {"index", "fieldindex"} and (old == rule["active"] or group == "jwt")
                 and old != new and new not in rule["used"] and new not in rule["blocked"])
-        if group == "hmac":
+        if group in {"hmac", "field"}:
             require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", new))
+        if group == "hmac":
             require(body["suite"] == "HS256-v2" and new != "v1" and now < body["until"] <= body["expires"])
         if group == "ledger":
             require(type(body["limit"]) is int and 0 < body["limit"] <= site["batchMax"])

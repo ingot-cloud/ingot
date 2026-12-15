@@ -120,7 +120,8 @@ final class Environment {
         }
     }
 
-    void process(String s, Map<String, String> row) {
+    void process(String s, Map<String, String> row) throws IOException {
+        FieldKeyRings.process(c, s, row);
         var allowed = c.allowed.get(s);
         var expected = new TreeSet<>(c.keys);
         expected.retainAll(allowed);
@@ -145,7 +146,7 @@ final class Environment {
     record Imported(Map<String, String> inputs, Map<String, Object> material, String sourceDigest) {
     }
 
-    Imported merge(Path folder, Map<String, String> inputs, boolean quiet) throws IOException {
+    Imported merge(Path folder, Map<String, String> inputs, boolean quiet, String scope) throws IOException {
         var filled = new TreeMap<>(inputs);
         filled.values().removeIf(v -> v.isEmpty() || PLACEHOLDER.matcher(v).find());
         var rows = assign(filled);
@@ -168,6 +169,14 @@ final class Environment {
             if (!quiet) System.out.println(path.getFileName() + " " + values.keySet());
             for (var entry : values.entrySet()) {
                 String name = entry.getKey(), value = entry.getValue();
+                // 来源机器的绝对路径不属于接入参数，本机按服务重建。
+                if (FieldKeyRings.DOMAINS.contains(origin)) {
+                    if (FieldKeyRings.variable(origin).equals(name)) continue;
+                    if (FieldKeyRings.SCOPE.equals(name)) {
+                        require(value.equals(scope), "导入运行文件与字段密钥作用域不一致，请核对 fieldCrypto.scope");
+                        continue;
+                    }
+                }
                 var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)
                         && (COMMON.equals(origin) || origin.equals(s))).toList();
                 require(!targets.isEmpty(), origin + ".env " + name + " 未登记或超出服务范围");
@@ -200,7 +209,7 @@ final class Environment {
 
     void compose(Path base, Path compose, Map<String, Map<String, String>> rows) throws IOException {
         var values = parse(file(compose), ".env");
-        for (String name : List.of(DIRECTORY, DATABASE)) {
+        for (String name : List.of(DIRECTORY, DATABASE, FieldKeyRings.HOST_DIR)) {
             String fromShell = System.getenv(name);
             if (fromShell != null) {
                 require(values.getOrDefault(name, "").isEmpty() || fromShell.equals(values.get(name)),
@@ -211,15 +220,32 @@ final class Environment {
         Path selected = Path.of(values.getOrDefault(DIRECTORY, compose.getParent().resolve("services-env").toString()));
         require(selected.isAbsolute() && selected.toRealPath().equals(base.resolve(RUNTIME).toRealPath()), DIRECTORY + " 与运行目录冲突");
         require(rows.get(IAM).get(DATABASE).equals(values.get(DATABASE)), DATABASE + " 与编排冲突");
+        String hostDir = values.getOrDefault(FieldKeyRings.HOST_DIR, FieldKeyRings.DEFAULT_DIR);
+        String prepared = DEV.equals(c.env) ? FieldKeyRings.DEFAULT_DIR
+                : parse(file(base.resolve(ComposeInput.FILE)), ComposeInput.FILE).get(FieldKeyRings.HOST_DIR);
+        require(hostDir.equals(prepared), "INGOT_FIELD_KEY_DIR 与准备的目标挂载目录冲突");
         for (String name : List.of("docker-compose.yml", "docker-compose.standalone.yml")) {
             String text = file(c.root.resolve("deploy/services").resolve(name));
             for (String key : refs(text, REQUIRED))
                 require(!System.getenv().getOrDefault(key, values.getOrDefault(key, "")).isBlank(), name + " 缺少 " + key);
             var services = map(yaml(text, name).get("services"));
             for (String s : SERVICES) {
-                var entries = (List<?>) map(services.get("ingot-" + s)).get("environment");
+                var service = map(services.get("ingot-" + s));
+                var entries = (List<?>) service.get("environment");
+                boolean holder = FieldKeyRings.DOMAINS.contains(s);
+                String mount = "${INGOT_FIELD_KEY_DIR:-" + FieldKeyRings.DEFAULT_DIR + "}/" + s + ".json:"
+                        + FieldKeyRings.MOUNT + ":ro";
+                var mounts = service.get("volumes") instanceof List<?> volumes ? volumes : List.of();
+                var fieldMounts = mounts.stream().map(Object::toString)
+                        .filter(v -> v.contains(FieldKeyRings.HOST_DIR) || v.contains(FieldKeyRings.MOUNT)).toList();
+                var references = entries.stream().map(Object::toString)
+                        .filter(v -> v.startsWith("INGOT_IAM_FIELD_KEYS=") || v.startsWith("INGOT_MEMBER_FIELD_KEYS=")).toList();
+                require(fieldMounts.equals(holder ? List.of(mount) : List.of())
+                                && references.equals(holder ? List.of(FieldKeyRings.variable(s) + "=" + FieldKeyRings.MOUNT) : List.of()),
+                        s + " 请核对字段密钥只读挂载");
                 for (Object entry : entries) {
                     String[] pair = entry.toString().split("=", 2);
+                    if (DEV.equals(c.env) && FieldKeyRings.variable(s).equals(pair[0])) continue;
                     if (!DATABASE.equals(pair[0]) && rows.get(s).containsKey(pair[0]))
                         require(pair.length == 2 && pair[1].equals(rows.get(s).get(pair[0])), s + " 编排覆盖冲突 " + pair[0]);
                 }

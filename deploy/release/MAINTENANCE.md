@@ -36,6 +36,8 @@
 
 IAM 初装前，将环境负责人独立交接的每实例一次性平台口令放入受限文件，在 deploy.env 设置 INITIAL_PLATFORM_PASSWORD_FILE。目标端生成 BCrypt 种子并要求首次改密。已有账号保留原密码。两端 OAuth 客户端的 ID、scope 和回调 URI 取本实例的 in-bff-apps.yml。
 
+单机初装与 `ledger apply` 共用验包后的 `services/runtime_env.py`，先读取 `common.env`，再读取 `auth.env`。保留 Setup 生成的引号和转义，勿手工删改受保护配置。MySQL 口令含特殊字符时，旧版账本工具可能把引号当作口令的一部分。请成套重建部署工具与交付包。遇到中断先核对四库历史、Nacos 回读和账本模式，按原部署记录续办。账本已为 REQUIRED 时保留现状，不重复初始化。
+
 在四库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。账本维护优先使用 Auth 运行变量 `INGOT_SECURITY_LEDGER_STORAGE_MODE`，再读取服务和公共快照。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
 
 ~~~bash
@@ -44,6 +46,8 @@ docker run --rm --pull=never --network "$INSTANCE_NETWORK" --env-file "$PRIVATE_
   -Dloader.main=com.ingot.cloud.auth.ledger.LedgerAdministration -cp app.jar \
   org.springframework.boot.loader.launch.PropertiesLauncher initialize
 ~~~
+
+IAM 或 Member 使用受保护配置时，按目标机手册检查本服务的只读文件挂载和历史数据读取。核对登录名查重、完整手机号和后四位查询。换钥后核对旧数据可读、新数据可写、索引仍匹配。不要在回执中附密钥、个人数据或完整环境输出。
 
 按目标机手册提交外部核验回执。将候选记录中的 frontend/platform、frontend/tenant 和 frontend/proxy 交给站点维护方，配套发布域名、TLS 信任和两端同源 /api、/login/ 路由。前端构建只注入本实例核验过的清单根及最低世代。将快照中标准 Base64 编码的 P-256 SPKI 解码为 DER，核对指纹后按无填充 Base64url 编码到前端信任配置。单端变更同时核对另一端及后端兼容性。通过正式管理入口使用初始平台账号登录并改密，创建演练租户及测试账号，再分别验登录、受保护资源和注销。全部必需项通过后提交验收回执，current 原子切换。
 

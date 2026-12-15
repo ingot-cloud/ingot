@@ -1,5 +1,7 @@
 # 密钥和凭据盘点
 
+Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](./FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
+
 环境负责人在受控准备机运行。查看清单的同事只接收脱敏结果，不能共享准备机账号或原始配置。先选择一套环境，在仓库根目录执行一条命令。
 
 ```bash
@@ -19,6 +21,7 @@ Windows 用 `services-env\setup.bat inventory --env dev` 或 `gradlew.bat` 的�
 | `environment`、`incarnation`、`mode` | 对照环境台账、Auth 控制实例和 NEW/IMPORT 来源。不同实例的材料分开登记 |
 | `holders` | 按变量列出六个服务中实际分发给谁。空列表表示本次未分发。相同变量可有服务级覆盖，不能推定各服务使用同一个外部账号 |
 | `hmacFromTo` | 每项依次是发送方、接收方。五个服务各向 Auth 发起，另有 IAM 和 Auth 两个独立的 mutation 方向。两端的材料必须匹配 |
+| `fieldCrypto` | 按 iam 和 member 列出 scope、文件 active、versions 中的版本和套件、indexId 与 indexSuite。受管实例的实际写版本由签名策略指定。盘点不输出原始密钥、摘要或私有路径。 |
 | `ledger` | 当前写入版本、全部历史版本到变量的映射、独立索引引用。保留备份也要登记依赖的历史版本 |
 | `h2` | 清单世代、到期时间、活动 kid、全部套件和私钥变量。公钥指纹是 SPKI DER 的 SHA-256。签发端 `local-verified` 表示本机各根私钥对应的公钥与可信根匹配。`external-unverified` 需向独立签发端核对指纹、保管及备份。两者都需独立核对信任来源 |
 | `initializationInputs` | 仅指出初始化管理员和平台口令输入是否存在。须向签发方确认使用、改密、退出及历史副本情况 |
@@ -47,6 +50,7 @@ Windows 用 `services-env\setup.bat inventory --env dev` 或 `gradlew.bat` 的�
 
 | 用途与依据 | 签发或保管方 → 持有者 | 更换与遗失的影响 |
 |---|---|---|
+| IAM 与 Member 数据库字段 | 准备机为两个服务分别生成或接管 `field-keys/<服务>.json`，加密交付只含所选服务的文件，单个业务容器只挂载本服务文件 | 登记数据和索引版本、作用域、历史密文与备份依赖。索引钥禁止普通轮换。另验登录、查重、完整手机号和后四位查询 |
 | [Auth 账本](../../../databases/auth/README.md) AEAD 环、索引 HMAC | 环境负责人 → 所有 Auth 实例和获授权的离线维护进程 | 旧 AEAD 版本关联历史密文、备份、审计、未决交易及签名私钥。索引丢失需维护换实例和重新登录 |
 | JWT 签名与 JWKS | Auth 生成，私钥加密存于 `auth_security_signing_key`。公钥由网关、资源服务及外部验签方使用 | 按 kid 登记签发、验签截止和缓存。外部验签方无回执时标注未知。不可用时核实账本及密钥环 |
 | [服务 HMAC](../../../nacos/README.md#服务身份oauth-与账本密钥) | BFF、Gateway、IAM、Member、Security 各自与 Auth 共享一项。IAM→Auth、Auth→IAM 再各一项 | 失配影响对应方向，变更结果未知须保留阻断与对账依据。禁止跨服务、方向和环境复用 |

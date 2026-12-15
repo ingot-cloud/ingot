@@ -14,6 +14,8 @@ def verify(root):
     exact_files = set()
     for path in root.rglob("*"):
         name = path.relative_to(root).as_posix()
+        if "field-keys" in path.relative_to(root).parts:
+            raise ValueError("公开交付目录禁止包含字段密钥")
         if path.is_symlink() or not (path.is_file() or path.is_dir()) or name.casefold() in names:
             raise ValueError("文件名或类型错误")
         names.add(name.casefold())
@@ -79,6 +81,7 @@ if __name__ == "__main__":
                 json.dumps(
                     dict(
                         targetProtocol=2,
+                        fieldKeys=1,
                         bcrypt=bcrypt.__version__,
                         pymysql=pymysql.VERSION_STRING,
                         python=sys.version.split()[0],

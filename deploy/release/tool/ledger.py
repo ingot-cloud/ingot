@@ -38,9 +38,10 @@ def actions_for(present, counts, mode):
 
 def environment(cfg):
     """从运行文件和快照组装账本进程环境。不打印秘密。"""
-    common = parse_env(cfg / "runtime/common.env")
-    auth = dict(common)
-    auth.update(parse_env(cfg / "runtime/auth.env"))
+    # 宿主只读挂载本次验包的解析器，与服务启动使用同一份字面量规则。
+    from runtime_env import read_env
+
+    auth = {**read_env(cfg / "runtime/common.env"), **read_env(cfg / "runtime/auth.env")}
     group = auth.get("NACOS_GROUP") or ""
     need(re.fullmatch(r"[A-Z0-9]+_GROUP", group), "缺少 NACOS_GROUP")
     document = yaml.safe_load((cfg / "nacos" / group / "in-service-auth.yml").read_text())
@@ -135,16 +136,6 @@ def main(argv):
     os.chmod(path, 0o600)
     for action in chosen:
         print(action)
-
-
-def parse_env(path):
-    values = {}
-    for line in path.read_text().splitlines():
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        values[name] = value
-    return values
 
 
 def secret(reference, env):

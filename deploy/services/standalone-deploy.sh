@@ -6,6 +6,13 @@
 
 set -e
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+# 未选择加密交付时保持原有外置运行文件入口。
+for option in "$@"; do
+    case "$option" in
+        --release-dir|--state-dir|--identity|--passphrase-file|--release-dir=*|--state-dir=*|--identity=*|--passphrase-file=*|rollback)
+            exec python3 -B "$SCRIPT_DIR/direct_delivery.py" compose "$@" ;;
+    esac
+done
 DEFAULT_COMPOSE="$SCRIPT_DIR/docker-compose.standalone.yml"
 
 # 颜色输出
@@ -41,6 +48,8 @@ Docker Compose 单机部署脚本
     $0 [命令] [选项]
 
 命令：
+    check|deploy --release-dir DIR --identity FILE [--state-dir DIR]  加密交付
+    rollback --service iam --state-dir DIR                           仅回退应用镜像
     deploy [compose-file]              部署所有服务
                                        (默认: docker-compose.standalone.yml)
     start [service] [compose-file]     启动服务（默认：所有服务）

@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import uuid
 
@@ -24,13 +25,16 @@ def docker_fixture():
     args = sys.argv[1:]
     store = Path(os.environ["INGOT_TEST_REMOTE"])
     ref = args[-1]
-    if args[:2] == ["image", "inspect"] and os.getenv("INGOT_TEST_WRONG_ARCH"):
+    if args[:2] == ["image", "inspect"] and (os.getenv("INGOT_TEST_WRONG_ARCH") or os.getenv("INGOT_TEST_NO_CONFIG_DIGEST")):
         result = subprocess.run(["docker", *args], capture_output=True)
         if result.returncode:
             sys.stderr.buffer.write(result.stderr)
             return result.returncode
         image = json.loads(result.stdout)
-        image[0]["Architecture"] = "wrong"
+        if os.getenv("INGOT_TEST_WRONG_ARCH"):
+            image[0]["Architecture"] = "wrong"
+        if os.getenv("INGOT_TEST_NO_CONFIG_DIGEST"):
+            image[0].get("Descriptor", {}).get("annotations", {}).pop("config.digest", None)
         print(json.dumps(image))
         return 0
     if args[0] == "push":
@@ -38,8 +42,12 @@ def docker_fixture():
             calls.write(ref + "\n")
         if ref.split("/")[-1].split(":")[0] == os.getenv("INGOT_TEST_FAIL_PUSH"):
             return 1
-        image = json.loads(subprocess.check_output(["docker", "image", "inspect", ref]))[0]
-        config = image.get("Descriptor", {}).get("annotations", {}).get("config.digest", image["Id"])
+        with tempfile.TemporaryFile() as saved:
+            subprocess.run(["docker", "image", "save", ref], stdout=saved, check=True)
+            saved.seek(0)
+            with tarfile.open(fileobj=saved) as archive:
+                descriptor, = json.load(archive.extractfile("manifest.json"))
+                config = "sha256:" + sha(archive.extractfile(descriptor["Config"]).read())
         raw = json.dumps({"config": {"digest": config}}).encode()
         digest = "sha256:" + sha(raw)
         (store / sha(ref.encode())).write_text(digest)
@@ -144,13 +152,17 @@ def exercise(temp):
         return gradle(*options, **kwargs)
 
     try:
-        run("ingotSaveProd", "prod", "-PingotPlatform=linux/arm64", custom={"CI_COMMIT_TAG": "v2.0.1"})
+        run("ingotSaveProd", "prod", "-PingotPlatform=linux/arm64",
+            custom={"CI_COMMIT_TAG": "v2.0.1", "INGOT_TEST_NO_CONFIG_DIGEST": "1"})
         prod = record(token + "prod", "iam", "prod")
         assert prod["actualPlatform"] == "linux/amd64" and prod["plan"]["commit"] == commit and not prod["plan"]["dirty"]
         gateway = record(token + "prod", "gateway", "prod")
         assert gateway["plan"]["rootVersion"] == "2.0.1" and gateway["plan"]["serviceVersion"] == "2.1.0"
         assert gateway["plan"]["tag"] == "2.1.0-prod-arm64-" + token + "prod"
         assert prod["tar"] == "ingot-iam.tar" and "/ingot/iam:" in prod["plan"]["reference"]
+        with tarfile.open(next((output/".work/prod"/(token+"prod")).glob("*/iam/*/*.tar"))) as archive:
+            descriptor, = json.load(archive.extractfile("manifest.json"))
+            assert prod["imageId"] == "sha256:" + sha(archive.extractfile(descriptor["Config"]).read())
         built = calls("built")
         run("ingotSaveProd", "prod", "-PingotPlatform=linux/arm64")
         assert built == calls("built") and prod == record(token + "prod", "iam", "prod")
@@ -231,7 +243,8 @@ def exercise(temp):
         put("iam/src/main/resources/application.properties", "fixture=ok\n")
         run("ingotBuildTest", "secret", fails="装配输入不同")
         # 部分完成的状态可逐项复核；失败后新的调用只上传缺项。
-        run("ingotPushTest", "online", "--max-workers=1", custom={"INGOT_TEST_FAIL_PUSH":"iam"}, fails="推送镜像")
+        run("ingotPushTest", "online", "--max-workers=1",
+            custom={"INGOT_TEST_FAIL_PUSH":"iam", "INGOT_TEST_NO_CONFIG_DIGEST":"1"}, fails="推送镜像")
         assert record(token + "online", "gateway")["pushStatus"] == "verified"
         assert record(token + "online", "iam")["pushStatus"] == "started"
         first = calls("built")

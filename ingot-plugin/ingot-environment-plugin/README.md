@@ -20,6 +20,8 @@
 
 没有 IDE 时，运行 `./services-env/setup.sh` 或 `.\services-env\setup.bat` 准备 DEV。指定环境用 `setup --env test|prod`，环境根目录不在缺省位置时加 `--env-root <目录>`，初始化用 `init --env dev|test|prod`，只读复查用 `check --env dev|test|prod`。Setup 只写本机文件。`initialize.apply = true` 且模式为 NEW 时，Setup 结束后继续初始化；IMPORT 运行 init。首次缺配置时会创建私有模板并以待填写状态退出。普通 Gradle 同步不会读取配置。字段见[环境手册](../../services-env/README.md#高级配置与参数)，交付到服务器见[服务器交付手册](../../docs/guides/deployment/SERVER-DELIVERY.md)，全部任务和依赖见[任务说明](../README.md#任务一览)。
 
+三个环境共用 [fieldCrypto 配置](../../services-env/README.md#fieldcrypto)。Setup 生成或导入独立的 IAM、Member 字段密钥，Check 和 Init 校验原材料。健康、盘点与 age 灾备包含两份密钥环。ProtectedExport 在同一只读锁内按服务将密钥写入 age 加密流。投递、预装和签名切换按[数据库字段加密手册](../../docs/guides/deployment/FIELD-CRYPTO.md)执行。
+
 ## 维护与验证
 
 - [插件入口](./src/main/java/com/ingot/plugin/environment/EnvironmentPlugin.java)注册任务，执行时启动独立 JVM。声明解析器使用 Wrapper 附带的 Groovy 读取语法树，只接受定义的分组和字面量。不要在根工程用 apply from 加载本机配置。

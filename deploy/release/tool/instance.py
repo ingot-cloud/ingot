@@ -13,9 +13,14 @@ import uuid
 
 import yaml
 from materials import (
+    FIELD_MOUNT,
+    FIELD_SERVICES,
     Invalid,
     collect,
     contract,
+    field_bind,
+    field_history,
+    field_name,
     filehash,
     key,
     need,
@@ -30,6 +35,7 @@ import components
 
 BASE = Path("/instance")
 PKG = Path("/release")
+CHECK_DATA = Path("/check-data")
 STATE = BASE / "state"
 RELEASES = BASE / "releases"
 ARTIFACTS = BASE / "artifacts"
@@ -181,8 +187,9 @@ def cfg_files(cfg):
     return files
 
 
-def configuration(m, previous, src, mutate):
-    spec, names = contract(PKG, m)
+def configuration(m, previous, src):
+    spec, _ = contract(PKG, m)
+    need(ctx.input or m["environmentMaterial"]["state"] == "external", "受保护交付缺少解密输入")
     if ctx.input:
         collect(PKG, m, src)
     else:
@@ -205,11 +212,16 @@ def configuration(m, previous, src, mutate):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(original, target)
     compose, parts, identity, targets = validate_config(PKG, m, src)
-    revision = key(cfg_files(src))
+    return compose, parts, identity, targets, key(cfg_files(src))
+
+
+def install_configuration(src, revision, mutate, phase):
     if mutate:
         dest = REVISIONS / revision
         if dest.exists():
             need(key(cfg_files(dest)) == revision, "配置版本已变化")
+            for path in (src / "field-keys").glob("*.json"):
+                stored_field(dest, path.stem, filehash(path))
         else:
             temp = Path(tempfile.mkdtemp(prefix=".incoming-", dir=REVISIONS))
             try:
@@ -218,9 +230,8 @@ def configuration(m, previous, src, mutate):
             finally:
                 if temp.exists():
                     shutil.rmtree(temp)
-    if not mutate and m.get("phase") == "P5":
-        shutil.copytree(src, Path("/check-data") / revision)
-    return compose, parts, identity, targets, revision
+    elif phase == "P5":
+        shutil.copytree(src, CHECK_DATA / revision, ignore=shutil.ignore_patterns("field-keys"))
 
 
 def security_inputs(cfg, inputs):
@@ -256,8 +267,14 @@ def preserve_keys(before, after):
 
 
 def compatible(rows):
-    shared = {}
+    shared, used = {}, set()
     for s, row in rows.items():
+        for name, fingerprint in row.get("historical", {}).items():
+            if name == "field/scope":
+                need(shared.setdefault(name, fingerprint) == fingerprint, "字段密钥作用域不一致")
+            elif name == "field/index" or name.startswith("field/data/"):
+                need(fingerprint not in used, "字段密钥不得跨服务、用途或版本复用")
+                used.add(fingerprint)
         for name, h in row.get("peers", {}).items():
             need(shared.setdefault(name, h) == h, "服务间凭据发生变化，需联动更新 " + name)
         for name, h in row["inputs"].items():
@@ -265,26 +282,81 @@ def compatible(rows):
                 need(shared.setdefault(name, h) == h, "共享配置需要联动更新 " + name)
 
 
+def stored_field(folder, service, expected):
+    from runtime_env import read_env
+
+    name = field_name(service)
+    sums = cfg_files(folder)
+    need(key(sums) == folder.name and sums.get(name) == expected, "已安装的字段密钥版本不完整 " + service)
+    variables = {**read_env(folder / "runtime/common.env"), **read_env(folder / f"runtime/{service}.env")}
+    return field_history(folder, service, ctx.env, variables)
+
+
+def select_field(src, revision, service, previous, variables, inputs, historical):
+    name = field_name(service)
+    current = previous.get("fieldRevision")
+    if current:
+        prior = stored_field(REVISIONS / current, service, previous["inputs"][name])
+        need(all(previous["historical"].get(k) == v for k, v in prior.items()), "已安装字段密钥记录不符")
+    if (src / name).is_file():
+        chosen, folder = revision, src
+    elif current:
+        chosen, folder = current, REVISIONS / current
+    else:
+        return None
+    historical.update(field_history(folder, service, ctx.env, variables))
+    inputs[name] = filehash(folder / name)
+    if current and previous["inputs"][name] == inputs[name]:
+        return current
+    if previous and not current and field_mounts(previous):
+        # 首次接管原有外置挂载时，先按原容器实际挂载核实同一份文件。
+        need(host("field-match", service, inputs[name]) == "matched", "原外置字段密钥与交付不符 " + service)
+    return chosen
+
+
+def field_mounts(row):
+    return [v for v in row["model"]["volumes"] if isinstance(v, dict) and v.get("target") == FIELD_MOUNT]
+
+
+def sign_service(service, row):
+    model = row["model"]
+    semantic = dict(model, env_file=["common", service])
+    semantic.pop("labels", None)
+    sig = key([row["image"]["imageId"], semantic, row["inputs"]])
+    row["signature"] = sig
+    model["labels"] = {"io.ingot.instance": ctx.owner, "io.ingot.revision": sig}
+
+
 def candidate(m, previous, mutate):
     validate_manifest(m)
     if not m["services"]:
         return components_only(m, previous)
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp)
+        compose, inputs, identity, targets, revision = configuration(m, previous, src)
+        result = build_candidate(m, previous, src, compose, inputs, identity, targets, revision)
+        # 全部域、历史版本及共享配置核对通过后，才允许写入安装根。
+        install_configuration(src, revision, mutate, m.get("phase"))
+        return result
+
+
+def build_candidate(m, previous, src, compose, inputs, identity, targets, revision):
+    from runtime_env import read_env
+
     models = yaml.safe_load((PKG / "services/docker-compose.standalone.yml").read_text())["services"]
     rows = copy.deepcopy(previous["services"]) if previous else {}
-    with tempfile.TemporaryDirectory() as tmp:
-        compose, inputs, identity, targets, revision = configuration(m, previous, Path(tmp), mutate)
-        peers, historical = security_inputs(Path(tmp), inputs)
-        from runtime_env import read_env
-
-        common = read_env(Path(tmp) / "runtime/common.env")
-        nacos = {}
-        for name in inputs:
-            v = {**common, **read_env(Path(tmp) / f"runtime/{name}.env")}
-            nacos[name] = [
-                v["NACOS_SERVER_ADDR"],
-                v.get("NACOS_NAMESPACE", "ingot"),
-                v.get("NACOS_GROUP", m["environment"].upper() + "_GROUP"),
-            ]
+    peers, historical = security_inputs(src, inputs)
+    common = read_env(src / "runtime/common.env")
+    nacos, fields = {}, {}
+    for name in inputs:
+        v = {**common, **read_env(src / f"runtime/{name}.env")}
+        nacos[name] = [
+            v["NACOS_SERVER_ADDR"],
+            v.get("NACOS_NAMESPACE", "ingot"),
+            v.get("NACOS_GROUP", m["environment"].upper() + "_GROUP"),
+        ]
+        if name in FIELD_SERVICES:
+            fields[name] = select_field(src, revision, name, rows.get(name, {}), v, inputs[name], historical[name])
 
     if previous:
         need(not identity or previous["incarnation"] == identity, "账本实例身份冲突")
@@ -302,17 +374,13 @@ def candidate(m, previous, mutate):
                 or old in allowance["sourceVersions"],
                 "缺少可验证的升级来源 " + s,
             )
-        model = service_model(models["ingot-" + s], image, compose, ctx.root, revision, ctx.instance)
-        semantic = dict(model, env_file=["common", s])
-        sig = key([image["imageId"], semantic, inputs[s]])
-        model["labels"] = {"io.ingot.instance": ctx.owner, "io.ingot.revision": sig}
+        model = service_model(models["ingot-" + s], image, compose, ctx.root, revision, ctx.instance, fields.get(s))
         rows[s] = dict(
             image=image,
             bundle=ctx.bundle,
             transport=m["transport"],
             config=revision,
             model=model,
-            signature=sig,
             inputs=inputs[s],
             targets={k: v for k, v in targets.items() if k.startswith(s + "/")},
             nacosTarget=nacos[s],
@@ -321,6 +389,9 @@ def candidate(m, previous, mutate):
             peers=peers[s],
             historical=historical[s],
         )
+        if fields.get(s):
+            rows[s]["fieldRevision"] = fields[s]
+        sign_service(s, rows[s])
     compatible(rows)
     return assemble(m, previous, rows, identity)
 
@@ -364,6 +435,10 @@ def validate_assets(r, selected):
     for s in selected:
         row = r["services"][s]
         need(key(cfg_files(REVISIONS / row["config"])) == row["config"], "历史配置不完整 " + s)
+        if row.get("fieldRevision"):
+            revision = row["fieldRevision"]
+            stored_field(REVISIONS / revision, s, row["inputs"][field_name(s)])
+            need(field_mounts(row) == [field_bind(ctx.root, revision, s)], "字段密钥挂载与记录不符")
 
 
 def ensure_images(r, selected):
@@ -676,6 +751,33 @@ def authorize(plan, action):
     return proof
 
 
+def retain_field(service, target, latest):
+    """回退应用时，继续挂载已可能产生新密文的最新密钥环。"""
+    from runtime_env import read_env
+
+    revision = latest.get("fieldRevision")
+    if not revision:
+        return
+    mounts = field_mounts(target)
+    need(len(mounts) == 1, "回退目标不支持字段密钥挂载 " + service)
+    name = field_name(service)
+    folder = REVISIONS / revision
+    expected = latest["inputs"][name]
+    history = stored_field(folder, service, expected)
+    runtime = REVISIONS / target["config"] / "runtime"
+    env = {**read_env(runtime / "common.env"), **read_env(runtime / f"{service}.env")}
+    field_history(folder, service, ctx.env, env)
+    for row in (target, latest):
+        for k, v in row["historical"].items():
+            if k.startswith("field/"):
+                need(history.get(k) == v, "回退所需字段密钥缺失或已替换")
+    target["historical"].update(history)
+    target["inputs"][name] = expected
+    target["fieldRevision"] = revision
+    mounts[0].update(field_bind(ctx.root, revision, service))
+    sign_service(service, target)
+
+
 def rollback(prior, active):
     need(prior, "没有已验证版本可回退")
     if ctx.plan and active and active["kind"] == "rollback":
@@ -697,6 +799,8 @@ def rollback(prior, active):
     drift(prior, actual, allowed)
     if active:
         attempted = read(RELEASES / active["id"] / "record.json")
+        need(active["candidate"] == key({k: v for k, v in attempted.items() if k != "external"}),
+             "未结部署记录发生变化")
         need(
             all(
                 s not in actual
@@ -733,12 +837,14 @@ def rollback(prior, active):
         r["middleware"] = copy.deepcopy(prior.get("middleware", {}))
     if service:
         need(old["frontend"] == prior["frontend"], "前端变化需整套恢复或提供联动计划")
-        r["services"][service] = old["services"][service]
+        r["services"][service] = copy.deepcopy(old["services"][service])
     need(old["incarnation"] == prior["incarnation"], "历史账本实例不同")
-    compatible(r["services"])
     selected = [service] if service else sorted(r["services"])
     for s in selected:
+        latest = attempted if s in allowed else prior
+        retain_field(s, r["services"][s], latest["services"][s])
         preserve_keys(prior["services"][s], r["services"][s]["historical"])
+    compatible(r["services"])
     validate_assets(r, selected)
     need(
         active

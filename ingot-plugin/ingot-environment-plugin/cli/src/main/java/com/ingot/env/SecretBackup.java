@@ -79,15 +79,31 @@ final class SecretBackup {
         var names = new TreeSet<>(List.of(DevSettings.FILE, MATERIAL, MANIFEST, Environment.INPUT,
                 Outputs.runtimePath(Environment.COMMON)));
         SERVICES.forEach(service -> names.add(Outputs.runtimePath(service)));
+        FieldKeyRings.DOMAINS.forEach(domain -> names.add(FieldKeyRings.fileName(domain)));
         for (String file : names(store.root, group(env))) names.add(Outputs.SNAPSHOT + group(env) + "/" + file);
         if (!store.dev) names.add(ComposeInput.FILE);
         return names;
     }
 
-    private void validate(Map<String, String> files) throws IOException {
-        require(expected().equals(files.keySet()), "备份文件集合与当前版本不符");
+    private void validate(Map<String, String> files, boolean restoring) throws IOException {
+        require(files.containsKey(MANIFEST) && files.containsKey(MATERIAL), "缺少备份清单或环境材料");
         var material = json(files.get(MATERIAL));
         var manifest = json(files.get(MANIFEST));
+        var names = expected();
+        if (restoring && !manifest.containsKey(FieldKeyRings.BINDING)) {
+            for (String domain : FieldKeyRings.DOMAINS) {
+                String name = FieldKeyRings.fileName(domain);
+                require(!map(manifest.get(FILES)).containsKey(name), "备份缺少字段密钥绑定");
+                names.remove(name);
+            }
+        }
+        require(names.equals(files.keySet()), "备份文件集合与当前版本不符");
+        if (manifest.containsKey(FieldKeyRings.BINDING)) {
+            var settings = DevSettings.parse(store.base.resolve(DevSettings.FILE), files.get(DevSettings.FILE), env);
+            FieldKeyRings.inspect(files, material, settings.fieldCrypto());
+            require(FieldKeyRings.binding(files, material).equals(manifest.get(FieldKeyRings.BINDING)),
+                    "备份字段密钥与实例不符");
+        }
         require(env.equals(material.get("env")) && Materials.identity(material).equals(manifest.get("identity")),
                 "备份环境或实例不匹配");
         var hashes = strings(manifest.get(FILES));
@@ -106,7 +122,7 @@ final class SecretBackup {
             require(value != null, "准备材料有缺失");
             result.put(name, value);
         }
-        validate(result);
+        validate(result, false);
         return result;
     }
 
@@ -139,7 +155,7 @@ final class SecretBackup {
                 result.put(name, new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
         }
-        validate(result);
+        validate(result, true);
         return result;
     }
 
@@ -183,13 +199,16 @@ final class SecretBackup {
         return raw == null ? Map.of() : json(raw);
     }
 
-    String latest() throws Exception {
+    String latest(Path config, Map<String, Object> settings) throws Exception {
         var record = receipt();
         if (record.isEmpty()) return "尚未备份";
         var archive = external(Path.of((String) record.get(ARCHIVE)));
         if (Files.notExists(archive) || !sha(read(archive)).equals(record.get(DIGEST)))
             return "上次密文缺失或损坏，请重新备份";
-        return Instant.parse((String) record.get(CREATED)).toString() + "（密文摘要有效，恢复另验）";
+        String date = Instant.parse((String) record.get(CREATED)).toString();
+        if (!settings.containsKey(PIN) || !fingerprint(List.of(files(config), settings.get(PIN))).equals(record.get(SOURCE)))
+            return date + "（当前材料或备份设置已变化，请重新备份）";
+        return date + "（当前材料与密文摘要已核对，恢复另验）";
     }
 
     void save(Path config, Map<String, Object> settings, boolean auto) throws Exception {
@@ -246,6 +265,8 @@ final class SecretBackup {
                 }
             }
         }
+        if (!files.containsKey(FieldKeyRings.fileName(IAM)))
+            System.out.println("[旧版备份] 不含字段密钥，请另行恢复原密钥环，禁止直接启动服务。");
         System.out.println("[已隔离还原] 已核对环境和托管材料。原目录、数据库、Nacos 和策略检查点均未更改。");
     }
 }

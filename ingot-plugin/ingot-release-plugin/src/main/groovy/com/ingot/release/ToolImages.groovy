@@ -38,16 +38,18 @@ class ToolImages {
             } else {
                 def exists = session.commands.run(job.root.rootDir, [backend.docker,'image','inspect',ref])
                 check(exists.code != 0 && (exists.err =~ /(?i)no such (image|object)/).find(), '本地工具标签已存在或无法核实')
+                String selectedId
                 if (selected) {
                     if (selected.contains('@') && session.commands.run(job.root.rootDir, [backend.docker,'image','inspect',selected]).code != 0)
                         command(['pull','--platform',platform,selected])
                     def image = info(selected)
                     check("${image.Os}/${image.Architecture}".toString() == platform, '已有部署工具平台错误')
-                    command(['image','tag',image.Id,ref])
+                    selectedId = image.Id
+                    command(['image','tag',selectedId,ref])
                 } else command(['buildx','build','--provenance=false','--platform',platform,'--load','--tag',ref,context])
                 def built = info(ref)
-                data = [recipe:recipe, selected:selected, reference:ref, platform:platform, localId:built.Id,
-                        imageId:built.Descriptor?.annotations?.get('config.digest') ?: built.Id]
+                check(!selected || built.Id == selectedId, '工具标签与所选镜像不符')
+                data = [recipe:recipe, selected:selected, reference:ref, platform:platform, localId:built.Id]
                 session.commands.write(record, data)
             }
             def actual = info(ref)
@@ -55,19 +57,19 @@ class ToolImages {
             Path tar = dir.resolve('ingot-deploy-tools.tar')
             if (data.tarSha256 || Files.exists(tar)) {
                 check(data.tarSha256 && Files.isRegularFile(tar, LinkOption.NOFOLLOW_LINKS) && sha(tar) == data.tarSha256, '工具 TAR 冲突')
-                session.verifyRecorded(tar, data)
+                backend.verifyLocalArchive(tar, data, actual, ref, null)
             } else {
                 def pending = Files.createTempFile(dir, '.tool-', '.tmp')
                 try {
                     command(['image','save','--output',pending,ref])
-                    session.verifyRecorded(pending, data)
+                    backend.verifyLocalArchive(pending, data, actual, ref, null)
                     data.tarSha256 = sha(pending)
                     Files.move(pending, tar, StandardCopyOption.ATOMIC_MOVE)
                     session.commands.write(record, data)
                 } finally { Files.deleteIfExists(pending) }
             }
             def versions = new JsonSlurper().parseText(command(['run','--rm','--pull=never','--network','none','--read-only','--user','65532:65532',actual.Id,'versions']))
-            check(versions.targetProtocol == 2 && ['python','yaml','openssl','mysql','age','nacos'].every { versions[it] instanceof String && versions[it] }, '工具能力不完整')
+            check(versions.targetProtocol == 2 && versions.fieldKeys == 1 && ['python','yaml','openssl','mysql','age','nacos'].every { versions[it] instanceof String && versions[it] }, '工具能力不完整')
             if (online) {
                 backend.login()
                 backend.remoteDigest(data, ref)

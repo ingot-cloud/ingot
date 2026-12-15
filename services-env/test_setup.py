@@ -107,7 +107,7 @@ class SetupTest(unittest.TestCase):
                 shutil.copy2(path, target)
         self.deploy = self.root / "deploy/services"
         self.deploy.mkdir(parents=True)
-        for name in ["preflight.py", "runtime_env.py", "swarm_deploy.py", "swarm_capacity.py", "docker-compose.yml", "docker-compose.standalone.yml",
+        for name in ["preflight.py", "runtime_env.py", "direct_delivery.py", "direct_material.py", "swarm_deploy.py", "swarm_capacity.py", "docker-compose.yml", "docker-compose.standalone.yml",
                      "run-iam.sh", "standalone-deploy.sh", "swarm-deploy.sh"]:
             shutil.copy2(DEPLOY / name, self.deploy)
         shutil.copytree(DEPLOY / "env-templates", self.deploy / "env-templates")
@@ -162,6 +162,143 @@ class SetupTest(unittest.TestCase):
         self.assertNotIn("only-in-fixture", log)
         self.assertNotIn(SPECIAL, log)
         return log
+
+    def test_field_keys_setup_check_init_and_inventory(self):
+        snapshot = self.fresh()
+        instance = json.loads((self.dev / "secrets.json").read_bytes())["incarnation"]
+        def state():
+            return {p: p.read_bytes() for p in (self.dev / "field-keys").glob("*.json")}
+        first = state()
+        self.assertEqual({"iam.json", "member.json"}, {path.name for path in first})
+        self.assertEqual(0o700, (self.dev / "field-keys").stat().st_mode & 0o777)
+        self.cmd("setup", "--env", "dev")
+        self.assertTrue(first == state())
+        output = self.cmd("inventory", "--env", "dev")
+        health = self.cmd("secrets", "--env", "dev", "--report")
+        public = output + health + "".join(p.read_text() for base in (snapshot, self.dev / "runtime", self.idea)
+                                           for p in base.glob("*"))
+        report = json.loads(output)["fieldCrypto"]
+        seen = set()
+        for service in SERVICES:
+            row = read_env(self.dev / f"runtime/{service}.env")
+            paths = {key: value for key, value in row.items() if key.endswith("_FIELD_KEYS")}
+            if service not in ("iam", "member"):
+                self.assertFalse(paths)
+                self.assertNotIn("INGOT_FIELD_SCOPE", row)
+                continue
+            file = self.dev / f"field-keys/{service}.json"
+            self.assertEqual(0o600, file.stat().st_mode & 0o777)
+            self.assertEqual({f"INGOT_{service.upper()}_FIELD_KEYS": str(file)}, paths)
+            self.assertIn(str(file), (self.idea / f"Ingot_DEV_{service}.xml").read_text())
+            ring = json.loads(first[file])
+            self.assertEqual(service, ring["domain"])
+            self.assertEqual("dev:" + instance, ring["scope"])
+            self.assertEqual(ring["scope"], row["INGOT_FIELD_SCOPE"])
+            self.assertEqual(dict(scope=ring["scope"], active="d1", versions={"d1": "SM4GCM"},
+                                  indexId="i1", indexSuite="HMAC-SHA256"), report[service])
+            self.assertIn("数据库字段 " + service, health)
+            for key, length in [(ring["indexKey"], 32), (ring["keys"]["d1"]["key"], 16)]:
+                self.assertEqual(length, len(base64.b64decode(key, validate=True)))
+                self.assertFalse(key in public or hashlib.sha256(key.encode()).hexdigest() in public)
+                seen.add(key)
+        self.assertEqual(4, len(seen))
+        iam = self.dev / "field-keys/iam.json"
+        iam.chmod(0o644)
+        self.assertIn("权限", self.cmd("check", "--env", "dev", ok=False))
+        iam.chmod(0o600)
+        iam.write_bytes(first[iam] + b" ")
+        self.assertIn("手改", self.cmd("setup", "--env", "dev", ok=False))
+        iam.unlink()
+        for action in ("check", "setup", "init", "inventory"):
+            error = self.cmd(action, "--env", "dev", ok=False)
+            self.assertIn("盘点未通过" if action == "inventory" else "字段密钥缺失", error)
+            self.assertFalse(iam.exists())
+
+    def test_field_keys_legacy_adoption_and_rotation(self):
+        from field_keys import prepare
+        self.fresh()
+        original = self.root.parent / "private"
+        prepare(original, "dev:local", "AES256GCM")
+        manifest = self.dev / ".manifest.json"
+        old = json.loads(manifest.read_bytes())
+        old.pop("fieldBinding")
+        for service in ("iam", "member"):
+            del old["files"][f"field-keys/{service}.json"]
+        manifest.write_text(json.dumps(old))
+        shutil.rmtree(self.dev / "field-keys")
+        self.assertIn("sourceDir", self.cmd(ok=False))
+        self.assertFalse((self.dev / "field-keys").exists())
+
+        def settings(extra):
+            self.configure("mode = 'NEW'; fieldCrypto { scope = 'dev:local'; " + extra + " }", INPUT)
+        settings("sourceDir = " + groovy_literal(original))
+        iam = original / "iam.json"
+        member = original / "member.json"
+        plain = iam.read_bytes()
+        for update in (dict(domain="member"), dict(scope="prod:local"), dict(active="notfound"),
+                       dict(indexKey=json.loads(member.read_bytes())["indexKey"]), dict(indexKey="bad")):
+            iam.write_text(json.dumps({**json.loads(plain), **update}))
+            self.cmd(ok=False)
+            self.assertFalse((self.dev / "field-keys").exists())
+        iam.write_bytes(plain)
+        self.cmd()
+        managed = self.dev / "field-keys/iam.json"
+        self.assertTrue(managed.read_bytes() == plain)
+        settings("suite = 'SM4GCM'")
+        self.assertIn("套件不符", self.cmd(ok=False))
+        stage = "stageVersion = 'd2'; suite = 'SM4GCM'"
+        settings(stage + "; activeVersion = 'd2'")
+        self.assertIn("先预装", self.cmd(ok=False))
+        settings(stage)
+        self.cmd("check", "--env", "dev", ok=False)
+        self.cmd()
+        first = managed.read_bytes()
+        self.cmd()
+        self.assertTrue(first == managed.read_bytes())
+        staged = json.loads(first)
+        self.assertEqual("d1", staged["active"])
+        self.assertEqual("SM4GCM", staged["keys"]["d2"]["suite"])
+        self.assertTrue(staged["keys"]["d1"] == json.loads(plain)["keys"]["d1"])
+        settings("activeVersion = 'd2'")
+        self.assertIn("签名策略", self.cmd(env=dict(self.env, INGOT_TRUST_SCOPE="dev:local"), ok=False))
+        self.cmd()
+        for original_file in (iam, member):
+            previous = json.loads(original_file.read_bytes())
+            next_ring = json.loads((managed.parent / original_file.name).read_bytes())
+            self.assertTrue(previous["indexKey"] == next_ring["indexKey"])
+            self.assertTrue(previous["keys"]["d1"] == next_ring["keys"]["d1"])
+            self.assertEqual("d2", next_ring["active"])
+        self.assertTrue(plain == iam.read_bytes())
+
+    def test_field_keys_import_preserves_history_and_index(self):
+        self.configure("mode = 'NEW'; fieldCrypto { suite = 'AES256GCM' }", INPUT)
+        self.cmd()
+        self.idea.rename(self.root / "first-idea")
+        team = self.dev.rename(self.root.parent / "team")
+        source = team / "field-keys/member.json"
+        original = source.read_bytes()
+        ring = json.loads(original)
+        self.assertEqual(32, len(base64.b64decode(ring["keys"]["d1"]["key"])))
+        self.configure(f"mode = 'IMPORT'; importDir = {groovy_literal(team)}")
+        source.unlink()
+        self.assertIn("field-keys", self.cmd(ok=False))
+        self.assertFalse((self.dev / "secrets.json").exists())
+        source.write_bytes(original)
+        source.chmod(0o600)
+        self.cmd()
+        target = self.dev / "field-keys/member.json"
+        for update in (dict(indexKey=base64.b64encode(os.urandom(32)).decode()),
+                       dict(indexId="i2"), dict(keys={"d2": ring["keys"]["d1"]}, active="d2")):
+            source.write_text(json.dumps({**ring, **update}))
+            self.assertIn("禁止替换", self.cmd(ok=False))
+            self.assertTrue(original == target.read_bytes())
+        source.write_bytes(original)
+        row = {**self.env, **read_env(self.dev / "runtime/common.env"), **read_env(self.dev / "runtime/member.env")}
+        check = ["check", "--env", "dev", "--process-env", "--service", "member",
+                 "--config-dir", self.dev / "nacos/DEV_GROUP"]
+        self.cmd(*check, env=row)
+        self.cmd(*check, env=dict(row, INGOT_FIELD_SCOPE="dev:other"), ok=False)
+        self.cmd(*check, env=dict(row, INGOT_IAM_FIELD_KEYS=str(target)), ok=False)
 
     def test_secrets_report_and_renewal(self):
         self.fresh()
@@ -219,6 +356,52 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(2, json.loads(self.cmd("inventory", "--env", "dev"))["h2"]["generation"])
 
     @unittest.skipUnless(shutil.which("ingot-age") and importlib.util.find_spec("pyrage"), "requires age tools")
+    def test_field_backup_rejects_partial_and_warns_on_legacy(self):
+        import io
+        import pyrage
+        from pyrage.x25519 import Identity
+
+        self.fresh()
+        root = self.root.parent
+        secret = Identity.generate()
+        identity = root / "identity"
+        identity.write_text(str(secret))
+        identity.chmod(0o600)
+        archive = root / "example.tar.age"
+        destination = root / "recovery"
+        base = {str(p.relative_to(self.dev)): p.read_bytes() for p in self.dev.rglob("*")
+                if p.is_file() and p.name != ".previous.json"}
+        base["env.gradle"] = self.config.read_bytes()
+
+        def restore(files):
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w") as tar:
+                for name, content in files.items():
+                    item = tarfile.TarInfo(name)
+                    item.mode = 0o600
+                    item.size = len(content)
+                    tar.addfile(item, io.BytesIO(content))
+            cipher = pyrage.encrypt(buf.getvalue(), [secret.to_public()])
+            archive.write_bytes(cipher)
+            digest = hashlib.sha256(cipher).hexdigest()
+            return self.wizard(f"3\n{archive}\n{digest}\n{identity}\n{destination}\nrestore dev\n0\n")
+
+        del base["field-keys/member.json"]
+        self.assertIn("未完成", restore(base))
+        self.assertFalse(destination.exists())
+        del base["field-keys/iam.json"]
+        self.assertIn("未完成", restore(base))
+        self.assertFalse(destination.exists())
+        manifest = json.loads(base[".manifest.json"])
+        del manifest["fieldBinding"]
+        for service in ("iam", "member"):
+            del manifest["files"][f"field-keys/{service}.json"]
+        base[".manifest.json"] = json.dumps(manifest).encode()
+        self.assertIn("旧版备份", restore(base))
+        self.assertTrue((destination / "secrets.json").is_file())
+        self.assertFalse((destination / "field-keys").exists())
+
+    @unittest.skipUnless(shutil.which("ingot-age") and importlib.util.find_spec("pyrage"), "requires age tools")
     def test_secrets_backup(self):
         from pyrage.x25519 import Identity
         self.fresh()
@@ -248,10 +431,21 @@ class SetupTest(unittest.TestCase):
         key.write_text(str(identity))
         self.assertIn("已隔离还原", restore())
         self.assertTrue((restored / "secrets.json").read_bytes() == (self.dev / "secrets.json").read_bytes())
+        for domain in ("iam", "member"):
+            file = f"field-keys/{domain}.json"
+            self.assertTrue((restored / file).read_bytes() == (self.dev / file).read_bytes())
+            self.assertEqual(0o600, (restored / file).stat().st_mode & 0o777)
         self.assertIn("未完成", restore())
         public.write_text(str(Identity.generate().to_public()))
         self.assertIn("自动备份失败", self.cmd("setup", "--env", "dev", ok=False))
         self.assertEqual([archive], list(directory.iterdir()))
+        public.write_text(str(identity.to_public()))
+        self.assertIn("已保存", self.wizard(f"8\nn\ny\n{directory}\n{public}\nn\nsave dev\n0\n"))
+        self.configure("mode = 'NEW'; fieldCrypto { suite = 'AES256GCM'; stageVersion = 'd2' }", INPUT)
+        self.assertIn("请重新备份", self.cmd())
+        self.assertIn("已加密", self.wizard("2\nbackup dev\n0\n"))
+        self.assertEqual(2, len(list(directory.glob("*.age"))))
+        self.assertIn("当前材料与密文摘要已核对", self.cmd("secrets", "--env", "dev", "--report"))
 
     @unittest.skipUnless(shutil.which("ingot-age") and importlib.util.find_spec("pyrage"), "requires age tools")
     def test_secrets_shared_backup(self):
@@ -836,6 +1030,10 @@ class SetupTest(unittest.TestCase):
             self.assertEqual("local-verified", report["h2"]["signingRoots"])
             generated = read_env(base / "compose.env")
             self.assertEqual("fixture_iam", generated["IAM_DATABASE"])
+            self.assertEqual("/etc/ingot/field-keys", generated["INGOT_FIELD_KEY_DIR"])
+            for name in ("iam", "member"):
+                self.assertEqual("/run/ingot/field-keys.json",
+                                 read_env(base / f"runtime/{name}.env")[f"INGOT_{name.upper()}_FIELD_KEYS"])
             for service in SERVICES:
                 self.assertEqual("0.5", generated[f"{service.upper()}_CPU_RESERVATION"])
                 self.assertEqual("1g", generated[f"{service.upper()}_MEMORY_RESERVATION"])
@@ -846,6 +1044,12 @@ class SetupTest(unittest.TestCase):
             args = ["check", *options, "--compose-env", compose]
             self.cmd(*args)
             self.cmd(*args, env=dict(self.env, IAM_DATABASE="other"), ok=False)
+            self.cmd(*args, env=dict(self.env, INGOT_FIELD_KEY_DIR="/other"), ok=False)
+            model = self.deploy / "docker-compose.standalone.yml"
+            model_text = model.read_text()
+            model.write_text(model_text.replace("/iam.json:/run/ingot/", "/member.json:/run/ingot/"))
+            self.assertIn("只读挂载", self.cmd(*args, ok=False))
+            model.write_text(model_text)
             self.cmd(*args, env=dict(self.env, INGOT_SERVICE_ENV_DIR="/other"), ok=False)
             self.cmd("--group", GROUPS[env], "--config-dir", base / "nacos" / GROUPS[env],
                      "--env-dir", base / "runtime", "--compose-env", compose,
@@ -878,7 +1082,8 @@ class SetupTest(unittest.TestCase):
         initial = compose.read_bytes()
         cfg = config.read_text()
         for invalid in ["REGISTRY_URL = 'private'", "GATEWAY_PORT = 65536", "IAM_MEMORY = 'invalid'",
-                        "IAM_CPU_RESERVATION = '0'", "BFF_MEMORY_RESERVATION = 'invalid'"]:
+                        "IAM_CPU_RESERVATION = '0'", "BFF_MEMORY_RESERVATION = 'invalid'",
+                        "INGOT_FIELD_KEY_DIR = '/unsafe/../keys'"]:
             config.write_text(cfg.replace("mode = ", "compose { " + invalid + " }; mode = "))
             self.cmd("setup", *options, ok=False)
             self.assertEqual(initial, compose.read_bytes())
@@ -987,7 +1192,10 @@ class SetupTest(unittest.TestCase):
         self.cmd(cwd=checkout, program=[script])
         self.cmd("check", "--env", "dev", cwd=checkout, program=[checkout / "services-env/setup.sh"])
         for path in (self.dev / "runtime").glob("*.env"):
-            self.assertTrue(path.read_bytes() == (checkout / "services-env/dev/runtime" / path.name).read_bytes())
+            expected = read_env(path)
+            if path.stem in ("iam", "member"):
+                expected[f"INGOT_{path.stem.upper()}_FIELD_KEYS"] = str(checkout / f"services-env/dev/field-keys/{path.stem}.json")
+            self.assertTrue(expected == read_env(checkout / "services-env/dev/runtime" / path.name))
         self.assertEqual("", self.cmd(
             "status", "--short", "-uall", "--", "services-env/dev", "services-env/env.gradle",
             ".idea", program=["git"]))
@@ -1027,11 +1235,12 @@ class SetupTest(unittest.TestCase):
         stub.write_text("""#!/bin/sh
 case "$1 $2" in
     'info --format') echo '{"LocalNodeState":"active","ControlAvailable":true}' ;;
-    'node ls') echo worker ;;
+    'node ls') if [ "$3" = --format ]; then echo 'w1 Ready'; else echo w1; fi ;;
     'node inspect') echo 'w1 worker active ready linux 4000000000 8000000000' ;;
     'node ps'|'service ls') exit 0 ;;
-    'service inspect') echo 'ingot_ingot-auth idle' ;;
-    'stack services') echo 'ingot_ingot-auth 1/1' ;;
+    'service inspect') echo 's1 ingot_ingot-auth ingot 1 idle' ;;
+    'service ps') echo task1 ;;
+    'inspect --type') echo 's1 1 running running w1' ;;
     'network ls') echo 'netid ingot-overlay' ;;
     'network inspect') echo '{"Id":"netid","Name":"ingot-overlay","Driver":"overlay","Scope":"swarm","Options":{"encrypted":""}}' ;;
     'stack config')
@@ -1144,6 +1353,8 @@ esac
         self.assertTrue((delivery / "runtime_env.py").is_file())
         self.assertTrue((delivery / "swarm_deploy.py").is_file())
         self.assertTrue((delivery / "swarm_capacity.py").is_file())
+        self.assertTrue((delivery / "direct_delivery.py").is_file())
+        self.assertTrue((delivery / "direct_material.py").is_file())
         for script in ("swarm-deploy.sh", "ingot-overlay.sh"):
             self.assertIn("usage:", self.cmd("--help", program=[delivery / script]))
         self.assertEqual(3, len(list((delivery / "env-templates").glob("*.template"))))
@@ -1182,8 +1393,16 @@ esac
                     # 运行材料来自 DEV，清单、根和公钥必须整份换成 DEV，不能只换 public-key。
                     text = (dev / name).read_text()
                 (source / name).write_text(text)
+            from field_keys import prepare
+            keys_dir = old.parent / "field-keys"
+            if keys_dir.exists():
+                shutil.rmtree(keys_dir)
+            prepare(keys_dir, env + ":" + material["incarnation"], "SM4GCM")
             for path in (self.dev / "runtime").glob("*.env"):
                 row = read_env(path)
+                row.pop("INGOT_" + path.stem.upper() + "_FIELD_KEYS", None)
+                if path.stem in ("iam", "member"):
+                    row["INGOT_FIELD_SCOPE"] = env + ":" + material["incarnation"]
                 if path.name == "common.env":
                     row.update(NACOS_GROUP=group, NACOS_SERVER_ADDR="fixture:8848")
                 row.pop("IAM_DATABASE", None)  # Legacy deployments provide it through Compose.
@@ -1200,6 +1419,8 @@ esac
                 self.assertTrue(path.read_bytes() == (snapshot / path.name).read_bytes(), path.name)
             for s in SERVICES:
                 row = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
+                if s in ("iam", "member"):
+                    row[f"INGOT_{s.upper()}_FIELD_KEYS"] = str(runtime.parent / "field-keys" / (s + ".json"))
                 self.cmd("check", "--env", env, "--process-env", "--service", s, "--config-dir", snapshot,
                          env={**self.env, **row, "JAVA_OPTS": "-Dspring.profiles.active=" + env})
             for resource in templates:
@@ -1235,6 +1456,8 @@ esac
                 for s in SERVICES:
                     actual = config["services"]["ingot-" + s]["environment"]
                     expected = {**read_env(runtime / "common.env"), **read_env(runtime / f"{s}.env")}
+                    if s in ("iam", "member"):
+                        expected["INGOT_" + s.upper() + "_FIELD_KEYS"] = "/run/ingot/field-keys.json"
                     for key, value in expected.items():
                         parsed = actual[key].replace("$$", "$") if args[0] == "compose" else actual[key]
                         self.assertTrue(value == parsed, f"{s} {key} changed in {args[0]}")

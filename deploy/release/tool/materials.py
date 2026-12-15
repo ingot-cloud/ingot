@@ -1,4 +1,5 @@
 """验证交付配置和服务级运行材料，在私有目录中生成不可变候选版本。"""
+import base64
 import hashlib
 import json
 import os
@@ -12,6 +13,11 @@ import tempfile
 from urllib.parse import urlsplit
 
 import yaml
+
+FIELD_SERVICES = {"iam", "member"}
+FIELD_MOUNT = "/run/ingot/field-keys.json"
+CREDENTIAL = Path("/credential")
+EXTERNAL = Path("/input")
 
 
 class Invalid(Exception):
@@ -70,6 +76,56 @@ def protected_file(root, name):
     return path
 
 
+def unique_object(pairs):
+    result = dict(pairs)
+    need(len(result) == len(pairs), "私有配置包含重复属性")
+    return result
+
+
+def field_name(service):
+    need(service in FIELD_SERVICES, "未知字段密钥服务")
+    return f"field-keys/{service}.json"
+
+
+def field_history(root, service, env, variables):
+    """与准备端 FieldKeyRings 同步校验。记录仅保留域内版本和不可逆摘要。"""
+    error = "字段密钥格式、权限或作用域不符 " + service
+    path = protected_file(root, field_name(service))
+    for directory in (root, path.parent):
+        need(directory.stat().st_uid == os.getuid() and directory.stat().st_mode & 0o077 == 0, error)
+    need(path.stat().st_nlink == 1 and path.stat().st_size <= 65536, error)
+
+    def identifier(value):
+        need(isinstance(value, str) and re.fullmatch("[A-Za-z0-9_-]{1,64}", value), error)
+        return value
+
+    def fingerprint(value, length):
+        need(isinstance(value, str), error)
+        raw = base64.b64decode(value, validate=True)
+        need(len(raw) == length and base64.b64encode(raw).decode() == value, error)
+        return digest(raw)
+
+    try:
+        ring = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+        need(isinstance(ring, dict) and set(ring) == {"scope", "domain", "active", "indexId", "indexKey", "keys"}, error)
+        scope = ring["scope"]
+        need(ring["domain"] == service and scope == variables.get("INGOT_FIELD_SCOPE")
+             and scope == variables.get("INGOT_TRUST_SCOPE", scope)
+             and re.fullmatch(env + ":[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}", scope), error)
+        need(variables.get(f"INGOT_{service.upper()}_FIELD_KEYS") == FIELD_MOUNT, error)
+        entries = ring["keys"]
+        need(isinstance(entries, dict) and len(entries) <= 128 and identifier(ring["active"]) in entries, error)
+        history = {"field/scope": key(scope), "field/index-id": key(identifier(ring["indexId"])),
+                   "field/index": fingerprint(ring["indexKey"], 32)}
+        for version, entry in entries.items():
+            need(isinstance(entry, dict) and set(entry) == {"suite", "key"}, error)
+            length = {"SM4GCM": 16, "AES256GCM": 32}.get(entry["suite"])
+            history["field/data/" + identifier(version)] = fingerprint(entry["key"], length)
+        return history
+    except (ValueError, TypeError, RecursionError):
+        raise Invalid(error) from None
+
+
 def contract(pkg, manifest):
     spec = read(pkg / "nacos/requirements.json")
     services = [s["service"] for s in manifest["services"]]
@@ -78,6 +134,11 @@ def contract(pkg, manifest):
         "服务与 Nacos 范围不符",
     )
     files = {"compose.env", "runtime/common.env"}
+    info = manifest.get("environmentMaterial", {})
+    if info.get("state") == "included":
+        domains = sorted(FIELD_SERVICES.intersection(services))
+        need(info.get("fieldKeys", []) == domains, "密文的字段密钥范围不符，请使用新版交付包")
+        files.update(field_name(s) for s in domains)
     for s in services:
         files.add("runtime/" + s + ".env")
         for data_id in spec["imports"][s]:
@@ -93,14 +154,15 @@ def collect(pkg, manifest, dst):
         for n in names:
             target = dst / n
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(protected_file(Path("/input"), n), target)
+            shutil.copyfile(protected_file(EXTERNAL, n), target)
         return
+    need(info["state"] == "included" and info["mode"] in ("PUBLIC_KEY", "PASSPHRASE"), "配置交付方式无效")
     source = pkg / "protected/environment.tar.age"
     need(info["file"] == "protected/environment.tar.age" and filehash(source) == info["sha256"], "密文与清单不符")
     # 完成 age 的流认证后再读取任何私有清单或配置项。
     with tempfile.TemporaryFile() as plain, source.open("rb") as cipher:
         result = subprocess.run(
-            ["ingot-age", "decrypt", info["mode"], "/credential"],
+            ["ingot-age", "decrypt", info["mode"], CREDENTIAL],
             stdin=cipher,
             stdout=plain,
             stderr=subprocess.DEVNULL,
@@ -112,10 +174,11 @@ def collect(pkg, manifest, dst):
             need(
                 len(entries) == len(names) + 1
                 and {e.name for e in entries} == names | {"manifest.json"}
-                and all(e.isfile() and e.size <= 32 * 1024 * 1024 for e in entries),
+                and all(e.isfile() and not e.issparse() and 0 <= e.size <= 32 * 1024 * 1024 for e in entries)
+                and all(e.mode == 0o600 and e.size <= 65536 for e in entries if e.name.startswith("field-keys/")),
                 "私有配置载荷不完整",
             )
-            record = json.load(archive.extractfile("manifest.json"))
+            record = json.load(archive.extractfile("manifest.json"), object_pairs_hook=unique_object)
             expected = dict(
                 environment=manifest["environment"],
                 applicationSha256=manifest["applicationSha256"],
@@ -136,8 +199,10 @@ def collect(pkg, manifest, dst):
                 data = archive.extractfile(n).read()
                 need(digest(data) == record["files"][n], "私有配置摘要不符")
                 path = dst / n
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with path.open("xb") as output:
+                    os.fchmod(output.fileno(), 0o600)
+                    output.write(data)
             encoded = json.dumps(record["files"], sort_keys=True, indent=2) + "\n"
             need(digest(encoded.encode()) == info["configVersion"], "私有配置版本不符")
             (dst / "incarnation").write_text(record["instance"])
@@ -244,7 +309,14 @@ def connection_check(targets):
             raise Invalid("连接检查失败 " + name) from None
 
 
-def service_model(template, row, compose, hostroot, revision, instance):
+def field_bind(hostroot, revision, service):
+    need(re.fullmatch("[a-f0-9]{64}", revision), "字段密钥版本无效")
+    source = hostroot.replace("$", "$$") + f"/config/revisions/{revision}/" + field_name(service)
+    return dict(type="bind", source=source, target=FIELD_MOUNT, read_only=True, bind=dict(create_host_path=False))
+
+
+def service_model(template, row, compose, hostroot, revision, instance, field_revision=None):
+    raw_root = hostroot
     hostroot = hostroot.replace("$", "$$")
     svc = dict(template)
     need(
@@ -272,6 +344,21 @@ def service_model(template, row, compose, hostroot, revision, instance):
     svc["pull_policy"] = "never"
     svc["networks"] = ["extnet"]
     svc["volumes"] = [f"{hostroot}/data:/ingot-data"]
+    # 旧版服务未声明字段密钥，不能把新实例材料挂给旧镜像。
+    field_refs = [v for v in svc.get("environment", []) if v.startswith(("INGOT_IAM_FIELD_KEYS=", "INGOT_MEMBER_FIELD_KEYS="))]
+    need(not field_revision or field_refs, "旧服务不支持字段密钥挂载")
+    if field_refs:
+        need(s in FIELD_SERVICES and field_refs == [f"INGOT_{s.upper()}_FIELD_KEYS={FIELD_MOUNT}"],
+             "字段密钥引用与服务不符")
+        if field_revision:
+            svc["volumes"].append(field_bind(raw_root, field_revision, s))
+        else:
+            directory = compose.get("INGOT_FIELD_KEY_DIR", "/etc/ingot/field-keys")
+            need(re.fullmatch(r"(/[A-Za-z0-9_.-]+)+", directory) and not {".", ".."}.intersection(directory.split("/")),
+                 "字段密钥挂载目录不合法")
+            svc["volumes"].append(dict(type="bind", source=f"{directory}/{s}.json",
+                                       target=FIELD_MOUNT, read_only=True,
+                                       bind=dict(create_host_path=False)))
     base = f"{hostroot}/config/revisions/{revision}/runtime/"
     svc["env_file"] = [base + "common.env", base + s + ".env"]
     values = dict(compose)

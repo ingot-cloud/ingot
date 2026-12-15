@@ -1,5 +1,7 @@
 # Ingot 开发与离线发布操作手册
 
+Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](./FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
+
 - [DEV 初始化与首次启动](#dev-初始化与首次启动)
 - [构建离线包](#构建离线包)
 - [找到产物并交接](#找到产物并交接)
@@ -23,14 +25,15 @@
 
 | 参数 | 什么时候填 |
 |---|---|
-| `mode = 'IMPORT'` | 接入团队或已有环境。向环境负责人取得匹配的运行文件和 Nacos 导出。 |
-| `importDir` | 同时含 `runtime/` 和 `nacos/DEV_GROUP/` 的导出根。材料分开时改填 `runtimeDir` 与 `configDir`，后者直接指向 `DEV_GROUP`。这些相对路径以 `env.gradle` 所在目录为基准。 |
+| `mode = 'IMPORT'` | 接入团队或已有环境。向环境负责人取得匹配的运行文件、字段密钥和 Nacos 导出。 |
+| `importDir` | 同时含 `runtime/`、`field-keys/` 和 `nacos/DEV_GROUP/` 的导出根。材料分开时改填 `runtimeDir` 与 `configDir`，后者直接指向 `DEV_GROUP`。这些相对路径以 `env.gradle` 所在目录为基准。 |
 | `mode = 'NEW'` | 准备全新、独立的 DEV 和数据库。先确认 MySQL、Redis、Nacos 与 MinIO 的地址和凭据。仓库的 [单机中间件编排](../../../deploy/middleware/standalone/docker-compose.standalone.yml) 可供本地准备时参考。 |
 | `nacos` | `serverAddr` 填实际可达的地址，例如单节点的 `localhost:8848`。`namespace` 使用实际 namespace ID。`username`、`password` 使用获授权的账号。 |
 | `mysql`、`redis`、`minio` | NEW 填 MySQL 用户名和密码、Redis 密码，以及 MinIO 的 `accessKey` 和 `secretKey`。IMPORT 按需补齐来源缺项。连接地址或端口与模板不同时显式填写。比如单机编排的 MinIO API 默认暴露 9000，此时填 `endpoint = 'http://localhost:9000'`。 |
 | `mysql.iamDatabase`、`authDatabase`、`memberDatabase`、`securityDatabase` | 分别设置各服务的库名。NEW 省略字段时使用 `ingot_iam`、`ingot_auth`、`ingot_member`、`ingot_security`。已有环境省略时沿用原库名。 |
 | `idea`、`overrides` | 默认生成 Spring Boot 运行项，可切为 `APPLICATION` 或置 `enabled = false`。允许的额外变量放入 `overrides`，例如 `IAM__SERVER_PORT = 5200`。 |
 | `confirmSource` | 仅在 Setup 提示已导入来源变化时，核对新来源后填入提示的摘要，再运行 Setup。 |
+| `fieldCrypto` | [可选配置](../../../services-env/README.md#fieldcrypto)。已有独立密钥时用原 scope 和 sourceDir 接管，重复执行不会换钥。 |
 | `initialize` | 可选。选择要初装的库、是否发布 Nacos、是否启用空账本。不写这一组时不连接数据库或 Nacos。改完配置先 Setup，再运行 init。全部字段见[环境参数说明](../../../services-env/README.md#initialize)。 |
 
 自己创建 `env.gradle` 时也按实际实例选择模式。全新独立的本机 DEV 用 NEW，向已在使用的团队环境接入用 IMPORT。详细字段及预制材料见[环境参数说明](../../../services-env/README.md#高级配置与参数)。
@@ -44,7 +47,7 @@ ingotEnvironment {
 }
 ```
 
-生成结果位于 `services-env/dev/`。`runtime/common.env` 和对应服务的 `runtime/<服务>.env` 供启动进程使用。`nacos/DEV_GROUP/` 是待核对的快照。`inputs.env` 由工具生成，配置变更编辑 `env.gradle` 后重新 Setup。实际配置、运行文件、IDEA 运行项与稳定密钥均含私有信息。按环境手册备份并保留成套来源。 [详细环境手册](../../../services-env/README.md)
+生成结果位于 `services-env/dev/`。`field-keys/` 是两个服务的私有文件。IDEA 已注入各自路径。`runtime/common.env` 和对应服务的 `runtime/<服务>.env` 供启动进程使用。`nacos/DEV_GROUP/` 是待核对的快照。`inputs.env` 由工具生成，配置变更编辑 `env.gradle` 后重新 Setup。实际配置、运行文件、IDEA 运行项与稳定密钥均含私有信息。按环境手册备份并保留成套来源。 [详细环境手册](../../../services-env/README.md)
 
 ### 2. 核对依赖并启动
 
@@ -149,6 +152,7 @@ output/releases/test/<版本>/test-offline-002/amd64/offline/full/deliveries/cus
 
 可部署产物自带根目录 `README.md`、`docs/target.md` 和其他运维说明。接收方验包后可以直接照包内说明操作。 [接收与验包](../../../deploy/release/TARGET.md#1-接收并验证归档)
 
+- **字段密钥**随加密包按服务交付，单机安装和[独立 Compose](../../../deploy/services/README.md#加密交付)自动安装并只读挂载，Swarm Manager 创建分服务的 Docker Secret。普通包初装时将 `iam.json` 和 `member.json` 分别受控交接到 `INGOT_FIELD_KEY_DIR`。详见[字段密钥手册](./FIELD-CRYPTO.md#test-和-prod-加密交付)。
 - **普通包**。在准备机上执行 `./services-env/setup.sh setup --env test`，按提示填写环境根目录下 `test/env.gradle` 后重跑。配置绑定目标机上的实际基础设施。将生成的 `compose.env`、`runtime/` 与 `nacos/TEST_GROUP/` 成套受控交接。PROD 改用 `--env prod` 和对应目录、Group。
 - **受保护包**。在 Deliver 时启用 `-PingotIncludeEnvironment=true`，并按手册配置对应环境和 age 凭据。目标机通过独立渠道取得解密私钥或口令文件。
 - **完全断网或空机**。先确认目标可访问该实例使用的 MySQL、Nacos、Redis、MinIO。需要将它们随包运入时，在 `release.delivery.middleware` 列出对应中间件，交付任务会自动导出并装入。前端也按需附入配套 dist 和代理模板。 [组件准备说明](../../../deploy/release/README.md#附加组件)

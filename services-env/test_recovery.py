@@ -139,7 +139,7 @@ class RecoveryTest(unittest.TestCase):
         archive = io.BytesIO()
         with tarfile.open(fileobj=archive, mode="w") as tar:
             for entry in (config, base / "inputs.env", base / "secrets.json", base / ".manifest.json",
-                          base / "runtime", base / "nacos", *([base / "compose.env"] if env != "dev" else [])):
+                          base / "runtime", base / "field-keys", base / "nacos", *([base / "compose.env"] if env != "dev" else [])):
                 tar.add(entry, arcname=entry.relative_to(config.parent))
         encrypted = self.age("encrypt", archive.getvalue(), self.recipient)
         archive.close()

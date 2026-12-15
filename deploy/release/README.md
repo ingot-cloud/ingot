@@ -65,11 +65,27 @@ Windows PowerShell 示例。需要多个服务时给逗号分隔的参数加引�
 
 默认从 `output/releases/` 取件。输出根可在 `local.gradle` 的 `ingotLocal.releaseOutput` 长期指定，或用 `-PingotOutputDir` 单次调整。产物在 `<环境>/<整包版本>/<构建编号>/<平台标识>/<offline 或 online>/<范围>/` 下。标准包位于 `standard/`，客户包位于 `deliveries/<客户>/<批次>/`。一次成功的对应目录含 `tar.gz` 和 `result.json`。把整包 SHA-256、环境、版本、范围和批次登记到独立受控记录，供接收方取得并核对。
 
+使用 `ingotDeliverTest` 或 `ingotDeliverProd` 时，在 `release.delivery` 启用 `includeEnvironment = true`，按[加密随包说明](#受保护的客户配置)指定接收方。包内 `deploy.sh`、[独立 Compose 和 Swarm](../services/README.md#加密交付) 均可自动安装所选服务的数据库字段密钥。普通包首次部署 IAM 或 Member 时需另行交接本服务文件到 `INGOT_FIELD_KEY_DIR`。
+
 首次安装使用全量包。将包与独立摘要交给目标机运维，普通包另交与实例匹配的 `compose.env`、`runtime/` 和 `nacos/<GROUP>/`，受保护包独立交接解密凭据。基础设施缺失时，确认目标的中间件由谁准备，或按下节组装配套组件。
 
 可部署的标准包和客户包内都有 `README.md`、`docs/operations.md` 和 `docs/target.md`，完整交付包还包含 `docs/maintenance.md` 和 `docs/ledger.md`。运维无需检出源码。解包前先按[接收步骤](./TARGET.md#1-接收并验证归档)使用可信接收脚本或 Linux 校验工具核对整包。交接时请把原包和独立摘要发给运维，并注明先验包，再阅读包内 `README.md`。
 
 `manifest.json` 记录逐服务版本、实际平台、镜像 ID、JAR 和 Dockerfile 摘要。离线包记录 TAR 校验值，在线包附仓库原始 manifest，可从 `repoDigest` 校验到镜像 ID。每种实际平台各附一个工具镜像或固定引用。客户包内 `provenance/` 保存来源记录。文件清单和 `SHA256SUMS` 只使用包内相对路径。完整发布结果用原子目录移动公布。同一目标已有不同内容时须改用新批次。
+
+### Docker Desktop 上的镜像摘要
+
+Docker Desktop 使用 containerd 镜像存储时，`docker image inspect` 返回的 `.Id` 可能是清单或多平台索引的摘要。用 `docker commit` 制作的工具镜像还可能缺少 `Descriptor.annotations["config.digest"]`。准备机可以保持现有存储设置。
+
+| 标识 | 来源与用途 |
+|---|---|
+| `localId` | 准备机本地 ID，用于锁定本批次标签。用 `-PingotToolImage.arm64` 或 `-PingotToolImage.amd64` 选用本机预制工具时，传入对应的完整本机 ID。 |
+| `imageId` | 配置文件原始字节的 SHA-256。交付清单、工具清单和在线仓库清单中的 `config.digest` 按此值核对。 |
+| `repoDigest` | 在线发布后固定的仓库引用，绑定原始镜像清单。 |
+
+打包时插件校验 `docker image save` 导出的归档。经典存储直接核对配置摘要。若本机 ID 指向清单或索引，插件核对归档根、对应清单和配置字节，索引中目标平台必须唯一。存在配置摘要注解时也要一致。离线 TAR 文件本身另有独立的 SHA-256。
+
+若旧版在首次导出工具时报告“镜像配置摘要错误”，升级插件后可用原参数重试，前提是来源、构建输入、标签与本机镜像均未变化。仍有差异时先核实所选平台、工具来源和本地标签。输入变更后用新构建编号重新打包。保留已有记录和归档，勿手改 `imageId` 或跳过摘要检查。
 
 ## 发布配置与高级参数
 
@@ -186,9 +202,23 @@ python3 deploy/release/frontend-trust.py "${POLICY:?}" > "${FRONTEND:?}/packages
 | `PUBLIC_KEY`（默认） | `-PingotRecipientFile`，交付方只需要核对过的 age X25519 公钥 | `--identity` 指向接收方私钥 |
 | `PASSPHRASE` | `-PingotEncryptionMode=PASSPHRASE` 与 `-PingotPassphraseFile`。口令文件位于检出和发布根以外，仅当前用户可读，使用单行 UTF-8，可带 LF 或 CRLF | `--passphrase-file` 指向独立交接的口令文件 |
 
-组装器先执行只读 Check，在环境锁内将共同配置、所选服务运行文件、编排输入和对应 Nacos Data ID 流入 age。加密的私有清单关联实例、应用摘要、配置版本、客户和批次。客户归档中的 `protected/environment.tar.age` 是整份密文。普通包可在缺少客户运行材料和本机 age 时生成。
+组装器先执行只读 Check，在环境锁内将共同配置、所选服务运行文件、编排输入、对应 Nacos Data ID 和字段密钥直接写入 age 加密流。加密的私有清单关联实例、应用摘要、配置版本、客户和批次。客户归档中的 `protected/environment.tar.age` 是整份密文。普通包可在缺少客户运行材料和本机 age 时生成。
+
+| 本次选中的服务 | 密文内的字段密钥 |
+|---|---|
+| 全量或同时选择 IAM 和 Member | `field-keys/iam.json` 和 `field-keys/member.json` |
+| 只含其中一个，其他服务任意 | 仅该服务的 JSON |
+| 其他服务 | 无 |
+
+公开清单 `environmentMaterial.fieldKeys` 仅列服务名。每份文件的摘要参与密文内的配置版本校验。交付方要确认收件人有权读取全部所选服务的字段密钥。只授权单个服务时分包交付，解密身份与归档分开保管。密文不包含准备机 `secrets.json` 或全量备份。仅交付中间件或前端时关闭 `includeEnvironment`。
+
+使用支持 `versions.fieldKeys = 1` 的部署工具。REUSE 遇到不支持该能力的旧工具时，用新版源码和新的构建编号重建标准包，再生成客户包。已接管字段密钥的实例后续更新也要使用新版工具。使用单机 `deploy.sh` 首次从外置挂载切换时先按原件交付，两者比对通过后再单独轮换。详见[目标机操作](./TARGET.md#2-准备本实例配置)。
 
 目标机断网时，REUSE 请选择离线标准包。从源码一步组装离线客户包时，将上例改为 `-PingotDeliveryMode=OFFLINE`，移除两个 `ingotBasePackage` 参数，并指定目标架构。
+
+## 独立部署入口
+
+同一份受保护客户包可用于单机安装流程，或用于已有数据库和 Nacos 的[独立部署](../services/README.md#加密交付)。验包并执行 `./deploy.sh prepare-tools` 后，选择 `services/standalone-deploy.sh` 或 Manager 上的 `services/swarm-deploy.sh`，先 `check` 再 `deploy`，两次传入 `--release-dir`、`--state-dir` 和解密文件。Compose 保存分服务私有文件，Swarm 使用版本化 Docker Secret。两者均只读挂载本服务的密钥。不要对同一套服务混用多个入口。复用标准包时核对是否含有 `services/direct_delivery.py`、`services/direct_material.py` 和配套脚本，缺失时重建标准包。
 
 ## 部署工具和续办
 

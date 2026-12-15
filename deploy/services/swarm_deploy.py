@@ -19,11 +19,11 @@ NETWORK = "ingot-overlay"
 DEFAULT_COMPOSE = HERE / "docker-compose.yml"
 
 
-def query(*args, env=None, cwd=None, source=None):
+def query(*args, env=None, cwd=None, source=None, timeout=180):
     """Capture sensitive Docker output. Error messages deliberately omit arguments and payloads."""
     result = subprocess.run(["docker", *args], env=env, cwd=cwd, input=source,
                             stdin=subprocess.DEVNULL if source is None else None,
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, timeout=timeout)
     require(result.returncode == 0, f"docker {' '.join(args[:2])} 失败，请核对 Docker 上下文、权限及输入")
     return result.stdout.strip()
 
@@ -221,6 +221,19 @@ def check_model(rendered):
     return demands, any(service.get("ports") for service in services.values())
 
 
+def precheck(source, internal_gateway, *, env=None, cwd=None):
+    rendered = query("stack", "config", "-c", "-", source=source, env=env, cwd=cwd)
+    demands, published = check_model(rendered)
+    require(not (published and internal_gateway), "内网入口仍存在已发布端口")
+    manager()
+    check_capacity(query, STACK, demands)
+    if published:
+        verify_ingress()
+    elif service_name("ingot-gateway") in demands:
+        print("Gateway 不发布端口，请在加密业务网上配置可信 HTTPS 反代。")
+    return demands
+
+
 def deploy(template, *, submit, internal_gateway=False):
     template = template.resolve()
     with deployment_env(template, "stack") as (env, source):
@@ -230,15 +243,10 @@ def deploy(template, *, submit, internal_gateway=False):
             require("ingot-gateway" in model["services"], "编排未包含 Gateway")
             model["services"]["ingot-gateway"].pop("ports", None)
             source = yaml.safe_dump(model, sort_keys=False, allow_unicode=True)
-        rendered = query("stack", "config", "-c", "-", source=source, env=env, cwd=template.parent)
-        demands, published = check_model(rendered)
-        require(not (published and internal_gateway), "内网入口仍存在已发布端口")
-        manager()
-        check_capacity(query, STACK, demands)
-        if published:
-            verify_ingress()
-        elif service_name("ingot-gateway") in demands:
-            print("Gateway 不发布端口，请在加密业务网上配置可信 HTTPS 反代。")
+        demands = precheck(source, internal_gateway, env=env, cwd=template.parent)
+        managed = query("service", "ls", "--filter", "label=com.docker.stack.namespace=" + STACK,
+                        "--filter", "label=io.ingot.direct.owner", "--format", "{{.Name}}")
+        require(not managed, "当前堆栈由加密交付管理，请使用 --release-dir，禁止降级到外置路径")
         network(create=submit)
         if submit:
             query("stack", "deploy", "-c", "-", "--detach=true", STACK, source=source, env=env, cwd=template.parent)
@@ -253,30 +261,60 @@ def service_name(value):
     return name
 
 
+def pending_services(demands, restart):
+    """按目标任务判断，避免堆栈汇总仍把失联节点的旧任务计为运行中。"""
+    services = query("service", "inspect", "--format",
+                     '{{.ID}} {{.Spec.Name}} {{index .Spec.Labels "com.docker.stack.namespace"}} '
+                     '{{.Spec.Mode.Replicated.Replicas}} {{if .UpdateStatus}}{{.UpdateStatus.State}}{{else}}idle{{end}}',
+                     *demands)
+    names, pending = {}, set()
+    for row in services.splitlines():
+        identifier, name, stack, count, state = row.split()
+        require(name in demands and stack == STACK and identifier not in names, "服务归属发生变化，请重新核对")
+        names[identifier] = name
+        require(state in ("idle", "updating", "completed"),
+                f"{name} 更新暂停、回滚或状态异常，已停止，请核对 status")
+        if state == "updating" or (restart and state != "completed") or int(count) != demands[name].replicas:
+            pending.add(name)
+    require(set(names.values()) == set(demands), "服务清单发生变化，请重新核对")
+    if pending:
+        return sorted(pending)
+
+    # 同一槽位可能同时有新旧任务。仅采集任务状态，不输出可能带运行凭据的完整规格。
+    tasks = sorted(set(query("service", "ps", "--no-trunc", "-q", *names).split()))
+    nodes = query("node", "ls", "--format", "{{.ID}} {{.Status}}")
+    ready = {node for node, state in map(str.split, nodes.splitlines()) if state == "Ready"}
+    slots = {name: set() for name in demands}
+    for start in range(0, len(tasks), 100):
+        batch = tasks[start:start + 100]
+        rows = query("inspect", "--type", "task", "--format",
+                     "{{.ServiceID}} {{.Slot}} {{.DesiredState}} {{.Status.State}} {{if .NodeID}}{{.NodeID}}{{else}}-{{end}}",
+                     *batch).splitlines()
+        require(len(rows) == len(batch), "任务清单发生变化，请重新核对")
+        for row in rows:
+            service, slot, desired, actual, node = row.split()
+            name = names[service]
+            if desired != "running":
+                # 缩容时仍须等待在线节点上的旧任务退出，包括缩到零。
+                if actual == "running" and node in ready:
+                    pending.add(name)
+                continue
+            if node not in ready or actual != "running" or slot in slots[name]:
+                pending.add(name)
+            slots[name].add(slot)
+    pending.update(name for name, demand in demands.items() if len(slots[name]) != demand.replicas)
+    return sorted(pending)
+
+
 def wait_ready(demands, *, restart=False, timeout=900):
     deadline = time.monotonic() + timeout
-    names = list(demands)
     print("等待 Swarm 副本收敛…", flush=True)
     while True:
-        states = query("service", "inspect", "--format",
-                       "{{.Spec.Name}} {{if .UpdateStatus}}{{.UpdateStatus.State}}{{else}}idle{{end}}",
-                       *names)
-        states = dict(row.split() for row in states.splitlines())
-        replicas = query("stack", "services", STACK, "--format", "{{.Name}} {{.Replicas}}")
-        replicas = dict(row.split()[:2] for row in replicas.splitlines())
-        pending = []
-        for name, demand in demands.items():
-            state = states.get(name)
-            require(state in ("idle", "updating", "completed"),
-                    f"{name} 更新暂停、回滚或状态异常，已停止，请核对 status")
-            count = demand.replicas
-            if (state == "updating" or (restart and state != "completed")
-                    or replicas.get(name) != f"{count}/{count}"):
-                pending.append(name)
+        pending = pending_services(demands, restart)
         if not pending:
             print("目标副本已收敛，请另行验证业务可用性。")
             return
-        require(timeout, "当前副本尚未就绪，拒绝滚动重启，请核对 " + "、".join(pending))
+        require(timeout, "当前副本尚未就绪，已停止后续操作，请核对 " + "、".join(pending))
         require(time.monotonic() < deadline, "等待超时，已停止后续操作，请核对 " + "、".join(pending))
         time.sleep(2)
 
@@ -333,6 +371,7 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     parser = Parser(prog="swarm-deploy.sh", description="Ingot Linux Swarm 部署。先选择可信内网或 VPN 地址。")
+    parser.epilog = "加密交付可用 check/deploy --release-dir 目录 --identity 私钥路径，另见 README。"
     sub = parser.add_subparsers(dest="command")
     for name, desc in (("init-manager", "初始化 Manager"), ("init-worker", "加入 Worker，令牌从标准输入读取")):
         command = sub.add_parser(name, help=desc)

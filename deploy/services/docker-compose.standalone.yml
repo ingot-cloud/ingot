@@ -93,9 +93,11 @@ services:
       - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
       - ${INGOT_SERVICE_ENV_DIR-services-env}/member.env
     environment:
+      - INGOT_MEMBER_FIELD_KEYS=/run/ingot/field-keys.json
       - SERVER_PORT=5300
       - MANAGEMENT_PORT=6300
     volumes:
+      - ${INGOT_FIELD_KEY_DIR:-/etc/ingot/field-keys}/member.json:/run/ingot/field-keys.json:ro
       - ${DOCKER_VOLUME}:/ingot-data
     mem_limit: ${MEMBER_MEMORY:-2g}
     cpus: ${MEMBER_CPUS:-2}
@@ -118,10 +120,12 @@ services:
       - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
       - ${INGOT_SERVICE_ENV_DIR-services-env}/iam.env
     environment:
+      - INGOT_IAM_FIELD_KEYS=/run/ingot/field-keys.json
       - IAM_DATABASE=${IAM_DATABASE:?Set IAM_DATABASE to the verified IAM target database}
       - SERVER_PORT=5200
       - MANAGEMENT_PORT=6200
     volumes:
+      - ${INGOT_FIELD_KEY_DIR:-/etc/ingot/field-keys}/iam.json:/run/ingot/field-keys.json:ro
       - ${DOCKER_VOLUME}:/ingot-data
     mem_limit: ${IAM_MEMORY:-2g}
     cpus: ${IAM_CPUS:-2}

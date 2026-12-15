@@ -101,6 +101,7 @@ ledger_apply() {
     docker run --rm --pull=never --network "$instance-net" --read-only --cap-drop ALL --security-opt no-new-privileges \
         --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,noexec,nosuid,mode=1777 \
         -v "$cfg:/cfg:ro" -v "$scratch:/out:rw" \
+        -v "$pkg/services/runtime_env.py:/opt/ingot/runtime_env.py:ro" \
         --entrypoint python3 "$iid" -B /opt/ingot/ledger.py /out/ledger.env >"$scratch/ledger.out" || return 1
     if grep -q '^error ' "$scratch/ledger.out"; then
         head -n 1 "$scratch/ledger.out"
@@ -120,12 +121,24 @@ ledger_apply() {
     rm -f "$scratch/ledger.env"
     echo ok
 }
+# 只比对当前实例已挂载的原文件，不接受工具容器提供的宿主机路径。
+field_match() {
+    local service=$1 expected_hash=$2 cid source
+    [[ "$service" =~ ^(iam|member)$ && "$expected_hash" =~ ^[a-f0-9]{64}$ ]] || return 1
+    cid=$(docker ps -aq --filter "label=com.docker.compose.project=$instance-app" \
+        --filter "label=com.docker.compose.service=ingot-$service" --filter "label=io.ingot.instance=$owner_id") || return 1
+    [[ "$cid" =~ ^[a-f0-9]+$ ]] || return 1
+    source=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Destination "/run/ingot/field-keys.json") (eq .Type "bind") (not .RW)}}{{.Source}}{{end}}{{end}}' "$cid") || return 1
+    [[ "$source" == /*/"$service.json" && -f "$source" && "$(realpath -- "$source")" == "$source" ]] || return 1
+    if [[ "$(sha256sum < "$source")" == "$expected_hash  -" ]]; then echo matched; else echo mismatch; fi
+}
 dispatch() {
     local verb=$1; shift
     local rec=${1:-} svc=${2:-}
     case "$verb" in
         report) printf '%s\n' "$1" >&5;;
         observe) snapshot;;
+        field-match) field_match "$@";;
         port) port_check "$1";;
         network) network_check "$1";;
         maintenance) maintenance_run "$@";;
