@@ -71,8 +71,16 @@ public class SecurityLedgerConfiguration {
     /** 在线管理查询也使用账本。 */
     @Bean public LedgerOnlineTokens ledgerOnlineTokens(LedgerAuthorizations authorizations) { return new LedgerOnlineTokens(authorizations); }
     /** 稳定持久JWK，Redis副本丢失不会生成另一身份权威。 */
-    @Bean public LedgerSigningKeys ledgerSigningKeys(JdbcSecurityLedger store, InSecurityProperties properties) {
-        return new LedgerSigningKeys(store, properties.getJwk().getKeyLifetime(), properties.getJwk().getKeyGracePeriod());
+    @Bean public LedgerSigningKeys ledgerSigningKeys(JdbcSecurityLedger store, InSecurityProperties properties,
+                                                      SigningKeyHints hints) {
+        var config = properties.getJwk();
+        return new LedgerSigningKeys(store, config.getKeyLifetime(), config.getKeyGracePeriod(), config.getPrepareBefore(), hints);
+    }
+
+    /** 缺省只使用 JVM 提示，显式开启集群通知才依赖事件总线。 */
+    @Bean public SigningKeyHints signingKeyHints(LedgerProperties ledger, InSecurityProperties properties,
+            org.springframework.beans.factory.ObjectProvider<com.ingot.framework.eventbus.InvalidationBus> bus) {
+        return new SigningKeyHints(ledger.getIncarnation(), properties.getJwk().isClusterEnabled() ? bus.getObject() : null);
     }
     /** 操作签发与结果查询的持久幂等编排。 */
     @Bean public LedgerSwitchIssuance ledgerSwitchIssuance(JdbcSecurityLedger store, LedgerAuthorizations authorizations,

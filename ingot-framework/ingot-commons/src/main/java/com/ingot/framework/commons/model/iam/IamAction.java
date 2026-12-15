@@ -180,6 +180,12 @@ public enum IamAction {
     PLATFORM_SECURITY_POLICY_REFRESH("platform-security:access-policy:refresh", Resources.PLATFORM_SECURITY_ACCESS_POLICY),
     /** 安全中心的独立操作。 */
     PLATFORM_BLOCK_EVENT_READ("platform-security:block-event:read", Resources.PLATFORM_SECURITY_BLOCK_EVENT),
+    /** 查询 JWT 密钥状态。 */
+    PLATFORM_JWT_KEY_READ("platform-security:jwt-key:read", Resources.PLATFORM_SECURITY_JWT_KEY),
+    /** 申请轮换 JWT 签名密钥。 */
+    PLATFORM_JWT_KEY_ROTATE("platform-security:jwt-key:rotate", Resources.PLATFORM_SECURITY_JWT_KEY),
+    /** 申请吊销指定的 JWT 密钥。 */
+    PLATFORM_JWT_KEY_REVOKE("platform-security:jwt-key:revoke", Resources.PLATFORM_SECURITY_JWT_KEY),
     /** 平台蜜罐命中只读查询。 */
     PLATFORM_HONEYPOT_EVENT_READ("platform-security:honeypot-event:read", Resources.PLATFORM_SECURITY_HONEYPOT_EVENT),
     /** 安全中心的独立操作。 */
@@ -1293,6 +1299,8 @@ public enum IamAction {
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "access-policy");
         private static final ResourceKey PLATFORM_SECURITY_ACCOUNT_LOCKOUT_POLICY =
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "account-lockout-policy");
+        private static final ResourceKey PLATFORM_SECURITY_JWT_KEY =
+                new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "jwt-key");
         private static final ResourceKey PLATFORM_SECURITY_HONEYPOT_EVENT =
                 new ResourceKey(AuthorizationDomain.PLATFORM, "platform-security", "honeypot-event");
         private static final ResourceKey PLATFORM_SECURITY_BLOCK_EVENT =

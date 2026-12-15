@@ -69,8 +69,9 @@ class SecurityGlobalAccessTest {
 
     @Test void registryHasAllResourcesAndExactActionsWithTrustedModes() {
         var descriptors=SecurityResources.descriptors();
-        assertEquals(8,descriptors.size());
-        assertEquals(21,descriptors.stream().mapToInt(d -> d.actions().size()).sum());
+        assertEquals(9,descriptors.size());
+        assertEquals(SecurityResources.JWT_KEYS.key(), SecurityResources.key(IamAction.PLATFORM_JWT_KEY_ROTATE));
+        assertEquals(24,descriptors.stream().mapToInt(d -> d.actions().size()).sum());
         for (var resource:descriptors) {
             assertEquals(SecurityResources.APPLICATION,resource.key().applicationCode());
             assertEquals(List.of(ScopeKind.ALL),resource.scopeCapabilities());

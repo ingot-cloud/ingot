@@ -23,8 +23,11 @@ APPLICATION_BASE = 100000
 RESOURCE_BASE = 110000
 ACTION_BASE = 120000
 # 新增操作固定保留号；避免改变历史目录操作的标识。
-ADDITIONAL_RESOURCE_IDS = {('platform-security', 'honeypot-event'): 111201}
+ADDITIONAL_RESOURCE_IDS = {('platform-security', 'honeypot-event'): 111201, ('platform-security', 'jwt-key'): 111202}
 ADDITIONAL_ACTION_IDS = {
+    'platform-security:jwt-key:read': 121301,
+    'platform-security:jwt-key:rotate': 121302,
+    'platform-security:jwt-key:revoke': 121303,
     'platform-security:honeypot-event:read': 121300,
     'iam-tenant:department:set-leaders': 120999,
     'iam-tenant:department:export': 121200,
@@ -40,7 +43,7 @@ DEVELOPER_APPLICATION = 'platform-developer'
 SECURITY_APPLICATION = 'platform-security'
 MEMBER_APPLICATION = 'platform-member'
 SECURITY_RESOURCES = {'credential-policy', 'account-lockout-policy', 'login-failure-policy',
-                      'session', 'session-concurrency-policy', 'access-policy', 'block-event', 'honeypot-event'}
+                      'session', 'session-concurrency-policy', 'access-policy', 'block-event', 'honeypot-event', 'jwt-key'}
 
 APPLICATIONS = {
     'iam-platform': {'id': APPLICATION_BASE + 1, 'domain': 'PLATFORM', 'name': '平台治理', 'icon': 'ep:monitor',
@@ -129,6 +132,7 @@ RESOURCES = {
     'qr-code': ('二维码', SINGLETON_SCOPES, []),
     'workbench': ('组织工作台', SINGLETON_SCOPES, []),
     'block-event': ('历史封禁记录', SINGLETON_SCOPES, []),
+    'jwt-key': ('JWT 密钥', SINGLETON_SCOPES, []),
     'honeypot-event': ('蜜罐命中', SINGLETON_SCOPES, []),
 }
 
@@ -280,6 +284,7 @@ SECURITY_MENUS = [('安全中心', 'security.root', 'ep:lock', [
     ('账号保护', 'security.account.protection', ['platform-security:account-lockout-policy:read']),
     ('访问防护', 'security.access.protection', ['platform-security:access-policy:read', 'platform-security:login-failure-policy:read', 'platform-security:block-event:read', 'platform-security:honeypot-event:read']),
     ('会话管理', 'security.sessions', ['platform-security:session:read', 'platform-security:session-concurrency-policy:read']),
+    ('JWT 密钥管理', 'security.jwt.keys', ['platform-security:jwt-key:read']),
 ])]
 
 MEMBER_MENUS = [('App 用户管理', 'member.root', 'ep:iphone', [
@@ -305,6 +310,7 @@ PAGE_PATHS = {
     'security.credential.policies': '/security/credential-policies',
     'security.account.protection': '/security/account-protection',
     'security.access.protection': '/security/access-protection',
+    'security.jwt.keys': '/security/jwt-keys',
     'security.sessions': '/security/sessions',
     'platform.iam.authorization.audit': '/platform/authorization-audit',
     'org.iam.authorization.audit': '/org/authorization-audit',
@@ -343,7 +349,7 @@ RESOURCE_NAMES = {
     'iam-platform': {'account': '全局账号', 'action': '应用操作', 'application': '应用目录', 'role-assignment': '平台角色分配', 'authorization-audit': '平台授权审计', 'authorization-diagnosis': '平台权限诊断', 'delegation': '平台授权委派', 'dictionary': '字典', 'application-entitlement': '租户应用开通', 'group': '平台用户组', 'member': '平台成员', 'menu': '应用菜单', 'plan': '租户套餐', 'resource': '应用资源', 'role': '平台角色', 'shared-role': '共享角色', 'tenant': '租户'},
     'iam-tenant': {'application': '已开通应用', 'role-assignment': '组织角色分配', 'application-audience': '应用可用人群', 'authorization-audit': '组织授权审计', 'authorization-diagnosis': '组织权限诊断', 'delegation': '组织授权委派', 'department': '部门', 'field-policy': '资源字段策略', 'group': '组织用户组', 'member': '组织成员', 'role': '组织角色', 'settings': '组织设置', 'workbench': '组织工作台'},
     'platform-developer': {'oauth-client': 'OAuth 2.0 客户端', 'id-allocation': '业务 ID 发号', 'qr-code': '二维码', 'social-config': '社会化登录配置'},
-    'platform-security': {'credential-policy': '凭证策略', 'account-lockout-policy': '账号锁定策略', 'login-failure-policy': '登录失败防护', 'access-policy': '访问防护策略', 'session': '在线会话', 'session-concurrency-policy': '会话并发策略', 'block-event': '历史封禁记录', 'honeypot-event': '蜜罐命中'},
+    'platform-security': {'credential-policy': '凭证策略', 'account-lockout-policy': '账号锁定策略', 'login-failure-policy': '登录失败防护', 'access-policy': '访问防护策略', 'session': '在线会话', 'session-concurrency-policy': '会话并发策略', 'block-event': '历史封禁记录', 'honeypot-event': '蜜罐命中', 'jwt-key': 'JWT 密钥'},
     'platform-member': {'permission': 'App 权限', 'role': 'App 角色', 'user': 'App 用户'},
 }
 
@@ -355,6 +361,8 @@ def action_name(application, resource, code):
             return actions[code]
     suffix = code.rsplit(':', 1)[-1]
     name = RESOURCE_NAMES[application][resource]
+    if resource == 'jwt-key':
+        return {'read': '查看 JWT 密钥', 'rotate': '轮换 JWT 密钥', 'revoke': '吊销 JWT 密钥'}[suffix]
     if suffix == 'run':
         return '运行' + name
     if suffix == 'publish-version':
@@ -519,6 +527,8 @@ def build(check=False):
                     where=f"app.code = {quote(application)} AND res.code = {quote(resource)}"))
 
     lines.append('-- 菜单：目录携带子页操作并集，子页全部不可见时目录随之隐藏。')
+    # 增量菜单使用单独的保留 ID，避免改变既有初始化记录的主键。
+    reserved_pages = {'security.jwt.keys': 131301}
     menu_count = 0
     menu_links = []
 
@@ -549,14 +559,16 @@ def build(check=False):
             if not is_page_node(child):
                 raise SystemExit(f'无法识别的菜单节点 {child!r}')
             page_name, view_key, codes = child
-            menu_count += 1
+            if view_key not in reserved_pages:
+                menu_count += 1
+            page_id = reserved_pages.get(view_key, MENU_BASE + menu_count)
             icon_columns = ['icon'] if view_key in PAGE_ICONS else []
             icon_values = [quote(PAGE_ICONS[view_key])] if icon_columns else []
             lines.append(insert(
                 'iam_menu',
                 ['id', 'application_id', 'parent_id', 'name', 'path', 'view_path', 'route_name',
                  *icon_columns, 'kind', 'match_mode', 'access_mode', 'sort_order', 'enabled'],
-                [reserved_id('iam_menu', MENU_BASE + menu_count, MENU_BASE, ROLE_BASE),
+                [reserved_id('iam_menu', page_id, MENU_BASE, ROLE_BASE),
                  'parent.application_id', 'parent.id',
                  quote(page_name), quote(menu_path(view_key)), quote(view_key), quote(view_key),
                  *icon_values, quote('PAGE'), quote('ANY'), quote('ACTION'), str(child_order), 'TRUE'],
@@ -676,7 +688,7 @@ def build(check=False):
     resource_total = sum(len(resources) for resources in catalog.values())
     action_total = sum(len(codes) for resources in catalog.values() for codes in resources.values())
     print(f'{len(APPLICATIONS)} applications, {resource_total} resources, {action_total} actions, '
-          f'{menu_count} menus, {len(menu_links)} menu actions, '
+          f'{menu_count + len(reserved_pages)} menus, {len(menu_links)} menu actions, '
           f'{action_total} grants')
 
 

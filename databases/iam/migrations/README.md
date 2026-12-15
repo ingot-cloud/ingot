@@ -4,6 +4,7 @@
 
 | 文件 | 执行前提 | 新建库对应来源 |
 |---|---|---|
+| 040_jwt_key_management.sql | 平台安全中心已有根菜单时，在已选中的 IAM 库增补 JWT 密钥只读菜单和三项操作。可重复执行，已有角色按需发布新版本。回退时禁用菜单和操作，保留授权与审计记录。 | 006 |
 | 007_member_export.sql | 还没有iam_member_export表；一次建表。 | 004 |
 | 029_member_workbook.sql | 还没有iam_member_workbook表；一次建表。 | 004 |
 | 030_download_task.sql | 还没有iam_download_task表；一次建表，回退用030_download_task.rollback.sql。 | 004 |

@@ -350,6 +350,14 @@ def execute(home, checkpoint, env, command, request, now=None):
                            and item["plan"]["expires"] > now]
             policy = {"scope": site["scope"], "revision": state["revision"], "issued": now,
                       "expires": now + LEASE, "rules": state["rules"], "state": version, "maintenance": maintenance}
+            # 平台只能登记意图。独立签名及站点准备完成后才交付与该意图绑定的授权。
+            policy["jwtApprovals"] = [
+                {"requestId": body["evidence"], "action": body["action"], "kid": body["old"],
+                 "targetKid": body.get("new"), "expires": body["expires"], "instance": site["instance"]}
+                for item in state["operations"].values() for body in [item["plan"]]
+                if body["purpose"] == "jwt" and body["action"] in {"rotate", "revoke"}
+                and item["phase"] == "confirm" and body["expires"] > now
+                and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", body["evidence"])]
             envelope = signed(key, policy)
             if command != "publish":
                 atomic(home / ("state-" + version + ".json"), state)

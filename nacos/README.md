@@ -19,6 +19,7 @@
 | 网关限流、名单、违规升级、挑战规则 | [in-security-gateway.yml](./DEV_GROUP/in-security-gateway.yml) | 只放规则；域开关和来源在 Gateway 服务文件 |
 | 用户安全提示 | [in-security-messages.yml](./DEV_GROUP/in-security-messages.yml) | Auth 消费，纯文本，缺省/空白回退默认 |
 | 账本、调用者登记、issuer、会话/登录保护 | [in-service-auth.yml](./DEV_GROUP/in-service-auth.yml) | Auth 自己的数据库 URL、callers、mutation-peer 和 readiness |
+| JWT 签名轮换和集群通知 | [in-service-auth.yml](./DEV_GROUP/in-service-auth.yml) | `ingot.security.jwk.prepare-before` 默认 7d，0s 关闭预生成。`cluster-enabled` 和 `require-approval` 默认 false。受管站点始终独立签批，详见 [JWK 配置](../docs/modules/authorization-server/JWK-CONFIGURATION.md) |
 | BFF 会话/事务预算、指纹、服务身份、认证 RPC 日志 | [in-service-bff.yml](./DEV_GROUP/in-service-bff.yml) | 四个敏感 Feign context 固定 NONE |
 | 路由、验证码、网关服务身份、安全域执行/策略缓存 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 不保留已删除的 `/auth/token/**` 路由 |
 | IAM 数据库/服务身份、双向安全变更、锁定、MinIO/下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，MinIO 是当前 provider |

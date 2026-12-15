@@ -28,7 +28,8 @@ public class AuthServerJwkConfiguration {
         return parameters -> {
             if (parameters.getClaims().getExpiresAt() == null)
                 throw new JwtEncodingException("A token expiry is required");
-            var key = keys.forSigning(parameters.getClaims().getExpiresAt());
+            var signing = keys.select(parameters.getClaims().getExpiresAt());
+            var key = signing.key();
             var encoder = new NimbusJwtEncoder((selector, context) -> selector.select(new JWKSet(key)));
             var headers = JwsHeader.with(SignatureAlgorithm.RS256);
             if (parameters.getJwsHeader() != null) {
@@ -37,7 +38,7 @@ public class AuthServerJwkConfiguration {
                 headers.headers(values -> values.putAll(parameters.getJwsHeader().getHeaders()));
             }
             var jwt = encoder.encode(JwtEncoderParameters.from(headers.keyId(key.getKeyID()).build(), parameters.getClaims()));
-            if (keys.publicKeys(java.util.Set.of(key.getKeyID())).getKeys().isEmpty())
+            if (!key.getKeyID().equals(jwt.getHeaders().get("kid")) || !signing.available())
                 throw new JwtEncodingException("Signing key unavailable");
             return jwt;
         };

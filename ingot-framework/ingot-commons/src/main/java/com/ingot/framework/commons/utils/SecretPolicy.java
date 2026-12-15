@@ -202,6 +202,25 @@ public final class SecretPolicy {
                 && !listed(rule.required("retired"), version) && !listed(rule.required("destroyed"), version);
     }
 
+    /** 仅从已验签且租期仍有效的策略中读取平台工单。旧签发端没有此字段，仅允许离线执行。 */
+    public static java.util.List<JwtApproval> jwtApprovals(String instance) {
+        if (!managed()) return java.util.List.of();
+        synchronized (INSTANCE) {
+            INSTANCE.rule(JWT);
+            var result = new java.util.ArrayList<JwtApproval>();
+            for (JsonNode item : INSTANCE.current.path("jwtApprovals")) {
+                if (!instance.equals(item.required("instance").asText()) || INSTANCE.seconds() >= item.required("expires").asLong())
+                    continue;
+                result.add(new JwtApproval(item.required("requestId").asText(), item.required("action").asText(),
+                        item.required("kid").asText(), item.path("targetKid").asText(null)));
+            }
+            return java.util.List.copyOf(result);
+        }
+    }
+
+    /** 已授权的 JWT 操作，吊销不指定替代版本。 */
+    public record JwtApproval(String requestId, String action, String kid, String targetKid) {}
+
     /** 核对实际签名源版本，避免过期操作覆盖自动轮换。 */
     public static boolean signingSource(String id) {
         return INSTANCE == null || id.equals(INSTANCE.rule(JWT).required("previous").asText());

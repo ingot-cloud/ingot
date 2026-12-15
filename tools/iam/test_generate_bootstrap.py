@@ -52,7 +52,9 @@ class ReservedIdTest(unittest.TestCase):
         catalog = collect(json.loads(ROUTES.read_text()))
         resources = catalog[SECURITY_APPLICATION]
         self.assertEqual(SECURITY_RESOURCES, set(resources))
-        self.assertEqual(20, sum(len(codes) for codes in resources.values()))
+        self.assertEqual({'platform-security:jwt-key:' + op for op in ('read', 'rotate', 'revoke')}, resources['jwt-key'])
+        self.assertEqual(24, sum(len(codes) for codes in resources.values()))
+        self.assertEqual('/security/jwt-keys', menu_path('security.jwt.keys'))
         self.assertTrue(all(code.startswith(SECURITY_APPLICATION + ':') for codes in resources.values() for code in codes))
         self.assertTrue(SECURITY_RESOURCES.isdisjoint(catalog['iam-platform']))
         self.assertEqual('/security/credential-policies', menu_path('security.credential.policies'))

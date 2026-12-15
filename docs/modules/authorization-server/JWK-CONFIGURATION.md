@@ -2,7 +2,30 @@
 
 > 当前 Auth 已改为持久账本签名，运行密钥与配置见 [账本手册](../../../databases/auth/README.md) 和 [Nacos 使用手册](../../../nacos/README.md)。下文为旧 Redis JWK 框架用法，不能作为当前 Auth 启动清单；AUTH_JWK_MASTER_KEY 不替代账本密钥。
 
-## 概述
+## 当前 Auth 配置
+
+在对应 Nacos 组的 `in-service-auth.yml` 下设置以下参数。各节点使用同一账本实例和相同的生命周期配置。
+
+```yaml
+ingot:
+  security:
+    jwk:
+      key-lifetime: 90d
+      key-grace-period: 2h
+      prepare-before: 7d
+      cluster-enabled: false
+      require-approval: false
+```
+
+- 初始化提供账本加密材料。首次需要签名且账本没有活动版本时，Auth 生成 RSA 密钥。若已有活动指针却找不到对应密钥，签发会失败，需恢复正确的账本。
+- Auth 启动约一分钟后首次检查预生成窗口，此后每小时检查一次。距签名截止不足七天时会预备一把加密密钥。待启用版本不出现在 JWKS 中，启用时才开始计算 90 天。设为 `0s` 可关掉自动预生成。
+- 到期后的首次签发在数据库锁内确认并切换。没有可用备用版本时现场生成。正常轮换保留旧公钥，至少覆盖实际签发令牌的有效期及宽限。紧急吊销可能导致用户重新登录，参阅[受管站点手册](../../guides/deployment/SECRETS-LIFECYCLE.md#平台-jwt-工单)。
+- 普通部署的 `require-approval` 默认为 `false`。拥有对应权限的平台管理员在「安全中心 → JWT 密钥管理 → 密钥版本」核对版本、填写原因并输入“确认轮换”或“确认吊销”，提交后立即执行。只有一把密钥也可以操作。操作记录见「最近申请」。
+- 已接入独立签发端的站点始终走签批，不能用 `false` 绕过。若要求强制签批，所有 Auth 节点统一设为 `true`，未接入时仅允许查看。该配置不改变自动预生成、到期切换或 Redis 通知。
+- JVM 仅保存最近实际使用的 kid，写入后五分钟过期。签发时用数据库时间、加密控制记录及签名记录共同判断，签名后仍复核吊销状态。常规签发无需向 Redis 读写密钥。
+- 多节点可将 `cluster-enabled` 设为 `true`。启用前确认 Auth 可装配 Redis 事件总线，各节点使用相同的主题前缀和独立的消息来源标识。事务提交后通过 `auth.jwk.invalidate` 通知同一实例丢弃提示。离线操作、漏收或重复消息不改变数据库的最终判断。该开关与账本数据库拓扑、outbox 调度相互独立。
+
+## 历史 Redis JWK 框架说明
 
 本项目使用 Redis 存储 JWK（JSON Web Key）密钥，支持集群部署和密钥轮换。
 

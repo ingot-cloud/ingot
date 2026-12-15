@@ -77,6 +77,10 @@ public final class JdbcSecurityLedger {
 
     /** 执行本地原子单元；控制记录和一致性校验失败会回滚，不执行缓存回退。 */
     public <T> T transaction(Function<JdbcSecurityLedger, T> action) {
+        return guarded(() -> action.apply(this), true);
+    }
+
+    private <T> T guarded(java.util.function.Supplier<T> work, boolean verifyControlSeparately) {
         try {
             return transactions.execute(status -> {
                 Object connection = TransactionSynchronizationManager.getResource(jdbc.getDataSource());
@@ -84,10 +88,10 @@ public final class JdbcSecurityLedger {
                 boolean verified = connection != null && connection == previous;
                 if (!verified) {
                     guard.verify();
-                    requireControl(LedgerMode.REQUIRED);
+                    if (verifyControlSeparately) requireControl(LedgerMode.REQUIRED);
                     if (connection != null) verifiedConnection.set(connection);
                 }
-                try { return action.apply(this); }
+                try { return work.get(); }
                 finally {
                     if (!verified) {
                         if (previous == null) verifiedConnection.remove(); else verifiedConnection.set(previous);
@@ -98,6 +102,24 @@ public final class JdbcSecurityLedger {
             throw new DataAccessResourceFailureException("Security ledger state is unavailable", invalidState);
         }
     }
+
+    /** 同一语句读取 UTC、加密控制行和候选行。先验证控制行，再允许调用方使用快照。 */
+    <T> T signingTransaction(String hint, Function<SigningRead, T> action) {
+        return guarded(() -> {
+            String query = "SELECT " + projection(LedgerTable.CONTROL, "c") + ","
+                    + projection(LedgerTable.SIGNING_KEY, "k") + ", UTC_TIMESTAMP(6) AS db_now"
+                    + " FROM auth_security_control c LEFT JOIN auth_security_signing_key k"
+                    + " ON k.authority_incarnation=c.authority_incarnation AND k.id=?"
+                    + " WHERE c.id=? AND c.authority_incarnation=?";
+            SigningRead read = jdbc.queryForObject(query, (rs, row) -> new SigningRead(
+                    verifyControl(decode(LedgerTable.CONTROL, rs, "c_"), LedgerMode.REQUIRED),
+                    rs.getString("k_id") == null ? null : decode(LedgerTable.SIGNING_KEY, rs, "k_"),
+                    rs.getObject("db_now", LocalDateTime.class).toInstant(ZoneOffset.UTC)), hint, CONTROL_ID, incarnation);
+            return action.apply(read);
+        }, false);
+    }
+
+    record SigningRead(LedgerEntry control, LedgerEntry candidate, Instant now) {}
 
     /** 仅为全空、已迁移的库建立 PREPARE 门禁；已有数据不得自动收编或覆盖。 */
     public void initializeEmpty() {
@@ -321,6 +343,9 @@ public final class JdbcSecurityLedger {
             values.add(timestamp(before));
         }
         if (table == LedgerTable.OPERATION) {
+            // 未补齐新密钥前保留原始吊销记录，即使实例长时间停机也能完成原工单。
+            extra += " AND (a.status IS NULL OR a.status <> ?)";
+            values.add(JwtKeyJournal.REPLACING_STATUS);
             extra += " AND (a.recovery_expires_at IS NULL OR a.recovery_expires_at < ?)"
                     + " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.SESSION.getValue()
                     + " s WHERE s.authority_incarnation = a.authority_incarnation AND s.id = a.result_sid"
@@ -411,6 +436,10 @@ public final class JdbcSecurityLedger {
 
     private LedgerEntry requireControl(LedgerMode expectedMode) {
         LedgerEntry control = read(LedgerTable.CONTROL, CONTROL_ID, false).orElseThrow(this::unavailable);
+        return verifyControl(control, expectedMode);
+    }
+
+    private LedgerEntry verifyControl(LedgerEntry control, LedgerMode expectedMode) {
         if (!Long.toString(SCHEMA_VERSION).equals(control.fields().get(LedgerField.SCHEMA_VERSION))
                 || !expectedMode.getValue().equals(control.fields().get(LedgerField.MODE))) throw unavailable();
         try {
@@ -446,6 +475,23 @@ public final class JdbcSecurityLedger {
         var columns = new ArrayList<>(List.of("id", "version", "expires_at", "payload"));
         COLUMNS.get(table).stream().sorted().map(LedgerField::getValue).forEach(columns::add);
         return columns.stream().map(column -> alias + "." + column + " AS " + alias + "_" + column).collect(Collectors.joining(","));
+    }
+
+    /** 同一快照返回当前及备用版本，再按到期时间展示历史，避免切换中重复或漏列。 */
+    List<LedgerEntry> signingInventory() {
+        requireTransaction();
+        return jdbc.query("SELECT * FROM auth_security_signing_key WHERE authority_incarnation=?"
+                        + " ORDER BY CASE status WHEN 'SIGNING' THEN 0 WHEN 'PREPARED' THEN 1 ELSE 2 END,"
+                        + " expires_at DESC, id LIMIT ?",
+                (rs, n) -> decode(LedgerTable.SIGNING_KEY, rs), incarnation, MAX_QUERY_ROWS);
+    }
+
+    /** 通过独立绑定摘要筛选本站 JWT 工单，固定有效期使截止顺序与登记顺序一致。 */
+    List<LedgerEntry> recentKeyOperations(String binding) {
+        requireTransaction();
+        return jdbc.query("SELECT * FROM auth_security_operation WHERE authority_incarnation=? AND binding_digest=?"
+                        + " ORDER BY expires_at DESC,id DESC LIMIT 20",
+                (rs, n) -> decode(LedgerTable.OPERATION, rs), incarnation, binding);
     }
 
     /** 统计各表所有实例的封装版本，不对外暴露业务行标识。 */

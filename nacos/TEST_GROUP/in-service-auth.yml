@@ -67,6 +67,9 @@ ingot:
     jwk:
       key-lifetime: 90d
       key-grace-period: 2h
+      # 0s 关闭预生成。多 Auth 节点可单独启用 Redis 失效通知。
+      prepare-before: 7d
+      cluster-enabled: false
     access:
       mode: local
       loginFailure:

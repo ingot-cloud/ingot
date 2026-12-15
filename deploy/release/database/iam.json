@@ -79,7 +79,7 @@
     "databases/iam/003_assignment_delegation.sql": "831ef720e8181ebf24c0895c47f5a4868694132e010608ebdb734c15b57ed31c",
     "databases/iam/004_policy_audit_migration.sql": "0838bfb55730665d6cf54db3cea47446c96a1ebaffc3fa9a6bc9e90b24634985",
     "databases/iam/005_auxiliary.sql": "1e24c4ea059e57fce53020265248294c5c952d73467ebfe831d02bb0e1cd82e1",
-    "databases/iam/006_bootstrap.sql": "a89e9c59a5448715ca2a6ec97e2207dfed12b35d86ac1314671265c8f6141d46",
+    "databases/iam/006_bootstrap.sql": "ac60ec1f10dc2eb7cdb6eda61b85b06a742008b7651cbce2ee22e65ff5ce7a82",
     "databases/iam/007_initial_platform_account.sql": "2f1be3563b6739c80bf45bdafdb7c946d25fb0da440e1ef529e0a5a0d52592f7",
     "ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql": "cbfbe601c2ebbb16c12729513d295a4ab553d997d40ac53ac2f80673e0d89d44",
     "ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql": "7426357f5466e9a06affe8b7b00023d846c28f279e0d8d44064329358eaa4da8",

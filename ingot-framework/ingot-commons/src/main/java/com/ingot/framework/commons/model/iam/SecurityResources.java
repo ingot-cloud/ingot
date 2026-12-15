@@ -32,10 +32,15 @@ public final class SecurityResources {
     /** 网关蜜罐观察记录。 */
     public static final String HONEYPOT_EVENT = "honeypot-event";
 
+    /** JWT 密钥管理由 Auth 执行，归属平台安全中心。 */
+    public static final ResourceDescriptor JWT_KEYS = descriptor("jwt-key", List.of(IamAction.PLATFORM_JWT_KEY_READ,
+            IamAction.PLATFORM_JWT_KEY_ROTATE, IamAction.PLATFORM_JWT_KEY_REVOKE), IamAction.PLATFORM_JWT_KEY_READ.getCode());
+
     private SecurityResources() {
     }
 
     private static final List<ResourceDescriptor> DESCRIPTORS = List.of(
+            JWT_KEYS,
             descriptor(CREDENTIAL_POLICY, List.of(
                     IamAction.PLATFORM_CREDENTIAL_POLICY_READ, IamAction.PLATFORM_CREDENTIAL_POLICY_CREATE,
                     IamAction.PLATFORM_CREDENTIAL_POLICY_UPDATE, IamAction.PLATFORM_CREDENTIAL_POLICY_DELETE),

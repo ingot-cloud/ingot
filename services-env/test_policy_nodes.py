@@ -41,6 +41,10 @@ class NodeTest(unittest.TestCase):
                 target = folder / node
                 body = dict(issued=now, expires=now+60, scope=site["scope"], rules=rules, revision=revision,
                             state=control.digest(rules))
+                if revision > 0:
+                    approval = dict(instance=site["instance"], requestId="ticket", action="revoke",
+                                    kid="first", targetKid=None, expires=now + 60)
+                    body["jwtApprovals"] = [approval, dict(approval, requestId="expired", expires=now)]
                 seal = dict(scope=site["scope"], revision=revision, state=body["state"], policy=control.digest(body))
                 control.atomic(target/"latest.json", control.signed(signer, seal))
                 control.atomic(target/"policy.json", control.signed(signer, body))

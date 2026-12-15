@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum LedgerKeyStatus {
-    SIGNING("SIGNING"), VERIFY("VERIFY"), RETIRED("RETIRED"), REVOKED("REVOKED");
+    PREPARED("PREPARED"), SIGNING("SIGNING"), VERIFY("VERIFY"), RETIRED("RETIRED"), REVOKED("REVOKED");
     /** JSON 和数据库稳定状态。 */
     @JsonValue @EnumValue private final String value;
     private static final Map<String, LedgerKeyStatus> BY_VALUE = EnumUtils.index(values(), LedgerKeyStatus::getValue);

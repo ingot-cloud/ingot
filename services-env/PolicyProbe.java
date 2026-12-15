@@ -62,6 +62,8 @@ public final class PolicyProbe {
         while ((command = commands.readLine()) != null) {
             try {
                 if (command.equals("expired")) {
+                    try { SecretPolicy.jwtApprovals("sim"); throw new AssertionError(); }
+                    catch (IllegalStateException expected) { /* 超期不得执行工单 */ }
                     for (String use : List.of("jwt", "ledger", "h2", "hmac-iam")) {
                         try { SecretPolicy.allows(use, "first"); throw new AssertionError(); }
                         catch (IllegalStateException expected) { /* 超期停用 */ }
@@ -69,6 +71,9 @@ public final class PolicyProbe {
                 } else {
                     boolean denied = command.equals("blocked");
                     boolean initial = command.equals("legacy");
+                    check(SecretPolicy.jwtApprovals("another").isEmpty());
+                    check(SecretPolicy.jwtApprovals("sim").equals(initial ? List.of()
+                            : List.of(new SecretPolicy.JwtApproval("ticket", "revoke", "first", null))));
                     check(SecretPolicy.permittedHeader(jwt) != denied);
                     try { decoder.decode(jwt); check(!denied); }
                     catch (JwtException failure) { check(denied); }

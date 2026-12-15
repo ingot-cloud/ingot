@@ -105,6 +105,8 @@ public enum IamActionOperation {
      * 撤销会话或令牌。
      */
     REVOKE("revoke", true),
+    /** 主动轮换密钥，必须实时授权。 */
+    ROTATE("rotate", true),
     /**
      * 强制清除对象及其全部关联。
      */

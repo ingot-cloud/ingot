@@ -58,7 +58,7 @@ spring:
             - id: in-service-auth
               uri: lb://in-service-auth
               predicates:
-                - Path=/auth/client/**
+                - Path=/auth/client/**,/auth/platform/jwt-keys,/auth/platform/jwt-keys/**
               filters:
                 - StripPrefix=1
 

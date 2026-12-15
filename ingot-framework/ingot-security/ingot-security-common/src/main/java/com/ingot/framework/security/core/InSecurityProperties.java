@@ -198,10 +198,19 @@ public class InSecurityProperties {
         private Duration keyLifetime = Duration.ofDays(90);
         
         /**
-         * 密钥轮换宽限期（默认 7 天）
+         * 密钥轮换宽限期（默认 2 小时）
          * 在此期间，旧密钥仍可用于验证 JWT
          */
         private Duration keyGracePeriod = Duration.ofHours(2);
+
+        /** 提前生成下一把签名密钥，零值关闭。 */
+        private Duration prepareBefore = Duration.ofDays(7);
+
+        /** 仅控制 Auth 签名元数据失效广播。 */
+        private boolean clusterEnabled;
+
+        /** 平台换钥是否必须独立签批。默认关闭，已接入签名策略的站点始终强制签批。 */
+        private boolean requireApproval;
         
         /**
          * 最大活跃密钥数量（默认 3 个）

@@ -113,6 +113,19 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual("d2", rule["active"])
         self.assertEqual({"d1": "AES256GCM", "d2": "SM4GCM"}, rule["used"])
 
+    def test_platform_jwt_approval_requires_commit(self):
+        ticket = "8482f0ae-c58d-442a-9f71-a9a9be5f98d0"
+        body = self.start("rotate", "jwt", "first", new="second", evidence=ticket)
+        self.assertEqual([], self.policy()["jwtApprovals"])
+        self.advance(body)
+        self.assertEqual([dict(requestId=ticket, action="rotate", kid="first", targetKid="second",
+                               expires=body["expires"], instance="sim")], self.policy()["jwtApprovals"])
+        self.advance(body)
+        self.assertEqual([], self.policy()["jwtApprovals"])
+        self.start("revoke", "jwt", "second", evidence=ticket)
+        self.assertIsNone(self.policy()["jwtApprovals"][0]["targetKid"])
+        self.assertIn("second", self.policy()["rules"]["jwt"]["blocked"])
+
     def test_partial_failure_stale_receipts_and_rollback(self):
         before = self.copies()
         body = self.start("rotate", "jwt", "first", new="second")

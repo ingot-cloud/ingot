@@ -143,6 +143,19 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(others,self.sql("""SELECT res.id,res.field_capabilities,res.version FROM iam_resource res JOIN iam_application app ON app.id=res.application_id
             WHERE app.code!='iam-tenant' OR res.code!='member' ORDER BY res.id"""))
 
+    def test_jwt_key_actions_and_repeat_upgrade(self):
+        self.bootstrap()
+        patch = (SCHEMA_DIRECTORY / "migrations" / "040_jwt_key_management.sql").read_text()
+        grants = self.count("iam_role_revision")
+        self.sql(patch)
+        self.sql(patch)
+        self.assertEqual(grants, self.count("iam_role_revision"))
+        self.assertEqual(3, self.count("iam_action", "code LIKE 'platform-security:jwt-key:%' AND enabled"))
+        self.assertEqual(["security.jwt.keys", "security.root"], self.sql("""
+            SELECT m.route_name FROM iam_menu m JOIN iam_menu_action ma ON m.id=ma.menu_id
+            JOIN iam_action a ON a.id=ma.action_id WHERE a.code='platform-security:jwt-key:read'
+            ORDER BY m.route_name""").splitlines())
+
     def test_honeypot_menu_and_scope(self):
         self.bootstrap()
         self.assertEqual('PLATFORM\t["ALL"]\t[]\t0', self.sql("""
@@ -289,8 +302,8 @@ class BootstrapSeedTest(unittest.TestCase):
             self.assertEqual(counts[table], self.count(table), table)
         self.assertIn('iam_security_mutation', tables)
         self.assertEqual(60, len(tables))
-        self.assertEqual(182, self.count('iam_action'))
-        self.assertEqual(41, self.count('iam_menu'))
+        self.assertEqual(185, self.count('iam_action'))
+        self.assertEqual(42, self.count('iam_menu'))
         for table in ['iam_tenant', 'iam_tenant_member', 'iam_authorization_audit',
                       'fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration', 'fw_security_event']:
             self.assertEqual(0, self.count(table), table)
@@ -383,9 +396,9 @@ class BootstrapSeedTest(unittest.TestCase):
     def test_catalog_seed_keeps_identity_creation_separate(self):
         self.bootstrap()
         self.assertEqual(5, self.count("iam_application"))
-        self.assertEqual(45, self.count("iam_resource"))
-        self.assertEqual(182, self.count("iam_action"))
-        self.assertEqual(41, self.count("iam_menu"))
+        self.assertEqual(46, self.count("iam_resource"))
+        self.assertEqual(185, self.count("iam_action"))
+        self.assertEqual(42, self.count("iam_menu"))
         self.assertEqual('FULL', self.sql("""
             SELECT JSON_UNQUOTE(JSON_EXTRACT(revision.resource_field_permissions,
                 CONCAT('$."',resource.id,'".visibility.phone')))
@@ -508,7 +521,7 @@ class BootstrapSeedTest(unittest.TestCase):
 
     def test_governance_grants_cover_own_domain_only(self):
         self.bootstrap()
-        for role, domain, expected in ((ADMIN_ROLE_CODE, "PLATFORM", 138),
+        for role, domain, expected in ((ADMIN_ROLE_CODE, "PLATFORM", 141),
                                        ("tenant-governance", "TENANT", 44)):
             covered = self.sql(f"""
                 SELECT COUNT(*) FROM iam_role_grant grant_row
@@ -672,8 +685,8 @@ class BootstrapSeedTest(unittest.TestCase):
                     ORDER BY menu.route_name
                 """).splitlines())
         self.assertEqual(len(fixtures) + 1, self.count('iam_role_assignment'))
-        self.assertEqual(82, self.count('iam_menu_action'))
-        self.assertEqual(29, self.count('iam_menu', "kind = 'PAGE'"))
+        self.assertEqual(84, self.count('iam_menu_action'))
+        self.assertEqual(30, self.count('iam_menu', "kind = 'PAGE'"))
         self.assertEqual(0, self.count('iam_action', "code IN ('platform:develop:client:query', "
                                       "'iam-tenant:role:upgrade', 'iam-platform:authorization:diagnose')"))
 
@@ -723,7 +736,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(13, self.count("iam_resource", "application_id = 500001"))
         self.assertEqual(44, self.count("iam_action", "application_id = 500001"))
         self.assertEqual(14, self.count("iam_menu", "application_id = 500001"))
-        self.assertEqual(182, self.count("iam_role_grant"))
+        self.assertEqual(185, self.count("iam_role_grant"))
 
     def test_manual_verification_seed_layers_on_the_cold_start_catalog(self):
         self.bootstrap()
@@ -735,7 +748,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(2, self.count("iam_account"))
         self.assertEqual(1, self.count("iam_platform_member"))
         self.assertEqual(2, self.count("iam_role_definition"))
-        self.assertEqual(182, self.count("iam_role_grant"))
+        self.assertEqual(185, self.count("iam_role_grant"))
         # The governance assignment resolves the platform revision from the seed, not a fixed id.
         self.assertEqual("1", self.sql("""
             SELECT COUNT(*) FROM iam_role_assignment assignment

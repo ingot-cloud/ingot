@@ -22,6 +22,7 @@ public class SecurityAuthorizationConfiguration {
     @Bean
     public ResourceRegistry resourceRegistry() {
         return new ResourceRegistry(SecurityResources.descriptors().stream()
+                .filter(resource -> !resource.key().equals(SecurityResources.JWT_KEYS.key()))
                 .map(GlobalProvider::new).map(ResourceObjectProvider.class::cast).toList());
     }
 
