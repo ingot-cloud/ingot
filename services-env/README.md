@@ -12,6 +12,19 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 
 脚本会调用仓库的 Gradle Wrapper，独立构建并运行环境工具。可通过绝对路径从其他目录调用，业务工程暂时无法同步时也能使用。准备 JDK 21 和 Git，Unix 还需要 Bash，Windows 使用本地 NTFS。首次运行需能获取 Wrapper 和工具依赖或已有缓存。用 `./services-env/setup.sh --help` 或 `.\services-env\setup.bat --help` 查看命令。构建和维护者回归见[插件说明](../ingot-plugin/ingot-environment-plugin/README.md)。
 
+## 选择与切换加密套件
+
+自定义 h2 协议和数据库字段加密可以分别选择套件，无需修改业务代码。**新实例在首次 Setup 前选套件，已有实例通过密钥轮换切换。** 只改 `suite` 无法替换原密钥。
+
+| 范围 | RSA 或 AES 套件 | 国密套件 | 新实例 | 已有实例 |
+|---|---|---|---|---|
+| h2 标记接口的请求和响应 | `RSA_AES256GCM`（模板默认） | `SM2_SM4GCM` | 在对应环境的 `in-security-crypto.yml` 配置[密钥对和活动 kid](#h2-双套件初装) | [预装新密钥并签发更高世代的清单](../docs/guides/deployment/SECRETS-LIFECYCLE.md#已有环境切换传输套件) |
+| IAM、Member 的受保护字段 | `AES256GCM` | `SM4GCM`（新库默认） | 在该环境的 `env.gradle` 设置 [fieldCrypto.suite](#fieldcrypto) | [预装新版本，验证双读后切换写入](../docs/guides/deployment/FIELD-CRYPTO.md#密钥策略与轮换) |
+
+例如，全新实例两处都选国密时，只需在默认模板上调整 h2，字段加密沿用默认值。h2 用 SM2 加密每次请求的内容密钥，用 SM4-GCM 加密请求和响应正文。字段加密直接用各服务独立的 SM4 密钥，不使用 h2 密钥。切换 h2 不会改写数据库。
+
+先在准备机做[只读盘点](../docs/guides/deployment/SECRETS-INVENTORY.md#如何读报告)，对照 `h2` 的活动 kid 和套件、`fieldCrypto` 的两份密钥环。盘点只反映本机文件。受管站点还要核对签名策略，部署后分别验证实际请求和数据库新写入。
+
 ## 密钥日常操作
 
 已有环境时，双击 **Tasks → ingot → `ingotSecretsDev`** 查看密钥版本、清单剩余时间和最近备份。TEST、PROD 分别用 `ingotSecretsTest`、`ingotSecretsProd`。这三个任务只读，每次 Setup 也会显示健康摘要。
@@ -441,7 +454,9 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
 
 实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。HYBRID 按 `key-pairs.<kid>.suite` 生成或核对材料。RSA 使用 2048 位 PKCS8 DER 私钥，SM2 使用 32 字节大端标量，环境变量均采用标准 Base64。初装时为生成的公钥签发清单，根私钥只保存在签发机受限目录的 `secrets.json` 的 `h2_roots` 中，不注入进程，不把该文件交付给服务。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
 
-**双套件初装示例**。仓库三组模板默认使用 RSA。若全新独立实例需要同时生成两套材料，在签发机的独立初装副本中，运行 NEW 之前把以下条目与 `in-security-crypto.yml` 的现有 RSA 条目并列放在 `ingot.security.crypto.hybrid.key-pairs` 下。示例按 DEV 命名，其他环境使用独立的 `kid` 和材料。
+### h2 双套件初装
+
+DEV、TEST、PROD 的仓库模板默认使用 RSA。首次以 `NEW` 运行 Setup 前，在签发机的独立初装副本中找到对应环境的 [in-security-crypto.yml](../nacos/DEV_GROUP/in-security-crypto.yml)。把以下条目与现有 RSA 条目并列放在 `ingot.security.crypto.hybrid.key-pairs` 下。示例按 DEV 命名，其他环境使用独立的 `kid` 和材料。
 
 ```yaml
 k-h2-dev-sm2:
@@ -450,7 +465,11 @@ k-h2-dev-sm2:
   private-key: ${CRYPTO_HYBRID_PRIVATE_KEY_H2_SM2}
 ```
 
-设置唯一的 `active-kid`。初装选择国密时设为 `k-h2-dev-sm2`，RSA 在同一清单中为 `accept`。私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。重复准备默认复用已签清单。个人 DEV 可授权原根续签，共享站点由独立签发方续签。不能用 NEW 给已有实例换钥。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。
+将 `ingot.security.crypto.hybrid.active-kid` 设为 `k-h2-dev-sm2`，与 `key-pairs` 同级。首次 Setup 生成两套材料并签发清单，SM2 为唯一的 `active`，RSA 为 `accept`。传输私钥只传给 BFF、IAM 和 Member。清单使用 RSA 的 SPKI DER 或 SM2 的 65 字节未压缩点。签名、活动项、套件、密钥配对或有效期不符时检查失败。部署预检需要 Python cryptography 和支持所选套件的 OpenSSL。首次交付按[目标前端构建](../deploy/release/README.md#目标前端构建)核对信任根和最低世代。
+
+重复准备默认复用已签清单。个人 DEV 可授权原根续签，共享站点由独立签发方续签。续签保留原套件。已有实例[切换套件](../docs/guides/deployment/SECRETS-LIFECYCLE.md#h2-签发端)时不能重跑初装来换钥。
+
+### 外置配置与部署预检
 
 选择外置模式时，在编排 .env 中指定 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 与核实的 IAM_DATABASE。额外核对 `INGOT_FIELD_KEY_DIR` 与生成的 `compose.env` 一致。也可按[部署说明](../deploy/services/README.md#单独交付)在同一 Shell 从生成结果传入库名，避免重复填写。Shell 同名选择与文件冲突会失败。未指定目录才使用编排旁旧 services-env，禁止混读。
 

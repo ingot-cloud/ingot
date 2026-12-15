@@ -81,6 +81,19 @@ python3 -B services-env/secrets_ops.py sync --env test
 
 ## h2 签发端
 
-正常切换先取得 BFF、IAM 和 Member 的预装回执。计划填写高于历史世代的 `generation`，`until` 等于最后一份以旧 kid 为活动版本的清单过期时间加 300 秒。续签不修改此截止。签发机的同一投递工具使用 `operation=manifest`，另填 `record`、`roots`、`pairs` 和 `clients`。记录文件首次从已核验的现行清单导入 `scope`、`roots`（公钥数组）、`generation`、`issued`、`expires`、`active` 和已有双签开始时间 `dual`。`roots` 输入文件单独保存 P-256 PKCS8 Base64 数组，`pairs` 只含各 kid 的 `suite` 与 `public-key`。输出为公开紧凑 JWS，记录文件保留已签清单、版本绑定及续签时间。向三服务交付清单和匹配的信任根，私钥只留在签发机。
+### 已有环境切换传输套件
+
+从 `RSA_AES256GCM` 切到 `SM2_SM4GCM`，或从国密切回 RSA，都按[传输密钥轮换](../../../specs/current/security/transport-crypto/SPEC.md#密钥与清单)处理。首次部署另见 [h2 双套件初装](../../../services-env/README.md#h2-双套件初装)。以下为正常轮换，泄露处置见下文。
+
+1. **预装新密钥**。为目标套件分配新 `kid` 和独立密钥对。在 BFF、IAM、Member 的每个实例注入新私钥，并保留旧私钥。环境变量变化后重建进程或容器。按 [Nacos 配置](../../../nacos/README.md)核对每个 `kid` 的套件、公钥和私钥变量引用。根私钥只留在签发机。
+2. **签发新清单**。受管站点按 `h2` 用途轮换，先取得三个服务的预装回执。计划填写高于历史世代的 `generation`，`until` 等于最后一份以旧 `kid` 为活动版本的清单过期时间加 300 秒。续签不修改此截止。新清单中目标 `kid` 为唯一的 `active`，旧 `kid` 在过渡期保留为 `accept`，供仍持有旧清单的客户端使用。
+3. **同步发布**。在 `in-security-crypto.yml` 的 `ingot.security.crypto.hybrid` 下成套发布 `active-kid`、已签的 `key-set`、匹配的 `key-pairs` 和 `trusted-roots`。受管站点同步投递签名策略。策略与清单的活动版本不一致或清单低于策略要求的世代时，服务会拒绝新的标记请求。逐实例确认加载成功再接流。
+4. **验证实际请求**。在平台端和租户端各做一次主动登录。核对前端从 `GET /api/crypto/public-keys` 验签得到的活动 `kid`、套件和世代，确认登录请求的 `In-Crypto-Kv` 对应新 `kid`，响应能通过认证并解密。接着验证 IAM、Member 的标记接口。仅看到 `In-Crypto-Md=h2` 无法判断使用了哪套算法。
+
+前端已支持两套算法，原有信任根和最低世代要求不变时，切换套件无需重新构建。调整内置信任根或最低世代时按[目标前端构建](../../../deploy/release/README.md#目标前端构建)重新交付。需要切回时仍要签发更高世代的清单，禁止恢复旧清单或启用已吊销的版本。
+
+### 签发输入与换根
+
+签发机的同一投递工具使用 `operation=manifest`，另填 `record`、`roots`、`pairs` 和 `clients`。记录文件首次从已核验的现行清单导入 `scope`、`roots`（公钥数组）、`generation`、`issued`、`expires`、`active` 和已有双签开始时间 `dual`。`roots` 输入文件单独保存 P-256 PKCS8 Base64 数组，`pairs` 只含各 kid 的 `suite` 与 `public-key`。输出为公开紧凑 JWS，记录文件保留已签清单、版本绑定及续签时间。
 
 每 14 天续签，最长效期 30 天，服务在剩余 7 天和 1 天告警。正常换根先交付能读双签的客户端，确认 `dualReady`，同一载荷由旧根和新根双签至少 30 天。确认 `oldExited` 后才可切成新根单签。泄露时先吊销原传输版本并隔离旧客户端，换根、换钥、提高前端最低世代，以 `compromised=true` 与已验证的 `clients.minimum` 直接签发新根单签。过期或已泄露的密钥不得用旧备份重新启用。
