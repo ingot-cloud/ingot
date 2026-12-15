@@ -127,6 +127,10 @@ public final class AuthorizationCandidateSql {
         String sql = q.kind() == AuthorizationCandidateKind.ACTION
                 ? "(x.name LIKE #{q.keyword} ESCAPE '!' OR x.resource_name LIKE #{q.keyword} ESCAPE '!')"
                 : "x.name LIKE #{q.keyword} ESCAPE '!'";
+        if (q.kind() == AuthorizationCandidateKind.OBJECT
+                && PlatformScopeObjectResource.find(q.objectResource()) == PlatformScopeObjectResource.ACCOUNT) {
+            sql = "%".equals(q.keyword()) ? "x.username_idx IS NOT NULL" : "x.username_idx = #{q.keyword}";
+        }
         if (!q.ids().isEmpty()) {
             sql += " AND x.id IN <foreach collection='q.ids' item='id' open='(' close=')' separator=','>#{id}</foreach>";
         }
@@ -207,7 +211,9 @@ public final class AuthorizationCandidateSql {
             case MEMBER -> { table="iam_platform_member"; label="display_name"; where=" WHERE status='ACTIVE'"; }
             case GROUP -> { table="iam_platform_group"; label="name"; }
             case ENTITLEMENT, TENANT -> { table="iam_tenant"; label="name"; where=" WHERE deleted_at IS NULL"; }
-            case ACCOUNT -> { table="iam_account"; label="username"; where=" WHERE deleted_at IS NULL"; }
+            case ACCOUNT -> {
+                return "SELECT id,username AS name,username_idx,NULL AS kind,NULL AS revision FROM iam_account WHERE deleted_at IS NULL";
+            }
             case APPLICATION -> { table="iam_application"; label="name"; where=" WHERE domain='" + PLATFORM_DOMAIN + "'"; }
             case RESOURCE -> { table="iam_resource"; label="name"; where=platformApplication(); }
             case ACTION -> { table="iam_action"; label="name"; where=platformApplication(); }

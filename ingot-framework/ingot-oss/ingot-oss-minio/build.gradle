@@ -2,7 +2,10 @@ apply from: "${project.getRootDir().path}/config/library-base.gradle"
 
 dependencies {
     implementation project(ingot.framework_core)
-    implementation(deps.minio)
+    implementation(deps.minio) {
+        exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'
+    }
+    implementation(deps.bouncycastle)
 
     api project(ingot.framework_oss_common)
 

@@ -218,7 +218,7 @@ class RoleWorkspaceMySqlHttpTest {
                 }), roles, roleStore, assignments, mock(DelegationAdmission.class), resources,
                 com.ingot.cloud.iam.fixture.PlatformAuthorizationCandidateFixture.create(access, mock(AuthorizationEvaluator.class), assignments,
                         IamMybatisTestAccess.delegations(source), roleStore, roles, candidates,
-                        new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of())), org.mockito.Mockito.mock(com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator.class),
+                        new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of())), org.mockito.Mockito.mock(com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator.class),
                 mock(TenantScopeCandidates.class), new DataSourceTransactionManager(source));
         var workspace = new PlatformRoleWorkspace(access, resources, roles, assignments, presenter,
                 IamMybatisTestAccess.mapper(source, RoleWorkspaceMapper.class));
@@ -226,7 +226,7 @@ class RoleWorkspaceMySqlHttpTest {
         web.registerBean(ServletWebServerFactory.class, () -> new TomcatServletWebServerFactory(0));
         var fieldCompiler = new com.ingot.cloud.iam.infrastructure.persistence.AuthorizationScopeTransportCompiler(mock(DepartmentClosure.class),
                 IamMybatisTestAccess.mapper(source, IamMemberDepartmentMapper.class));
-        var fieldRegistry = new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of());
+        var fieldRegistry = new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of());
         var fieldMetadata = new com.ingot.cloud.iam.application.authorization.extension.ResourceFieldMetadata(
                 IamMybatisTestAccess.mapper(source, IamApplicationMapper.class),
                 IamMybatisTestAccess.mapper(source, IamResourceMapper.class),

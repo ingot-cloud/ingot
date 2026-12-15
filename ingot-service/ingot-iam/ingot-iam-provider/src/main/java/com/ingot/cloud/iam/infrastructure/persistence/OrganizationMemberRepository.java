@@ -40,7 +40,7 @@ public class OrganizationMemberRepository {
     public Page<IamTenantMemberEntity> page(long tenantId, ObjectScope scope, Long departmentId, String keyword,
                                           List<BigInteger> selected, int page, int size, Long groupId, MemberPickerBranch branch) {
         var query = Wrappers.<IamTenantMemberEntity>lambdaQuery()
-                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getDisplayName,
+                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getTenantId, IamTenantMemberEntity::getDisplayName,
                         IamTenantMemberEntity::getAvatar, IamTenantMemberEntity::getStatus)
                 .eq(IamTenantMemberEntity::getTenantId, BigInteger.valueOf(tenantId))
                 .inSql(IamTenantMemberEntity::getAccountId, "SELECT id FROM iam_account WHERE enabled=TRUE AND deleted_at IS NULL");
@@ -74,7 +74,7 @@ public class OrganizationMemberRepository {
     public Page<IamTenantMemberEntity> pageEffective(long tenantId, ObjectScope scope, String keyword, long groupId,
             int page, int size) {
         var query = effectiveQuery(tenantId, scope, groupId)
-                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getDisplayName,
+                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getTenantId, IamTenantMemberEntity::getDisplayName,
                         IamTenantMemberEntity::getAvatar, IamTenantMemberEntity::getPhone,
                         IamTenantMemberEntity::getEmail, IamTenantMemberEntity::getStatus);
         if (keyword != null && !keyword.isBlank()) {

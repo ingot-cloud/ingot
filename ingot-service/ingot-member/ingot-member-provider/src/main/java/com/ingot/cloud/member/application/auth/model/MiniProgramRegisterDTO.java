@@ -12,5 +12,6 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class MiniProgramRegisterDTO extends SocialRegisterDTO {
+    @lombok.ToString.Exclude
     private String phoneCode;
 }

@@ -1,7 +1,6 @@
 package com.ingot.framework.data.mybatis.plugins;
 
 import java.sql.SQLException;
-import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,11 +8,12 @@ import java.util.Map;
 import com.alibaba.druid.DbType;
 import com.alibaba.druid.filter.FilterChain;
 import com.alibaba.druid.filter.FilterEventAdapter;
-import com.alibaba.druid.proxy.jdbc.JdbcParameter;
+import com.alibaba.druid.proxy.jdbc.PreparedStatementProxy;
 import com.alibaba.druid.proxy.jdbc.ResultSetProxy;
 import com.alibaba.druid.proxy.jdbc.StatementProxy;
 import com.alibaba.druid.sql.SQLUtils;
 import com.alibaba.druid.sql.ast.SQLStatement;
+import com.alibaba.druid.sql.visitor.ParameterizedOutputVisitorUtils;
 import com.alibaba.druid.sql.visitor.SchemaStatVisitor;
 import com.alibaba.druid.stat.TableStat;
 import com.alibaba.druid.util.StringUtils;
@@ -30,8 +30,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RequiredArgsConstructor
 public class DruidSqlLogFilter extends FilterEventAdapter {
-
-    private static final SQLUtils.FormatOption FORMAT_OPTION = new SQLUtils.FormatOption(false, false);
 
     private final MybatisProperties properties;
 
@@ -79,45 +77,28 @@ public class DruidSqlLogFilter extends FilterEventAdapter {
     public void statement_close(FilterChain chain, StatementProxy statement) throws SQLException {
         // 先调用父类关闭 statement
         super.statement_close(chain, statement);
-        // 支持动态开启
-        if (!properties.isShowSqlLog()) {
+        // 只取预编译模板，绝不读取 JDBC 绑定值。批处理、直接拼接及无法解析的 SQL 不输出原文。
+        if (!properties.isShowSqlLog() || !log.isInfoEnabled()
+                || !(statement instanceof PreparedStatementProxy prepared)) {
             return;
         }
-
-        // 是否开启调试
-        if (!log.isInfoEnabled()) {
-            return;
-        }
-
-        // 打印可执行的 sql
-        String sql = statement.getBatchSql();
-        // sql 为空直接返回
+        String sql = prepared.getSql();
         if (StringUtils.isEmpty(sql)) {
             return;
         }
-
         String dbType = statement.getConnectionProxy().getDirectDataSource().getDbType();
-
-        int parametersSize = statement.getParametersSize();
-        List<Object> parameters = new ArrayList<>(parametersSize);
-        for (int i = 0; i < parametersSize; ++i) {
-            // 转换参数，处理 java8 时间
-            parameters.add(getJdbcParameter(statement.getParameter(i)));
+        String template = logTemplate(sql, dbType);
+        if (!StringUtils.isEmpty(template)) {
+            printSql(template, statement);
         }
-        String formattedSql = SQLUtils.format(sql, DbType.of(dbType), parameters, FORMAT_OPTION);
-        printSql(formattedSql, statement);
     }
 
-    private static Object getJdbcParameter(JdbcParameter jdbcParam) {
-        if (jdbcParam == null) {
+    static String logTemplate(String sql, String dbType) {
+        try {
+            return ParameterizedOutputVisitorUtils.parameterize(sql, DbType.of(dbType));
+        } catch (RuntimeException ignored) {
             return null;
         }
-        Object value = jdbcParam.getValue();
-        // 处理 java8 时间
-        if (value instanceof TemporalAccessor) {
-            return value.toString();
-        }
-        return value;
     }
 
     private static void printSql(String sql, StatementProxy statement) {

@@ -40,7 +40,7 @@ class PlatformDelegationRoleCandidateTest {
     private final AuthorizationCandidateMapper candidates = mock(AuthorizationCandidateMapper.class);
     private final PlatformAuthorizationCandidateQueryService editor = com.ingot.cloud.iam.fixture.PlatformAuthorizationCandidateFixture.create(access,
             mock(AuthorizationEvaluator.class), mock(AssignmentRepository.class), mock(DelegationRepository.class),
-            mock(RoleRepository.class), mock(PlatformRoleFacade.class), candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of()));
+            mock(RoleRepository.class), mock(PlatformRoleFacade.class), candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of()));
 
     @Test
     void governanceCanQueryVersionWithoutAssignmentRead() {

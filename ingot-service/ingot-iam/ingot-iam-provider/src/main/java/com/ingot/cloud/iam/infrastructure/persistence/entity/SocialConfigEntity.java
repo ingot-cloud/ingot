@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import com.ingot.framework.commons.model.enums.CommonStatusEnum;
 import com.ingot.framework.commons.model.enums.SocialTypeEnum;
 import com.ingot.framework.core.utils.validation.Group;
@@ -55,6 +56,8 @@ public class SocialConfigEntity extends BaseModel<SocialConfigEntity> {
      * App Secret
      */
     @NotBlank(message = "{SysSocialDetails.appSecret}", groups = Group.Create.class)
+    @EncryptedField
+    @lombok.ToString.Exclude
     private String appSecret;
 
     /**

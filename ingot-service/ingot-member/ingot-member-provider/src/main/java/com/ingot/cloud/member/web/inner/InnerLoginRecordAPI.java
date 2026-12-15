@@ -45,7 +45,7 @@ public class InnerLoginRecordAPI implements RShortcuts {
 
         if (userId == null) {
             // 用户不存在，无需记录（防止枚举攻击，仅静默忽略）
-            log.debug("[InnerLoginRecordAPI] 未找到用户 username={}, 忽略登录记录", dto.getUsername());
+            log.debug("[InnerLoginRecordAPI] 未找到用户，忽略登录记录");
             return ok();
         }
 

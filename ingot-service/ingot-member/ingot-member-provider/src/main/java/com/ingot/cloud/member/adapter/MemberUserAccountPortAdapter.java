@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.mapper.MemberUserMapper;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.security.account.domain.model.UserAccount;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MemberUserAccountPortAdapter implements UserAccountPort {
 
+    private final FieldBindings fields;
     private final MemberUserMapper memberUserMapper;
 
     @Override
@@ -45,23 +47,23 @@ public class MemberUserAccountPortAdapter implements UserAccountPort {
     @Override
     public Optional<UserAccount> findByUsername(String username, UserTypeEnum userType) {
         LambdaQueryWrapper<MemberUser> query = Wrappers.lambdaQuery();
-        query.eq(MemberUser::getUsername, username);
-        MemberUser user = memberUserMapper.selectOne(query);
+        query.func(w -> fields.eq(w, MemberUser::getUsername, null, username));
+        MemberUser user = FieldBindings.checked(memberUserMapper.selectOne(query), MemberUser::getUsername, username);
         return Optional.ofNullable(user).map(this::toModel);
     }
 
     @Override
     public Optional<UserAccount> findByPhone(String phone, UserTypeEnum userType) {
         LambdaQueryWrapper<MemberUser> query = Wrappers.lambdaQuery();
-        query.eq(MemberUser::getPhone, phone);
-        MemberUser user = memberUserMapper.selectOne(query);
+        query.func(w -> fields.eq(w, MemberUser::getPhone, null, phone));
+        MemberUser user = FieldBindings.checked(memberUserMapper.selectOne(query), MemberUser::getPhone, phone);
         return Optional.ofNullable(user).map(this::toModel);
     }
 
     @Override
     public boolean existsByUsername(String username, UserTypeEnum userType) {
         LambdaQueryWrapper<MemberUser> query = Wrappers.lambdaQuery();
-        query.eq(MemberUser::getUsername, username);
+        query.func(w -> fields.eq(w, MemberUser::getUsername, null, username));
         return memberUserMapper.selectCount(query) > 0;
     }
 

@@ -30,7 +30,7 @@ public final class LedgerAuditOutbox {
         var type = reason == SessionRevokeReason.USER_LOGOUT ? SecurityEventType.LOGOUT
                 : reason == SessionRevokeReason.CONCURRENT_KICKOUT ? SecurityEventType.SESSION_CONCURRENT_KICKOUT : SecurityEventType.SESSION_REVOKED;
         enqueue(tx, base(tx, type).tenantId(online.getTenantId()).userId(online.getUserId()).userType(online.getUserType())
-                .account(online.getPrincipalName()).clientId(online.getClientId()).clientIp(online.getIpAddress()).userAgent(online.getUserAgent())
+                .clientId(online.getClientId()).clientIp(online.getIpAddress()).userAgent(online.getUserAgent())
                 .operatorId(actor).reasonCode(reason.getValue()).build());
     }
     /** 成功切换只由Auth原子提交登记一次，BFF丢响应或重复恢复不会重记密码登录。 */

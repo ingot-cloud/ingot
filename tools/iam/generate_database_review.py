@@ -12,7 +12,8 @@ TARGET = ROOT / 'docs/modules/iam/DATABASE-REVIEW.md'
 # 评估依据为当前生产入口；不使用行数、负载或碎片的虚构测量。
 NOTES = {
 'fw_oss_asset_upload': '一次性上传凭证按ID取得并在业务事务中消费；归属、用途、目标绑定与到期清理由上传框架维护，属于有效运行结构。',
-'iam_account': '全局账号按ID及登录名定位；手机号/邮箱索引服务匹配检索。账号、成员和外部用户标识不可混用。',
+'iam_security_mutation': '操作ID定位安全变更本地事务，账号域、版本与租约决定恢复边界。',
+'iam_account': '全局账号按ID及登录名摘要定位，手机号与邮箱使用独立 HMAC 索引。账号、成员和外部用户标识不可混用。',
 'iam_platform_member': '按账号唯一定位平台资格；状态列表使用status/id。account_id唯一索引同时防止重复资格。',
 'iam_tenant': '组织ID是组织事务的锁定对象；(id,owner_member_id)支持所属组织拥有者复合引用，不因id已有主键就删除。',
 'iam_tenant_member': '按组织/账号唯一定位资格，状态列表及跨域账号反查有独立索引；(tenant_id,id)用于同租户复合外键。',
@@ -56,7 +57,7 @@ NOTES = {
 'iam_field_policy': '一租户一字段策略，tenant_id主键即业务身份；operation_rules为数组，本轮不改变默认及合并规则。',
 'iam_field_rule': '按租户/场景/字段读取可见性规则；viewer_selector及target_scope是不同维度，不并入主键。',
 'iam_member_export': '任务按ID定位，租户/status/到期时间索引支持状态及清理；JSON成员快照可能较大，需要实际任务量及保留周期。',
-    'iam_member_workbook': '任务按ID定位，操作者与状态索引支持历史和过期清理；工作簿BLOB与一次性密码需按24小时保留期清理。',
+    'iam_member_workbook': '任务按ID定位，操作者与状态索引支持历史和过期清理；加密工作簿与一次性密码文件需按24小时保留期清理。',
     'iam_department_workbook': '任务按ID定位，操作者与状态索引支持历史和过期清理；原始工作簿与错误报告存对象存储，24小时保留后删除对象。',
     'iam_download_task': '任务按ID定位，租户/成员/创建时间支持我的下载分页，状态/到期索引支持清理；文件在对象存储，7天删除对象、30天删除记录。',
 'iam_authorization_audit': '审计按租户时间、操作者、分配创建及待投递分别检索；event_id唯一承担幂等。需实际保留量、写入速率和执行计划才能判断索引增删。',

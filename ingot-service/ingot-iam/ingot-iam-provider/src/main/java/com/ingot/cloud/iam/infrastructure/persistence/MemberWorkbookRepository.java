@@ -10,6 +10,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMemberWorkbookMa
 import com.ingot.cloud.iam.domain.download.ExportTaskStatus;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookKind;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookLimits;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Repository;
 public class MemberWorkbookRepository {
     private static final List<ExportTaskStatus> EXPIRABLE_STATUSES = List.of(
             ExportTaskStatus.PENDING, ExportTaskStatus.RUNNING, ExportTaskStatus.SUCCEEDED);
+    private final FieldBindings fields;
     private final IamMemberWorkbookMapper mapper;
 
     /**
@@ -104,9 +106,9 @@ public class MemberWorkbookRepository {
                 .set(IamMemberWorkbookEntity::getStatus, ExportTaskStatus.SUCCEEDED)
                 .set(IamMemberWorkbookEntity::getMemberIds, memberIds)
                 .set(IamMemberWorkbookEntity::getResult, result)
-                .set(IamMemberWorkbookEntity::getWorkbook, workbook)
-                .set(IamMemberWorkbookEntity::getErrorReport, errorReport)
-                .set(IamMemberWorkbookEntity::getPasswordFile, passwordFile)
+                .func(w -> fields.set(w, IamMemberWorkbookEntity::getWorkbook, tenantId, workbookId, workbook))
+                .func(w -> fields.set(w, IamMemberWorkbookEntity::getErrorReport, tenantId, workbookId, errorReport))
+                .func(w -> fields.set(w, IamMemberWorkbookEntity::getPasswordFile, tenantId, workbookId, passwordFile))
                 .set(IamMemberWorkbookEntity::getFailureReason, null)
                 .set(IamMemberWorkbookEntity::getCompletedAt, completedAt)) == 1;
     }

@@ -2,6 +2,7 @@ package com.ingot.cloud.member.service.biz.impl;
 
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaPhoneNumberInfo;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ingot.cloud.member.api.model.dto.user.MemberUserCreateByPhoneDTO;
 import com.ingot.cloud.member.service.biz.BizUserService;
@@ -28,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class LoginServiceImpl implements LoginService {
+    private static final String DEFAULT_NICKNAME_PREFIX = "用户";
+    private static final int NICKNAME_SUFFIX_LENGTH = 8;
+
     private final BizUserService bizUserService;
     private final UserSocialService userSocialService;
     private final WxMaServiceHelper wxMaServiceHelper;
@@ -46,7 +50,11 @@ public class LoginServiceImpl implements LoginService {
             case WECHAT_MINI_PROGRAM -> {
                 MemberUserCreateByPhoneDTO userCreateDTO = new MemberUserCreateByPhoneDTO();
                 userCreateDTO.setPhone(params.getPhone());
-                userCreateDTO.setNickname(params.getNickname());
+                String nickname = StrUtil.trim(params.getNickname());
+                // 昵称支持明文搜索，不自动复制授权手机号。
+                userCreateDTO.setNickname(StrUtil.isBlank(nickname) || nickname.equals(params.getPhone().strip())
+                        ? DEFAULT_NICKNAME_PREFIX + IdUtil.simpleUUID().substring(0, NICKNAME_SUFFIX_LENGTH)
+                        : nickname);
                 yield bizUserService.createIfPhoneNotUsed(userCreateDTO);
             }
             default -> throw new RuntimeException("暂未开放其它社交平台自主注册接口");
@@ -74,7 +82,6 @@ public class LoginServiceImpl implements LoginService {
         try {
             WxMaPhoneNumberInfo phoneNumberInfo = service.getUserService().getPhoneNoInfo(params.getPhoneCode());
             params.setPhone(phoneNumberInfo.getPhoneNumber());
-            params.setNickname(phoneNumberInfo.getPhoneNumber());
         } catch (WxErrorException e) {
             throw new RuntimeException(e);
         }

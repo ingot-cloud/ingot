@@ -20,10 +20,12 @@ public class SocialRegisterDTO implements Serializable {
     /**
      * 社交码，社交唯一标识
      */
+    @lombok.ToString.Exclude
     private String code;
     /**
      * 手机号
      */
+    @lombok.ToString.Exclude
     private String phone;
     /**
      * 头像
@@ -32,5 +34,6 @@ public class SocialRegisterDTO implements Serializable {
     /**
      * 昵称
      */
+    @lombok.ToString.Exclude
     private String nickname;
 }

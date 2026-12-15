@@ -1,6 +1,10 @@
 package com.ingot.cloud.iam.application.live;
 
 import com.ingot.cloud.iam.application.group.GroupService;
+import com.ingot.cloud.iam.configuration.IamFieldCryptoConfiguration;
+import com.ingot.framework.data.mybatis.crypto.FieldCryptoInterceptor;
+import com.ingot.framework.security.data.FieldCrypto;
+import com.ingot.framework.security.data.FieldCrypto.Column;
 import com.ingot.cloud.iam.application.assignment.PlatformAssignmentFacade;
 import com.ingot.cloud.iam.application.authorization.extension.LocalResourceAuthorizationClient;
 import com.ingot.cloud.iam.application.organization.MemberFacade;
@@ -154,8 +158,27 @@ class TenantLiveMySqlHttpTest {
         "delegate-a",new AuthorizationContext(AuthorizationDomain.TENANT,"10","3","103"),
         "recipient-a",new AuthorizationContext(AuthorizationDomain.TENANT,"10","4","104")));
 
+    private FieldCrypto crypto;
+    private FieldCryptoInterceptor encrypted;
+    private static final Column LOGIN = new Column("iam_account", "username", null);
+
+    private Object[] account(long id, String name) {
+        return new Object[]{id, crypto.encrypt(LOGIN, id, name.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                crypto.index(LOGIN, name)};
+    }
+
+    private void accounts(JdbcTemplate target, long start, int count, String prefix, int offset) {
+        for (int i = 0; i < count; i += 500) {
+            var rows = new ArrayList<Object[]>();
+            for (int n = i; n < Math.min(i + 500, count); n++) {
+                rows.add(account(start + n, prefix + (offset + n)));
+            }
+            target.batchUpdate("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(?,?,?,'fixture')", rows);
+        }
+    }
+
     @BeforeAll
-    void start() throws Exception {
+    void start(@org.junit.jupiter.api.io.TempDir Path folder) throws Exception {
         container=command("docker","run","--detach","--rm","--pull=never","--name","iam-tenant-live-"+UUID.randomUUID(),"-p","127.0.0.1::3306","-e","MYSQL_ALLOW_EMPTY_PASSWORD=yes","-e","MYSQL_ROOT_HOST=%","-e","MYSQL_DATABASE=fixture","mysql:8.4");
         var address=command("docker","port",container,"3306/tcp");
         var jdbcOptions="?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false";
@@ -165,7 +188,15 @@ class TenantLiveMySqlHttpTest {
         Path root=Path.of("").toAbsolutePath();while(!Files.exists(root.resolve("databases/iam/manifest.json")))root=root.getParent();
         new ResourceDatabasePopulator(new FileSystemResource(root.resolve("databases/ingot_iam.sql"))).execute(source);
         pool=new com.zaxxer.hikari.HikariDataSource();pool.setJdbcUrl("jdbc:mysql://"+address+"/ingot_iam"+jdbcOptions);pool.setUsername("root");pool.setPassword("");pool.setMaximumPoolSize(64);pool.setMinimumIdle(8);pool.setConnectionTimeout(5000);jdbc=new JdbcTemplate(pool);
-        jdbc.update("INSERT INTO iam_account(id,username,password_hash) VALUES(1,'fixture-1','not-a-credential'),(2,'fixture-2','not-a-credential'),(3,'fixture-3','not-a-credential'),(4,'fixture-4','not-a-credential')");
+        var path = Files.writeString(folder.resolve("iam.json"), """
+                {"scope":"test:live","domain":"iam","active":"a","indexId":"i","indexKey":"%s",
+                 "keys":{"a":{"suite":"SM4GCM","key":"%s"}}}
+                """.formatted(java.util.Base64.getEncoder().encodeToString(new byte[32]),
+                java.util.Base64.getEncoder().encodeToString(new byte[16])));
+        crypto = FieldCrypto.load(path, "iam");
+        encrypted = new IamFieldCryptoConfiguration().iamFieldCrypto(path, jdbc);
+        IamMybatisTestAccess.observeSql(pool, encrypted);
+        accounts(jdbc, 1, 4, "fixture-", 1);
         jdbc.update("INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(1001,1,'平台')");
         // 平台超管查询使用秒级时钟，夹具种子在首个请求前应已生效。
         jdbc.update("INSERT INTO iam_role_assignment(id,domain,subject_type,platform_member_id,revision_id,revision_kind,scope_bindings,valid_from,source) SELECT 900,'PLATFORM','MEMBER',1001,r.id,'SYSTEM','{}',UTC_TIMESTAMP(6)-INTERVAL 1 SECOND,'INITIALIZATION' FROM iam_role_revision r JOIN iam_role_definition d ON d.id=r.role_id WHERE d.domain='PLATFORM' AND d.kind='SYSTEM' ORDER BY r.revision DESC LIMIT 1");
@@ -228,7 +259,7 @@ class TenantLiveMySqlHttpTest {
         var groupService = new GroupService(access, IamMybatisTestAccess.audits(source), changes, groups,
                 IamMybatisTestAccess.recipients(source), closure, resources, organizationMembers, transactions);
         var manifests = com.ingot.cloud.iam.infrastructure.persistence.FieldTestSupport.manifests();
-        var registry = new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(
+        var registry = new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(encrypted,
                 IamMybatisTestAccess.mapper(source, AuthorizationCandidateMapper.class)).registry(List.of());
         var metadata = new com.ingot.cloud.iam.application.authorization.extension.ResourceFieldMetadata(
                 IamMybatisTestAccess.mapper(source, IamApplicationMapper.class),
@@ -339,8 +370,7 @@ class TenantLiveMySqlHttpTest {
     @Order(2)
     @EnabledIfEnvironmentVariable(named="IAM_TENANT_LIVE_PERFORMANCE_TEST",matches="true")
     void onlineEvaluationAt100TenantsAnd1000Members() throws Exception {
-        var accounts=new ArrayList<String>();for(int member=1;member<=1000;member++)accounts.add("("+(10000+member)+",'perf-"+member+"','not-a-credential')");
-        jdbc.execute("INSERT INTO iam_account(id,username,password_hash) VALUES"+String.join(",",accounts));
+        accounts(jdbc, 10001, 1000, "perf-", 1);
         jdbc.execute("INSERT INTO iam_application(id,code,domain,name) VALUES(900000,'perf-tenant','TENANT','性能测试')");
         for(int resource=0;resource<10;resource++) {
             jdbc.execute("INSERT INTO iam_resource(id,application_id,code,name,scope_capabilities,field_capabilities) VALUES("+(910000+resource)+",900000,'r"+resource+"','资源"+resource+"','[\"ALL\"]','[]')");
@@ -426,7 +456,7 @@ class TenantLiveMySqlHttpTest {
     private LocalResourceAuthorizationClient registerResourceClients(AnnotationConfigServletWebServerApplicationContext web,
             DataSource source, CurrentIdentityService identities, AuthorizationEvaluator evaluator) {
         var candidates=IamMybatisTestAccess.mapper(source,AuthorizationCandidateMapper.class);
-        var registry=new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of());
+        var registry=new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(encrypted, candidates).registry(List.of());
         var fields=new com.ingot.framework.authorization.field.FieldBindingRegistry(json);
         fields.register(MemberRecord.class,MemberResources.TENANT_MEMBER,IamAction.VALUE_TENANT_MEMBER_READ,com.ingot.framework.commons.annotation.field.FieldUse.READ);
         fields.register(MemberProfileInput.class,MemberResources.TENANT_MEMBER,IamAction.VALUE_TENANT_MEMBER_UPDATE,com.ingot.framework.commons.annotation.field.FieldUse.WRITE);
@@ -514,7 +544,7 @@ class TenantLiveMySqlHttpTest {
         var created=request(first,"platform","POST","/v1/platform/shared-roles",Map.of("code","dml-fixture","name","写入预算角色","definition",definition(action(IamAction.VALUE_TENANT_MEMBER_READ))));
         assertEquals(200,created.statusCode(),created.body());String role=data(created).path("id").asText();
         for(int index=0;index<100;index++) {
-            jdbc.update("INSERT INTO iam_account(id,username,password_hash) VALUES(?,?,'not-a-credential')",20000+index,"dml-"+index);
+            accounts(jdbc, 20000 + index, 1, "dml-", index);
             jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name) VALUES(?,10,?,'预算成员')",700000+index,20000+index);
             jdbc.update("INSERT INTO iam_role_assignment(id,domain,tenant_id,subject_type,tenant_member_id,role_id,role_kind,role_tenant_key,scope_bindings,valid_from,source) VALUES(?,'TENANT',10,'MEMBER',?,?,'SHARED',0,'{}','2000-01-01','MANUAL')",800000+index,700000+index,role);
         }
@@ -1049,7 +1079,7 @@ class TenantLiveMySqlHttpTest {
                     status.setRollbackOnly();
                     var now = clock.queryForObject("SELECT CURRENT_TIMESTAMP(6)", LocalDateTime.class);
                     assertEquals(500_000_000, now.getNano());
-                    clock.update("INSERT INTO iam_account(id,username,password_hash) VALUES(8420,'fractional-clock','not-a-credential')");
+                    clock.update("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(?,?,?,'fixture')", account(8420, "fractional-clock"));
                     clock.update("INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(8420,8420,'微秒边界')");
                     var revision = clock.queryForObject("SELECT revision_id FROM iam_role_assignment WHERE id=900", Long.class);
                     for (int offset = 1; offset <= 6; offset++) {
@@ -1300,10 +1330,7 @@ class TenantLiveMySqlHttpTest {
                 SELECT a.n+10*b.n+100*c.n+1000*d.n+10000*e.n
                   FROM digits a CROSS JOIN digits b CROSS JOIN digits c CROSS JOIN digits d CROSS JOIN digits e
                 """);
-        jdbc.execute("""
-                INSERT INTO iam_account (id, username, password_hash)
-                SELECT n+20000000, CONCAT('scale-fixture-',n), 'not-a-credential' FROM fixture_sequence
-                """);
+        accounts(jdbc, 20000000, 100000, "scale-fixture-", 0);
         jdbc.execute("""
                 INSERT INTO iam_tenant_member (id, tenant_id, account_id, display_name)
                 SELECT n+21000000,10,n+20000000,CONCAT('Member ',n) FROM fixture_sequence
@@ -1501,9 +1528,16 @@ class TenantLiveMySqlHttpTest {
         String update = action(IamAction.VALUE_TENANT_MEMBER_UPDATE);
         String resource = jdbc.queryForObject("SELECT resource_id FROM iam_action WHERE id=?",
                 BigInteger.class, new BigInteger(update)).toString();
-        jdbc.update("INSERT INTO iam_account(id,username,password_hash) VALUES(14801,'field-editor','fixture')");
-        jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name,phone,email) "
-                + "VALUES(14811,10,14801,'字段验证',?,?)", phone, email);
+        jdbc.update("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(?,?,?,'fixture')",
+                account(14801, "field-editor"));
+        var member = new com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity();
+        member.setId(BigInteger.valueOf(14811));
+        member.setTenantId(BigInteger.TEN);
+        member.setAccountId(BigInteger.valueOf(14801));
+        member.setDisplayName("字段验证");
+        member.setPhone(phone);
+        member.setEmail(email);
+        IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class).insert(member);
         jdbc.update("INSERT INTO iam_member_department(tenant_id,member_id,department_id) VALUES(10,14811,12)");
         ACTORS.put(actor, new AuthorizationContext(AuthorizationDomain.TENANT, "10", "14801", "14811"));
         try {
@@ -1546,7 +1580,8 @@ class TenantLiveMySqlHttpTest {
             var denied = request(first, actor, "PATCH", target,
                     Map.of("expectedVersion", version, "phone", "15500014812"));
             assertEquals(403, denied.statusCode(), denied.body());
-            assertEquals(phone, jdbc.queryForObject("SELECT phone FROM iam_tenant_member WHERE id=14811", String.class));
+            assertNotEquals(phone, jdbc.queryForObject("SELECT phone FROM iam_tenant_member WHERE id=14811", String.class));
+            assertEquals(phone, IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class).selectById(14811).getPhone());
             assertEquals(version, catalogResponse(first, actor, "GET", target, null).path("version").asText());
 
             expireMemberWritePreview.set(true);

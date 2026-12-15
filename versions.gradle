@@ -217,6 +217,7 @@ deps.amazon_awssdk = "software.amazon.awssdk:s3:${versions.amazon_awssdk}"
 deps.xxl_job = "com.xuxueli:xxl-job-core:${versions.xxl_job}"
 deps.caffeine = "com.github.ben-manes.caffeine:caffeine:${versions.caffeine}"
 deps.bouncycastle = "org.bouncycastle:bcprov-jdk18on:${versions.bouncycastle}"
+deps.bouncycastle_pkix = "org.bouncycastle:bcpkix-jdk18on:${versions.bouncycastle}"
 
 def plugins = [:]
 plugins.ingot_mybatis = "com.ingot:ingot-mybatisplus-plugin:${versions.ingot_plugin_mybatis}"

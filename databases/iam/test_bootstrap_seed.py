@@ -318,8 +318,8 @@ class BootstrapSeedTest(unittest.TestCase):
             with self.subTest(initial_fk_checks=initial_fk_checks):
                 # Organization and owner form a real FK cycle; runtime assignments reference seed roles.
                 self.sql("""
-                    INSERT INTO iam_account (id, username, password_hash)
-                        VALUES (900002, 'temporary-owner', 'fixture');
+                    INSERT INTO iam_account(id,username,username_idx,password_hash)
+                        VALUES (900002,'F1.fixture.900002',LPAD(900002,64,'0'),'fixture');
                     INSERT INTO iam_tenant (id, name) VALUES (800101, '临时组织');
                     INSERT INTO iam_tenant_member (id, tenant_id, account_id, display_name)
                         VALUES (800102, 800101, 900002, '临时所有者');
@@ -624,7 +624,7 @@ class BootstrapSeedTest(unittest.TestCase):
                 account, member, assignment = 852001 + index, 853001 + index, 854001 + index
                 kind, tenant = ('PLATFORM_CUSTOM', 'NULL') if domain == 'PLATFORM' else ('TENANT_CUSTOM', '850000')
                 self.sql(f"""
-                    INSERT INTO iam_account(id, username, password_hash) VALUES ({account}, '{code}', 'fixture');
+                    INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES ({account},'F1.fixture.{account}',LPAD({account},64,'0'),'fixture');
                     INSERT INTO iam_role_definition(id, domain, tenant_id, kind, code, name)
                         VALUES ({role}, '{domain}', {tenant}, '{kind}', '{code}', '{code}');
                     INSERT INTO iam_role_revision(id, role_id, kind, revision, metadata_overrides)
@@ -727,6 +727,9 @@ class BootstrapSeedTest(unittest.TestCase):
 
     def test_manual_verification_seed_layers_on_the_cold_start_catalog(self):
         self.bootstrap()
+        # 旧登录夹具只支持加密上线前的人工验证库。
+        self.sql("ALTER TABLE iam_account DROP CHECK ck_iam_account_seed, "
+                 "DROP CHECK ck_iam_account_username_cipher, DROP CHECK ck_iam_account_phone_cipher")
         self.sql(MANUAL_SEED.read_text())
         # The fixture only adds sign-in identities; the catalog stays exactly as seeded.
         self.assertEqual(2, self.count("iam_account"))

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ingot.cloud.iam.domain.identity.InitializationIdAllocator;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAccountMapper;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.security.account.domain.model.UserAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class AccountWriteRepository {
+    private final FieldBindings fields;
     private final IamAccountMapper accounts;
     private final InitializationIdAllocator ids;
 
@@ -100,10 +102,10 @@ public class AccountWriteRepository {
         BigInteger version = BigInteger.valueOf(expectedVersion);
         return accounts.update(active(account.getId())
                 .eq(IamAccountEntity::getVersion, version)
-                .set(IamAccountEntity::getUsername, account.getUsername())
+                .func(w -> fields.set(w, IamAccountEntity::getUsername, null, account.getId(), account.getUsername()))
                 .set(IamAccountEntity::getPasswordHash, account.getPassword())
-                .set(IamAccountEntity::getPhone, account.getPhone())
-                .set(IamAccountEntity::getEmail, account.getEmail())
+                .func(w -> fields.set(w, IamAccountEntity::getPhone, null, account.getId(), account.getPhone()))
+                .func(w -> fields.set(w, IamAccountEntity::getEmail, null, account.getId(), account.getEmail()))
                 .set(IamAccountEntity::getEnabled, Boolean.TRUE.equals(account.getEnabled()))
                 .set(IamAccountEntity::getMustChangePassword, Boolean.TRUE.equals(account.getMustChangePwd()))
                 .set(IamAccountEntity::getPasswordChangedAt, account.getPasswordChangedAt())
@@ -153,10 +155,10 @@ public class AccountWriteRepository {
                 .set(IamAccountEntity::getVersion, BigInteger.valueOf(expectedVersion + 1))
                 .set(IamAccountEntity::getUpdatedAt, now());
         if (phone != null) {
-            update.set(IamAccountEntity::getPhone, phone.isBlank() ? null : phone);
+            fields.set(update, IamAccountEntity::getPhone, null, accountId, phone.isBlank() ? null : phone);
         }
         if (email != null) {
-            update.set(IamAccountEntity::getEmail, email.isBlank() ? null : email);
+            fields.set(update, IamAccountEntity::getEmail, null, accountId, email.isBlank() ? null : email);
         }
         return accounts.update(update);
     }

@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ingot.cloud.iam.domain.authorization.ObjectScope;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAccountMapper;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Repository;
 public class AccountQueryRepository {
     private static final String PLATFORM_MEMBERSHIP =
             "SELECT 1 FROM iam_platform_member pm WHERE pm.account_id = iam_account.id";
+    private final FieldBindings fields;
     private final IamAccountMapper accounts;
 
     /**
@@ -98,9 +100,9 @@ public class AccountQueryRepository {
      * @return 账号或空
      */
     public IamAccountEntity findByUsername(String username) {
-        return accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getUsername, username)
-                .isNull(IamAccountEntity::getDeletedAt));
+        return FieldBindings.checked(accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
+                .func(w -> fields.eq(w, IamAccountEntity::getUsername, null, username))
+                .isNull(IamAccountEntity::getDeletedAt)), IamAccountEntity::getUsername, username);
     }
 
     /**
@@ -110,9 +112,9 @@ public class AccountQueryRepository {
      * @return 账号或空
      */
     public IamAccountEntity findByPhone(String phone) {
-        return accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getPhone, phone)
-                .isNull(IamAccountEntity::getDeletedAt));
+        return FieldBindings.checked(accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
+                .func(w -> fields.eq(w, IamAccountEntity::getPhone, null, phone))
+                .isNull(IamAccountEntity::getDeletedAt)), IamAccountEntity::getPhone, phone);
     }
 
     /**
@@ -123,9 +125,10 @@ public class AccountQueryRepository {
      */
     public List<IamAccountEntity> listByPhone(String phone) {
         return accounts.selectList(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getPhone, phone)
+                .func(w -> fields.eq(w, IamAccountEntity::getPhone, null, phone))
                 .isNull(IamAccountEntity::getDeletedAt)
-                .orderByAsc(IamAccountEntity::getId));
+                .orderByAsc(IamAccountEntity::getId)).stream()
+                .map(row -> FieldBindings.checked(row, IamAccountEntity::getPhone, phone)).toList();
     }
 
     /**
@@ -135,9 +138,9 @@ public class AccountQueryRepository {
      * @return 账号或空
      */
     public IamAccountEntity findByEmail(String email) {
-        return accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getEmail, email)
-                .isNull(IamAccountEntity::getDeletedAt));
+        return FieldBindings.checked(accounts.selectOne(Wrappers.<IamAccountEntity>lambdaQuery()
+                .func(w -> fields.eq(w, IamAccountEntity::getEmail, null, email))
+                .isNull(IamAccountEntity::getDeletedAt)), IamAccountEntity::getEmail, email);
     }
 
     /**

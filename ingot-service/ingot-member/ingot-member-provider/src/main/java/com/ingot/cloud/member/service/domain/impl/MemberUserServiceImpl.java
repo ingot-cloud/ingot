@@ -6,6 +6,7 @@ import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.api.model.enums.MemberErrorCode;
 import com.ingot.cloud.member.mapper.MemberUserMapper;
 import com.ingot.cloud.member.service.domain.MemberUserService;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.commons.utils.DateUtil;
 import com.ingot.framework.core.utils.validation.AssertionChecker;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, MemberUser> implements MemberUserService {
+    private final FieldBindings fields;
     private final AssertionChecker assertionChecker;
 
     private final RegisterUserUseCase registerUserUseCase;
@@ -82,7 +84,6 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
                 .userType(UserTypeEnum.APP)
                 .source(EventSource.MEMBER)
                 .operatorId(operator == null ? null : operator.getId())
-                .operatorName(operator == null ? null : operator.getUsername())
                 .build());
     }
 
@@ -90,7 +91,7 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
         if (StrUtil.isNotEmpty(update.getUsername())
                 && (current == null || !StrUtil.equals(update.getUsername(), current.getUsername()))) {
             assertionChecker.checkBiz(count(Wrappers.<MemberUser>lambdaQuery()
-                            .eq(MemberUser::getUsername, update.getUsername())) == 0,
+                            .func(w -> fields.eq(w, MemberUser::getUsername, null, update.getUsername()))) == 0,
                     MemberErrorCode.ExistUsername.getCode(),
                     "MemberUserServiceImpl.UsernameExist");
         }
@@ -98,7 +99,7 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
         if (StrUtil.isNotEmpty(update.getPhone())
                 && (current == null || !StrUtil.equals(update.getPhone(), current.getPhone()))) {
             assertionChecker.checkBiz(count(Wrappers.<MemberUser>lambdaQuery()
-                            .eq(MemberUser::getPhone, update.getPhone())) == 0,
+                            .func(w -> fields.eq(w, MemberUser::getPhone, null, update.getPhone()))) == 0,
                     MemberErrorCode.ExistPhone.getCode(),
                     "MemberUserServiceImpl.PhoneExist");
         }
@@ -106,7 +107,7 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
         if (StrUtil.isNotEmpty(update.getEmail())
                 && (current == null || !StrUtil.equals(update.getEmail(), current.getEmail()))) {
             assertionChecker.checkBiz(count(Wrappers.<MemberUser>lambdaQuery()
-                            .eq(MemberUser::getEmail, update.getEmail())) == 0,
+                            .func(w -> fields.eq(w, MemberUser::getEmail, null, update.getEmail()))) == 0,
                     MemberErrorCode.ExistEmail.getCode(),
                     "MemberUserServiceImpl.EmailExist");
         }

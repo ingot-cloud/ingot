@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.extension;
 
+import com.ingot.cloud.iam.infrastructure.persistence.FixtureFields;
 import com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.SecurityResources;
@@ -19,7 +20,7 @@ import static org.mockito.Mockito.mock;
  */
 class SecurityResourceRegistryTest {
     @Test void securityNamespaceMatchesCatalogAndKeepsExactAction() {
-        var registry=new BuiltinResourceProviders(mock(AuthorizationCandidateMapper.class)).registry(List.of());
+        var registry=new BuiltinResourceProviders(new FixtureFields(), mock(AuthorizationCandidateMapper.class)).registry(List.of());
         for (var descriptor:SecurityResources.descriptors()) {
             assertEquals(descriptor,registry.require(descriptor.key()).descriptor());
             assertNull(registry.find(new ResourceKey(AuthorizationDomain.PLATFORM,"iam-platform",descriptor.key().resourceCode())));

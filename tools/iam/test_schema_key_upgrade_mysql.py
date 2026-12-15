@@ -26,7 +26,7 @@ class SchemaKeyUpgradeMysqlTest(unittest.TestCase):
         self.query('ALTER TABLE iam_delegation_recipient_member DROP PRIMARY KEY,DROP COLUMN id;'
                    'ALTER TABLE password_history ADD INDEX idx_user_id(user_id);'
                    "INSERT INTO biz_leaf_alloc(biz_tag,max_id,step) VALUES('iam',100000,100);")
-        self.query("INSERT INTO iam_account(id,username,password_hash) VALUES(1,'a','fixture'),(2,'b','fixture');"
+        self.query("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(1,'F1.fixture.1',LPAD(1,64,'0'),'fixture'),(2,'F1.fixture.2',LPAD(2,64,'0'),'fixture');"
                    "INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(1001,1,'a'),(1002,2,'b');"
                    "INSERT INTO iam_tenant(id,name) VALUES(10,'tenant');"
                    "INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name) VALUES(101,10,1,'a'),(102,10,2,'b');"

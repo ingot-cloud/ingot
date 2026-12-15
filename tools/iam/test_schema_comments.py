@@ -11,8 +11,8 @@ from database_sources import ROOT
 class SchemaCommentsTest(unittest.TestCase):
     def test_all_manifest_tables_and_columns_have_documentation(self):
         definitions = tables()
-        self.assertEqual(59, len(definitions))
-        self.assertEqual(501, sum(len(t.columns) for t in definitions))
+        self.assertEqual(60, len(definitions))
+        self.assertEqual(519, sum(len(t.columns) for t in definitions))
         for table in definitions:
             self.assertTrue(comment(table.options), table.name)
             for name, definition in table.columns.items():
@@ -33,7 +33,7 @@ class SchemaCommentsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '未执行任何 ALTER'):
             preflight(query, snapshot)
         self.assertEqual(1, len(calls))
-        self.assertEqual(59,calls[0].count("SHOW CREATE"))
+        self.assertEqual(60,calls[0].count("SHOW CREATE"))
         self.assertTrue(all(sql.startswith('SHOW CREATE') for sql in calls))
         with self.assertRaisesRegex(ValueError, '快照'):
             preflight(query, {**snapshot, 'source_digest': 'outdated'})
@@ -83,7 +83,7 @@ class SchemaCommentsTest(unittest.TestCase):
     def test_workbook_blob_fields_are_documented_as_columns(self):
         workbook = next(table for table in tables() if table.name == 'iam_member_workbook')
         self.assertTrue({'workbook', 'error_report', 'password_file'} <= workbook.columns.keys())
-        self.assertTrue(all('MEDIUMBLOB' not in value for value in workbook.constraints))
+        self.assertTrue(all('LONGBLOB' not in value for value in workbook.constraints))
 
 
 if __name__ == '__main__':

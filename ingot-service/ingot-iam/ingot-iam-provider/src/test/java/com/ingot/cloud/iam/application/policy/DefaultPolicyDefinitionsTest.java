@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.policy;
 
+import com.ingot.cloud.iam.infrastructure.persistence.FixtureFields;
 import java.util.Map;
 
 import java.util.List;
@@ -51,7 +52,7 @@ class DefaultPolicyDefinitionsTest {
     }
 
     private static ResourceDescriptor member() {
-        return new BuiltinResourceProviders(null).registry(List.of())
+        return new BuiltinResourceProviders(new FixtureFields(), null).registry(List.of())
                 .require(BuiltinResourceProviders.TENANT_MEMBER_RESOURCE).descriptor();
     }
 }

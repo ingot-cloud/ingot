@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部59张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部60张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -32,11 +32,11 @@
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
 - 主要访问/写入：[AccountCredentialRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AccountCredentialRepository.java), [AccountQueryRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AccountQueryRepository.java), [AccountWriteRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AccountWriteRepository.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_account_email` (`email`)``；``KEY `idx_iam_account_phone` (`phone`)``；``UNIQUE KEY `uk_iam_account_username` (`username`)``。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_account_email` (`email_idx`)``；``KEY `idx_iam_account_phone` (`phone_idx`)``；``UNIQUE KEY `uk_iam_account_username` (`username_idx`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：``iam_platform_member(account_id) → (id)``；``iam_tenant_member(account_id) → (id)``。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：全局账号按ID及登录名定位；手机号/邮箱索引服务匹配检索。账号、成员和外部用户标识不可混用。
+- 判断：全局账号按ID及登录名摘要定位，手机号与邮箱使用独立 HMAC 索引。账号、成员和外部用户标识不可混用。
 - DDL证据：[001_identity.sql](../../../databases/iam/001_identity.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_account)。
 
 ### iam_platform_member — 保留（P3）
@@ -74,7 +74,7 @@
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
 - 主要访问/写入：[AccountCredentialRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AccountCredentialRepository.java), [AssignmentRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AssignmentRepository.java), [DelegationRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/DelegationRepository.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_tenant_member_account` (`account_id`,`status`)``；``KEY `idx_iam_tenant_member_status` (`tenant_id`,`status`,`id`)``；``UNIQUE KEY `uk_iam_tenant_member_account` (`tenant_id`,`account_id`)``；``UNIQUE KEY `uk_iam_tenant_member_domain` (`tenant_id`,`id`)``。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_tenant_member_account` (`account_id`,`status`)``；``KEY `idx_iam_tenant_member_email` (`tenant_id`,`email_idx`)``；``KEY `idx_iam_tenant_member_phone` (`tenant_id`,`phone_idx`)``；``KEY `idx_iam_tenant_member_status` (`tenant_id`,`status`,`id`)``；``UNIQUE KEY `uk_iam_tenant_member_account` (`tenant_id`,`account_id`)``；``UNIQUE KEY `uk_iam_tenant_member_domain` (`tenant_id`,`id`)``。
 - 本表引用外键：``CONSTRAINT `fk_iam_tenant_member_account` FOREIGN KEY (`account_id`) REFERENCES `iam_account` (`id`)``；``CONSTRAINT `fk_iam_tenant_member_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `iam_tenant` (`id`)``。
 - 被其他表引用：``iam_tenant(id, owner_member_id) → (tenant_id, id)``；``iam_member_department(tenant_id, member_id) → (tenant_id, id)``；``iam_department_leader(tenant_id, member_id) → (tenant_id, id)``；``iam_tenant_group_member(tenant_id, member_id) → (tenant_id, id)``；``iam_audience_member(tenant_id, member_id) → (tenant_id, id)``；``iam_delegation_grant(tenant_id, tenant_administrator_id) → (tenant_id, id)``；``iam_delegation_recipient_member(tenant_id, tenant_member_id) → (tenant_id, id)``；``iam_role_assignment(tenant_id, tenant_member_id) → (tenant_id, id)``；``iam_policy_selector_member(tenant_id, member_id) → (tenant_id, id)``。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -192,6 +192,20 @@
 - 关系重写：已改为差量写入及属性UPDATE。
 - 判断：按组读取部门来源，反向部门索引支撑展开；include_descendants是关系属性，本轮仅属性变化时UPDATE。
 - DDL证据：[001_identity.sql](../../../databases/iam/001_identity.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_tenant_group_department)。
+
+### iam_security_mutation — 保留（P3）
+
+安全变更跨库恢复的本地事务结果
+
+- 主键：`id`；宽度：64 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
+- 主要访问/写入：[IamSecurityMutationConfiguration.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutationConfiguration.java), [IamSecurityMutations.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutations.java)。
+- 有效二级索引/业务唯一键：``KEY `ix_security_mutation_account` (`account_id`,`created_at`)``；``KEY `ix_security_mutation_expiry` (`status`,`lease_until`,`id`)``；``UNIQUE KEY `uq_security_mutation_digest` (`request_digest`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：操作ID定位安全变更本地事务，账号域、版本与租约决定恢复边界。
+- DDL证据：[001_identity.sql](../../../databases/iam/001_identity.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_security_mutation)。
 
 ### iam_application — 保留（P3）
 
@@ -658,7 +672,7 @@
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；工作簿BLOB与一次性密码需按24小时保留期清理。
+- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；加密工作簿与一次性密码文件需按24小时保留期清理。
 - DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_member_workbook)。
 
 后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。

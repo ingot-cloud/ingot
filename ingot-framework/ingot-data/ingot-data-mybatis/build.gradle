@@ -5,6 +5,7 @@ dependencies {
     api(deps.mybatis.plus_jsqlparser)
     api(deps.mybatis.plus_join)
     api project(ingot.framework_data_mybatis_common)
+    api project(ingot.framework_security_data_crypto)
     api project(ingot.framework_data_mybatis_scope)
 
     implementation(deps.mybatis.plus_annotation)
@@ -14,6 +15,7 @@ dependencies {
 
     compileOnly(deps.alibaba.druid)
 
+    testImplementation(deps.alibaba.druid)
     testImplementation(deps.junit.jupiter)
     testRuntimeOnly(deps.junit.platform_launcher)
 }

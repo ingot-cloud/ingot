@@ -1,5 +1,7 @@
 package com.ingot.cloud.iam.application.diagnose;
 
+import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.cloud.iam.domain.authorization.AuthorizationView;
 
 import java.math.BigInteger;
@@ -61,6 +63,7 @@ public class AuditReferenceResolver {
     /** 没有版本名称时的版本显示。 */
     static final String REVISION_FALLBACK = "第%s版";
 
+    private final FieldBindings fields;
     private final AuditReferenceMapper references;
     private final IamTenantMemberMapper tenantMembers;
     private final IamPlatformMemberMapper platformMembers;
@@ -156,7 +159,8 @@ public class AuditReferenceResolver {
             tenants();
             if (domain == AuthorizationDomain.PLATFORM) {
                 simple(AuditReferenceType.ACCOUNT, has(IamAction.PLATFORM_ACCOUNT_READ, null),
-                        references::accounts);
+                        keys -> references.accounts(keys).stream().map(row -> new AuditReferenceRows.Name(row.id(),
+                                fields.read(IamAccountEntity::getUsername, null, row.id(), row.name()))).toList());
             }
         }
 

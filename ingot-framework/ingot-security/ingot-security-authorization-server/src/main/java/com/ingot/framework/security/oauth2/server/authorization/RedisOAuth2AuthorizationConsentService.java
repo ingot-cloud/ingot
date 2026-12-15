@@ -56,14 +56,12 @@ public class RedisOAuth2AuthorizationConsentService implements OAuth2Authorizati
             String snapshotJson = objectMapper.writeValueAsString(snapshot);
             // 授权同意无需过期时间（除非用户主动撤销）
             redisTemplate.opsForValue().set(key, snapshotJson);
-            log.debug("[RedisOAuth2AuthorizationConsentService] Saved consent: clientId={}, principalName={}, authorities={}",
+            log.debug("[RedisOAuth2AuthorizationConsentService] Saved consent: clientId={}, authorities={}",
                     authorizationConsent.getRegisteredClientId(),
-                    authorizationConsent.getPrincipalName(),
                     snapshot.getAuthorities().size());
         } catch (JsonProcessingException e) {
-            log.error("[RedisOAuth2AuthorizationConsentService] Failed to write value: clientId={}, principalName={}",
-                    authorizationConsent.getRegisteredClientId(),
-                    authorizationConsent.getPrincipalName());
+            log.error("[RedisOAuth2AuthorizationConsentService] Failed to write value: clientId={}",
+                    authorizationConsent.getRegisteredClientId());
         }
     }
 
@@ -74,8 +72,8 @@ public class RedisOAuth2AuthorizationConsentService implements OAuth2Authorizati
         String key = buildKey(authorizationConsent.getRegisteredClientId(), authorizationConsent.getPrincipalName());
         redisTemplate.delete(key);
 
-        log.debug("[RedisOAuth2AuthorizationConsentService] Removed consent: clientId={}, principalName={}",
-                authorizationConsent.getRegisteredClientId(), authorizationConsent.getPrincipalName());
+        log.debug("[RedisOAuth2AuthorizationConsentService] Removed consent: clientId={}",
+                authorizationConsent.getRegisteredClientId());
     }
 
     @Override
@@ -88,8 +86,8 @@ public class RedisOAuth2AuthorizationConsentService implements OAuth2Authorizati
         Object value = redisTemplate.opsForValue().get(key);
 
         if (value == null) {
-            log.debug("[RedisOAuth2AuthorizationConsentService] Consent not found: clientId={}, principalName={}",
-                    registeredClientId, principalName);
+            log.debug("[RedisOAuth2AuthorizationConsentService] Consent not found: clientId={}",
+                    registeredClientId);
             return null;
         }
 
@@ -106,11 +104,11 @@ public class RedisOAuth2AuthorizationConsentService implements OAuth2Authorizati
 
             return OAuth2AuthorizationConsentSnapshotMapper.fromSnapshot(snapshot, registeredClientRepository);
         } catch (JsonProcessingException e) {
-            log.error("[RedisOAuth2AuthorizationConsentService] Failed to read value: key={}", key, e);
+            log.error("[RedisOAuth2AuthorizationConsentService] Failed to read value: clientId={}", registeredClientId);
         }
 
-        log.error("[RedisOAuth2AuthorizationConsentService] Unexpected value type: clientId={}, principalName={}, type={}",
-                registeredClientId, principalName, value.getClass().getName());
+        log.error("[RedisOAuth2AuthorizationConsentService] Unexpected value type: clientId={}, type={}",
+                registeredClientId, value.getClass().getName());
         return null;
     }
 

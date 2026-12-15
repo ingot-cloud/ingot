@@ -35,7 +35,7 @@ class DevPrepareSqlTest(unittest.TestCase):
                  "UPDATE iam_action SET code='iam-platform:shared-role:publish' WHERE code='iam-platform:shared-role:update';"
                  "UPDATE iam_action SET enabled=TRUE WHERE code='iam-tenant:role:upgrade';")
         self.sql("""
-            INSERT INTO iam_account(id,username,password_hash) VALUES(1,'fixture-owner','not-a-credential'),(2,'fixture-member','not-a-credential');
+            INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(1,'F1.fixture.1',LPAD(1,64,'0'),'not-a-credential'),(2,'F1.fixture.2',LPAD(2,64,'0'),'not-a-credential');
             INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(1001,1,'平台');
             INSERT INTO iam_tenant(id,name) VALUES(10,'未上线组织');
             INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name) VALUES(101,10,1,'拥有者'),(102,10,2,'成员');

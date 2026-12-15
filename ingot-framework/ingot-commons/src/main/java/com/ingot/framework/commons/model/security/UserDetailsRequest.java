@@ -21,6 +21,7 @@ public class UserDetailsRequest implements Serializable {
     /**
      * 唯一编码，根据类型判断，可以是用户名或手机号或社交openId等
      */
+    @lombok.ToString.Exclude
     private String username;
     /**
      * 授权类型
@@ -48,5 +49,6 @@ public class UserDetailsRequest implements Serializable {
     /**
      * 社交code, {@code grantType} 为 com.ingot.framework.security.oauth2.core.IngotAuthorizationGrantType#SOCIAL 时，不为空
      */
+    @lombok.ToString.Exclude
     private String socialCode;
 }

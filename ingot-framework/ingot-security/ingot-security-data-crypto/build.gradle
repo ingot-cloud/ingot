@@ -1,0 +1,14 @@
+apply from: "${project.getRootDir().path}/config/library-base.gradle"
+
+dependencies {
+    implementation project(ingot.framework_commons)
+    implementation(deps.mybatis.plus_annotation)
+    implementation(deps.bouncycastle)
+    testImplementation(deps.junit.jupiter)
+    testImplementation(deps.mybatis.plus_core)
+    testRuntimeOnly(deps.junit.platform_launcher)
+}
+
+test {
+    useJUnitPlatform()
+}

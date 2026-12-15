@@ -20,6 +20,7 @@ public class AuthSuccessDTO implements Serializable {
     /**
      * 登录账号
      */
+    @lombok.ToString.Exclude
     private String username;
     /**
      * 登录组织

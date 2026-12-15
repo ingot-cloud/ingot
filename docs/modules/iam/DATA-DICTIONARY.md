@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 60 张表、514 个字段。
+manifest 管理 60 张表、519 个字段。
 
 ## 阅读约定
 
@@ -24,10 +24,13 @@ manifest 管理 60 张表、514 个字段。
 | 字段 | 定义 | 说明 |
 |---|---|---|
 | `id` | ``id BIGINT UNSIGNED NOT NULL`` | 全局登录账号记录标识 |
-| `username` | ``username VARCHAR(64) COLLATE utf8mb4_bin NOT NULL`` | 全局唯一登录名，大小写按二进制排序规则区分 |
+| `username` | ``username VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 全局唯一登录名，大小写按二进制排序规则区分（F1 密文） |
+| `username_idx` | ``username_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | username 独立 HMAC 等值索引 |
 | `password_hash` | ``password_hash VARCHAR(300) NOT NULL`` | 不可逆密码哈希，禁止作为响应明文返回 |
-| `phone` | ``phone VARCHAR(32) NULL`` | 账号登录手机号，可空；成员联系手机号独立保存 |
-| `email` | ``email VARCHAR(128) NULL`` | 账号邮箱，可空；成员联系邮箱独立保存 |
+| `phone` | ``phone VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 账号登录手机号，可空；成员联系手机号独立保存（F1 密文） |
+| `phone_idx` | ``phone_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | phone 独立 HMAC 等值索引 |
+| `email` | ``email VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 账号邮箱，可空；成员联系邮箱独立保存（F1 密文） |
+| `email_idx` | ``email_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | email 独立 HMAC 等值索引 |
 | `enabled` | ``enabled BOOLEAN NOT NULL DEFAULT TRUE`` | 是否启用：1启用、0停用；不代表已授予操作权限 |
 | `must_change_password` | ``must_change_password BOOLEAN NOT NULL DEFAULT FALSE`` | 是否要求下次登录修改密码：1是、0否 |
 | `password_changed_at` | ``password_changed_at DATETIME(6) NULL`` | 最近密码变更时间点，UTC；NULL表示尚无记录 |
@@ -40,10 +43,14 @@ manifest 管理 60 张表、514 个字段。
 约束与索引：
 
 ```sql
+CONSTRAINT ck_iam_account_seed CHECK (username_idx IS NOT NULL OR (id = 900001 AND username = 'platform'))
+CONSTRAINT ck_iam_account_username_cipher CHECK ((username IS NULL OR username LIKE 'F1.%' OR (id = 900001 AND username = 'platform' AND username_idx IS NULL)))
+CONSTRAINT ck_iam_account_phone_cipher CHECK ((phone IS NULL OR phone LIKE 'F1.%') AND ((phone IS NULL) = (phone_idx IS NULL)))
+CONSTRAINT ck_iam_account_email_cipher CHECK ((email IS NULL OR email LIKE 'F1.%') AND ((email IS NULL) = (email_idx IS NULL)))
 PRIMARY KEY (id)
-UNIQUE KEY uk_iam_account_username (username)
-KEY idx_iam_account_phone (phone)
-KEY idx_iam_account_email (email)
+UNIQUE KEY uk_iam_account_username (username_idx)
+KEY idx_iam_account_phone (phone_idx)
+KEY idx_iam_account_email (email_idx)
 CONSTRAINT ck_iam_account_id CHECK (id > 0)
 CONSTRAINT ck_iam_account_flags CHECK (enabled IN (0, 1) AND must_change_password IN (0, 1))
 ```
@@ -60,8 +67,8 @@ CONSTRAINT ck_iam_account_flags CHECK (enabled IN (0, 1) AND must_change_passwor
 | `account_id` | ``account_id BIGINT UNSIGNED NOT NULL`` | 关联全局登录账号ID，成员资格及联系资料与账号独立 |
 | `display_name` | ``display_name VARCHAR(128) NOT NULL`` | 当前管理域内的成员显示姓名 |
 | `avatar` | ``avatar VARCHAR(512) NULL`` | 头像对象路径，仅存bucket/objectName；响应按权限签发临时链接 |
-| `phone` | ``phone VARCHAR(32) NULL`` | 平台联系资料，不修改全局登录手机号 |
-| `email` | ``email VARCHAR(128) NULL`` | 平台联系资料，不修改全局账号邮箱 |
+| `phone` | ``phone VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 平台联系资料，不修改全局登录手机号（F1 密文） |
+| `email` | ``email VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 平台联系资料，不修改全局账号邮箱（F1 密文） |
 | `status` | ``status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'ACTIVE'`` | 平台成员资格：ACTIVE有效、SUSPENDED暂停、REMOVED移出；与账号启用状态独立 |
 | `version` | ``version BIGINT UNSIGNED NOT NULL DEFAULT 0`` | 记录乐观锁版本；变更时按所属业务事务递增 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | 记录创建时间点，UTC |
@@ -70,6 +77,8 @@ CONSTRAINT ck_iam_account_flags CHECK (enabled IN (0, 1) AND must_change_passwor
 约束与索引：
 
 ```sql
+CONSTRAINT ck_iam_platform_member_phone_cipher CHECK ((phone IS NULL OR phone LIKE 'F1.%'))
+CONSTRAINT ck_iam_platform_member_email_cipher CHECK ((email IS NULL OR email LIKE 'F1.%'))
 PRIMARY KEY (id)
 UNIQUE KEY uk_iam_platform_member_account (account_id)
 KEY idx_iam_platform_member_status (status, id)
@@ -121,8 +130,10 @@ CONSTRAINT fk_iam_tenant_owner
 | `account_id` | ``account_id BIGINT UNSIGNED NOT NULL`` | 关联全局登录账号ID，成员资格及联系资料与账号独立 |
 | `display_name` | ``display_name VARCHAR(128) NOT NULL`` | 当前管理域内的成员显示姓名 |
 | `avatar` | ``avatar VARCHAR(512) NULL`` | 头像对象路径，仅存bucket/objectName；响应按权限签发临时链接 |
-| `phone` | ``phone VARCHAR(32) NULL`` | 组织通讯录资料，不修改全局登录手机号 |
-| `email` | ``email VARCHAR(128) NULL`` | 组织通讯录资料，不修改全局登录邮箱 |
+| `phone` | ``phone VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 组织通讯录资料，不修改全局登录手机号（F1 密文） |
+| `phone_idx` | ``phone_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | phone 独立 HMAC 等值索引 |
+| `email` | ``email VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 组织通讯录资料，不修改全局登录邮箱（F1 密文） |
+| `email_idx` | ``email_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | email 独立 HMAC 等值索引 |
 | `status` | ``status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'ACTIVE'`` | 当前租户成员资格：ACTIVE有效、SUSPENDED暂停、REMOVED移出；移出保留历史标识 |
 | `version` | ``version BIGINT UNSIGNED NOT NULL DEFAULT 0`` | 记录乐观锁版本；变更时按所属业务事务递增 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | 记录创建时间点，UTC |
@@ -131,6 +142,10 @@ CONSTRAINT fk_iam_tenant_owner
 约束与索引：
 
 ```sql
+KEY idx_iam_tenant_member_phone (tenant_id, phone_idx)
+KEY idx_iam_tenant_member_email (tenant_id, email_idx)
+CONSTRAINT ck_iam_tenant_member_phone_cipher CHECK ((phone IS NULL OR phone LIKE 'F1.%') AND ((phone IS NULL) = (phone_idx IS NULL)))
+CONSTRAINT ck_iam_tenant_member_email_cipher CHECK ((email IS NULL OR email LIKE 'F1.%') AND ((email IS NULL) = (email_idx IS NULL)))
 PRIMARY KEY (id)
 UNIQUE KEY uk_iam_tenant_member_account (tenant_id, account_id)
 UNIQUE KEY uk_iam_tenant_member_domain (tenant_id, id)
@@ -1260,9 +1275,9 @@ CONSTRAINT ck_iam_member_export_ids CHECK (member_ids IS NULL OR JSON_TYPE(membe
 | `tenant_version` | ``tenant_version VARCHAR(32) COLLATE utf8mb4_bin NOT NULL`` | 登记任务时的组织版本，取iam_tenant.version |
 | `member_ids` | ``member_ids JSON NULL`` | 导出范围成员ID的JSON数组；导入或尚未快照时可空 |
 | `result` | ``result JSON NULL`` | 成功失败计数与逐行原因，不含初始密码明文 |
-| `workbook` | ``workbook MEDIUMBLOB NULL`` | 导出或上传校验后的xlsx工作簿 |
-| `error_report` | ``error_report MEDIUMBLOB NULL`` | 逐行失败报告xlsx；无失败时为空 |
-| `password_file` | ``password_file MEDIUMBLOB NULL`` | 新账号一次性初始密码xlsx；下载后清除 |
+| `workbook` | ``workbook LONGBLOB NULL`` | 导出或上传校验后的xlsx工作簿（F1 密文） |
+| `error_report` | ``error_report LONGBLOB NULL`` | 逐行失败报告xlsx（F1 密文）；无失败时为空 |
+| `password_file` | ``password_file LONGBLOB NULL`` | 新账号一次性初始密码xlsx（F1 密文）；下载后清除 |
 | `password_downloaded` | ``password_downloaded TINYINT(1) NOT NULL DEFAULT 0`` | 初始密码是否已一次性下载 |
 | `failure_reason` | ``failure_reason VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 整份任务失败的安全原因，不包含凭证及敏感原值 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL`` | 记录创建时间点，UTC |
@@ -1513,7 +1528,7 @@ KEY `idx_dict_scope` (`scope_type`,`tenant_id`,`app_id`) USING BTREE
 | `id` | ```id` bigint unsigned NOT NULL`` | 社交登录渠道配置记录标识 |
 | `tenant_id` | ```tenant_id` bigint unsigned DEFAULT NULL`` | 租户归属；NULL 表示平台全局配置 |
 | `app_id` | ```app_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL`` | 第三方平台分配的客户端App ID，不是IAM应用目录数字ID |
-| `app_secret` | ```app_secret` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL`` | 第三方应用密钥，可空；禁止在审计及字典示例中泄露 |
+| `app_secret` | ``app_secret VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 第三方应用密钥，可空；禁止在审计及字典示例中泄露（F1 密文） |
 | `redirect_url` | ```redirect_url` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL`` | 重定向地址 |
 | `name` | ```name` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL`` | 社交名称 |
 | `type` | ```type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL`` | 第三方登录渠道类型，对应社交登录渠道配置 |
@@ -1525,6 +1540,7 @@ KEY `idx_dict_scope` (`scope_type`,`tenant_id`,`app_id`) USING BTREE
 约束与索引：
 
 ```sql
+CONSTRAINT ck_iam_social_config_app_secret_cipher CHECK ((app_secret IS NULL OR app_secret LIKE 'F1.%'))
 PRIMARY KEY (`id`) USING BTREE
 ```
 

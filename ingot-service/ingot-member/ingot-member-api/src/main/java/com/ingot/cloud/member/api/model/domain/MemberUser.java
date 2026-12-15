@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import com.ingot.framework.commons.model.types.UserType;
 import com.ingot.framework.core.utils.sensitive.Sensitive;
 import com.ingot.framework.core.utils.sensitive.SensitiveMode;
@@ -45,13 +46,22 @@ public class MemberUser extends BaseModel<MemberUser> implements UserType {
     /**
      * 用户名
      */
+    @EncryptedField(searchable = true)
+    @ToString.Exclude
     private String username;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "username_idx", select = false)
+    @JsonIgnore
+    @ToString.Exclude
+    private String usernameIdx;
 
     /**
      * 密码
      */
     @JsonIgnore
     @TableField("`password`")
+    @ToString.Exclude
     private String password;
 
     /**
@@ -75,13 +85,35 @@ public class MemberUser extends BaseModel<MemberUser> implements UserType {
      * 手机号
      */
     @Sensitive(mode = SensitiveMode.MOBILE_PHONE)
+    @EncryptedField(searchable = true, lastFour = true)
+    @ToString.Exclude
     private String phone;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "phone_idx", select = false)
+    @JsonIgnore
+    @ToString.Exclude
+    private String phoneIdx;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "phone_last4_idx", select = false)
+    @JsonIgnore
+    @ToString.Exclude
+    private String phoneLast4Idx;
 
     /**
      * 邮件地址
      */
     @Sensitive(mode = SensitiveMode.EMAIL)
+    @EncryptedField(searchable = true, ignoreCase = true)
+    @ToString.Exclude
     private String email;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "email_idx", select = false)
+    @JsonIgnore
+    @ToString.Exclude
+    private String emailIdx;
 
     /**
      * 头像

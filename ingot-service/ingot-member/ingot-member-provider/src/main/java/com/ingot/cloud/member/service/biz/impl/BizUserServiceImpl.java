@@ -1,6 +1,7 @@
 package com.ingot.cloud.member.service.biz.impl;
 
 import com.ingot.cloud.member.asset.MemberImageAccess;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.iam.ImageUploadPurpose;
 import com.ingot.framework.security.core.context.SecurityAuthContext;
 import java.util.List;
@@ -50,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class BizUserServiceImpl implements BizUserService {
+    private final FieldBindings fields;
     private final MemberImageAccess images;
     private final MemberUserService userService;
     private final MemberUserTenantService userTenantService;
@@ -70,7 +72,15 @@ public class BizUserServiceImpl implements BizUserService {
     public IPage<MemberUser> conditionPage(Page<MemberUser> page, MemberUserDTO condition) {
         return userService.page(page, Wrappers.<MemberUser>lambdaQuery()
                 .like(StrUtil.isNotEmpty(condition.getNickname()), MemberUser::getNickname, condition.getNickname())
-                .like(StrUtil.isNotEmpty(condition.getPhone()), MemberUser::getPhone, condition.getPhone()));
+                .func(StrUtil.isNotEmpty(condition.getPhone()), query -> {
+                    String phone = condition.getPhone();
+                    if (phone.matches("[0-9]{4}")) {
+                        fields.lastFour(query, MemberUser::getPhone, phone);
+                    } else {
+                        assertionChecker.checkOperation(phone.matches("[0-9]{11}"), "MemberUserServiceImpl.PhoneSearch");
+                        fields.eq(query, MemberUser::getPhone, null, phone);
+                    }
+                }));
     }
 
     @Override
@@ -127,14 +137,14 @@ public class BizUserServiceImpl implements BizUserService {
         if (StrUtil.isNotEmpty(user.getPhone())
                 && !StrUtil.equals(user.getPhone(), current.getPhone())) {
             assertionChecker.checkOperation(userService.count(Wrappers.<MemberUser>lambdaQuery()
-                            .eq(MemberUser::getPhone, user.getPhone())) == 0,
+                            .func(w -> fields.eq(w, MemberUser::getPhone, null, user.getPhone()))) == 0,
                     "MemberUserServiceImpl.PhoneExist");
         }
 
         if (StrUtil.isNotEmpty(user.getEmail())
                 && !StrUtil.equals(user.getEmail(), current.getEmail())) {
             assertionChecker.checkOperation(userService.count(Wrappers.<MemberUser>lambdaQuery()
-                            .eq(MemberUser::getEmail, user.getEmail())) == 0,
+                            .func(w -> fields.eq(w, MemberUser::getEmail, null, user.getEmail()))) == 0,
                     "MemberUserServiceImpl.EmailExist");
         }
 
@@ -146,7 +156,8 @@ public class BizUserServiceImpl implements BizUserService {
     @Override
     public MemberUser createIfPhoneNotUsed(MemberUserCreateByPhoneDTO params) {
         MemberUser user = userService.getOne(Wrappers.<MemberUser>lambdaQuery()
-                .eq(MemberUser::getPhone, params.getPhone()));
+                .func(w -> fields.eq(w, MemberUser::getPhone, null, params.getPhone())));
+        FieldBindings.checked(user, MemberUser::getPhone, params.getPhone());
         if (user == null) {
             // 首次以手机号登录 / 注册：走账号域 RegisterUserUseCase，
             // 密码使用短 UUID 占位，强制用户首次登录修改密码。
@@ -234,7 +245,6 @@ public class BizUserServiceImpl implements BizUserService {
                 .userType(UserTypeEnum.APP)
                 .newPassword(randomPwd)
                 .operatorId(operator.getId())
-                .operatorName(operator.getUsername())
                 .source(EventSource.MEMBER)
                 .build());
 
@@ -264,7 +274,6 @@ public class BizUserServiceImpl implements BizUserService {
                 .targetStatus(Boolean.TRUE)
                 .reason(reason)
                 .operatorId(operator.getId())
-                .operatorName(operator.getUsername())
                 .source(EventSource.MEMBER)
                 .build());
     }
@@ -278,7 +287,6 @@ public class BizUserServiceImpl implements BizUserService {
                 .targetStatus(Boolean.FALSE)
                 .reason(reason)
                 .operatorId(operator.getId())
-                .operatorName(operator.getUsername())
                 .source(EventSource.MEMBER)
                 .build());
     }
@@ -293,7 +301,6 @@ public class BizUserServiceImpl implements BizUserService {
                 .reasonDetail(params.getReasonDetail())
                 .lockedUntil(params.getLockedUntil())
                 .operatorId(operator.getId())
-                .operatorName(operator.getUsername())
                 .source(EventSource.MEMBER)
                 .build());
     }
@@ -306,7 +313,6 @@ public class BizUserServiceImpl implements BizUserService {
                 .userType(UserTypeEnum.APP)
                 .reason(reason)
                 .operatorId(operator.getId())
-                .operatorName(operator.getUsername())
                 .source(EventSource.MEMBER)
                 .build());
     }

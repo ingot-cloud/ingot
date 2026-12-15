@@ -38,7 +38,7 @@ CREATE TABLE `iam_social_config` (
   `id` bigint unsigned NOT NULL COMMENT '社交登录渠道配置记录标识',
   `tenant_id` bigint unsigned DEFAULT NULL COMMENT '租户归属；NULL 表示平台全局配置',
   `app_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '第三方平台分配的客户端App ID，不是IAM应用目录数字ID',
-  `app_secret` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '第三方应用密钥，可空；禁止在审计及字典示例中泄露',
+    app_secret VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '第三方应用密钥，可空；禁止在审计及字典示例中泄露（F1 密文）',
   `redirect_url` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '重定向地址',
   `name` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '社交名称',
   `type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '第三方登录渠道类型，对应社交登录渠道配置',
@@ -46,6 +46,7 @@ CREATE TABLE `iam_social_config` (
   `created_at` datetime DEFAULT NULL COMMENT '记录创建时间点，UTC',
   `updated_at` datetime DEFAULT NULL COMMENT '记录最后更新时间点，UTC',
   `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间点，UTC；NULL表示未删除',
+    CONSTRAINT ck_iam_social_config_app_secret_cipher CHECK ((app_secret IS NULL OR app_secret LIKE 'F1.%')),
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='社交登录渠道配置';
 

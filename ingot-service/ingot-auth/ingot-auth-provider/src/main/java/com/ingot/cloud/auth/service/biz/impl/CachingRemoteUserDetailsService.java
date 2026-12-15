@@ -41,7 +41,7 @@ public class CachingRemoteUserDetailsService implements RemoteUserDetailsService
                 && params.getUserType() != null
                 && StringUtils.hasText(params.getUsername())
                 && accountLockSignalPort.isLockedByUsername(params.getUserType(), params.getUsername())) {
-            log.info("[AccountLockSignal] Auth cache hit username={}, skip Feign", params.getUsername());
+            log.info("[AccountLockSignal] Auth cache hit, skip Feign");
             throw new LockedException("Account is locked");
         }
         return delegate.fetchUserDetails(params);

@@ -5,6 +5,7 @@ import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.service.biz.BizUserService;
 import com.ingot.cloud.member.service.domain.MemberUserTenantService;
 import com.ingot.cloud.member.service.domain.MemberUserService;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.security.account.web.support.AuthContextSupport;
 import com.ingot.framework.commons.model.security.UserDetailsRequest;
 import com.ingot.framework.commons.model.security.UserDetailsResponse;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class UsernameIdentityResolver implements UserIdentityResolver {
+    private final FieldBindings fields;
     private final MemberUserService memberUserService;
 
     private final BizUserService bizUserService;
@@ -38,11 +40,14 @@ public class UsernameIdentityResolver implements UserIdentityResolver {
         String username = request.getUsername();
         // 1.作为手机号查询
         MemberUser user = memberUserService.getOne(Wrappers.<MemberUser>lambdaQuery()
-                .eq(MemberUser::getPhone, username));
+                .func(w -> fields.eq(w, MemberUser::getPhone, null, username)));
         if (user == null) {
             // 2.作为用户名查询
             user = memberUserService.getOne(Wrappers.<MemberUser>lambdaQuery()
-                    .eq(MemberUser::getUsername, username));
+                    .func(w -> fields.eq(w, MemberUser::getUsername, null, username)));
+            FieldBindings.checked(user, MemberUser::getUsername, username);
+        } else {
+            FieldBindings.checked(user, MemberUser::getPhone, username);
         }
         UserDetailsResponse response = IdentityUtil.map(user, request, bizUserService, tenants);
         // 用户名/密码登录：由账号域共享工具填充认证上下文

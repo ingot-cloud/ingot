@@ -173,7 +173,7 @@ public class TenantRepository {
             return;
         }
         for (IamTenantMemberEntity row : members.selectList(Wrappers.<IamTenantMemberEntity>lambdaQuery()
-                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getDisplayName,
+                .select(IamTenantMemberEntity::getId, IamTenantMemberEntity::getTenantId, IamTenantMemberEntity::getDisplayName,
                         IamTenantMemberEntity::getPhone, IamTenantMemberEntity::getEmail)
                 .in(IamTenantMemberEntity::getId, ids))) {
             OwnerContact contact = OwnerContact.of(row);

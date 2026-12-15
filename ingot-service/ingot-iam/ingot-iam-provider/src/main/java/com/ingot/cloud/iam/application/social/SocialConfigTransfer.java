@@ -24,6 +24,7 @@ public final class SocialConfigTransfer {
     public static SocialConfigRecord toRecord(SocialConfigEntity entity) {
         SocialConfigRecord target = new SocialConfigRecord();
         BeanUtils.copyProperties(entity, target);
+        target.setSecretConfigured(entity.getAppSecret() != null && !entity.getAppSecret().isBlank());
         return target;
     }
 }

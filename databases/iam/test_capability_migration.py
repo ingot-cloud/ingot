@@ -41,7 +41,7 @@ class CapabilityMigrationTest(seed.BootstrapSeedTest):
         grants=self.sql(protected)
         versions=self.sql('SELECT * FROM iam_role_revision ORDER BY id')
         self.sql("""
-          INSERT INTO iam_account(id,username,password_hash) VALUES(700001,'migration-reader','unused');
+          INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(700001,'F1.fixture.700001',LPAD(700001,64,'0'),'unused');
           INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(700002,700001,'迁移测试成员');
           INSERT INTO iam_delegation_grant(id,domain,platform_administrator_id,max_assignment_duration_seconds)
             VALUES(700003,'PLATFORM',700002,3600);

@@ -1,4 +1,5 @@
-# 本文件只配置本 profile 的 Nacos 接入与功能导入；功能参数和变量清单见 nacos/README.md。
+# 本地私有密钥环只提供默认路径，进程环境变量优先。文件缺失时拒绝启动。
+INGOT_MEMBER_FIELD_KEYS: ${user.home}/ingot-fields-dev/member.json
 spring:
   # 启动入口必须在拉取 Nacos 前可用；账号密码由 IDE/部署环境提供。数据库/Redis 凭据引用归各自 Nacos 文件。
   cloud:

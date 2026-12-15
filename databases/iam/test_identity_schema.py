@@ -78,9 +78,9 @@ class IdentitySchemaTest(unittest.TestCase):
         for schema in schema_files() + sources('frameworkSchemas'):
             self.sql(schema.read_text())
         self.sql("""
-            INSERT INTO iam_account (id, username, password_hash) VALUES
-                (1, 'fixture-one', 'not-a-login-credential'),
-                (2, 'fixture-two', 'not-a-login-credential');
+            INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES
+                (1,'F1.fixture.1',LPAD(1,64,'0'),'not-a-login-credential'),
+                (2,'F1.fixture.2',LPAD(2,64,'0'),'not-a-login-credential');
             INSERT INTO iam_platform_member (id, account_id, display_name) VALUES (1001, 1, 'Platform');
             INSERT INTO iam_tenant (id, name) VALUES (10, 'A'), (20, 'B');
             INSERT INTO iam_tenant_member (id, tenant_id, account_id, display_name) VALUES
@@ -344,7 +344,16 @@ class IdentitySchemaTest(unittest.TestCase):
         self.assertEqual('0', self.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='iam_field_rule' AND column_name='editable'"))
         self.sql("UPDATE iam_field_policy SET operation_rules='{}' WHERE tenant_id=10", error=3819)
 
+    def test_cipher_checks_reject_plaintext_and_missing_indices(self):
+        self.sql("UPDATE iam_account SET username='plain' WHERE id=1", error=3819)
+        self.sql("UPDATE iam_account SET username_idx=NULL WHERE id=1", error=3819)
+        self.sql("UPDATE iam_tenant_member SET phone='F1.fixture' WHERE id=101", error=3819)
+        self.sql("UPDATE iam_platform_member SET email='plain' WHERE id=1001", error=3819)
+
     def test_platform_member_contacts_migrate_once_and_remain_independent(self):
+        # 仅在测试 014 的一次性历史库重建旧列约束。新库禁止执行明文回填。
+        for table in ("iam_account", "iam_platform_member", "iam_tenant_member"):
+            self.sql(f"ALTER TABLE {table} DROP CHECK ck_{table}_phone_cipher, DROP CHECK ck_{table}_email_cipher")
         self.sql("UPDATE iam_account SET phone='13800000001',email='login@example.com' WHERE id=1")
         self.sql("UPDATE iam_account SET phone='13800000003',email='deleted@example.com',deleted_at=UTC_TIMESTAMP() WHERE id=2")
         self.sql("INSERT INTO iam_platform_member(id,account_id,display_name) VALUES (1002,2,'Deleted account member')")

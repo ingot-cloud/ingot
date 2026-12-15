@@ -16,6 +16,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamPlatformMemberMa
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
 import com.ingot.cloud.iam.infrastructure.storage.IamOssPaths;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class MemberWriteRepository {
+    private final FieldBindings fields;
     private final IamPlatformMemberMapper platformMembers;
     private final IamTenantMemberMapper tenantMembers;
     private final IamDepartmentMapper departments;
@@ -171,8 +173,8 @@ public class MemberWriteRepository {
                 .eq(IamTenantMemberEntity::getStatus, MemberStatus.REMOVED)
                 .set(IamTenantMemberEntity::getDisplayName, displayName)
                 .set(IamTenantMemberEntity::getAvatar, avatar)
-                .set(IamTenantMemberEntity::getPhone, phone)
-                .set(IamTenantMemberEntity::getEmail, email)
+                .func(w -> fields.set(w, IamTenantMemberEntity::getPhone, tenantId, memberId, phone))
+                .func(w -> fields.set(w, IamTenantMemberEntity::getEmail, tenantId, memberId, email))
                 .set(IamTenantMemberEntity::getStatus, MemberStatus.ACTIVE)
                 .set(IamTenantMemberEntity::getVersion, version.add(BigInteger.ONE))
                 .set(IamTenantMemberEntity::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
@@ -208,8 +210,8 @@ public class MemberWriteRepository {
                 .eq(IamPlatformMemberEntity::getVersion, version)
                 .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_DISPLAY_NAME), IamPlatformMemberEntity::getDisplayName, displayName)
                 .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_AVATAR), IamPlatformMemberEntity::getAvatar, IamOssPaths.store(avatar))
-                .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_PHONE), IamPlatformMemberEntity::getPhone, phone == null || phone.isBlank() ? null : phone)
-                .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_EMAIL), IamPlatformMemberEntity::getEmail, email == null || email.isBlank() ? null : email)
+                .func(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_PHONE), w -> fields.set(w, IamPlatformMemberEntity::getPhone, null, memberId, phone == null || phone.isBlank() ? null : phone))
+                .func(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_EMAIL), w -> fields.set(w, IamPlatformMemberEntity::getEmail, null, memberId, email == null || email.isBlank() ? null : email))
                 .set(IamPlatformMemberEntity::getVersion, version.add(BigInteger.ONE))
                 .set(IamPlatformMemberEntity::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
     }
@@ -236,8 +238,8 @@ public class MemberWriteRepository {
                 .ne(IamTenantMemberEntity::getStatus, MemberStatus.REMOVED)
                 .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_DISPLAY_NAME), IamTenantMemberEntity::getDisplayName, displayName)
                 .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_AVATAR), IamTenantMemberEntity::getAvatar, IamOssPaths.store(avatar))
-                .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_PHONE), IamTenantMemberEntity::getPhone, phone == null || phone.isBlank() ? null : phone)
-                .set(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_EMAIL), IamTenantMemberEntity::getEmail, email == null || email.isBlank() ? null : email)
+                .func(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_PHONE), w -> fields.set(w, IamTenantMemberEntity::getPhone, tenantId, memberId, phone == null || phone.isBlank() ? null : phone))
+                .func(suppliedFields.contains(com.ingot.cloud.iam.domain.policy.MemberFieldKey.VALUE_EMAIL), w -> fields.set(w, IamTenantMemberEntity::getEmail, tenantId, memberId, email == null || email.isBlank() ? null : email))
                 .set(IamTenantMemberEntity::getVersion, version.add(BigInteger.ONE))
                 .set(IamTenantMemberEntity::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
     }

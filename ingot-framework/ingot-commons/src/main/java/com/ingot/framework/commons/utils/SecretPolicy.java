@@ -151,6 +151,20 @@ public final class SecretPolicy {
         return id != null && !id.isBlank() && (INSTANCE == null || INSTANCE.accepts(purpose, id));
     }
 
+    /** 策略受管时禁止跨环境装载业务材料。 */
+    public static boolean matchesScope(String scope) {
+        return !managed() || INSTANCE.scope.equals(scope);
+    }
+
+    /** 字段密钥只能使用签名策略登记的版本和套件组合。 */
+    public static boolean permitsSuite(String purpose, String id, String suite) {
+        if (!managed()) return true;
+        synchronized (INSTANCE) {
+            return INSTANCE.accepts(purpose, id)
+                    && suite.equals(INSTANCE.rule(purpose).required("used").required(id).textValue());
+        }
+    }
+
     /** 网关仅用未验签的受保护头提前拒绝。成功仍须经 Auth 验签和在线态核对。 */
     public static boolean permittedHeader(String token) {
         if (!managed()) return true;

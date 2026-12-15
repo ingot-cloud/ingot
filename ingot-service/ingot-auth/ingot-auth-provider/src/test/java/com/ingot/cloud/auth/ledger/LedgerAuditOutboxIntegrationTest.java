@@ -27,6 +27,8 @@ class LedgerAuditOutboxIntegrationTest extends LedgerMysqlFixture {
         var attempts = new AtomicInteger(); var delivered = new ArrayList<String>();
         var audit = new LedgerAuditOutbox(record -> {
             delivered.add(record.getEventId()); assertNull(record.getSessionId());
+            assertNull(record.getAccount());
+            assertEquals(1L, record.getUserId());
             if (attempts.incrementAndGet() == 1) throw new IllegalStateException("fixture lost reply");
         });
         var reconciler = reconciler(audit); reconciler.reconcileAudit();
@@ -65,7 +67,7 @@ class LedgerAuditOutboxIntegrationTest extends LedgerMysqlFixture {
         assertEquals(LedgerOutboxStatus.DONE.getValue(), read("critical").fields().get(LedgerField.STATUS));
     }
     private void enqueue(JdbcSecurityLedger tx) {
-        LedgerAuditOutbox.revoked(tx, OnlineToken.builder().sid("must-not-enter-audit").userId(1L).tenantId(2L).clientId("client").build(), SessionRevokeReason.USER_LOGOUT, 1L);
+        LedgerAuditOutbox.revoked(tx, OnlineToken.builder().sid("must-not-enter-audit").principalName("sensitive-account").userId(1L).tenantId(2L).clientId("client").build(), SessionRevokeReason.USER_LOGOUT, 1L);
     }
     private LedgerEntry read(String id) { return ledger.transaction(tx -> tx.read(LedgerTable.OUTBOX, id, false).orElseThrow()); }
     private LedgerReconciler reconciler(LedgerAuditOutbox audit) {

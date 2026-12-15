@@ -20,6 +20,7 @@ public class MemberUserCreateByPhoneDTO implements Serializable {
     /**
      * 手机号
      */
+    @lombok.ToString.Exclude
     private String phone;
 
     /**

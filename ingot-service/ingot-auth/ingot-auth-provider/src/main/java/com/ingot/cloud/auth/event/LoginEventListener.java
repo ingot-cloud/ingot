@@ -41,8 +41,8 @@ public class LoginEventListener {
     @EventListener(LoginSuccessEvent.class)
     public void onLoginSuccess(LoginSuccessEvent event) {
         AuthSuccessDTO payload = event.payload();
-        log.info("[LoginEventListener] 登录成功 username={} userId={} userType={} ip={}",
-                payload.getUsername(), payload.getUserId(), payload.getUserType(), payload.getIp());
+        log.info("[LoginEventListener] 登录成功 userId={} userType={} ip={}",
+                payload.getUserId(), payload.getUserType(), payload.getIp());
 
         String userType = payload.getUserType();
         try {
@@ -70,8 +70,8 @@ public class LoginEventListener {
                 log.debug("[LoginEventListener] 未识别用户类型，跳过 userType={}", userType);
             }
         } catch (Exception e) {
-            log.error("[LoginEventListener] 通知下游登录成功失败 username={} userType={}",
-                    payload.getUsername(), userType, e);
+            log.error("[LoginEventListener] 通知下游登录成功失败 userType={} exception={}",
+                    userType, e.getClass().getSimpleName());
         }
     }
 
@@ -80,8 +80,8 @@ public class LoginEventListener {
     @EventListener(LoginFailureEvent.class)
     public void onLoginFailure(LoginFailureEvent event) {
         AuthFailureDTO payload = event.payload();
-        log.warn("[LoginEventListener] 登录失败 username={} userType={} ip={} reason={}",
-                payload.getUsername(), payload.getUserType(), payload.getIp(), payload.getErrorCode());
+        log.warn("[LoginEventListener] 登录失败 userType={} ip={} reason={}",
+                payload.getUserType(), payload.getIp(), payload.getErrorCode());
 
         String userType = payload.getUserType();
         Long tenantId = parseTenantId(payload.getTenantId());
@@ -112,8 +112,8 @@ public class LoginEventListener {
                 log.debug("[LoginEventListener] 未识别用户类型，跳过 userType={}", userType);
             }
         } catch (Exception e) {
-            log.error("[LoginEventListener] 通知下游登录失败失败 username={} userType={}",
-                    payload.getUsername(), userType, e);
+            log.error("[LoginEventListener] 通知下游登录失败失败 userType={} exception={}",
+                    userType, e.getClass().getSimpleName());
         }
     }
 

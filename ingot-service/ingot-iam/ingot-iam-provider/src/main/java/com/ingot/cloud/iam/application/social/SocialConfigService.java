@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ingot.cloud.iam.application.authorization.IamAccess;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.IamAction;
+import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.utils.DateUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,9 @@ public class SocialConfigService {
     /** 按原分页和筛选条件读取配置响应。 */
     public IPage<SocialConfigRecord> list(Page<SocialConfigRecord> page, SocialConfigInput condition) {
         access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_SOCIAL_CONFIG_READ);
+        if (condition != null && condition.getAppSecret() != null) {
+            throw new BizException(IamReasonCode.INVALID_ARGUMENT);
+        }
         IPage<SocialConfigEntity> queryPage = page.convert(ignored -> null);
         return socials.page(queryPage, Wrappers.lambdaQuery(SocialConfigTransfer.toEntity(condition)))
                 .convert(SocialConfigTransfer::toRecord);
@@ -58,6 +63,12 @@ public class SocialConfigService {
     public void update(Long id, SocialConfigInput input) {
         SocialConfigEntity params = SocialConfigTransfer.toEntity(input);
         access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_SOCIAL_CONFIG_UPDATE);
+        if (params.getAppSecret() != null) {
+            if (params.getAppSecret().isBlank()) throw new BizException(IamReasonCode.INVALID_ARGUMENT);
+            SocialConfigEntity original = socials.getById(id);
+            if (original == null) throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
+            params.setTenantId(original.getTenantId());
+        }
         params.setId(id);
         params.setUpdatedAt(DateUtil.utc());
         socials.updateById(params);

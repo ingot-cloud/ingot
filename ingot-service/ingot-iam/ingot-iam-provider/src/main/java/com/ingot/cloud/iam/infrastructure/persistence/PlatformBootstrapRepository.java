@@ -14,6 +14,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamPlatformMemberMa
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamRoleAssignmentMapper;
 import com.ingot.cloud.iam.infrastructure.serialization.IamJsonCodec;
 import com.ingot.cloud.iam.domain.assignment.AssignmentSource;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.RoleKind;
 import com.ingot.cloud.iam.domain.assignment.SubjectType;
@@ -33,6 +34,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class PlatformBootstrapRepository {
+    private final FieldBindings fields;
     private final IamAccountMapper accounts;
     private final IamPlatformMemberMapper members;
     private final IamRoleAssignmentMapper assignments;
@@ -54,10 +56,11 @@ public class PlatformBootstrapRepository {
      */
     public Optional<Long> findAccountByUsername(String username) {
         return accounts.selectList(Wrappers.<IamAccountEntity>lambdaQuery()
-                        .select(IamAccountEntity::getId)
-                        .eq(IamAccountEntity::getUsername, username)
+                        .select(IamAccountEntity::getId, IamAccountEntity::getUsername)
+                        .func(w -> fields.eq(w, IamAccountEntity::getUsername, null, username))
                         .isNull(IamAccountEntity::getDeletedAt))
-                .stream().map(row -> row.getId().longValueExact()).findFirst();
+                .stream().map(row -> FieldBindings.checked(row, IamAccountEntity::getUsername, username)
+                        .getId().longValueExact()).findFirst();
     }
 
     /**

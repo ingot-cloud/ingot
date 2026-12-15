@@ -3,6 +3,8 @@ package com.ingot.cloud.iam.application.identity;
 import com.ingot.cloud.iam.infrastructure.bootstrap.IamBootstrapProperties;
 import com.ingot.cloud.iam.domain.identity.InitializationIdAllocator;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -15,6 +17,7 @@ import com.ingot.framework.security.account.domain.port.inbound.RegisterUserUseC
 import com.ingot.framework.security.credential.service.InitialPasswordService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -35,6 +38,7 @@ class PlatformBootstrapServiceTest {
     private static final String GENERATED_PASSWORD = "generated-initial-password";
     private static final long FIRST_ID = 1000101L;
 
+    @TempDir Path directory;
     private JdbcTemplate jdbc;
     private AccountWriteRepository accountWrites;
     private RecordingInitialPassword initialPassword;
@@ -51,6 +55,7 @@ class PlatformBootstrapServiceTest {
         accountWrites = IamMybatisTestAccess.accountWrites(source, ids);
         initialPassword = new RecordingInitialPassword();
         properties = new IamBootstrapProperties();
+        properties.setInitialPasswordFile(directory.resolve("initial-password"));
         bootstrap = new PlatformBootstrapService(properties,
                 IamMybatisTestAccess.platformBootstrap(source),
                 IamMybatisTestAccess.catalog(source),
@@ -84,6 +89,21 @@ class PlatformBootstrapServiceTest {
         assertEquals(141001L, jdbc.queryForObject("SELECT revision_id FROM iam_role_assignment", Long.class));
         assertEquals(jdbc.queryForObject("SELECT id FROM iam_platform_member", Long.class),
                 jdbc.queryForObject("SELECT platform_member_id FROM iam_role_assignment", Long.class));
+    }
+
+    @Test
+    void handsOffPasswordPrivately() throws Exception {
+        bootstrap.initialize();
+        assertEquals(GENERATED_PASSWORD, Files.readString(properties.getInitialPasswordFile()));
+        assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(properties.getInitialPasswordFile())));
+    }
+
+    @Test
+    void refusesToOverwriteAnExistingHandoff() throws Exception {
+        Files.writeString(properties.getInitialPasswordFile(), "existing");
+        assertThrows(IllegalStateException.class, bootstrap::initialize);
+        assertEquals("existing", Files.readString(properties.getInitialPasswordFile()));
     }
 
     @Test

@@ -105,14 +105,10 @@ public class LoginFailureProtectionService {
         extension.put("dimension", policy.dimension().name());
         extension.put("countInWindow", count);
         extension.put("ttlSec", policy.blockTtlSec());
-        if (StrUtil.isNotBlank(ctx.username())) {
-            extension.put("username", ctx.username());
-        }
         SecurityEventReportDTO dto = SecurityEventReportDTO.builder()
                 .eventType(type.getCode())
                 .eventCategory(SecurityEventCategory.ACCESS.getCode())
                 .occurredAt(LocalDateTime.now(ZoneOffset.UTC))
-                .account(ctx.username())
                 .userType(ctx.userType())
                 .clientId(ctx.clientId())
                 .deviceId(ctx.deviceId())

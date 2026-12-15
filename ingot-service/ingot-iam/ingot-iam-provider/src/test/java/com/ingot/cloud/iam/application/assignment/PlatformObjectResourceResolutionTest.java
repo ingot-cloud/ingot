@@ -60,7 +60,7 @@ import static org.mockito.Mockito.*;
  * @since 1.0.0
  */
 class PlatformObjectResourceResolutionTest {
-    private com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator bindingValidator() { return new com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator(access,roleStore,new com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeObjectResolver(assignments,roles,candidates,new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of()))); }
+    private com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator bindingValidator() { return new com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator(access,roleStore,new com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeObjectResolver(assignments,roles,candidates,new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of()))); }
     private static final String PARAMETER = "objects";
     private final ActiveIdentity actor = new ActiveIdentity(
             new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "99"), "0", "0", "0");
@@ -72,7 +72,7 @@ class PlatformObjectResourceResolutionTest {
     private final PlatformRoleFacade roles = mock(PlatformRoleFacade.class);
     private final AuthorizationCandidateMapper candidates = mock(AuthorizationCandidateMapper.class);
     private final PlatformAuthorizationCandidateQueryService editor = com.ingot.cloud.iam.fixture.PlatformAuthorizationCandidateFixture.create(access, evaluator,
-            assignments, delegations, roleStore, roles, candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of()));
+            assignments, delegations, roleStore, roles, candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of()));
 
     @org.junit.jupiter.api.BeforeEach
     void currentIdentity() { when(access.requireCurrent()).thenReturn(actor); }

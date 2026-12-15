@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.authorization.extension;
 
+import com.ingot.cloud.iam.infrastructure.persistence.FixtureFields;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ class ResourceFieldMetadataTest {
                 com.ingot.framework.commons.model.iam.IamAction.VALUE_TENANT_MEMBER_READ, com.ingot.framework.commons.annotation.field.FieldUse.READ);
         var manifests = mock(FieldManifestService.class);
         when(manifests.require(key)).thenAnswer(ignored -> bindings.manifest(key));
-        var registry = new BuiltinResourceProviders(mock(com.ingot.cloud.iam.infrastructure.persistence.mapper.AuthorizationCandidateMapper.class)).registry(List.of());
+        var registry = new BuiltinResourceProviders(new FixtureFields(), mock(com.ingot.cloud.iam.infrastructure.persistence.mapper.AuthorizationCandidateMapper.class)).registry(List.of());
         var app = new IamApplicationEntity();app.setId(BigInteger.ONE);app.setDomain(AuthorizationDomain.TENANT);app.setCode(key.applicationCode());app.setEnabled(true);
         var row = new IamResourceEntity();row.setId(BigInteger.TEN);row.setApplicationId(BigInteger.ONE);row.setCode(key.resourceCode());row.setEnabled(true);
         row.setFieldCapabilities("[{\"key\":\"displayName\",\"label\":\"显示名\",\"visibilities\":[\"HIDDEN\",\"MASKED\",\"FULL\"],\"editable\":true,\"filterable\":true,\"mask\":{\"kind\":\"ALL\"}}]");
@@ -126,7 +127,7 @@ class ResourceFieldMetadataTest {
 
     @Test
     void onlyTheTenantMemberServerDeclaresFieldPolicyEligibility() {
-        var registry = new BuiltinResourceProviders(mock(
+        var registry = new BuiltinResourceProviders(new FixtureFields(), mock(
                 com.ingot.cloud.iam.infrastructure.persistence.mapper.AuthorizationCandidateMapper.class)).registry(List.of());
         var service = new ResourceFieldMetadata(mock(IamApplicationMapper.class), mock(IamResourceMapper.class),
                 mock(IamActionMapper.class), registry, com.ingot.cloud.iam.infrastructure.persistence.FieldTestSupport.manifests(),

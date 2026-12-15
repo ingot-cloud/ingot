@@ -1,7 +1,7 @@
 -- 业务时间点统一 UTC；初始化连接也必须明确会话时区。
 SET time_zone = '+00:00';
 
--- 人工认证夹具，不是生产数据，不进入迁移导入。
+-- 仅供字段加密之前的隔离历史库验证。新库请使用 init/iam.sql 并通过 IAM 创建其他账号。
 -- 在选定的隔离空库按 manifest 导入结构及 006，再执行本文件一次。默认口令均为 password。
 -- 完整 databases/ingot_iam.sql 已包含另一套平台账号种子。历史夹具使用分片导入。
 -- Spring BCrypt 示例哈希对应明文 password。

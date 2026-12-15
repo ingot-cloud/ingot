@@ -3,7 +3,14 @@ package com.ingot.cloud.iam.application.identity;
 import com.ingot.cloud.iam.infrastructure.bootstrap.IamBootstrapProperties;
 import com.ingot.cloud.iam.domain.identity.InitializationIdAllocator;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 import com.ingot.cloud.iam.infrastructure.persistence.InitializationCatalogRepository;
@@ -60,8 +67,8 @@ public class PlatformBootstrapService {
         long memberId = ids.nextId();
         members.insertPlatform(memberId, accountId, properties.getDisplayName(), null);
         bootstrap.insertGovernanceAssignment(ids.nextId(), memberId, revisionId);
-        log.info("[IamBootstrap] 平台身份已建立 username={} accountId={} memberId={} revisionId={}",
-                properties.getUsername(), accountId, memberId, revisionId);
+        log.info("[IamBootstrap] 平台身份已建立 accountId={} memberId={} revisionId={}",
+                accountId, memberId, revisionId);
     }
 
     private long governanceRevision() {
@@ -82,7 +89,7 @@ public class PlatformBootstrapService {
     private long account() {
         Optional<Long> existing = bootstrap.findAccountByUsername(properties.getUsername());
         if (existing.isPresent()) {
-            log.info("[IamBootstrap] 复用已存在账号 username={}", properties.getUsername());
+            log.info("[IamBootstrap] 复用已存在账号 accountId={}", existing.get());
             return existing.get();
         }
         // 初始口令由凭证框架的初始密码策略生成，按策略在有效期内首登强制改密并用后失效。
@@ -97,9 +104,22 @@ public class PlatformBootstrapService {
                 .nickname(properties.getDisplayName())
                 .eventSource(EventSource.IAM)
                 .build()).getId();
-        // 冷启动没有可回传初始口令的调用方，运维只能从这一条日志取得口令。
-        log.warn("[IamBootstrap] 平台账号 {} 初始口令为 {}，请立即登录并修改；口令按初始密码策略"
-                + "限时有效且用后失效", properties.getUsername(), password);
+        deliverInitialPassword(password);
         return accountId;
+    }
+
+    private void deliverInitialPassword(String password) {
+        var target = properties.getInitialPasswordFile();
+        if (!target.isAbsolute()) throw new IllegalStateException("初始口令交接文件需要绝对路径");
+        // 只新建文件，禁止跟随已存在的文件或链接。不能安全交接时回滚建号事务。
+        try (var channel = Files.newByteChannel(target,
+                Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
+            ByteBuffer content = StandardCharsets.UTF_8.encode(password);
+            while (content.hasRemaining()) channel.write(content);
+        } catch (IOException | UnsupportedOperationException ex) {
+            throw new IllegalStateException("无法创建私有初始口令文件，请检查交接目录权限和文件冲突", ex);
+        }
+        log.warn("[IamBootstrap] 请从 initial-password-file 指定的私有文件领取初始口令，立即删除文件并完成改密");
     }
 }

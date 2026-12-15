@@ -24,7 +24,7 @@ public class WxMaServiceHelper {
      */
     public WxMaService getActiveService() {
         MessageSourceAccessor accessor = SocialWechatMessageSource.getAccessor();
-        if (!StrUtil.isBlank(properties.getMiniProgramAppId())) {
+        if (StrUtil.isBlank(properties.getMiniProgramAppId())) {
             throw new RuntimeException(accessor.getMessage("SocialWechatProperties.miniAppIdEmpty"));
         }
         return wxMaService.switchoverTo(properties.getMiniProgramAppId());

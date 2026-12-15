@@ -38,8 +38,8 @@ public final class DefaultOAuth2UserDetailsServiceManager implements OAuth2UserD
                         continue;
                     }
                 } catch (Exception e) {
-                    log.debug("[DefaultOAuth2UserDetailsServiceManager] - service[{}] errorMessage={}",
-                            service, e.getLocalizedMessage());
+                    log.debug("[DefaultOAuth2UserDetailsServiceManager] - service[{}] exception={}",
+                            service.getClass().getSimpleName(), e.getClass().getSimpleName());
                     continue;
                 }
                 return userDetails;

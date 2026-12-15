@@ -3,6 +3,7 @@ package com.ingot.cloud.iam.infrastructure.persistence.entity;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.*;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -21,7 +22,13 @@ public class IamAccountEntity {
 
     /** 登录名。 */
     @TableField("username")
+    @EncryptedField(searchable = true)
     private String username;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "username_idx", select = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String usernameIdx;
 
     /** 凭证哈希，仅内部认证读取。 */
     @TableField("password_hash")
@@ -29,11 +36,23 @@ public class IamAccountEntity {
 
     /** 全局登录手机号，可空。 */
     @TableField("phone")
+    @EncryptedField(searchable = true)
     private String phone;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "phone_idx", select = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String phoneIdx;
 
     /** 全局邮箱，可空。 */
     @TableField("email")
+    @EncryptedField(searchable = true, ignoreCase = true)
     private String email;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "email_idx", select = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String emailIdx;
 
     /** 全局启用状态。 */
     @TableField("enabled")

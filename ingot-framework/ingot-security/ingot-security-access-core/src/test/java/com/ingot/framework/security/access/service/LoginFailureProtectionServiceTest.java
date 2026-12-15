@@ -12,6 +12,8 @@ import com.ingot.framework.security.access.model.LoginFailurePolicy;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * {@link LoginFailureProtectionService} 超阈值边沿去重单元测试。
@@ -66,7 +68,12 @@ class LoginFailureProtectionServiceTest {
                 // no-op
             }
         };
-        Consumer<SecurityEventReportDTO> reporter = dto -> reports.incrementAndGet();
+        Consumer<SecurityEventReportDTO> reporter = dto -> {
+            assertNull(dto.getAccount());
+            assertFalse(dto.getExtension().containsKey("username"));
+            assertEquals(2L, dto.getExtension().get("countInWindow"));
+            reports.incrementAndGet();
+        };
         LoginFailurePolicyLoader loader = () -> List.of(new LoginFailurePolicy(
                 LoginFailureDimension.IP, true, 2, 10, 60, "IP"));
 

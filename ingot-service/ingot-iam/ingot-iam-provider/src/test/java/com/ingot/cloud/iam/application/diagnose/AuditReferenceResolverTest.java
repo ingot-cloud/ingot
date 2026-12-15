@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.diagnose;
 
+import com.ingot.cloud.iam.infrastructure.persistence.FixtureFields;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.FieldAccess;
@@ -81,7 +82,7 @@ class AuditReferenceResolverTest {
         departments = mock(IamDepartmentMapper.class);
         scopes = mock(ResourceScopeAccessService.class);
         fieldAccess = mock(FieldAccessEvaluator.class);
-        resolver = new AuditReferenceResolver(references, tenantMembers, mock(IamPlatformMemberMapper.class),
+        resolver = new AuditReferenceResolver(new FixtureFields(), references, tenantMembers, mock(IamPlatformMemberMapper.class),
                 departments, scopes, fieldAccess);
     }
 

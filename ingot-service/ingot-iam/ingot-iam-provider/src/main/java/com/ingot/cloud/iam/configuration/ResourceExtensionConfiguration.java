@@ -5,6 +5,7 @@ import com.ingot.cloud.iam.application.authorization.extension.BuiltinResourcePr
 import java.util.List;
 import java.util.ArrayList;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import org.springframework.cloud.openfeign.FeignClientBuilder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -37,7 +38,7 @@ public class ResourceExtensionConfiguration {
      * @return 注册表
      */
     @Bean
-    public ResourceRegistry resourceRegistry(AuthorizationCandidateMapper mapper,
+    public ResourceRegistry resourceRegistry(FieldBindings fields, AuthorizationCandidateMapper mapper,
             List<ResourceObjectProvider> extensions, ResourceRpcProperties properties, ApplicationContext context,
             ObjectMapper json) {
         var providers = new ArrayList<>(extensions);
@@ -51,7 +52,7 @@ public class ResourceExtensionConfiguration {
             providers.add(new RemoteResourceObjectProvider(registration.getDescriptor(), remote,
                     registration.getSecret(), json));
         }
-        return new BuiltinResourceProviders(mapper).registry(providers);
+        return new BuiltinResourceProviders(fields, mapper).registry(providers);
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.ingot.cloud.iam.infrastructure.persistence;
 
-import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamMemberDepartmentEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity;
@@ -13,6 +12,8 @@ import java.util.Optional;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.ingot.cloud.iam.api.model.dto.user.InnerUserDTO;
+import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.common.TenantMainDTO;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class AccountCredentialRepository {
+    private final FieldBindings fields;
     private final IamAccountMapper accounts;
     private final LockStatePort lockStates;
     private final IamTenantMemberMapper members;
@@ -41,13 +43,13 @@ public class AccountCredentialRepository {
             return Optional.empty();
         }
         var phone = accounts.selectList(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getPhone, login).isNull(IamAccountEntity::getDeletedAt));
+                .func(w -> fields.eq(w, IamAccountEntity::getPhone, null, login)).isNull(IamAccountEntity::getDeletedAt));
         if (!phone.isEmpty()) {
-            return Optional.of(map(phone.getFirst()));
+            return Optional.of(map(FieldBindings.checked(phone.getFirst(), IamAccountEntity::getPhone, login)));
         }
         return accounts.selectList(Wrappers.<IamAccountEntity>lambdaQuery()
-                .eq(IamAccountEntity::getUsername, login).isNull(IamAccountEntity::getDeletedAt))
-                .stream().findFirst().map(this::map);
+                .func(w -> fields.eq(w, IamAccountEntity::getUsername, null, login)).isNull(IamAccountEntity::getDeletedAt))
+                .stream().findFirst().map(row -> map(FieldBindings.checked(row, IamAccountEntity::getUsername, login)));
     }
 
     /** 按全局账号 ID 读取未删除的账号；不包含租户成员资料。 */

@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.*;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -34,10 +35,12 @@ public class IamPlatformMemberEntity {
 
     /** 平台联系手机号，可空；不修改全局登录手机号。 */
     @TableField("phone")
+    @EncryptedField
     private String phone;
 
     /** 平台联系邮箱，可空；不修改全局账号邮箱。 */
     @TableField("email")
+    @EncryptedField
     private String email;
 
     /** 平台成员资格。 */

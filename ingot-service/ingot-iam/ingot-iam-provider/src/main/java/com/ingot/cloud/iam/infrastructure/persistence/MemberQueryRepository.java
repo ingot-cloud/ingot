@@ -24,6 +24,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamDepartmentMapper
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMemberDepartmentMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamPlatformMemberMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.cloud.iam.domain.organization.MemberDepartmentView;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
@@ -42,6 +43,7 @@ import org.springframework.stereotype.Repository;
 public class MemberQueryRepository {
     private static final int ID_BATCH = 200;
     private static final String DIRECT_DEPARTMENT_MEMBERSHIP = "SELECT 1 FROM iam_member_department md WHERE md.tenant_id = {0} AND md.member_id = iam_tenant_member.id AND md.department_id = {1}";
+    private final FieldBindings fields;
     private final IamAccountMapper accounts;
     private final IamPlatformMemberMapper platformMembers;
     private final IamTenantMemberMapper tenantMembers;
@@ -455,8 +457,8 @@ public class MemberQueryRepository {
                 .eq(IamTenantMemberEntity::getTenantId, BigInteger.valueOf(tenantId))
                 .eq(status != null, IamTenantMemberEntity::getStatus, status)
                 .ne(status == null, IamTenantMemberEntity::getStatus, MemberStatus.REMOVED)
-                .eq(phone != null && !phone.isBlank(), IamTenantMemberEntity::getPhone, phone)
-                .eq(email != null && !email.isBlank(), IamTenantMemberEntity::getEmail, email);
+                .func(phone != null && !phone.isBlank(), w -> fields.eq(w, IamTenantMemberEntity::getPhone, tenantId, phone))
+                .func(email != null && !email.isBlank(), w -> fields.eq(w, IamTenantMemberEntity::getEmail, tenantId, email));
         if (departmentId != null) {
             wrapper.exists(DIRECT_DEPARTMENT_MEMBERSHIP, BigInteger.valueOf(tenantId),
                     BigInteger.valueOf(departmentId));

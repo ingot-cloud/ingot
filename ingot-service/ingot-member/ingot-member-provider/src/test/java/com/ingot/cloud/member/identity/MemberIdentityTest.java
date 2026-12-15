@@ -34,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class MemberIdentityTest {
     @Mock MemberUserService users;
+    @Mock com.ingot.framework.data.mybatis.crypto.FieldBindings fields;
     @Mock MemberUserTenantService tenants;
     @Mock BizUserService roles;
     @Mock AuthContextSupport account;
@@ -46,7 +47,7 @@ class MemberIdentityTest {
         user.setId(7L);
         user.setEnabled(true);
         user.setUsername("member");
-        when(users.getOne(any())).thenReturn(user);
+        when(users.getOne(any())).thenReturn(null, user);
         request.setUsername(user.getUsername());
         request.setUserType(UserTypeEnum.APP);
     }

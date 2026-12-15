@@ -1,5 +1,7 @@
 # 数据库初始化与框架建表脚本
 
+Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
+
 空库初装执行 [init](init/) 里的四份 SQL：`iam.sql`、`auth.sql`、`member.sql`、`security.sql`。DEV 初始化和交付包都读这四份文件，不删除、不创建、不切换数据库；目标库由执行器创建并选中。平台口令和两个 BFF 客户端的 ID、回调、scope 由执行器写入会话变量。已有库的结构变化仍走各自的 `migrations`，不要重复执行初装文件。
 
 [ingot_iam.sql](ingot_iam.sql) 仍会删除并重建固定库名 `ingot_iam`，只用于明确要清空该库的手工重建。默认 platform/11111111，首次登录强制改密。空库初装文件本身不保存口令；DEV 未填写平台口令时，执行器才使用这个默认值。

@@ -31,12 +31,14 @@ public class MemberUserDTO implements Serializable {
      * 手机号
      */
     @Schema(description = "手机号")
+    @lombok.ToString.Exclude
     private String phone;
 
     /**
      * 邮件地址
      */
     @Schema(description = "邮箱")
+    @lombok.ToString.Exclude
     private String email;
 
     /**

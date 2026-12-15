@@ -1,5 +1,7 @@
 package com.ingot.cloud.iam.application.authorization.extension;
 
+import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -61,6 +63,7 @@ public final class BuiltinResourceProviders {
     public static final ResourceKey TENANT_MEMBER_RESOURCE = new ResourceKey(AuthorizationDomain.TENANT,
             com.ingot.cloud.iam.domain.organization.MemberResources.TENANT_APPLICATION, PlatformScopeObjectResource.MEMBER.getValue());
 
+    private final FieldBindings fields;
     private final AuthorizationCandidateMapper candidates;
 
     /**
@@ -167,7 +170,11 @@ public final class BuiltinResourceProviders {
             List<BigInteger> ids = numbers(input.ids()),
                     allowed = input.allowedIds() == null ? null : numbers(input.allowedIds());
             String search = input.keyword() == null ? "" : input.keyword().trim();
-            search = "%" + search.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            if (object == PlatformScopeObjectResource.ACCOUNT) {
+                search = search.isEmpty() ? "%" : fields.index(IamAccountEntity::getUsername, null, search);
+            } else {
+                search = "%" + search.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            }
             boolean tree = descriptor.hierarchical() && input.tree();
             var navigation = allowed;
             if (tree && ids.isEmpty() && "%".equals(search) && allowed != null && !allowed.isEmpty())
@@ -193,7 +200,10 @@ public final class BuiltinResourceProviders {
                     : Map.of();
             var selectable = allowed;
             var options = rows.stream()
-                .map(row -> new AuthorizationOption(row.id().toString(), row.name(), null, null, null, null, null, null,
+                .map(row -> new AuthorizationOption(row.id().toString(),
+                        object == PlatformScopeObjectResource.ACCOUNT
+                                ? fields.read(IamAccountEntity::getUsername, null, row.id(), row.name())
+                                : row.name(), null, null, null, null, null, null,
                         row.parentId() == null ? null : row.parentId().toString(), row.hasChildren(),
                         paths.get(row.id()),
                         !descriptor.hierarchical() || selectable == null || selectable.contains(row.id())))

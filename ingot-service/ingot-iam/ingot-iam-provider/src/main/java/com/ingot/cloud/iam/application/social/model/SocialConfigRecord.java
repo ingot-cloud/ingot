@@ -34,9 +34,9 @@ public class SocialConfigRecord implements Serializable {
     private String appId;
 
     /**
-     * App Secret
+     * 渠道密钥是否已配置，不向管理端返回密钥本身。
      */
-    private String appSecret;
+    private boolean secretConfigured;
 
     /**
      * 重定向地址

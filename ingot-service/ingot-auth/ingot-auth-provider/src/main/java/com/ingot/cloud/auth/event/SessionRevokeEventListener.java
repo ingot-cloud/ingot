@@ -65,7 +65,6 @@ public class SessionRevokeEventListener implements SessionRevocationListener {
                 .tenantId(session.getTenantId())
                 .userId(session.getUserId())
                 .userType(session.getUserType())
-                .account(session.getPrincipalName())
                 .clientId(session.getClientId())
                 .sessionId(event.sid())
                 .clientIp(session.getIpAddress())

@@ -48,8 +48,7 @@ public class RegisterUserUseCaseService implements RegisterUserUseCase {
     public UserAccount register(RegisterUserCommand command) {
         boolean isAdminCreate = command.getCreationSource() == CreationSource.ADMIN_CREATE;
 
-        log.info("[RegisterUser] 创建账号 username={} source={}",
-                command.getUsername(),
+        log.info("[RegisterUser] 创建账号 source={}",
                 isAdminCreate ? "ADMIN_CREATE" : "SELF_REGISTER");
 
         // 1. 校验用户名唯一性
@@ -134,8 +133,8 @@ public class RegisterUserUseCaseService implements RegisterUserUseCase {
                 .createdAt(now)
                 .build());
 
-        log.info("[RegisterUser] 账号创建成功 username={} userId={} mustChangePwd={}",
-                command.getUsername(), userId, mustChangePwd);
+        log.info("[RegisterUser] 账号创建成功 userId={} mustChangePwd={}",
+                userId, mustChangePwd);
         return savedAccount;
     }
 

@@ -104,7 +104,7 @@ public final class IamMybatisTestAccess {
 
     /** 在当前夹具数据源上建立账号与任职查询 Repository，锁定态走安全框架适配器。 */
     public static AccountCredentialRepository accounts(DataSource source) {
-        return new AccountCredentialRepository(mapper(source, IamAccountMapper.class), lockStates(source),
+        return new AccountCredentialRepository(bindings(source), mapper(source, IamAccountMapper.class), lockStates(source),
                 mapper(source, IamTenantMemberMapper.class), mapper(source, IamMemberDepartmentMapper.class));
     }
 
@@ -134,25 +134,25 @@ public final class IamMybatisTestAccess {
 
     /** 在当前夹具数据源上建立成员查询与写入 Repository。 */
     public static MemberRepository memberQueries(DataSource source) {
-        var queries = new MemberQueryRepository(mapper(source, IamAccountMapper.class), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), mapper(source, IamMemberDepartmentMapper.class));
-        return new MemberRepository(queries, new MemberWriteRepository(mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), new MemberDepartmentWriteRepository(mapper(source, IamMemberDepartmentMapper.class)), queries));
+        var queries = new MemberQueryRepository(bindings(source), mapper(source, IamAccountMapper.class), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), mapper(source, IamMemberDepartmentMapper.class));
+        return new MemberRepository(queries, new MemberWriteRepository(bindings(source), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), new MemberDepartmentWriteRepository(mapper(source, IamMemberDepartmentMapper.class)), queries));
     }
 
     /** 在当前夹具数据源上建立冷启动平台身份 Repository。 */
     public static PlatformBootstrapRepository platformBootstrap(DataSource source) {
-        return new PlatformBootstrapRepository(mapper(source, IamAccountMapper.class),
+        return new PlatformBootstrapRepository(bindings(source), mapper(source, IamAccountMapper.class),
                 mapper(source, IamPlatformMemberMapper.class), mapper(source, IamRoleAssignmentMapper.class));
     }
 
     /** 在当前夹具数据源上建立账号查询 Repository。 */
     public static AccountQueryRepository accountQueries(DataSource source) {
-        return new AccountQueryRepository(mapper(source, IamAccountMapper.class));
+        return new AccountQueryRepository(bindings(source), mapper(source, IamAccountMapper.class));
     }
 
     /** 在当前夹具数据源上建立账号写入 Repository。 */
     public static AccountWriteRepository accountWrites(DataSource source,
             com.ingot.cloud.iam.domain.identity.InitializationIdAllocator ids) {
-        return new AccountWriteRepository(mapper(source, IamAccountMapper.class), ids);
+        return new AccountWriteRepository(bindings(source), mapper(source, IamAccountMapper.class), ids);
     }
 
     /** 在当前夹具数据源上建立成员生命周期 Repository。 */
@@ -242,7 +242,7 @@ public final class IamMybatisTestAccess {
 
     /** 在当前夹具数据源上建立成员表格任务 Repository。 */
     public static MemberWorkbookRepository workbooks(DataSource source) {
-        return new MemberWorkbookRepository(mapper(source, IamMemberWorkbookMapper.class));
+        return new MemberWorkbookRepository(bindings(source), mapper(source, IamMemberWorkbookMapper.class));
     }
 
     /** 在当前夹具数据源上建立部门表格任务 Repository。 */
@@ -371,6 +371,12 @@ public final class IamMybatisTestAccess {
                 new CatalogCleanupRepository(mapper(source, IamApplicationMapper.class), mapper(source, IamResourceMapper.class), mapper(source, IamActionMapper.class), mapper(source, IamMenuMapper.class), mapper(source, IamMenuActionMapper.class), mapper(source, IamPlanApplicationMapper.class), mapper(source, IamTenantAppEntitlementMapper.class), mapper(source, IamRoleGrantMapper.class), mapper(source, IamRoleDeltaMapper.class), mapper(source, IamAppAudienceMapper.class), mapper(source, IamAudienceMemberMapper.class), mapper(source, IamAudienceGroupMapper.class), mapper(source, IamAudienceDepartmentMapper.class)));
     }
 
+    private static com.ingot.framework.data.mybatis.crypto.FieldBindings bindings(DataSource source) {
+        return SESSIONS.computeIfAbsent(source, IamMybatisTestAccess::create).getConfiguration().getInterceptors()
+                .stream().filter(com.ingot.framework.data.mybatis.crypto.FieldBindings.class::isInstance)
+                .map(com.ingot.framework.data.mybatis.crypto.FieldBindings.class::cast).findFirst().orElseGet(FixtureFields::new);
+    }
+
     /** 取得夹具的真实 Mapper；不接受任意 SQL。 */
     public static <T> T mapper(DataSource source, Class<T> type) {
         return SESSIONS.computeIfAbsent(source, IamMybatisTestAccess::create).getMapper(type);
@@ -388,7 +394,7 @@ public final class IamMybatisTestAccess {
             configuration.setMapUnderscoreToCamelCase(true);
             configuration.setDefaultEnumTypeHandler(CompositeEnumTypeHandler.class);
             var global = new GlobalConfig();
-            global.setDbConfig(new GlobalConfig.DbConfig());
+            global.setDbConfig(new GlobalConfig.DbConfig().setLogicNotDeleteValue("null").setLogicDeleteValue("now()"));
             global.setSqlInjector(new MPJSqlInjector());
             var factory = new MybatisSqlSessionFactoryBean();
             factory.setDataSource(source);
@@ -404,6 +410,7 @@ public final class IamMybatisTestAccess {
             factory.afterPropertiesSet();
             SqlSessionFactory sessions = factory.getObject();
             for (Class<?> mapper : new Class<?>[] { IamAccountMapper.class, AccountLockStateMapper.class,
+                    com.ingot.cloud.iam.infrastructure.persistence.mapper.SocialConfigMapper.class,
                     com.ingot.framework.security.credential.data.mapper.PasswordHistoryMapper.class,
                     com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantAdministrationMapper.class, IamTenantMapper.class, IamTenantMemberMapper.class, IamPlatformMemberMapper.class,
                     IamMemberDepartmentMapper.class, IamDepartmentMapper.class, com.ingot.cloud.iam.infrastructure.persistence.mapper.IamDepartmentLeaderMapper.class, IamAuthorizationAuditMapper.class,

@@ -5,7 +5,16 @@ dependencies {
     api project(ingot.framework_social_common)
     
     // 微信SDK
-    api(deps.weixin_java_miniapp)
+    api(deps.weixin_java_miniapp) {
+        exclude group: 'org.bouncycastle', module: 'bcpkix-jdk15on'
+    }
+    // 与字段加密使用同一套 BC，在运行时避免装入两套同名 Provider 类。
+    api(deps.bouncycastle_pkix)
+    constraints {
+        // PKIX 上游使用动态版本区间，避免不同环境解析到不同的 Provider。
+        api("org.bouncycastle:bcutil-jdk18on") { version { strictly versions.bouncycastle } }
+        api(deps.bouncycastle) { version { strictly versions.bouncycastle } }
+    }
     
     // 其他依赖
     implementation project(ingot.framework_commons)

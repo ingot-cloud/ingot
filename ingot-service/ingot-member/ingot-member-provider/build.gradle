@@ -9,6 +9,7 @@ ingotAssemble {
 
 dependencies {
     implementation project(ingot.framework_access_control)
+    testRuntimeOnly(deps.h2)
     implementation project(ingot.iam_api)
 
     implementation(deps.spring.spring_boot.web_starter)

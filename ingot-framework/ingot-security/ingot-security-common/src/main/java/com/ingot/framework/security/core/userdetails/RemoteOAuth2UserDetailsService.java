@@ -41,7 +41,6 @@ public class RemoteOAuth2UserDetailsService implements OAuth2UserDetailsService 
      */
     @Override
     public InUserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        log.info("[RemoteOAuth2UserDetailsService] - loadUserByUsername: username={}", username);
         UsernameUri uri = UsernameUri.of(username);
         String grantType = uri.getGrantType();
         UserTypeEnum userType = uri.getUserType();
@@ -63,7 +62,7 @@ public class RemoteOAuth2UserDetailsService implements OAuth2UserDetailsService 
             String[] extract = SocialUtil.extract(unique);
             SocialTypeEnum socialType = SocialTypeEnum.get(extract[0]);
             if (socialType == null) {
-                log.error("[RemoteOAuth2UserDetailsService] 非法社交类型={}", extract[0]);
+                log.error("[RemoteOAuth2UserDetailsService] 非法社交类型");
                 return null;
             }
             String socialCode = extract[1];

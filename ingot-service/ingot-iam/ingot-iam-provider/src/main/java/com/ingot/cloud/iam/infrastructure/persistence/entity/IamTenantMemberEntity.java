@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.*;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -38,11 +39,23 @@ public class IamTenantMemberEntity {
 
     /** 组织通讯录手机号，可空。 */
     @TableField("phone")
+    @EncryptedField(searchable = true, tenantRequired = true)
     private String phone;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "phone_idx", select = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String phoneIdx;
 
     /** 组织通讯录邮箱，可空。 */
     @TableField("email")
+    @EncryptedField(searchable = true, tenantRequired = true, ignoreCase = true)
     private String email;
+
+    /** 持久化检索摘要，不进入接口。 */
+    @TableField(value = "email_idx", select = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String emailIdx;
 
     /** 当前租户成员资格。 */
     @TableField("status")

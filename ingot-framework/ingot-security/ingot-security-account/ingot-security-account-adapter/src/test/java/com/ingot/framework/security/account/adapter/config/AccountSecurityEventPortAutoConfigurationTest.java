@@ -13,6 +13,7 @@ import com.ingot.framework.security.recording.store.mysql.config.SecurityEventSt
 import com.ingot.framework.security.recording.store.mysql.config.SecurityEventStoreMysqlMapperAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
@@ -58,8 +59,8 @@ class AccountSecurityEventPortAutoConfigurationTest {
 
     @Test
     @DisplayName("enabled=true 时使用 CompositeSecurityEventPort")
-    void registersCompositeSecurityEventPortAfterRecording() {
-        enabledContextRunner.run(context -> {
+    void registersCompositeSecurityEventPortAfterRecording(@TempDir java.nio.file.Path spool) {
+        enabledContextRunner.withPropertyValues("ingot.security.event.delivery.spool.directory=" + spool).run(context -> {
             assertThat(context).hasSingleBean(AccountSecurityEventRecordMapper.class);
             assertThat(context).hasSingleBean(SecurityEventPort.class);
             assertThat(context.getBean(SecurityEventPort.class)).isInstanceOf(CompositeSecurityEventPort.class);

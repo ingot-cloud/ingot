@@ -27,6 +27,7 @@ public class LoginRecordDTO implements Serializable {
     /**
      * 用户名
      */
+    @lombok.ToString.Exclude
     private String username;
 
     /**

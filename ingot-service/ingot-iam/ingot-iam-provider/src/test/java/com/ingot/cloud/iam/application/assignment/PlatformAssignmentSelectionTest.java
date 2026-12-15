@@ -51,7 +51,7 @@ class PlatformAssignmentSelectionTest {
     private final PlatformRoleFacade roles = mock(PlatformRoleFacade.class);
     private final AuthorizationCandidateMapper candidates = mock(AuthorizationCandidateMapper.class);
     private final PlatformAuthorizationCandidateQueryService editor = com.ingot.cloud.iam.fixture.PlatformAuthorizationCandidateFixture.create(access,
-            mock(AuthorizationEvaluator.class), assignments, delegations, mock(RoleRepository.class), roles, candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(candidates).registry(List.of()));
+            mock(AuthorizationEvaluator.class), assignments, delegations, mock(RoleRepository.class), roles, candidates, new com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders(new com.ingot.cloud.iam.infrastructure.persistence.FixtureFields(), candidates).registry(List.of()));
     private final ActiveIdentity actor = new ActiveIdentity(
             new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "99"), "0", "0", "0");
 

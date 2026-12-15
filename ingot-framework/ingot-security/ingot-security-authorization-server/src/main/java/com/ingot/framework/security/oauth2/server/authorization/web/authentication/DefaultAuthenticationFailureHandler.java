@@ -59,7 +59,7 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
     public void onAuthenticationFailure(HttpServletRequest request,
                                         HttpServletResponse response,
                                         AuthenticationException exception) throws IOException, ServletException {
-        log.info("[DefaultAuthenticationFailureHandler] - onAuthenticationFailure", exception);
+        log.info("[DefaultAuthenticationFailureHandler] 认证失败 type={}", exception.getClass().getSimpleName());
 
         SecurityContextHolder.clearContext();
         OAuth2Error error;

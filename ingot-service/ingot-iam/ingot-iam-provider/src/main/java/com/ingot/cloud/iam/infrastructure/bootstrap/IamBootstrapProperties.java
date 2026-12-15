@@ -1,5 +1,7 @@
 package com.ingot.cloud.iam.infrastructure.bootstrap;
 
+import java.nio.file.Path;
+
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -47,4 +49,8 @@ public class IamBootstrapProperties {
      * 首个平台账号邮箱，可空。
      */
     private String email;
+    /**
+     * 手动启用冷启动且需生成平台口令时，用于私下交接的全新文件。领取后由运维立即删除。
+     */
+    private Path initialPasswordFile = Path.of(System.getProperty("user.home"), ".ingot-iam-initial-password");
 }

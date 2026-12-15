@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.ingot.cloud.iam.domain.download.ExportTaskStatus;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookKind;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookMode;
+import com.ingot.framework.data.mybatis.common.crypto.EncryptedField;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -61,14 +62,17 @@ public class IamMemberWorkbookEntity {
 
     /** 导出或上传后的工作簿。 */
     @TableField("workbook")
+    @EncryptedField(tenantRequired = true)
     private byte[] workbook;
 
     /** 失败报告。 */
     @TableField("error_report")
+    @EncryptedField(tenantRequired = true)
     private byte[] errorReport;
 
     /** 一次性初始密码文件。 */
     @TableField("password_file")
+    @EncryptedField(tenantRequired = true)
     private byte[] passwordFile;
 
     /** 初始密码是否已取走。 */

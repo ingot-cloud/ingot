@@ -55,7 +55,7 @@ public class RedisAccountLockSignalAdapter implements AccountLockSignalPort {
             }
         } catch (Exception ex) {
             log.warn("[AccountLockSignal] writeLocked fail-open userId={}: {}",
-                    signal.userId(), ex.toString());
+                    signal.userId(), ex.getClass().getSimpleName());
         }
     }
 
@@ -72,7 +72,7 @@ public class RedisAccountLockSignalAdapter implements AccountLockSignalPort {
             }
         } catch (Exception ex) {
             log.warn("[AccountLockSignal] clearLocked fail-open userId={}: {}",
-                    signal.userId(), ex.toString());
+                    signal.userId(), ex.getClass().getSimpleName());
         }
     }
 
@@ -85,7 +85,7 @@ public class RedisAccountLockSignalAdapter implements AccountLockSignalPort {
             return isLocked(RedisKeyConstants.AccountLock.uidKey(userType.getValue(), userId));
         } catch (Exception ex) {
             log.warn("[AccountLockSignal] isLockedByUserId fail-open userId={}: {}",
-                    userId, ex.toString());
+                    userId, ex.getClass().getSimpleName());
             return false;
         }
     }
@@ -98,8 +98,7 @@ public class RedisAccountLockSignalAdapter implements AccountLockSignalPort {
         try {
             return isLocked(RedisKeyConstants.AccountLock.nameKey(userType.getValue(), username));
         } catch (Exception ex) {
-            log.warn("[AccountLockSignal] isLockedByUsername fail-open username={}: {}",
-                    username, ex.toString());
+            log.warn("[AccountLockSignal] isLockedByUsername fail-open exception={}", ex.getClass().getSimpleName());
             return false;
         }
     }

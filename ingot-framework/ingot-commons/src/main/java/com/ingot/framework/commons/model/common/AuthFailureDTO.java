@@ -16,6 +16,7 @@ public class AuthFailureDTO implements Serializable {
     /**
      * 登录账号（用户名 / 手机号等）
      */
+    @lombok.ToString.Exclude
     private String username;
     /**
      * 用户类型
@@ -36,6 +37,7 @@ public class AuthFailureDTO implements Serializable {
     /**
      * 失败原因描述
      */
+    @lombok.ToString.Exclude
     private String errorMessage;
     /**
      * 租户ID（来自请求上下文）

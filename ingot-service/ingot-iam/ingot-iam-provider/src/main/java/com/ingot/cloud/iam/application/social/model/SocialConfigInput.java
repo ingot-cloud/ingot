@@ -42,6 +42,9 @@ public class SocialConfigInput implements Serializable {
      * App Secret
      */
     @NotBlank(message = "{SysSocialDetails.appSecret}", groups = Group.Create.class)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    @lombok.ToString.Exclude
     private String appSecret;
 
     /**

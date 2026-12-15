@@ -8,14 +8,14 @@
     "member_role": "90c918da3449b63a6eda56b0a30db345b711cc435993edb2dcd3392937021507",
     "member_role_permission": "745f26962edf1863702ea01b10b1ca3006fec8da5a6686d01e219b6f5ff7123c",
     "member_role_user": "623f0054320dab5769dbf63ad30c400d6c0f28d52277935fa4a8e3e0039b2d11",
-    "member_social_details": "398383494a3281d4a2bdc84761dbef0f6f4d28ba9e0a297e11a49931baa5cb7a",
-    "member_user": "a3bd8cb4d5a7e026f13fe42c5bdc858796cb11c644cee353c2bd0b9f6484a6a0",
+    "member_social_details": "9dd62205288a655ff27accd466b1c4918ed64428372ec9f0a2c2a90e8c730bb4",
+    "member_user": "c992d858db4c77bcc428b704c0c7004a77b0816272603472c4394b20dd17b058",
     "member_user_social": "a77bcdfa4958d716657057ff42cf69b2ef104766a5813d318ba21067a0b6b861",
     "member_user_tenant": "c4a3338822ca33b764bf9329a485ea9342f01aa0b304cd2b5a8f179eaba2f5ae"
   },
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/member.sql": "68e7d17967d4edc770ddb658427fa42fbbed6c5fb7fceb3c91b8e8b89d4438bd"
+    "databases/init/member.sql": "dfa6d68a4808cd2b233765f98928c89ae5970d15d646d36486df607737649176"
   }
 }

@@ -35,10 +35,12 @@ public class UserDetailsResponse implements Serializable {
     /**
      * 用户名
      */
+    @lombok.ToString.Exclude
     private String username;
     /**
      * 密码
      */
+    @lombok.ToString.Exclude
     private String password;
     /**
      * 是否启用（true-启用 false-禁用）
