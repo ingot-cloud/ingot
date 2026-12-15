@@ -190,11 +190,13 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、失败恢复与正式性能待验）
+- [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、JWT 换钥、失败恢复与正式性能待验）
 
 已归档（2026）：
 
 ### 2026-12-15 归档
+
+- [JWT 签名密钥生命周期与签发优化](./changes/archive/2026/20261215-security-jwt-key-lifecycle/README.md)（completed，本机开发基线）。[签发与换钥](./current/security/jwk-management/SPEC.md) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#jwt-key-lifecycle)
 
 - [业务敏感字段加密](./changes/archive/2026/20261214-security-data-crypto/README.md)（completed，首次部署开发基线）。[字段保护](./current/security/data-crypto/SPEC.md) · [交付](./current/framework/release-delivery/SPEC.md#字段密钥交付) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#data-crypto)
 

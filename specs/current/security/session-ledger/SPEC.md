@@ -8,7 +8,7 @@ Auth库包含九表：`auth_security_control`（结构/实例/执行门禁）、
 
 内部ID为不透明字符串，索引使用独立HMAC-SHA256，敏感快照以带keyId和AAD的AEAD加密。瞬时字段UTC DATETIME(6)，接口时间ISO-8601 UTC；JWT NumericDate、TTL和OAuth数值时间保留协议语义。部门集合及嵌套映射防御性复制，读取不能修改当前身份，存储JSON契约保持。
 
-控制实例`authorityIncarnation`及模式门禁必须匹配。运行只接受当前实例已登记凭据，不从旧JWT、HttpSession或Redis导入有效身份。JWT签名密钥持久存于加密账本，不能由缓存回滚替换。
+控制实例`authorityIncarnation`及模式门禁必须匹配。运行只接受当前实例已登记凭据，不从旧JWT、HttpSession或Redis导入有效身份。[JWT 签名密钥](../jwk-management/SPEC.md)保存在加密账本，不能由缓存回滚替换。直接吊销的待补钥工单在新版本激活前保留，完成后随账本保留策略处理。
 
 ## 幂等签发与激活
 

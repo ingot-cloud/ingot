@@ -12,11 +12,13 @@
 
 当前变更（以各目录 README、任务与最新暂停记录为准）
 
-- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能、实际 PROD 配置、网关蜜罐、Swarm 与数据库字段加密现场验收，目标环境与失败恢复待验）
+- [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能、实际 PROD 配置、网关蜜罐、Swarm、数据库字段加密与 JWT 换钥现场验收，目标环境与失败恢复待验）
 
 已完成的[部门负责人独立维护](../archive/2026/20261019-iam-department-leaders/README.md)于2026-10-20按用户验收确认移入archive。
 
 本轮归档记录
+
+- [JWT 签名密钥生命周期与签发优化](../archive/2026/20261215-security-jwt-key-lifecycle/README.md)（completed，2026-12-15，[现场待验](./20261031-security-same-origin-release-acceptance/TASKS.md#jwt-key-lifecycle)）。
 
 - [业务敏感字段加密](../archive/2026/20261214-security-data-crypto/README.md)（completed，2026-12-15，[现场待验](./20261031-security-same-origin-release-acceptance/TASKS.md#data-crypto)）。
 - [网关蜜罐与命中记录](../archive/2026/20261214-security-gateway-honeypot/README.md)（completed，2026-12-14，[现场待验](./20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)）。
