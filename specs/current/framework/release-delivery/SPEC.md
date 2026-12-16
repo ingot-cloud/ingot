@@ -33,7 +33,20 @@ TEST 与 PROD 可以构建全部六个服务，按 `delivery.services` 或 `-Pin
 
 服务列表留空数组或 `-PingotServices=none` 表示只带组件。OFFLINE 和 ONLINE 要求至少一个中间件或前端，不携带服务镜像和环境材料。REUSE 省略服务范围时继承原包，显式空范围会被拒绝。CI 交接面向含服务的包。
 
-选择任一前端须提供同源代理模板和独立核验的 `frontendTrust`。按[目标前端构建](../../../../deploy/release/README.md#目标前端构建)把目标环境、最低世代及一至两把根公钥写入构建输入。逐端检查实际产物，记录公开指纹和最低世代。含受保护配置时，同时核对环境快照的根集合和已签名清单世代。
+选择任一前端须提供独立核验的 `frontendTrust`。按[目标前端构建](../../../../deploy/release/README.md#目标前端构建)把目标环境、最低世代及一至两把根公钥写入构建输入。逐端检查实际产物，记录公开指纹和最低世代。含受保护配置时，同时核对环境快照的根集合和已签名清单世代。
+
+### 前端容器与 HTTPS 入口
+
+平台与租户可从 ingot-admin 独立交付。需要联合交付时，选择下列一种输入。
+
+- 原有静态目录搭配 `proxyDir` 和分端版本。
+- `webBundle` 搭配独立核准的 `webSha256`。第 3 版 `web.json` 登记所选应用、代理模板、站点工具和镜像。OFFLINE 接收 pack，ONLINE 接收 push。组装时核对环境、架构、h2、文件摘要、镜像索引和镜像身份，在线包保留仓库摘要并移除镜像 TAR。
+
+Gradle 将核验后的前端包放入 `frontend/`，在 `components.proxy.web` 记录清单和入口脚本摘要。站点核验后单独运行 `frontend/deploy.sh`。证书与入口状态由前端部署工具管理，后端交付不会自动执行前端脚本或发布入口注册。
+
+两个 HTTPS 地址须与 [Gateway 和 BFF 注册](../../security/same-origin-login/SPEC.md#入口与职责)一致。切换或回退地址时同步恢复对应的注册与代理配置。受管部署创建或升级 Gateway 时识别本次或沿用的容器入口，移除直连端口和自动代理环境变量。直接部署可用 `--internal-gateway`，同时移除 Swarm 的 Traefik 路由标签。仅更新前端时须另行核对现有 Gateway 的暴露范围。
+
+本机验收覆盖六服务联调和离线组装。工具容器化后的独立部署复验使用模拟 Gateway。详见[阶段记录](../../../changes/archive/2026/20261215-framework-web-delivery/TASKS.md)与[现场待验项](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#web-delivery)。
 
 ### 受保护配置的构建和兼容性
 

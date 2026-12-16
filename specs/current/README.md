@@ -17,7 +17,7 @@
 - [security / config-governance](./security/config-governance/README.md) 记录三组 Nacos 配置、六服务导入顺序及运行变量归属。
 - [framework / security-event-recording](./framework/security-event-recording/README.md) 记录事件投递、队列、持久目录与存储。
 - [security / same-origin-login](./security/same-origin-login/README.md) 记录双入口登录、会话隔离和目标环境验收边界。
-- [framework / release-delivery](./framework/release-delivery/README.md) 涵盖环境准备、六服务交付、客户包及目标机部署与回退。
+- [framework / release-delivery](./framework/release-delivery/README.md) 涵盖环境准备、六服务交付、前端容器与 HTTPS 入口、客户包及目标机部署与回退。
 - [framework / time-contract](./framework/time-contract/README.md)：API 带时区 ISO-8601、UTC 存储与截止判断、存储编码隔离及业务 Cron 时区。
 - [security / secrets-lifecycle](./security/secrets-lifecycle/README.md) 记录盘点、轮换、吊销、退役和恢复。
 - [security / jwk-management](./security/jwk-management/README.md)：JWT 签名、预生成、集群通知、平台换钥和多密钥验签。

@@ -190,9 +190,13 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
-- [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、JWT 换钥、失败恢复与正式性能待验）
+- [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、JWT 换钥、前端容器交付、失败恢复与正式性能待验）
 
 已归档（2026）：
+
+### 2026-12-16 归档
+
+- [前端容器联合交付与 HTTPS 入口](./changes/archive/2026/20261215-framework-web-delivery/README.md)（completed，本机开发基线）。[交付契约](./current/framework/release-delivery/SPEC.md#前端容器与-https-入口) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#web-delivery)
 
 ### 2026-12-15 归档
 

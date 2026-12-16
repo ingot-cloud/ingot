@@ -6,6 +6,7 @@
 - [环境准备和 IDEA 使用说明](../../../../services-env/README.md)
 - [Linux Swarm 直接部署](../../../../deploy/services/README.md#linux-swarm-部署) · [部署工具归档](../../../changes/archive/2026/20261214-framework-swarm-deployment/README.md) · [隔离验证](../../../changes/archive/2026/20261214-framework-swarm-deployment/VALIDATION.md)
 - [交付包组装](../../../../deploy/release/README.md)
+- [前端容器与 HTTPS 入口](./SPEC.md#前端容器与-https-入口) · [联合交付归档](../../../changes/archive/2026/20261215-framework-web-delivery/README.md) · [前端独立交付](../../../../../ingot-admin/deploy/README.md)
 - [目标机操作](../../../../deploy/release/TARGET.md)及[数据库、配置与账本维护](../../../../deploy/release/MAINTENANCE.md)
 - [CI 与运维交接](../../../../deploy/release/ci/README.md)
 - [归档变更与验收记录](../../../changes/archive/2026/20261205-framework-release-delivery/README.md)
