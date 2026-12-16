@@ -82,7 +82,9 @@ python3 deploy/release/ci/build.py tree-sha256 /materials/frontend/job-317/dist
 
 前端发布方先按[目标前端构建](../README.md#目标前端构建)生成对应环境的公开信任输入。组装账户从独立渠道取得策略 JSON，在客户配置顶层填写 `"frontendTrust": "/materials/alpha/frontend-trust.json"`。通用构建产物不能直接用于目标交付。
 
-在客户配置的 frontend 对象中以 platform、tenant 指定一端或两端，再指定 proxy。每项均含 directory、version、source、sha256。source 可使用项目、提交和作业组合标识，如 admin-job317-a54ef83。组装作业先复制到私有快照，核对独立摘要后传给 Gradle。release.json 同时记录所选来源和摘要。已选作业过期或目录缺失时，恢复确切版本或取得新版本并重新登记。
+容器交付从前端流水线转存完整 pack 或 push 目录，在受控组装配置顶层设置 `webBundle`（绝对目录）、`webSha256`（独立核准的 web.json 摘要）和 `frontendTrust`。不要同时提供 frontend。OFFLINE 配 pack，ONLINE 配 push。部署作业按随包 `frontend/README.md` 使用前端提供的 `frontend/deploy.sh` 另行管理入口，目标私钥只保留在现场。
+
+沿用独立 dist 时，在客户配置的 frontend 对象中以 platform、tenant 指定一端或两端，再指定 proxy。每项均含 directory、version、source、sha256。source 可使用项目、提交和作业组合标识，如 admin-job317-a54ef83。组装作业先复制到私有快照，核对独立摘要后传给 Gradle。release.json 同时记录所选来源和摘要。已选作业过期或目录缺失时，恢复确切版本或取得新版本并重新登记。
 
 ## 交付与补传
 

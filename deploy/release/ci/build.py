@@ -22,6 +22,8 @@ CUSTOMER = {
     "includeEnvironment",
     "envRoot",
     "frontendTrust",
+    "webBundle",
+    "webSha256",
     "ageTool",
     "encryptionMode",
     "recipientFile",
@@ -157,6 +159,11 @@ def build(e, audit):
         props["buildId"] = build_id
     with tempfile.TemporaryDirectory() as private:
         frontend = frontend_inputs(opts.get("frontend", {}), Path(private), props)
+        if "webBundle" in props:
+            require(not frontend, "webBundle 与 dist 不能同时选择")
+            source = Path(props["webBundle"])
+            require(sha(plain(source / "web.json")) == props.get("webSha256"), "前端容器清单摘要不匹配")
+            frontend["web"] = dict(sha256=props["webSha256"], version=read(source / "web.json")["version"])
         task = "ingot" + action.capitalize() + env.capitalize()
         push = action == "publish" or mode == "ONLINE"
         audit.update(phase="gradle", task=task, buildId=build_id, scope=scope, pushRequested=push)

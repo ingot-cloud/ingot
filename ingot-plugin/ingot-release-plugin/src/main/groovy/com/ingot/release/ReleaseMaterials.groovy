@@ -178,6 +178,7 @@ class ReleaseMaterials {
             ['platform','tenant'].each { end ->
                 if (choices[end + 'Dist']) components[end].h2 = trust.verify(dir.resolve("frontend/" + end), end)
             }
+            if (choices.web) WebDelivery.stage(job, dir, choices, components, trust)
         }
         return components
     }

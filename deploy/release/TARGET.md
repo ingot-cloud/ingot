@@ -1,5 +1,7 @@
 # Linux 单机目标实例
 
+含 `components.proxy.web` 的交付请在后端就绪后按站点手册 `frontend/README.md` 在 `frontend/` 目录核对入口与清单摘要后执行 `bash deploy.sh install` 首装 HTTPS 入口，后续更新使用 `apply`。运维镜像随包交付或按摘要拉取，前端无需宿主机 Python，再执行前端验收。变更入口和回退时要协调 Nacos、证书与双端版本。
+
 适用于 Linux amd64 / arm64 单机。准备 Bash、GNU 基础文件工具、tar/gzip、Docker Engine 和 Compose v2。Docker Engine 架构必须与主机、服务镜像和包内工具匹配。由同一维护账号操作，安装根目录权限为 `0700`，凭据和回执为 `0600`。首次安装使用全量包。按包内 README 确认已随包提供的组件和由目标方负责的组件。
 
 收到加密交付包时，对照包内 README 和清单 `environmentMaterial.fieldKeys` 核对 IAM、Member 范围。只需另行取得 age 解密凭据，**无需复制数据库字段密钥**。首次使用普通包时请按下文准备外置文件。

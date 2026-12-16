@@ -205,7 +205,7 @@ def model_for(args, data, owner, rows):
         svc = services[name] = interpolate(svc, settings)
         if s == "gateway":
             if args.internal_gateway:
-                svc.pop("ports", None)
+                swarm.private_gateway(svc)
             for port in svc.get("ports", []):
                 port["published"] = int(port["published"])
         if args.stack:
@@ -467,7 +467,7 @@ def main():
     args.stack = args.mode == "swarm"
     installing = args.command in ("check", "deploy")
     require(not args.stack or installing or args.command == "rollback", "请使用原有 Swarm 运维入口")
-    require(not args.internal_gateway or (installing and args.stack), "--internal-gateway 仅适用于 Swarm 交付")
+    require(not args.internal_gateway or installing, "--internal-gateway 仅适用于检查和部署")
     require((installing and args.release_dir and not args.service)
             or (not installing and not args.release_dir and not args.identity and not args.passphrase_file),
             "检查与部署须提供 --release-dir，维护操作只使用已安装记录")

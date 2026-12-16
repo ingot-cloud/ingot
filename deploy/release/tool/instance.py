@@ -375,6 +375,14 @@ def build_candidate(m, previous, src, compose, inputs, identity, targets, revisi
                 "缺少可验证的升级来源 " + s,
             )
         model = service_model(models["ingot-" + s], image, compose, ctx.root, revision, ctx.instance, fields.get(s))
+        # 后续仅升级 Gateway 时也沿用已安装的前端入口，避免重新打开后端直连。
+        proxy = m["components"].get("proxy", {})
+        if proxy.get("state") != "included" and previous:
+            proxy = previous["frontend"].get("proxy", {}).get("definition", {})
+        if s == "gateway" and proxy.get("web"):
+            model.pop("ports", None)
+            model["environment"] = [item for item in model["environment"]
+                                    if not item.startswith(("VIRTUAL_", "LETSENCRYPT_", "ACME_HOST="))]
         rows[s] = dict(
             image=image,
             bundle=ctx.bundle,

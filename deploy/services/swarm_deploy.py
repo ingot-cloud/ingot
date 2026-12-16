@@ -234,6 +234,16 @@ def precheck(source, internal_gateway, *, env=None, cwd=None):
     return demands
 
 
+def private_gateway(service):
+    """取消 Gateway 的公网发布与自动代理注册，保留内部容器 DNS。"""
+    service.pop("ports", None)
+    service["environment"] = [v for v in service.get("environment", [])
+                              if not v.startswith(("VIRTUAL_", "LETSENCRYPT_", "ACME_HOST="))]
+    settings = service.get("deploy", {})
+    if "labels" in settings:
+        settings["labels"] = [v for v in settings["labels"] if not v.startswith("traefik.")]
+
+
 def deploy(template, *, submit, internal_gateway=False):
     template = template.resolve()
     with deployment_env(template, "stack") as (env, source):
@@ -241,7 +251,7 @@ def deploy(template, *, submit, internal_gateway=False):
             # Modify only the unexpanded template. Never reinterpret rendered values or secrets.
             yaml, model = yaml_model(source)
             require("ingot-gateway" in model["services"], "编排未包含 Gateway")
-            model["services"]["ingot-gateway"].pop("ports", None)
+            private_gateway(model["services"]["ingot-gateway"])
             source = yaml.safe_dump(model, sort_keys=False, allow_unicode=True)
         demands = precheck(source, internal_gateway, env=env, cwd=template.parent)
         managed = query("service", "ls", "--filter", "label=com.docker.stack.namespace=" + STACK,

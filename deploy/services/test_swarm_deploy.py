@@ -409,6 +409,8 @@ class SwarmTest(unittest.TestCase):
                 self.assertEqual(sum(d.cpu * replicas for d in demands.values()), cpu * 10**9)
                 self.assertEqual(sum(d.memory * replicas for d in demands.values()), memory * 2**30)
                 self.assertNotIn("ports:", self.snapshot[0])
+                for key in ("VIRTUAL_HOST", "VIRTUAL_PORT", "LETSENCRYPT_HOST", "traefik."):
+                    self.assertNotIn(key, self.snapshot[0])
                 self.assertIn("ports:", self.template.read_text())
 
     def test_explicit_addresses_and_no_join_command_evaluation(self):

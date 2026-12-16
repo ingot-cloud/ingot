@@ -101,7 +101,7 @@ class ReleaseOptions {
                     '口令文件须在检出和输出根之外')
             opts.age = root.findProperty('ingotAgeTool') ?: 'ingot-age'
         }
-        ['platformDist','tenantDist','frontendTrust','proxyDir','middlewareDir'].each { field ->
+        ['webBundle','platformDist','tenantDist','frontendTrust','proxyDir','middlewareDir'].each { field ->
             def value = option('ingot' + field.capitalize(),'delivery.' + field)
             if (value != null) opts[field] = path(value, field)
         }
@@ -109,6 +109,9 @@ class ReleaseOptions {
             def value = option('ingot' + field.capitalize(), 'delivery.' + field)
             if (value != null) opts[field] = segment(value.toString())
         }
+        def digest = option('ingotWebSha256','delivery.webSha256')
+        if (opts.webBundle) WebDelivery.select(opts, env, digest as String)
+        else check(digest == null, 'webSha256 必须配套提供 webBundle')
         opts.middleware = middleware()
         check(!(opts.platformDist || opts.tenantDist) || opts.proxyDir, '前端需要配套的 proxyDir')
         check(!(opts.platformDist || opts.tenantDist) || opts.frontendTrust, '前端需要独立核验的 frontendTrust')

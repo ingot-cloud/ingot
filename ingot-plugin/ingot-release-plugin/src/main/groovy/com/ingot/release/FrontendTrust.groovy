@@ -44,6 +44,8 @@ final class FrontendTrust {
         evidence = [environment:env, minimumGeneration:minimum, rootSpkiSha256:roots.collect { sha(it) }.sort()]
     }
 
+    String markerDigest() { sha(marker.getBytes('UTF-8')) }
+
     /** 环境、最低世代和根在同一运行时常量中，逐端检查所有 JS、内联脚本和源映射。 */
     Map verify(Path dist, String end) {
         int matches = 0

@@ -110,6 +110,18 @@ Docker Desktop 使用 containerd 镜像存储时，`docker image inspect` 返回
 
 ### 目标前端构建
 
+容器化交付先在 ingot-admin 选择站点并执行 `pnpm pack:test` 或 `pnpm pack:prod`，显式发布仓库使用 `pnpm web:push`。后端交付选择 `webBundle`、`webSha256`、`frontendTrust` 三项，去掉手工 dist、proxyDir 与分端版本。命令行示例只组装前端组件，需已有后端基线。首装整套服务时去掉 `-PingotServices=none` 并按本手册准备后端所需材料。
+
+```bash
+./gradlew ingotDeliverTest -PingotDeliveryMode=OFFLINE -PingotPlatform=linux/amd64 \
+  -PingotServices=none -PingotWebBundle="${WEB_DIR:?}" \
+  -PingotWebSha256="${WEB_SHA256:?}" -PingotFrontendTrust="${POLICY:?}"
+```
+
+webBundle 指向含 web.json 的绝对目录，webSha256 来自独立核准渠道。OFFLINE 接受 pack，ONLINE 接受 push，目标架构须匹配。使用 ingot-admin 的第 3 版 web.json，入口脚本、镜像索引、运维镜像、样例和手册均由前端提供，按清单校验并组装到 frontend/。Gradle 不执行随包脚本。核验整包后按 `frontend/README.md` 操作，在该目录运行 `bash deploy.sh`。`components.proxy.web` 登记清单摘要 sha256 和入口摘要 launcherSha256。单独发布前端可直接使用其 pack，无需联合组装。入口独立启用和回退，原有后端部署不会自动替换客户的证书、代理或 Nacos。
+
+以下步骤保留给独立 dist 交付，容器打包命令已自动在构建进程中注入同一公开策略。
+
 1. 从独立的可信渠道核对目标环境、最低可接受清单世代及一至两把 P-256 根公钥的 SHA-256。把公钥按约定顺序写入独立 JSON 文件。下例占位符替换为标准 Base64 编码的 SPKI，禁止加入私钥。最低世代不得低于站点已确认的下限。
 2. 在临时的前端检出内生成 `packages/shared/src/crypto/trust.ts`，对照独立记录核对命令输出的公钥指纹。先重建共享包与主题，再构建需要交付的应用。丢弃临时检出，不把客户输入提交到前端仓库。
 3. 在后端 `release.delivery` 指定 `frontendTrust`、`proxyDir` 以及所需的 `platformDist` 或 `tenantDist`。交付预检从暂存副本逐端检查 JS 中的运行时常量、根集合、环境和世代。含受保护配置时，在同一个环境快照内复核根集合及签名清单世代。仅交付前端时，发布方需要另行核对在用后端清单。
