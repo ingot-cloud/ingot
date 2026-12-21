@@ -98,6 +98,10 @@ public class OnlineToken implements Serializable {
 	 */
 	private Map<String, Object> attributes;
 
+    /** /access 当前根的只读投影，绝不写回在线存储。 */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private transient com.ingot.framework.commons.model.bff.FileSession.Binding sessionBinding;
+
 	// ========== 时间信息 ==========
 	/**
 	 * 会话创建时间，refresh 不改写

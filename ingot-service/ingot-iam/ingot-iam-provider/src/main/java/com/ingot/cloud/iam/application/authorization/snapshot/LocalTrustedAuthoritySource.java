@@ -26,7 +26,7 @@ public class LocalTrustedAuthoritySource implements TrustedAuthoritySource {
     /** {@inheritDoc} */
     @Override
     public boolean requiresPasswordChange() {
-        return evaluator.passwordChangeRequired(identities.requireCurrent().context());
+        return identities.requiresPasswordChange();
     }
 
     /** {@inheritDoc} */

@@ -2,6 +2,7 @@ package com.ingot.cloud.iam.application.organization;
 
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -26,6 +27,7 @@ import com.ingot.cloud.iam.domain.organization.MemberDepartmentBinding;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
 import com.ingot.cloud.iam.domain.organization.TenantMemberCreateInput;
 import com.ingot.cloud.iam.application.organization.model.TenantMemberCreated;
+import com.ingot.cloud.iam.application.asset.IamImageBinding;
 import com.ingot.framework.security.account.domain.model.UserAccount;
 import com.ingot.framework.security.account.domain.port.inbound.RegisterUserUseCase;
 import com.ingot.framework.security.credential.service.InitialPasswordService;
@@ -51,6 +53,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -65,6 +68,7 @@ class TenantMemberOnboardingTest {
     private static final AuthorizationContext TENANT = new AuthorizationContext(AuthorizationDomain.TENANT, "10", "1",
             "101");
 
+    private IamImageBinding images;
     private IamAccess access;
     private AccountQueryRepository accounts;
     private MemberRepository members;
@@ -75,6 +79,7 @@ class TenantMemberOnboardingTest {
 
     @BeforeEach
     void setUp() {
+        images = mock(IamImageBinding.class);
         access = mock(IamAccess.class);
         ResourceScopeAccessService scopes = mock(ResourceScopeAccessService.class);
         PlatformAssignmentFacade assignments = mock(PlatformAssignmentFacade.class);
@@ -95,7 +100,7 @@ class TenantMemberOnboardingTest {
         when(members.lockDepartment(anyLong(), anyLong())).thenReturn(true);
         when(members.lockTenantByAccount(anyLong(), anyLong())).thenReturn(null);
         service = new TenantMemberOnboarding(access, scopes, assignments, members, accounts, projection, fieldWrites,
-                audits, registerUser, initialPasswords, rejoins, com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.images(), passthroughTransactions());
+                audits, registerUser, initialPasswords, rejoins, images, passthroughTransactions());
     }
 
     @Test
@@ -132,7 +137,31 @@ class TenantMemberOnboardingTest {
         assertNull(result.initialPassword());
         verify(registerUser, never()).register(any());
         verify(members).insertTenant(9000L, 10L, 88L, "张三", null, PHONE, "a@example.com");
-        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), any());
+        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), eq(false), any());
+    }
+
+    @Test
+    void workbookCreatesAndRejoinsWithoutAnHttpImageOperation() {
+        when(accounts.listByPhone(PHONE)).thenReturn(List.of(account(88, PHONE, true)));
+        var removed = member(77, 88, MemberStatus.REMOVED);
+        removed.setAvatar("preserved");
+        when(members.lockTenantByAccount(10L, 88L)).thenReturn(null, removed);
+
+        service.createFromWorkbook(input());
+        verify(members).insertTenant(9000L, 10L, 88L, "张三", null, PHONE, "a@example.com");
+        service.createFromWorkbook(input());
+        verify(rejoins).applyLocked(any(), eq(removed), eq("张三"), eq(PHONE), eq("a@example.com"),
+                eq("preserved"), eq(false), any());
+        verifyNoInteractions(images);
+    }
+
+    @Test
+    void workbookRefusesSuppliedAvatarEvenWhenItIsNull() {
+        for (String avatar : new String[]{null, "upload"}) {
+            var row = new TenantMemberCreateInput("张三", PHONE, null, avatar, List.of(), Set.of("avatar"));
+            assertThrows(BizException.class, () -> service.createFromWorkbook(row));
+        }
+        verifyNoInteractions(images, accounts, members);
     }
 
     @Test
@@ -140,7 +169,7 @@ class TenantMemberOnboardingTest {
         when(accounts.listByPhone(PHONE)).thenReturn(List.of(account(88, PHONE, true)));
         IamTenantMemberEntity removed = member(77, 88, MemberStatus.REMOVED);
         when(members.lockTenantByAccount(10L, 88L)).thenReturn(removed);
-        when(rejoins.applyLocked(any(), eq(removed), eq("张三"), eq(PHONE), eq("a@example.com"), isNull(), any()))
+        when(rejoins.applyLocked(any(), eq(removed), eq("张三"), eq(PHONE), eq("a@example.com"), isNull(), eq(false), any()))
                 .thenReturn(new TenantMemberCreated("77", "2", false, null, true));
 
         var result = service.create(input());
@@ -149,7 +178,7 @@ class TenantMemberOnboardingTest {
         assertTrue(result.rejoined());
         assertFalse(result.accountCreated());
         verify(members, never()).insertTenant(anyLong(), anyLong(), anyLong(), any(), any(), any(), any());
-        verify(rejoins).applyLocked(any(), eq(removed), eq("张三"), eq(PHONE), eq("a@example.com"), isNull(), any());
+        verify(rejoins).applyLocked(any(), eq(removed), eq("张三"), eq(PHONE), eq("a@example.com"), isNull(), eq(false), any());
     }
 
     @Test
@@ -160,7 +189,7 @@ class TenantMemberOnboardingTest {
         BizException failure = assertThrows(BizException.class, () -> service.create(input()));
         assertEquals(TenantMemberOnboarding.MEMBERSHIP_EXISTS, failure.getMessage());
         verify(members, never()).insertTenant(anyLong(), anyLong(), anyLong(), any(), any(), any(), any());
-        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), any());
+        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), eq(false), any());
     }
 
     @Test
@@ -171,7 +200,7 @@ class TenantMemberOnboardingTest {
         BizException failure = assertThrows(BizException.class, () -> service.create(input()));
         assertEquals(TenantMemberOnboarding.MEMBERSHIP_EXISTS, failure.getMessage());
         verify(members, never()).insertTenant(anyLong(), anyLong(), anyLong(), any(), any(), any(), any());
-        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), any());
+        verify(rejoins, never()).applyLocked(any(), any(), any(), any(), any(), isNull(), eq(false), any());
     }
 
     @Test

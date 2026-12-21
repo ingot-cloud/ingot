@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import com.ingot.cloud.iam.api.model.enums.OrgTypeEnum;
 import com.ingot.framework.commons.model.enums.CommonStatusEnum;
-import com.ingot.framework.oss.common.OssUrl;
 import lombok.Data;
 
 /**
@@ -43,8 +42,7 @@ public class TenantDetailsDTO implements Serializable {
     /**
      * 头像
      */
-    @OssUrl
-    private String avatar;
+    private com.ingot.framework.commons.model.common.FileRef avatar;
 
     /**
      * 计划ID

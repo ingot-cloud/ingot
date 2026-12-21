@@ -60,10 +60,11 @@ public class IdentityUtil {
         }
 
         Long tenant = request.getTenant();
-        if (tenant != null && (tenant <= 0 || tenants.getUserOrgs(user.getId()).stream()
-                .noneMatch(link -> user.getId().equals(link.getUserId()) && tenant.equals(link.getTenantId())))) {
+        var allowed = tenants.loginTenants(user.getId(), tenant);
+        if (tenant != null && allowed.stream().noneMatch(item -> tenant.toString().equals(item.getId()))) {
             throw new BizException(IamReasonCode.ACTION_DENIED);
         }
+        result.setAllows(allowed);
         result.setTenant(tenant);
         List<String> scopes = new ArrayList<>();
         // 强制修改密码：仅下发初始密码修改权限
@@ -73,7 +74,9 @@ public class IdentityUtil {
             return result;
         }
 
-        scopes.addAll(TenantEnv.applyAs(tenant, () -> getScopes(user, bizUserService)));
+        if (tenant != null) {
+            scopes.addAll(TenantEnv.applyAs(tenant, () -> getScopes(user, bizUserService)));
+        }
         result.setScopes(scopes);
         return result;
     }

@@ -142,12 +142,36 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     @Override
     public Optional<OnlineToken> resolveAccessToken(String accessToken, String sid) {
         if (accessToken == null || sid == null) return Optional.empty();
-        return ledger.transaction(tx -> {
-            var facts = tx.readAccessFacts(digest(LedgerTokenKind.ACCESS, accessToken)).orElse(null);
+        return ledger.onlineTransaction(() -> {
+            var facts = ledger.readAccessFacts(digest(LedgerTokenKind.ACCESS, accessToken)).orElse(null);
             if (facts == null || !LedgerCredentialStatus.ACTIVE.getValue().equals(facts.credential().fields().get(LedgerField.STATUS))
                     || !sid.equals(facts.credential().fields().get(LedgerField.SID)) || facts.session() == null) return Optional.empty();
-            return active(tx, facts.session(), facts.context(), facts.credential());
+            return active(ledger, facts.session(), facts.context(), facts.credential());
         });
+    }
+
+    /**
+     * 由 Cookie 定位当前 AT。再次按 AT 摘要联查并验证三行密文，只允许复用完全一致的会话行解码。
+     * 签发、替换、注销或代次变化均不重用先前结果。
+     */
+    Optional<LedgerAuthorizationCodec.State> currentBff(JdbcSecurityLedger tx, String sid, String appId,
+                                                          String rootId, long generation, Instant bffDeadline) {
+        var row = tx.read(LedgerTable.SESSION, sid, false).orElse(null);
+        if (bffDeadline == null || row == null
+                || !LedgerLifecycle.ACTIVE.getValue().equals(row.fields().get(LedgerField.STATUS))) return Optional.empty();
+        var state = codec.decode(row.payload());
+        var access = state.authorization().getAccessToken();
+        if (access == null || state.online() == null || !sid.equals(state.online().getSid())) return Optional.empty();
+        var facts = tx.readAccessFacts(digest(LedgerTokenKind.ACCESS, access.getToken().getTokenValue())).orElse(null);
+        // 对实际 AT 联查出的同一根记录核对 Cookie 约束，防止前后两次读取使用不同代次。
+        if (facts == null || !row.equals(facts.session()) || facts.context() == null
+                || !facts.context().id().equals(rootId)
+                || !appId.equals(facts.context().fields().get(LedgerField.APP_ID))
+                || !sid.equals(facts.context().fields().get(LedgerField.CURRENT_SID))
+                || !Long.toString(generation).equals(facts.context().fields().get(LedgerField.GENERATION))
+                || !LedgerCredentialStatus.ACTIVE.getValue().equals(facts.credential().fields().get(LedgerField.STATUS))
+                || !sid.equals(facts.credential().fields().get(LedgerField.SID))) return Optional.empty();
+        return active(tx, row, facts.context(), facts.credential(), state, bffDeadline).map(online -> state);
     }
 
     /** 内部查询仍必须返回当前权威会话，撤销事实不依赖清理任务执行。 */
@@ -540,11 +564,17 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     }
 
     private Optional<OnlineToken> active(JdbcSecurityLedger tx, LedgerEntry row, LedgerEntry root, LedgerEntry credential) {
+        return active(tx, row, root, credential, null, null);
+    }
+
+    private Optional<OnlineToken> active(JdbcSecurityLedger tx, LedgerEntry row, LedgerEntry root,
+                                         LedgerEntry credential, LedgerAuthorizationCodec.State decoded,
+                                         Instant bffDeadline) {
         if (!LedgerLifecycle.ACTIVE.getValue().equals(row.fields().get(LedgerField.STATUS))) return Optional.empty();
         if (root == null || !LedgerLifecycle.ACTIVE.getValue().equals(root.fields().get(LedgerField.STATUS))
                 || !row.id().equals(root.fields().get(LedgerField.CURRENT_SID))
                 || !row.fields().get(LedgerField.GENERATION).equals(root.fields().get(LedgerField.GENERATION))) return Optional.empty();
-        var state = codec.decode(row.payload());
+        var state = decoded == null ? codec.decode(row.payload()) : decoded;
         var expected = scopes(state.authorization());
         var actual = tx.readMany(LedgerTable.SCOPE, expected.keySet());
         for (var scope : expected.entrySet()) {
@@ -554,10 +584,18 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
         }
         Instant now = tx.now();
         if (!alive(row.expiresAt(), now) || !alive(root.expiresAt(), now)
+                || (bffDeadline != null && !alive(bffDeadline, now))
                 || (credential != null && !alive(credential.expiresAt(), now))) return Optional.empty();
         if (root.fields().containsKey(LedgerField.APP_ID)) {
             var delivery = contextCodec.decode(root.payload());
             if (delivery.getDeliveredAt() == null && !alive(delivery.getRecoveryExpiresAt(), now)) return Optional.empty();
+            if (state.online() != null && delivery.getDeliveredAt() != null
+                    && delivery.getAppId().equals(root.fields().get(LedgerField.APP_ID))) {
+                state.online().setSessionBinding(new com.ingot.framework.commons.model.bff.FileSession.Binding(
+                        delivery.getAppId(), root.fields().get(LedgerField.GENERATION),
+                        com.ingot.framework.commons.constants.BffConstants.APP_TENANT.equals(delivery.getAppId())
+                                ? delivery.getOperationId() : null));
+            }
         }
         return Optional.ofNullable(state.online());
     }

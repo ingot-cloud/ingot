@@ -82,7 +82,7 @@ public class TenantInitializer {
             if (!repository.lockDefaultRevision(plan.fieldRevisionId(), DefaultPolicyKind.FIELD)) {
                 throw new BizException(IamReasonCode.POLICY_CONFLICT);
             }
-            String avatar = images.bind(actor, ImageUploadPurpose.PLATFORM_TENANT_CREATE, null, plan.avatar(), null);
+            String avatar = images.bind(actor, ImageUploadPurpose.PLATFORM_TENANT_CREATE, Long.toString(plan.tenantId()), plan.avatar(), null);
             String version = repository.insertOrganization(plan, avatar);
             audits.write(actor, plan.auditId(), TENANT_RESOURCE, Long.toString(plan.tenantId()),
                     AuditChangeType.CREATE, Map.of(),

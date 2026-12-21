@@ -2,6 +2,7 @@ package com.ingot.cloud.iam.application.authorization.extension;
 
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
 import com.ingot.framework.data.mybatis.crypto.FieldBindings;
+import com.ingot.cloud.file.api.FileManagement;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -86,6 +87,16 @@ public final class BuiltinResourceProviders {
         SecurityResources.descriptors().forEach(d -> all.add(new BuiltinProvider(d, null)));
         all.add(new BuiltinProvider(DeveloperResources.client(), null));
         MemberAdminResources.descriptors().forEach(d -> all.add(new BuiltinProvider(d, null)));
+        FileManagement.ACTIONS.forEach((resource, codes) -> {
+            boolean organizations = resource.equals(FileManagement.OBJECT) || resource.equals(FileManagement.AUDIT);
+            var key = new ResourceKey(AuthorizationDomain.PLATFORM, FileManagement.APPLICATION, resource);
+            var operations = codes.stream().map(action -> new ActionDescriptor(FileManagement.code(resource, action),
+                    FileManagement.MUTATIONS.contains(action) ? ExecutionMode.MUTATING : ExecutionMode.READ_ONLY)).toList();
+            var descriptor = new ResourceDescriptor(key, operations, organizations
+                    ? List.of(ScopeKind.ALL, ScopeKind.OBJECT_SET) : List.of(ScopeKind.ALL),
+                    List.of(), Map.of(), FileManagement.code(resource, "read"), false, false);
+            all.add(new BuiltinProvider(descriptor, organizations ? PlatformScopeObjectResource.TENANT : null));
+        });
         return new ResourceRegistry(all);
     }
 

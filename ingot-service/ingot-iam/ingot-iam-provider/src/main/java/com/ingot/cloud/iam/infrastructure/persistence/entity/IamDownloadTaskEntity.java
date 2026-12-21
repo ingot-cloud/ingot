@@ -13,7 +13,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * <p>下载中心任务行，文件只记录对象存储路径。</p>
+ * <p>下载中心任务行，文件只记录文件引用标识。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -62,9 +62,16 @@ public class IamDownloadTaskEntity {
     @TableField("file_size")
     private Long fileSize;
 
-    /** 对象存储路径 {@code bucket/objectName}。 */
-    @TableField("object_path")
-    private String objectPath;
+    @TableField("operation_id")
+    private String operationId;
+    @TableField("task_version")
+    private Long taskVersion;
+    @TableField("upload_id")
+    private String uploadId;
+
+    /** 文件引用标识。 */
+    @TableField("ref_id")
+    private String refId;
 
     /** 可展示失败原因。 */
     @TableField("failure_reason")

@@ -31,8 +31,17 @@ public class ActiveIdentityService {
      * @throws BizException 无效身份返回 IdentityInvalid，数据库失败返回 AuthorizationUnavailable
      */
     public ActiveIdentity requireActive(AuthorizationContext context) {
+        return require(() -> identities.findActive(context));
+    }
+
+    /** 在过滤器独立核验有效身份和当前改密标志，不沿用上次业务鉴权。 */
+    public boolean requirePasswordRestriction(AuthorizationContext context) {
+        return require(() -> identities.activePasswordRestriction(context));
+    }
+
+    private static <T> T require(java.util.function.Supplier<java.util.Optional<T>> lookup) {
         try {
-            return identities.findActive(context).orElseThrow(() -> new BizException(IamReasonCode.IDENTITY_INVALID));
+            return lookup.get().orElseThrow(() -> new BizException(IamReasonCode.IDENTITY_INVALID));
         } catch (DataAccessException exception) {
             var failure = new BizException(IamReasonCode.AUTHORIZATION_UNAVAILABLE);
             failure.initCause(exception);

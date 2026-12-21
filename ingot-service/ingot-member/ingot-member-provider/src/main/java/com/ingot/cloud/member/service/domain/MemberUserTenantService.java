@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.ingot.cloud.member.api.model.domain.MemberUserTenant;
 import com.ingot.framework.commons.model.common.TenantBaseDTO;
+import com.ingot.framework.commons.model.common.TenantMainDTO;
 import com.ingot.framework.data.mybatis.common.service.BaseService;
 
 /**
@@ -58,4 +59,12 @@ public interface MemberUserTenantService extends BaseService<MemberUserTenant> {
      * @return {@link MemberUserTenant}
      */
     List<MemberUserTenant> getUserOrgs(long userId);
+
+    /**
+     * 将本人加入关系与 IAM 当前启用的组织取交集，不推断默认组织。
+     * @param userId 会员 ID
+     * @param selected 明确选定的组织，空时返回全部候选
+     * @return 可登录组织，未加入或已停用时为空
+     */
+    List<TenantMainDTO> loginTenants(long userId, Long selected);
 }

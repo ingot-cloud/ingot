@@ -1,0 +1,4 @@
+apply from: rootProject.file('config/library-base.gradle')
+dependencies {
+    api(deps.jackson.annotation)
+}

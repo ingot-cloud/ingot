@@ -45,6 +45,27 @@ public class InBearerTokenAuthenticationEntryPoint implements AuthenticationEntr
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException, ServletException {
+        if (com.ingot.framework.commons.model.bff.FileWork.throttled()) {
+            response.setStatus(429);
+            response.setHeader("Retry-After","2");
+            response.setHeader("X-FC-Error","FileThrottled");
+            response.setHeader("Cache-Control","private, no-store");
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getOutputStream().write(objectMapper.writeValueAsBytes(R.error("FileThrottled","文件请求过于频繁")));
+            return;
+        }
+        if (Boolean.TRUE.equals(request.getAttribute(com.ingot.framework.commons.model.bff.FileSession.class.getName()))) {
+            boolean unknown = authException instanceof OAuth2AuthenticationException oauth
+                    && oauth.getError() instanceof BearerTokenError error && error.getHttpStatus().is5xxServerError();
+            String code = unknown ? "AuthorizationUnavailable" : "IdentityInvalid";
+            response.setStatus(unknown ? HttpStatus.SERVICE_UNAVAILABLE.value() : HttpStatus.UNAUTHORIZED.value());
+            response.setHeader("Cache-Control","private, no-store");
+            response.setHeader("X-FC-Error",code);
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getOutputStream().write(objectMapper.writeValueAsBytes(R.error(code,
+                    unknown ? "暂时无法验证访问资格" : "当前登录已失效")));
+            return;
+        }
         log.debug("[InBearerTokenAuthenticationEntryPoint] commence error", authException);
 
         HttpStatus status = HttpStatus.UNAUTHORIZED;

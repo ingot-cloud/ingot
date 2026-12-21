@@ -73,7 +73,7 @@ final class Preparation {
                 String group = settings.idea() == Idea.SPRING_BOOT ? "Spring Boot" : "Application";
                 System.out.println("刷新 IDEA，选择 Ingot DEV 的六个独立运行项。Services 未显示时用 + → Run Configuration → " + group);
             }
-            System.out.println("首次部署请核对数据库、账本和 13 个 Data ID " + store.base.resolve("nacos").resolve(group(env)));
+            System.out.println("首次部署请核对数据库、账本和 14 个 Data ID " + store.base.resolve("nacos").resolve(group(env)));
         }
         return settings;
     }

@@ -94,17 +94,38 @@ class AuthenticatedMemberBinderTest {
     }
 
     @Test
-    void appUserStillUsesLegacyTenantSlice() {
-        OAuth2UserDetailsServiceManager users = mock(OAuth2UserDetailsServiceManager.class);
-        InUser app = InUser.stateless(2L, null, "app", "standard", UserTypeEnum.APP.getValue(),
-                "member", List.of(), List.of(1L), Map.of(10L, List.of(8L)));
+    void appReloadsCurrentTenantAndDiscardsPreAuthorizationDepartments() {
+        var users = mock(OAuth2UserDetailsServiceManager.class);
+        var fresh = InUser.stateless(2L, 10L, "N/A", "N/A", UserTypeEnum.APP.getValue(),
+                "member", List.of(), List.of(18L), Map.of());
+        when(users.loadUser(any())).thenReturn(fresh);
+        var bound = new AuthenticatedMemberBinder(users).resolveForIssuance(app(null), 10L);
 
-        InUser sliced = new AuthenticatedMemberBinder(users).resolveForIssuance(app, 10L);
+        assertNull(bound.getAuthorizationContext());
+        assertEquals(10L, bound.getTenantId());
+        assertEquals("app", bound.getClientId());
+        assertEquals(List.of(18L), bound.getDeptIds());
+        verify(users).loadUser(any());
+    }
 
-        assertNull(sliced.getAuthorizationContext());
-        assertEquals(10L, sliced.getTenantId());
-        assertEquals(List.of(8L), sliced.getDeptIds());
+    @Test
+    void appCannotSkipOrSwitchTenantOrRedeemRevokedMembership() {
+        var users = mock(OAuth2UserDetailsServiceManager.class);
+        var binder = new AuthenticatedMemberBinder(users);
+        assertThrows(OAuth2AuthenticationException.class, () -> binder.resolveForIssuance(app(null), null));
+        assertThrows(OAuth2AuthenticationException.class, () -> binder.resolveForIssuance(app(10L), 11L));
         verify(users, never()).loadUser(any());
+        var admin = InUser.stateless(2L, 10L, "app", "standard", UserTypeEnum.ADMIN.getValue(),
+                "member", List.of(), List.of(), Map.of());
+        when(users.loadUser(any())).thenReturn(app(11L)).thenReturn(admin).thenThrow(new IllegalStateException());
+        for (int i = 0; i < 3; i++) {
+            assertThrows(OAuth2AuthenticationException.class, () -> binder.resolveForIssuance(app(10L), 10L));
+        }
+    }
+
+    private static InUser app(Long tenant) {
+        return InUser.stateless(2L, tenant, "app", "standard", UserTypeEnum.APP.getValue(),
+                "member", List.of(), List.of(1L), Map.of(10L, List.of(8L)));
     }
 
     private static InUser selectionUser() {

@@ -30,6 +30,7 @@ import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.cloud.iam.domain.organization.MemberDepartmentBinding;
 import com.ingot.cloud.iam.domain.organization.MemberStatus;
 import com.ingot.cloud.iam.domain.organization.TenantMemberCreateInput;
+import com.ingot.cloud.iam.domain.policy.MemberFieldKey;
 import com.ingot.cloud.iam.application.organization.model.TenantMemberCreated;
 import com.ingot.framework.commons.model.iam.extension.ScopeTarget;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
@@ -122,6 +123,18 @@ public class TenantMemberOnboarding {
      * @return 新成员及可选一次性密码
      */
     public TenantMemberCreated create(TenantMemberCreateInput input) {
+        return create(input, false);
+    }
+
+    /** 工作簿不接受头像列。新增时无头像，复用移出成员时保留原绑定。 */
+    TenantMemberCreated createFromWorkbook(TenantMemberCreateInput input) {
+        if (input.avatar() != null || input.suppliedFields().contains(MemberFieldKey.VALUE_AVATAR)) {
+            throw new BizException(IamReasonCode.INVALID_ARGUMENT);
+        }
+        return create(input, true);
+    }
+
+    private TenantMemberCreated create(TenantMemberCreateInput input, boolean fromWorkbook) {
         ActiveIdentity actor = access.require(AuthorizationDomain.TENANT, IamAction.TENANT_MEMBER_CREATE);
         if (input.hasUnknownFields()) {
             throw new BizException(IamReasonCode.INVALID_ARGUMENT);
@@ -153,10 +166,12 @@ public class TenantMemberOnboarding {
                     new ScopeTarget(IamIds.text(id), IamIds.text(id), actor.context().tenantId(),
                             List.copyOf(departmentIds)),
                     submitted);
-            String avatar = images.bind(actor.context(), ImageUploadPurpose.TENANT_MEMBER_CREATE, null,
-                    input.avatar(), null);
+            String current = existing == null ? null : existing.getAvatar();
+            String avatar = fromWorkbook ? current : images.bind(actor.context(), ImageUploadPurpose.TENANT_MEMBER_CREATE,
+                    Long.toString(id), input.avatar(), current);
             if (existing != null) {
-                return rejoins.applyLocked(actor, existing, displayName, phone, email, avatar, departmentBindings);
+                return rejoins.applyLocked(actor, existing, displayName, phone, email, avatar,
+                        !fromWorkbook && images.supplied(), departmentBindings);
             }
             try {
                 members.insertTenant(id, tenantId, resolved.accountId(), displayName, avatar, phone, email);

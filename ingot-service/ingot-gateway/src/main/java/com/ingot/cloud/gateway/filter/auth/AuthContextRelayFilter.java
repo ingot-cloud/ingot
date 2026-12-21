@@ -17,21 +17,9 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * 从 Bearer JWT payload 解析用户 ID，并补全 userType 写入 exchange attribute。
- *
- * <p>身份前置 pipeline 第二步（order = {@link GatewayFilterOrders#AUTH_CONTEXT}）：
- * 在 {@link SessionTokenRelayFilter} 将 Session 转为 Bearer 之后、
- * {@link IdentityResolveFilter} 聚合 {@link com.ingot.cloud.gateway.security.ClientIdentity} 之前执行。</p>
- *
- * <h3>行为说明</h3>
- * <ul>
- *     <li>通过 {@link BearerJwtPayloadReader} 读取 claim {@code i}/{@code sid}，不验签</li>
- *     <li>解析成功写入 {@link AuthContextAttributes#USER_ID}</li>
- *     <li>按 sid 查 Redis 会话补 {@link AuthContextAttributes#USER_TYPE}（瘦身 JWT 不含该字段）</li>
- *     <li>无 Bearer / 匿名 / 解析失败时不写入 attribute，不阻断请求</li>
- * </ul>
- *
- * <p>鉴权与 token 有效性由下游 Resource Server 负责；本 Filter 仅提取网关内部限流 / 名单 / 锁定维度。</p>
+ * 为网关限流、名单及锁定提供在线核验的身份。未验签的 sid 只用于匹配。
+ * Cookie 中继只可消费本次请求对应的 Auth 结果一次。其他 Bearer 走独立在线核验，
+ * 缺少 sid 或无权威身份返回 401。下游资源服务仍须独立认证。
  *
  * <h3>Pipeline 位置</h3>
  * <pre>
@@ -53,7 +41,8 @@ public class AuthContextRelayFilter implements GlobalFilter, Ordered {
         String sid = BearerJwtPayloadReader.readSid(authorization);
         if (!StringUtils.hasText(sid)) return Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
         String token = authorization.substring("Bearer ".length()).trim();
-        return onlineTokenUserTypeReader.readIdentity(token, sid)
+        var relay = SessionTokenRelayFilter.consume(exchange, token, sid);
+        return (relay == null ? onlineTokenUserTypeReader.readIdentity(token, sid) : Mono.just(relay))
                 .switchIfEmpty(Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED)))
                 .flatMap(identity -> {
                     if (identity.userId() != null) exchange.getAttributes().put(AuthContextAttributes.USER_ID, identity.userId().toString());

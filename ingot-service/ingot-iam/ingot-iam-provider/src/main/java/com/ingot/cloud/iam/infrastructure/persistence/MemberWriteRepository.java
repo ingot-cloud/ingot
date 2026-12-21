@@ -44,7 +44,7 @@ public class MemberWriteRepository {
      * @param id 新成员 ID
      * @param accountId 全局账号 ID
      * @param displayName 显示名称
-     * @param avatar 头像引用；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识
      */
     public void insertPlatform(long id, long accountId, String displayName, String avatar) {
         IamPlatformMemberEntity row = new IamPlatformMemberEntity();
@@ -66,7 +66,7 @@ public class MemberWriteRepository {
      * @param tenantId 已授权租户 ID
      * @param accountId 全局账号 ID
      * @param displayName 显示名称
-     * @param avatar 头像引用；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识
      */
     public void insertTenant(long id, long tenantId, long accountId, String displayName, String avatar) {
         insertTenant(id, tenantId, accountId, displayName, avatar, null, null);
@@ -79,7 +79,7 @@ public class MemberWriteRepository {
      * @param tenantId 已授权租户 ID
      * @param accountId 全局账号 ID
      * @param displayName 显示名称
-     * @param avatar 头像引用；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识
      * @param phone 组织通讯录手机号
      * @param email 组织通讯录邮箱
      */
@@ -160,11 +160,11 @@ public class MemberWriteRepository {
      * @param displayName 显示名称
      * @param phone 组织通讯录手机号
      * @param email 组织通讯录邮箱，可空
-     * @param avatar 已授权的头像路径
+     * @param avatar 已授权的头像引用
      * @param version 锁定时读到的版本
      * @return 受影响行数；为 0 表示版本冲突或资格已不是移出
      */
-    public int rejoinTenant(long tenantId, long memberId, String displayName, String phone, String email, String avatar,
+    public int rejoinTenant(long tenantId, long memberId, String displayName, String phone, String email, String avatar, boolean supplied,
             BigInteger version) {
         return tenantMembers.update(Wrappers.<IamTenantMemberEntity>lambdaUpdate()
                 .eq(IamTenantMemberEntity::getTenantId, BigInteger.valueOf(tenantId))
@@ -172,7 +172,7 @@ public class MemberWriteRepository {
                 .eq(IamTenantMemberEntity::getVersion, version)
                 .eq(IamTenantMemberEntity::getStatus, MemberStatus.REMOVED)
                 .set(IamTenantMemberEntity::getDisplayName, displayName)
-                .set(IamTenantMemberEntity::getAvatar, avatar)
+                .set(supplied, IamTenantMemberEntity::getAvatar, avatar)
                 .func(w -> fields.set(w, IamTenantMemberEntity::getPhone, tenantId, memberId, phone))
                 .func(w -> fields.set(w, IamTenantMemberEntity::getEmail, tenantId, memberId, email))
                 .set(IamTenantMemberEntity::getStatus, MemberStatus.ACTIVE)
@@ -196,7 +196,7 @@ public class MemberWriteRepository {
      *
      * @param memberId 平台成员 ID
      * @param displayName 显示名称，可空
-     * @param avatar 头像引用，可空表示不修改；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识，缺省保留
      * @param phone 平台联系手机号，可空表示不修改，空白清空
      * @param email 平台联系邮箱，可空表示不修改，空白清空
      * @param version 读取时的版本
@@ -222,7 +222,7 @@ public class MemberWriteRepository {
      * @param tenantId 已授权租户 ID
      * @param memberId 租户成员 ID
      * @param displayName 显示名称，可空
-     * @param avatar 头像引用，可空表示不修改；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识，缺省保留
      * @param phone 手机号，可空引用表示不改
      * @param email 邮箱，可空引用表示不改
      * @param version 读取时的版本

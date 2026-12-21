@@ -23,8 +23,8 @@ spring:
       remove-abandoned: ${DB_REMOVE_ABANDONED:true}      # 开启泄露检测
       remove-abandoned-timeout: ${DB_REMOVE_ABANDONED_TIMEOUT:300}  # 泄露超时时间(s)
       log-abandoned: ${DB_LOG_ABANDONED:true}            # 记录泄露日志
-      # 连接属性配置
-      connection-properties: druid.stat.mergeSql=true;druid.stat.slowSqlMillis=${DB_SLOW_SQL_MILLIS:2000}
+      # 保留 stat 和 wall。按预编译 SQL 统计，避免每次准备及执行时重新解析方言和归并。
+      connection-properties: druid.stat.mergeSql=${DB_STAT_MERGE_SQL:false};druid.stat.slowSqlMillis=${DB_SLOW_SQL_MILLIS:2000}
       connection-init-sqls:
         - SET NAMES utf8mb4
         - SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'

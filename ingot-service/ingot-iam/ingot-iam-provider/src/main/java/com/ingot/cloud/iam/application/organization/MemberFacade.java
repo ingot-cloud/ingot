@@ -272,6 +272,12 @@ public class MemberFacade {
     public ResourceDetail<MemberRecord> patch(AuthorizationDomain domain, String memberId, MemberProfileInput input) {
         return commands.patch(domain, memberId, input);
     }
+
+    /** 工作簿更新沿用成员锁、版本、范围、字段校验和审计，不依赖 HTTP 图片写入上下文。 */
+    void patchFromWorkbook(String memberId, MemberProfileInput input) {
+        commands.patchFromWorkbook(memberId, input);
+    }
+
     /**
      * 只读预览成员资料及角色差量，预览不替代最终事务内重验。
      * @param memberId 成员

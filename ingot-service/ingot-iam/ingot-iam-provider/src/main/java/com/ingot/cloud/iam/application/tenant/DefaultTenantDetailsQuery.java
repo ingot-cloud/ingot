@@ -66,7 +66,7 @@ public class DefaultTenantDetailsQuery implements TenantDetailsQuery {
         TenantMainDTO dto = new TenantMainDTO();
         dto.setId(tenant.getId().toString());
         dto.setName(tenant.getName());
-        dto.setAvatar(tenant.getAvatar());
+        dto.setAvatar(com.ingot.framework.commons.model.common.FileRef.of(tenant.getAvatar()));
         dto.setMain(false);
         return dto;
     }
@@ -75,7 +75,7 @@ public class DefaultTenantDetailsQuery implements TenantDetailsQuery {
         TenantDetailsDTO dto = new TenantDetailsDTO();
         dto.setId(tenant.getId().longValueExact());
         dto.setName(tenant.getName());
-        dto.setAvatar(tenant.getAvatar());
+        dto.setAvatar(com.ingot.framework.commons.model.common.FileRef.of(tenant.getAvatar()));
         dto.setStatus(Boolean.TRUE.equals(tenant.getEnabled()) ? CommonStatusEnum.ENABLE : CommonStatusEnum.LOCK);
         dto.setCreatedAt(tenant.getCreatedAt());
         dto.setUpdatedAt(tenant.getUpdatedAt());

@@ -39,6 +39,19 @@ public interface ChallengePolicyService {
      */
     ChallengePolicy match(String requestPath, HttpMethod method, ChallengeTrigger trigger);
 
+    /** File 必须从一份可确认完整的快照同时取得两类策略。 */
+    default FileRules fileRules(String path, HttpMethod method) {
+        throw new IllegalStateException("Missing file policy adapter");
+    }
+
+    /** 仅用于受信上传预检。同一份快照归并原 POST 和外部 PUT，适配缺失或冲突必须拒绝。 */
+    default FileRules uploadRules(String uploadPath, String preflightPath) {
+        throw new IllegalStateException("Missing upload policy adapter");
+    }
+
+    /** 同一文件请求的始终挑战和限流挑战。 */
+    record FileRules(ChallengePolicy always, ChallengePolicy onLimit) { }
+
     /**
      * 判断当前路径是否被指定 PassToken scope 覆盖（不区分 trigger）。
      *
@@ -60,7 +73,7 @@ public interface ChallengePolicyService {
 
     /**
      * 失效本地 L1 编译缓存，下次查询将重新从 yaml 或远端加载。
-     * <p>由 Coordinator 在收到 {@code CHALLENGE_POLICY} / {@code ALL} 失效事件时调用。</p>
+     * <p>由 Coordinator 在收到 {@code CHALLENGE_POLICY} / {@code ENDPOINT_GROUP} / {@code ALL} 失效事件时调用。</p>
      */
     void evictAll();
 

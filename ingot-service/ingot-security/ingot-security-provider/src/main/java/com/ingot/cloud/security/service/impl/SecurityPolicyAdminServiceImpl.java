@@ -1,9 +1,17 @@
 package com.ingot.cloud.security.service.impl;
 
+import java.nio.ByteBuffer;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.ingot.cloud.security.api.event.SecurityPolicyDomain;
 import com.ingot.cloud.security.api.event.SecurityPolicyInvalidationEvent;
 import com.ingot.cloud.security.api.model.enums.ChallengeCaptchaType;
@@ -32,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -60,7 +69,7 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
     @Override
     public List<GatewayEndpointGroup> listGroups() {
         return groupMapper.selectList(Wrappers.<GatewayEndpointGroup>lambdaQuery()
-                .orderByAsc(GatewayEndpointGroup::getCode));
+                .orderByAsc(GatewayEndpointGroup::getCode).orderByAsc(GatewayEndpointGroup::getId));
     }
 
     @Override
@@ -97,7 +106,7 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
     @Override
     public List<GatewayRateLimitRule> listRules() {
         return ruleMapper.selectList(Wrappers.<GatewayRateLimitRule>lambdaQuery()
-                .orderByAsc(GatewayRateLimitRule::getPriority));
+                .orderByAsc(GatewayRateLimitRule::getPriority).orderByAsc(GatewayRateLimitRule::getId));
     }
 
     @Override
@@ -134,7 +143,7 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
     @Override
     public List<GatewayIpList> listIpList() {
         return ipListMapper.selectList(Wrappers.<GatewayIpList>lambdaQuery()
-                .orderByDesc(GatewayIpList::getCreatedAt));
+                .orderByDesc(GatewayIpList::getCreatedAt).orderByAsc(GatewayIpList::getId));
     }
 
     @Override
@@ -191,7 +200,7 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
     @Override
     public List<SecurityChallengePolicy> listChallengePolicies() {
         return challengeMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<SecurityChallengePolicy>lambdaQuery()
-                .orderByAsc(SecurityChallengePolicy::getPriority));
+                .orderByAsc(SecurityChallengePolicy::getPriority).orderByAsc(SecurityChallengePolicy::getId));
     }
 
     @Override
@@ -259,14 +268,21 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
 
     // ============== snapshot ==============
 
+    // 独立于 HTTP 的序列化配置，保留时间精度和完整字段，单次读取覆盖所有策略域。
+    private static final ObjectWriter SNAPSHOT_WRITER = JsonMapper.builder()
+            .addModule(new JavaTimeModule())
+            .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+            .build().writer();
+
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public SecurityPolicySnapshot snapshot() {
         List<GatewayEndpointGroup> groups = listGroups();
         List<GatewayRateLimitRule> rules = listRules();
         List<GatewayIpList> ipList = listIpList();
         List<SecurityChallengePolicy> challengePolicies = listChallengePolicies();
         GatewayViolationEscalation violationEscalation = getViolationEscalation();
-        long version = maxTimestamp(groups, rules, ipList, challengePolicies, violationEscalation);
+        long version = contentVersion(List.of(groups, rules, ipList, challengePolicies, violationEscalation));
         return new SecurityPolicySnapshot(groups, rules, ipList, challengePolicies, violationEscalation, version);
     }
 
@@ -285,28 +301,14 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
         eventPublisher.publishEvent(new SecurityPolicyChangedSpringEvent(this, domain));
     }
 
-    private static long maxTimestamp(List<GatewayEndpointGroup> groups,
-                                     List<GatewayRateLimitRule> rules,
-                                     List<GatewayIpList> ipList,
-                                     List<SecurityChallengePolicy> challenges,
-                                     GatewayViolationEscalation violationEscalation) {
-        long max = 0L;
-        for (GatewayEndpointGroup g : groups) {
-            max = Math.max(max, toMillis(g.getUpdatedAt()));
+    // 沿用 long 线协议。内容相等才复用编译结果，不用数据库秒级时间戳推断更新顺序。
+    static long contentVersion(List<?> domains) {
+        try {
+            byte[] bytes = SNAPSHOT_WRITER.writeValueAsBytes(domains);
+            return ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(bytes)).getLong();
+        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException("无法生成安全策略版本", e);
         }
-        for (GatewayRateLimitRule r : rules) {
-            max = Math.max(max, toMillis(r.getUpdatedAt()));
-        }
-        for (GatewayIpList i : ipList) {
-            max = Math.max(max, toMillis(i.getUpdatedAt()));
-        }
-        for (SecurityChallengePolicy c : challenges) {
-            max = Math.max(max, toMillis(c.getUpdatedAt()));
-        }
-        if (violationEscalation != null) {
-            max = Math.max(max, toMillis(violationEscalation.getUpdatedAt()));
-        }
-        return max;
     }
 
     private static GatewayViolationEscalation defaultViolationEscalation() {
@@ -327,10 +329,6 @@ public class SecurityPolicyAdminServiceImpl implements SecurityPolicyAdminServic
                 "SecurityPolicy.ViolationThresholdInvalid");
         assertionChecker.checkOperation(config.getTempBlockTtlSec() != null && config.getTempBlockTtlSec() >= 60,
                 "SecurityPolicy.ViolationTtlInvalid");
-    }
-
-    private static long toMillis(LocalDateTime t) {
-        return t == null ? 0L : t.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
     }
 
     private void validateChallengePolicy(SecurityChallengePolicy policy) {

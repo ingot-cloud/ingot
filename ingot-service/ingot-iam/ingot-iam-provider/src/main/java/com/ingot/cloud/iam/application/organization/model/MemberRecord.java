@@ -21,7 +21,7 @@ import jakarta.validation.constraints.*;
  * @since 1.0.0
  * @param id 成员 ID，不是账号 ID
  * @param displayName 可见显示名称；隐藏时省略
- * @param avatar 可见头像时效链接；隐藏时省略
+ * @param avatar 可见头像文件引用；隐藏时省略
  * @param phone 当前域联系手机号；可能已脱敏，隐藏时省略，不回退到全局账号
  * @param email 当前域联系邮箱；可能已脱敏，隐藏时省略，不回退到全局账号
  * @param username 已关联全局账号的登录名；平台成员填写，租户成员省略
@@ -40,7 +40,7 @@ public record MemberRecord(
         String id,
          @Schema(description = "可见显示名称；隐藏时省略")
         @FieldBinding(key = MemberFieldKey.VALUE_DISPLAY_NAME) String displayName,
-         @Schema(description = "可见头像时效链接；隐藏时省略")
+         @Schema(description = "可见头像文件引用；隐藏时省略")
         @FieldBinding(key = MemberFieldKey.VALUE_AVATAR) String avatar,
          @Schema(description = "当前域联系手机号；可能已脱敏，隐藏时省略")
         @FieldBinding(key = MemberFieldKey.VALUE_PHONE) String phone,
@@ -64,6 +64,11 @@ public record MemberRecord(
         @FieldBinding(key = MemberTimeFields.LAST_LOGIN_AT) Instant lastLoginAt,
         @Schema(description = "成员记录更新时间，UTC；仅详情填写，不代表最后活跃时间", accessMode = Schema.AccessMode.READ_ONLY)
         @FieldBinding(key = MemberTimeFields.UPDATED_AT) Instant updatedAt) {
+    /** 只用于待裁剪的原始行。可见空头像由 FileRef 写成 JSON null，策略隐藏的 null 则省略整键。 */
+    public static String avatarColumn(String refId) {
+        return Objects.toString(refId, "");
+    }
+
 
     /**
      * 构造不携带详情时间的成员投影，供列表响应使用。

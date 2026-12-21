@@ -78,7 +78,7 @@ public final class SpringConfigCheck {
         }
         String authority = "ingot.security.session-authority.";
         if (service.equals("auth")) {
-            for (String caller : List.of("bff", "gateway", "iam", "member", "security")) {
+            for (String caller : List.of("bff", "gateway", "iam", "member", "security", "file")) {
                 fromProcess(authority + "callers." + caller + ".secret", caller.toUpperCase(Locale.ROOT) + "_AUTHORITY_HMAC_KEY");
             }
             fromProcess("ingot.security.ledger.index-key", "AUTH_LEDGER_INDEX_KEY");

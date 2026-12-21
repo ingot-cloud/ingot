@@ -1,6 +1,11 @@
 package com.ingot.framework.gateway.rule.client.config;
 
 import java.util.List;
+import java.util.function.Consumer;
+
+import com.ingot.cloud.security.api.event.SecurityPolicyDomain;
+import com.ingot.cloud.security.api.event.SecurityPolicyInvalidationEvent;
+import com.ingot.framework.eventbus.InvalidationBus;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -27,6 +32,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -147,6 +153,39 @@ class SharedSnapshotCacheTest {
         });
     }
 
+    @Test
+    void endpointGroupInvalidatesBothCompiledIndexesEvenWithUnchangedVersion() {
+        InvalidationBus bus = Mockito.mock(InvalidationBus.class);
+        var listener = new java.util.concurrent.atomic.AtomicReference<Consumer<SecurityPolicyInvalidationEvent>>();
+        Mockito.doAnswer(call -> {
+            listener.set(call.getArgument(1));
+            return null;
+        }).when(bus).subscribe(Mockito.eq(SecurityPolicyInvalidationEvent.class), Mockito.any());
+        runner.withBean(InvalidationBus.class, () -> bus).run(context -> {
+            var challenge = context.getBean(ChallengePolicyService.class);
+            var rates = context.getBean(RateLimitRuleService.class);
+            var before = challenge.getSnapshot();
+            var limits = rates.getSnapshot();
+            listener.get().accept(SecurityPolicyInvalidationEvent.of(SecurityPolicyDomain.ENDPOINT_GROUP));
+            assertThat(challenge.getSnapshot()).isNotSameAs(before);
+            assertThat(rates.getSnapshot()).isNotSameAs(limits);
+        });
+    }
+
+    @Test
+    void missedBroadcastRefreshesDerivedIndexAfterTtl() {
+        runner.withPropertyValues("ingot.file.enabled=true", "ingot.security.policy.client.cache.l1-ttl=40ms")
+                .run(context -> {
+                    VERSION.set(22);
+                    var service = context.getBean(BlacklistService.class);
+                    var before = service.getSnapshot();
+                    VERSION.set(12);
+                    Thread.sleep(100);
+                    assertThat(service.getSnapshot().getVersion()).isEqualTo(12);
+                    assertThat(service.getSnapshot()).isNotSameAs(before);
+                });
+    }
+
     private static SecurityPolicySnapshotVO snapshot() {
         SecurityPolicySnapshotVO vo = new SecurityPolicySnapshotVO();
         vo.setVersion(VERSION.get());
@@ -173,5 +212,29 @@ class SharedSnapshotCacheTest {
             });
             return mock;
         }
+    }
+
+    @Test
+    void fileSharesOnlyConfirmedRemoteSnapshotsAndRetriesFailedLoads() {
+        runner.withPropertyValues("ingot.file.enabled=true").run(context -> {
+            var remote = context.getBean(RemoteSecurityPolicyService.class);
+            var rates = context.getBean(RateLimitRuleService.class);
+            var challenges = context.getBean(ChallengePolicyService.class);
+            var incomplete = snapshot();
+            incomplete.setGroups(null);
+            var valid = snapshot();
+            Mockito.doReturn(R.ok(valid))
+                    .doThrow(new IllegalStateException("unavailable"))
+                    .doReturn(R.ok(incomplete))
+                    .doReturn(R.ok(valid)).when(remote).snapshot();
+            rates.fileSnapshot();
+            challenges.fileRules("/file/v1/platform/files", org.springframework.http.HttpMethod.GET);
+            Mockito.verify(remote).snapshot();
+            rates.evictAll();
+            assertThatThrownBy(rates::fileSnapshot).isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(rates::fileSnapshot).isInstanceOf(IllegalStateException.class);
+            assertThat(rates.fileSnapshot().getVersion()).isEqualTo(valid.getVersion());
+            Mockito.verify(remote, Mockito.times(4)).snapshot();
+        });
     }
 }

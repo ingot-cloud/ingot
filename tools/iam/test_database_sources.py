@@ -24,7 +24,7 @@ class DatabaseSourcesTest(unittest.TestCase):
 
     def test_manifest_excludes_patches_and_manual_credentials(self):
         self.assertEqual(5, len(schema_files()))
-        self.assertEqual(12, len(initialization_files()))
+        self.assertEqual(13, len(initialization_files()))
         self.assertEqual(sorted(schema_files()), schema_files())
         self.assertTrue(all('/migrations/' not in str(path) for path in initialization_files()))
         self.assertNotIn(ROOT / 'databases/iam/seed-manual-verification.sql', initialization_files())
@@ -33,14 +33,16 @@ class DatabaseSourcesTest(unittest.TestCase):
     def test_framework_projection_stays_in_the_selected_database(self):
         statements = '\n'.join(read_source(path) for path in sources('frameworkSchemas'))
         self.assertEqual(['fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration',
-                          'fw_security_event', 'fw_id_leaf_alloc', 'fw_oss_asset_upload'],
+                          'fw_security_event', 'fw_id_leaf_alloc', 'fw_oss_asset_upload',
+                           'fw_file_operation', 'fw_file_binding', 'fw_file_reference', 'fw_file_outbox',
+                           'fw_file_source_request', 'fw_file_nonce'],
                          CREATE_TABLE.findall(statements))
         self.assertNotRegex(statements, r'(?mi)^\s*(?:USE|INSERT|DROP|CREATE DATABASE)\b')
 
     def test_bundle_recreates_only_the_iam_database_before_creating_and_checks_seed_foreign_keys(self):
         bundle = render_bundle()
         tables = CREATE_TABLE.findall(bundle)
-        self.assertEqual(60, len(tables))
+        self.assertEqual(66, len(tables))
         self.assertEqual(len(tables), len(set(tables)))
         self.assertNotIn('iam_resource_field_policy', tables)
         self.assertIn('iam_field_policy', tables)

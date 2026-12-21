@@ -2,7 +2,9 @@
 
 Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
 
-空库初装执行 [init](init/) 里的四份 SQL：`iam.sql`、`auth.sql`、`member.sql`、`security.sql`。DEV 初始化和交付包都读这四份文件，不删除、不创建、不切换数据库；目标库由执行器创建并选中。平台口令和两个 BFF 客户端的 ID、回调、scope 由执行器写入会话变量。已有库的结构变化仍走各自的 `migrations`，不要重复执行初装文件。
+空库初装执行 [init](init/) 里的五份 SQL：`iam.sql`、`auth.sql`、`member.sql`、`security.sql`、`file.sql`。DEV 初始化和交付包都读这五份文件，不删除、不创建、不切换数据库；目标库由执行器创建并选中。平台口令和两个 BFF 客户端的 ID、回调、scope 由执行器写入会话变量。已有库的结构变化仍走各自的 `migrations`，不要重复执行初装文件。
+
+初装前可在仓库根目录运行 `python3 deploy/release/database/refresh.py --check` 核对五库结构指纹。程序使用本地 MySQL 8.4 镜像启动临时无网络实例。修改 File 初装 SQL 后，使用 `--database file` 单独生成 [File 结构契约](../deploy/release/database/file.json)，审查来源与表结构变化后再核对五库。指纹更新不执行存量库迁移。
 
 [ingot_iam.sql](ingot_iam.sql) 仍会删除并重建固定库名 `ingot_iam`，只用于明确要清空该库的手工重建。默认 platform/11111111，首次登录强制改密。空库初装文件本身不保存口令；DEV 未填写平台口令时，执行器才使用这个默认值。
 
@@ -16,7 +18,8 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 | ingot-security-credential-data | [schema.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql) | fw_security_password_history、fw_security_password_expiration | 使用数据库凭证历史/有效期实现的服务库；当前IAM |
 | ingot-security-event-store-mysql | [schema.sql](../ingot-framework/ingot-security/ingot-security-event-store-mysql/src/main/resources/sql/ingot-security-event-store-mysql/schema.sql) | fw_security_event | 装配MySQL事件Store的服务库；当前IAM、Member、Security |
 | ingot-id | [schema.sql](../ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql) | fw_id_leaf_alloc | 存在DataSource并自动装配BizGenerator的服务库；当前IAM、Member |
-| ingot-oss-common | [schema.sql](../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql) | fw_oss_asset_upload | 使用StagedImageUploads的业务库；当前IAM、Member |
+| ingot-oss-common | [schema.sql](../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql) | fw_oss_asset_upload | 框架预留，FC1 上传不消费旧凭证 |
+| ingot-file-client | [file-binding.sql](../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql) | fw_file_operation、fw_file_binding、fw_file_reference、fw_file_outbox、fw_file_source_request、fw_file_nonce | IAM、Member 各自的业务库 |
 
 以上脚本随library打包在各自的`classpath:sql/<module>/schema.sql`（例如`sql/ingot-security-account-adapter/schema.sql`），源码路径也可直接执行。它们只按`IF NOT EXISTS`建表并设置UTC，不创建/删除数据库、不执行USE、不删除旧表、不写入样例账号或运行记录。已经存在的表不会被自动改名或升级。
 
@@ -32,12 +35,13 @@ mysql --host=127.0.0.1 --user=root --password --database=your_service_db < ingot
 
 | 服务 | 空库初装 | 已包含的框架表 |
 |---|---|---|
-| IAM | [init/iam.sql](init/iam.sql) | 账号锁定、密码历史/过期、安全事件、Leaf、上传暂存全部6表 |
-| Member | [init/member.sql](init/member.sql) | 账号锁定、安全事件、Leaf、上传暂存4表 |
+| IAM | [init/iam.sql](init/iam.sql) | 账号锁定、密码历史/过期、安全事件、Leaf、上传暂存、文件凭证与事件 |
+| Member | [init/member.sql](init/member.sql) | 账号锁定、安全事件、Leaf、上传暂存、文件凭证与事件 |
+| File | [init/file.sql](init/file.sql) | 独立文件元数据、上传、引用、派生、事件、下载凭据与导出预留 |
 | Security | [init/security.sql](init/security.sql) | MySQL安全事件表 |
 | Auth | [init/auth.sql](init/auth.sql) | OAuth注册客户端由Auth自有JDBC仓储维护，属于宿主表，不是上述框架共享表 |
 
-四份文件都在执行器已经选定的库中使用。不要把所有服务的表放进 IAM 库。使用这些入口后，不需要再逐份执行已包含的 library 脚本。Auth 账本表、IAM 已登记的增量仍在初装后按 migrations 执行。
+五份文件都在执行器已经选定的库中使用。不要把所有服务的表放进 IAM 库。使用这些入口后，不需要再逐份执行已包含的 library 脚本。Auth 账本表、IAM 已登记的增量仍在初装后按 migrations 执行。
 
 框架DDL唯一来源和服务投影记录在[framework-tables.json](framework-tables.json)。维护命令：
 

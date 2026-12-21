@@ -1,6 +1,7 @@
 package com.ingot.framework.security.oauth2.server.authorization;
 
 import java.time.Instant;
+import com.ingot.framework.security.file.FileIsolation;
 import java.util.*;
 import com.ingot.framework.commons.constants.*;
 import com.ingot.framework.commons.model.bff.*;
@@ -21,8 +22,13 @@ public final class RemoteSessionAuthority implements OnlineTokenService, Session
     private static final ParameterizedTypeReference<R<AuthorityIdentity>> RESPONSE = new ParameterizedTypeReference<>() { };
     private final SessionAuthorityClientProperties properties;
     private final RestClient client;
+    private final FileIsolation.Transport files;
     /** 禁止凭据日志、自动重放和缓存身份成功结果。 */
     public RemoteSessionAuthority(SessionAuthorityClientProperties properties) {
+        this(properties,null);
+    }
+    public RemoteSessionAuthority(SessionAuthorityClientProperties properties,FileIsolation.Transport files) {
+        this.files=files;
         properties.validate(); this.properties = properties;
         var factory = new SimpleClientHttpRequestFactory(); factory.setConnectTimeout(properties.getConnectTimeout()); factory.setReadTimeout(properties.getReadTimeout());
         client = RestClient.builder().baseUrl(properties.getBaseUrl().toString()).requestFactory(factory).build();
@@ -32,22 +38,30 @@ public final class RemoteSessionAuthority implements OnlineTokenService, Session
         if (accessToken == null || sid == null) return Optional.empty();
         var proof = new AuthorityAccessProof(accessToken, sid); String at = Instant.now().toString();
         try {
-            var response = client.post().uri(SessionAuthorityConstants.RESOLVE_ACCESS)
-                    .header(SecurityConstants.HEADER_FROM, SecurityConstants.HEADER_FROM_INSIDE_VALUE)
-                    .header(SessionAuthorityConstants.KEY_ID_HEADER, properties.getClientId())
-                    .header(SessionAuthorityConstants.SIGNED_AT_HEADER, at)
-                    .header(SessionAuthorityConstants.SIGNATURE_HEADER, SessionAuthoritySignature.sign(properties.getClientSecret(), properties.getClientId(), at,
-                            HttpMethod.POST.name(), SessionAuthorityConstants.RESOLVE_ACCESS, proof))
-                    .body(proof).retrieve().body(RESPONSE);
-            if (response == null || !response.isSuccess()) throw new SessionAuthorityUnavailableException();
-            var value = response.getData();
+            String signature = SessionAuthoritySignature.sign(properties.getClientSecret(), properties.getClientId(), at,
+                    HttpMethod.POST.name(), SessionAuthorityConstants.RESOLVE_ACCESS, proof);
+            AuthorityIdentity value;
+            if (files != null && FileWork.active()) {
+                value = files.resolve(proof, properties.getClientId(), at, signature);
+            } else {
+                var response = client.post().uri(SessionAuthorityConstants.RESOLVE_ACCESS)
+                        .header(SecurityConstants.HEADER_FROM, SecurityConstants.HEADER_FROM_INSIDE_VALUE)
+                        .header(SessionAuthorityConstants.KEY_ID_HEADER, properties.getClientId())
+                        .header(SessionAuthorityConstants.SIGNED_AT_HEADER, at)
+                        .header(SessionAuthorityConstants.SIGNATURE_HEADER, signature)
+                        .body(proof).retrieve().body(RESPONSE);
+                if (response == null || !response.isSuccess()) throw new SessionAuthorityUnavailableException();
+                value = response.getData();
+            }
             if (value == null) return Optional.empty();
-            if (!sid.equals(value.sid()) || value.expiresAt() == null || !value.expiresAt().isAfter(Instant.now())) return Optional.empty();
+            if (!sid.equals(value.sid()) || value.expiresAt() == null || value.userId() == null || value.clientId() == null)
+                throw new SessionAuthorityUnavailableException();
+            if (!value.expiresAt().isAfter(Instant.now())) return Optional.empty();
             return Optional.of(OnlineToken.builder().sid(value.sid()).userId(value.userId()).tenantId(value.tenantId()).clientId(value.clientId())
                     .principalName(value.username()).authType(value.authType()).userType(value.userType()).authorizationContext(value.context())
-                    .authorities(value.authorities()).deptIds(value.deptIds()).issuedAt(value.issuedAt()).expiresAt(value.expiresAt()).build());
-        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden invalid) { return Optional.empty(); }
-        catch (RestClientException | IllegalArgumentException unavailable) { throw new SessionAuthorityUnavailableException(); }
+                    .authorities(value.authorities()).deptIds(value.deptIds()).issuedAt(value.issuedAt()).expiresAt(value.expiresAt()).sessionBinding(value.sessionBinding()).build());
+        // Auth 只有成功且无在线身份才表示用户失效。服务签名或角色被拒不能触发用户注销。
+        } catch (RestClientException | IllegalArgumentException unavailable) { throw new SessionAuthorityUnavailableException(); }
     }
     /** 资源进程不能绕过实际AT建立身份。 */
     @Override public Optional<OnlineToken> getBySid(String sid) { throw unsupported(); }

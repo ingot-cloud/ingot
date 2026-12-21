@@ -1,4 +1,4 @@
-"""核对 Auth、Member、Security 的空库初装文件。正常维护直接改 databases/init 下的对应 SQL。"""
+"""核对 Auth、Member、Security、File 的空库初装文件。正常维护直接改 databases/init 下的对应 SQL。"""
 
 import re
 from pathlib import Path
@@ -19,7 +19,8 @@ SEQUENCE = """{
     "iam": ["databases/init/iam.sql"],
     "auth": ["databases/init/auth.sql"],
     "member": ["databases/init/member.sql"],
-    "security": ["databases/init/security.sql"]
+    "security": ["databases/init/security.sql"],
+    "file": ["databases/init/file.sql"]
   },
   "initialAccount": "per-instance-private-input",
   "sources": ["databases/iam/manifest.json", "databases/framework-tables.json"],
@@ -106,5 +107,9 @@ def check():
         raise SystemExit('Member 初装包含测试账号')
     if "INSERT INTO `credential_policy_config`" not in security or '127.0.0.1' in security:
         raise SystemExit('Security 初装种子与正式策略不符')
+    files = (INIT / 'file.sql').read_text()
+    for table in ('file_upload', 'file_reference', 'file_artifact'):
+        if 'CREATE TABLE IF NOT EXISTS ' + table + ' (' not in files:
+            raise SystemExit('File 初装缺少 ' + table)
     if (INIT / 'sequence.json').read_text() != SEQUENCE:
         raise SystemExit('databases/init/sequence.json differs; run python3 tools/iam/generate_database.py')

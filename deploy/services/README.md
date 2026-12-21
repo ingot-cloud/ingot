@@ -1,4 +1,4 @@
-# 六服务部署入口
+# 七服务部署入口
 
 本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
 
@@ -8,7 +8,7 @@ TEST 和 PROD 可以直接使用带有[受保护配置](../release/README.md#受
 
 ### 前提和验包
 
-1. 准备机完成目标环境 Setup 和 Check，在 `release.delivery` 设置 `includeEnvironment = true`，指定收件人或口令后执行 `ingotDeliverTest` 或 `ingotDeliverProd`。确认所选服务、架构、环境、客户、批次和 `environmentMaterial.fieldKeys`。首次六服务部署用全量包，后续可只交付 IAM 等选中服务。发布共享配置时一并选中受影响的服务。
+1. 准备机完成目标环境 Setup 和 Check，在 `release.delivery` 设置 `includeEnvironment = true`，指定收件人或口令后执行 `ingotDeliverTest` 或 `ingotDeliverProd`。确认所选服务、架构、环境、客户、批次和 `environmentMaterial.fieldKeys`。首次七服务部署用全量包，后续可只交付 IAM 等选中服务。发布共享配置时一并选中受影响的服务。
 2. 在 Linux 部署机或 Swarm Manager 上使用 Bash、Python 3.9+、PyYAML 和本机 Docker Engine，单机另需支持 `up --wait` 的 Compose 插件。部署前独立核验整包 SHA-256，保持解包目录原样。准备同架构的服务和工具，核实数据库、Nacos 快照、入口和持久卷已就绪。独立入口只部署服务，不执行 SQL、发布 Nacos 或安装其他组件。
 3. 使用同一维护账号。解密文件须放在包外，权限 `0600`，禁止软硬链接。以下命令使用公钥加密的客户包。口令包把 `--identity` 换成 `--passphrase-file`，禁止把口令写在命令行。脚本可直接使用新包中的 `services/`，或用匹配版本的独立工具包。REUSE 的旧标准包缺少脚本时重新构建。
 
@@ -69,10 +69,10 @@ Manager 经标准输入创建独立的版本化 Docker Secret，仅给相应服�
 
 | 文件 | 用途 |
 |---|---|
-| docker-compose.standalone.yml | 单机六服务，每服务默认一个实例 |
-| docker-compose.yml | Swarm 六服务，包含每任务独立的 spool 路径模板 |
+| docker-compose.standalone.yml | 单机七服务，每服务默认一个实例 |
+| docker-compose.yml | Swarm 七服务，包含每任务独立的 spool 路径模板 |
 | env-templates/*.template → .env | Compose 插值：镜像版本、CPU/内存、副本、卷、公开端口、显式 IAM_DATABASE |
-| 选定目录的 common.env 和六个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
+| 选定目录的 common.env 和七个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
 | runtime_env.py | 部署脚本共用的 Python 3 目录解析与插值工具。Swarm 通过该入口将 Compose 引号转换为临时字面量文件 |
 | swarm-deploy.sh、ingot-overlay.sh、swarm_deploy.py、swarm_capacity.py | Linux Swarm 节点、加密网络、容量预检和堆栈操作，与 runtime_env.py 配套使用 |
 | direct_delivery.py、direct_material.py | 加密交付的宿主机入口与只读工具容器入口。配合已验包的客户目录使用 |
@@ -101,15 +101,15 @@ export IAM_DATABASE
 | 阶段 | 入口或产物 |
 |---|---|
 | 准备运行材料 | 按 [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod)配置目标环境的 `env.gradle`。从仓库根运行 `./services-env/setup.sh setup --env test`，或运行 `./gradlew ingotSetupTest`。环境根目录不在缺省的 `../ingot-env` 时加 `--env-root /srv/ingot/env` 或 `-PingotEnvRoot`，本页示例按 `/srv/ingot/env` 书写。PROD 使用 `--env prod`，或运行 `./gradlew ingotSetupProd`。准备完成时会自动检查生成结果 |
-| 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和六份服务文件，受控交付 |
-| Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 13 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
+| 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和七份服务文件，受控交付 |
+| Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 14 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
 | Docker 编排 | 首次从本目录 `env-templates/` 选择一份复制为 `.env`，填入镜像、资源等，并设置 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 和实际 `IAM_DATABASE`。已有文件先核对，避免覆盖 |
 
 仓库模板和本地演示分组可能仍有账本实例占位及示例公钥。部署前核对实际实例、历史版本、公私钥、入口域名、回调和数据库拓扑。不要将 DEV 材料复制到其他环境。若在同一主机或集群规划多套部署，还要隔离端口、网络、卷和项目或堆栈名称。当前 Swarm 脚本使用固定堆栈名 `ingot`。
 
 ## 构建镜像
 
-在仓库根使用 Wrapper、JDK 21 和支持所选平台的 Docker buildx。根任务默认覆盖六个服务，`-PingotServices` 接受逗号分隔的服务名。模块任务固定当前服务。两种入口都会装配所需 JAR，使用相同的镜像名和构建记录。
+在仓库根使用 Wrapper、JDK 21 和支持所选平台的 Docker buildx。根任务默认覆盖七个服务，`-PingotServices` 接受逗号分隔的服务名。模块任务固定当前服务。两种入口都会装配所需 JAR，使用相同的镜像名和构建记录。
 
 ```bash
 # 单服务构建并导出 TAR
@@ -128,8 +128,8 @@ Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保�
 
 ## 外置模式的准备和部署
 
-1. 构建并选择匹配 test/prod profile 的六服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。
-2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。六服务资源总量和并发容量按目标规格验证。
+1. 构建并选择匹配 test/prod profile 的七服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。
+2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。七服务资源总量和并发容量按目标规格验证。
 3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 13 文件中核对。
 4. 在本Group的in-database.yml显式设置ingot.security.ledger.storage-mode=standalone或group-replication，DEV/TEST/PROD均支持两者；编排的standalone/Swarm不决定数据库拓扑。核对Auth/IAM的表、控制实例、落盘/UTC/时钟与秘密；GR模式另核对集群条件。配置整理不执行迁移/初始化，既有增量脚本及独立维护步骤见Nacos总入口。
 5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3、PyYAML、cryptography 和 OpenSSL。使用 SM2 时，PATH 中的 openssl 必须能从 SM2 私钥导出公钥，否则预检拒绝放行。预检不会证明远端服务已就绪。
@@ -148,7 +148,7 @@ cd deploy/services
 # 或按下节准备 Swarm 集群，再使用 Swarm 入口。
 ```
 
-单服务脚本可启动 auth/bff/gateway/iam/member/security；也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
+单服务脚本可启动 auth/bff/gateway/iam/member/security/file；也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
 
 ## Linux Swarm 部署
 
@@ -172,11 +172,11 @@ cd deploy/services
 
 默认编排只调度 Ready、Active 的 Linux Worker。Manager 的资源不计入下表。选择模板后核对实际镜像、卷路径、权限、spool 和受管策略挂载。
 
-| 编排模板 | 每服务副本 | 六服务 CPU 预留合计 | 内存预留合计 |
+| 编排模板 | 每服务副本 | 七服务 CPU 预留合计 | 内存预留合计 |
 | --- | ---: | ---: | ---: |
-| `env.4c8g.template` | 1 | 3 核 | 6 GiB |
-| `env.8c16g.template` | 1 | 5.25 核 | 9.5 GiB |
-| `env.16c32g.template` | 2 | 10.5 核 | 19 GiB |
+| `env.4c8g.template` | 1 | 3.5 核 | 7 GiB |
+| `env.8c16g.template` | 1 | 5.5 核 | 10 GiB |
+| `env.16c32g.template` | 2 | 11 核 | 20 GiB |
 
 `*_CPU_RESERVATION` 和 `*_MEMORY_RESERVATION` 控制 Swarm 调度，`*_CPUS` 和 `*_MEMORY` 控制单容器上限。4 核模板用于低负载开发测试，所有上限之和可能超过主机容量。生产模板默认双副本，旧 .env 不会自动更新。升级时对照新模板合并预留和副本数，保留原目录及版本配置，按实际峰值和节点故障预留余量。
 
@@ -228,7 +228,7 @@ cd deploy/services
 
 ## 端口与目录
 
-Auth 5100/6100、IAM 5200/6200、Member 5300/6300、BFF 5400/6400、Gateway 7980/8798、Security 5050/6050，分别为业务/管理默认端口。管理服务继续绑定容器回环；Auth/IAM 探针使用 readiness 检查账本/安全变更门禁。
+Auth 5100/6100、IAM 5200/6200、Member 5300/6300、BFF 5400/6400、File 5500/6500、Gateway 7980/8798、Security 5050/6050，分别为业务/管理默认端口。管理服务继续绑定容器回环；Auth/IAM 探针使用 readiness 检查账本/安全变更门禁。
 
 单机同服务多实例必须分配独立 spool 父目录/卷。Swarm 新部署使用 service/task-slot 路径；已有部署应用新模板前，先保留原目录/可靠状态并协调迁移，不得直接换空目录。任务重调度还需能访问相应持久卷。BFF 自定义目录优先，亦须检查多实例隔离。
 
@@ -237,3 +237,88 @@ TEST/PROD 的内部认证通道使用 TLS 或等效加密，浏览器入口 HTTP
 ## 发布与恢复
 
 同源入口见 [当前发布检查](./SAME-ORIGIN-LOGIN.md)，持久账本见 [Auth 运行手册](../../databases/auth/README.md)。应用/Nacos/环境/前端使用匹配版本；回退只使用已验收的账本兼容版本，不恢复已撤销身份或旧 Redis 权威。现有性能与目标发布专项的门禁独立保留。
+
+### 旧 FC1 文件实例池（复核历史配置）
+
+该模板使用旧来源端口，不能用于以下 P3-05 接收端隔离验收。
+
+在独立交付目录执行已有 preflight.py，核验原服务配置、Nacos、数据库和密钥。启用文件池 Auth、File 的 FC1_ENABLED，业务 Gateway 和业务 Auth 关闭该开关，启用 File、IAM、Member 的 FC1_BUSINESS_ENABLED。业务 IAM 和 Member 将 FC1_FILE_ORIGIN 设为 https://ingot-file:5500。另在 Compose .env 提供独立的 FILE_MYSQL_HOST、FILE_MYSQL_PORT 和绝对路径 FILE_POOL_VOLUME。初始化独立 File 库，禁止复制 IAM 和 Auth 主库作为文件侧的授权数据源。需要 Python 3.10+、PyYAML 和 Docker Compose v2。
+
+```sh
+python3 file_pool.py compose.file.yml
+python3 file_pool.py compose.file.yml --check
+```
+
+生成环境另需 FILE_ENTRY_AUTHORITY_HMAC_KEY（独立的账本 HMAC 密钥）、FC1_TLS_ROOT、FC1_AUTH_STORE_PASSWORD、FC1_FILE_STORE_PASSWORD、FC1_AUTH_PEER_SHA256 和 FC1_FILE_PEER_SHA256。证书目录中 auth 与 file 各自放 server.p12、trust.p12，别名须与访问主机一致。SHA-256 为对端叶证书的 64 位小写十六进制摘要，Auth 固定 File，File 固定私有代理。启用 App 时显式设置 FC1_APP_CLIENTS，缺省不接受 App。私有反代经 mTLS 访问 ingot-file 的 5544 控制和 5545 数据端口，File 访问 ingot-file-auth 的 5543。文件侧加载与业务 Gateway 相同的 in-security-gateway.yml，须含 file-entry-policy-version=fc1-v1。新库使用配套 file.sql。启用前核实两站点 HTTPS Origin、文件代理证明和三段 TLS。无可用入口时文件请求失败，禁止改指业务端口。
+
+使用生成的完整模板，不能叠加到原模板。文件池内的 Auth、IAM、Member 和 File 使用静态服务发现，保留 Nacos 配置、主库和同一 Redis。每个实例有独立持久目录，生成前核对证书、字段密钥挂载及目录权限。与生产默认值一致，关闭文件池 Druid Web 按 URI 统计，避免将一次性票据路径计入高基数统计。保留 SQL 防火墙、低基数路由指标及审计。独立实例继承基础资源上限，现场按总容量及 CPU 拓扑规划。禁止公布文件池端口或把业务 Gateway 作为备用。配套使用前端 render_file_pool.py 和私有 mTLS 入口。
+
+预检只检查 Compose 展开结果，不打印凭据。不能辨识 DNS 别名背后同一数据库、运行时配置覆盖或物理资源争用。上线前比较数据库实例 UUID、实际连接和发现地址，逐项核验业务与文件路由、授权计数、故障拒绝和双口径 P95。只在隔离环境暂停文件池验证无回退。此模板不适用于 Swarm。
+
+### 文件独立池 CPU 放置
+
+Linux 单机 Compose 可额外指定两组互斥的逻辑 CPU。按可用 CPU 和原有配额调整编号，生成与预检使用同一组参数。
+
+```sh
+python3 file_pool.py compose.pinned.yml --business-cpus 0,1,2 --file-cpus 4,5,6
+python3 file_pool.py compose.pinned.yml --business-cpus 0,1,2 --file-cpus 4,5,6 --check
+```
+
+两组同时传入，仅接受逗号分隔的编号。业务池包含原有业务 Member，文件池包含专用 Member 和 File。保留模板原有 CPU 配额与内存上限。仅指定配额不能保证调度隔离。外置权威库与 Redis、独立文件库、MinIO、私有代理和施压端由运行环境分配。预检只覆盖生成的 Compose，启动后必须核对有效 cpuset、运行中的库和入口、内存与节流。详见 [第三阶段性能复验](../../tools/file-center/PERFORMANCE.md)。未传入分区参数的原有模板仍可用于功能部署。
+
+文件池普通内部端口也启用 HTTPS。FC1_TLS_ROOT 下 auth、file、iam、member 各用独立 server.p12，SAN 分别包含 ingot-file-auth、ingot-file、ingot-file-iam、ingot-file-member。使用对应 FC1_AUTH_STORE_PASSWORD、FC1_FILE_STORE_PASSWORD、FC1_IAM_STORE_PASSWORD、FC1_MEMBER_STORE_PASSWORD。保留 Auth、File 专用监听 trust.p12 和对端指纹。ca/internal.jks 只放受信 CA 公钥证书（含必需的存储和中间服务 CA），以只读目录挂入文件实例及业务 IAM、Member。同目录 ca/internal.crt 放置用于 HTTPS 健康检查的 PEM CA 链。不要放私钥。健康检查用服务名和 --resolve 将请求固定在本实例 127.0.0.1，校验管理端口的证书。配置系统代理的主机需保证内部服务名直连。发布前分别验证普通 HTTPS、专用 mTLS、事件回调与错误主机名拒绝，业务进程原端口仍走原部署。
+
+### FC1 接收端隔离和布局清单
+
+在受控目录复制 [清单样例](./file-topology.example.json)，将 images 换成七个已验包镜像的实际摘要，按环境替换 group 和容量。缺少摘要的样例会拒绝生成。用 Python 3.10+、PyYAML 和 Compose v2，保留一份只读的原清单。命令不启动服务、不更新 Nacos、不接触数据库。
+
+```sh
+python3 file_topology.py plan.json staged
+# 将受控 .env 和按服务拆分的 services-env 运行材料放入 staged 后核对。
+python3 file_topology.py plan.json staged --check /path/to/snapshot/DEV_GROUP
+```
+
+隔离站点做接收端性能对照时，清单可指定 `"receiverLogging": "capacity"`。仅 DEV_GROUP 和 TEST_GROUP 支持。该档把 Auth、IAM 的通用日志级别对齐仓内 PROD_GROUP 默认值，显式覆盖开发组的 OAuth2 DEBUG，关闭两服务的 MyBatis SQL 打印。安全事件、业务审计、授权规则和其他服务保持原配置。默认省略或填 `group` 时沿用配置中心。生产组始终由站点管理日志。每次切换都重新生成、展开核对并重启相应隔离实例，检查实际日志级别和 SQL 打印是否生效。两档分组记录，不在同一对照序列中切换。恢复时使用原清单重新生成。
+
+| layout | 生成文件与放置 | 额外核对 |
+|---|---|---|
+| standard | all.yml，单 File，共享业务接收服务和 MySQL 实例 | 去掉两组 Cpus 与独立库参数，fileReplicas 取 1。File 使用单独库名和账号 |
+| enhanced | all.yml，同机分开两组 CPU，File 独立库实例，1 或 2 个 File | 接收端保留在业务组。按实际核数设置 businessCpus、fileCpus，另限文件库、存储、代理的 CPU、磁盘和网络 |
+| independent | business.yml 与 file.yml 分机，文件代理、File、文件库和私有 MinIO 同属文件侧 | 去掉两组 Cpus。使用已验证的跨机私网 ingot-net 和私有 DNS，外层统一准入直接转文件侧。禁止经业务机转发字节 |
+
+三种布局各有一组共享权威接收端，每项 slots 依次是 Q、R、H、每副本 F。接收端固定各一份，增加实例前须重新核算和验证。Tomcat 业务线程取 requests 的 R。文件监听线程取 F 加 2，最多 128，连接器等待队列 32，应用准入不排队。池上限按 pools 设置，mysqlOther 与 fileMysqlOther 计入定时作业、监控和管理占用，redisOther 含其他服务及全部 File 副本。新增副本前核实这些固定开销。总量只校验申报值，须用实际连接峰值、数据库实例与账号、Redis、宿主资源及业务基线复核。正常容量拒绝为 429，无法确认权威结果为 503。
+
+在原单机插值参数之外，按服务提供 FC1_TLS_ROOT、FILE_POOL_VOLUME、FC1_{AUTH,IAM,MEMBER,FILE}_STORE_PASSWORD、FC1_{FILE,IAM,MEMBER,PROXY}_SHA256、FILE_ENTRY_AUTHORITY_HMAC_KEY、FC1_EDGE_SECRET。指纹为服务叶证书的 64 位小写十六进制 SHA-256。TLS 根目录下的 auth、iam、member、file 分别只挂入自己的 server.p12 和 trust.p12。ca 只含 internal.crt、internal.jks 公共信任材料。私钥不归档。各自的运行材料补齐对应 Nacos 引用的用途密钥，保持治理、自动清理和 App 客户端原开关。File 使用独立最小授权和 HTTPS 私有 MinIO。禁止把凭据放入 JSON 清单、日志或公开 Compose 展开结果。
+
+先在未接流量的同版环境执行原 preflight 和本节检查。静态发现只替换服务定位，保留 Nacos 配置。服务证书匹配 ingot-服务名，两个 File 共同核验 ingot-file。业务 Auth、IAM、Member、File 使用 TLS 5100、5200、5300、5500。文件用途 mTLS 为 Auth 5543、IAM 5546、Member 5547、File 控制 5544、消费 5545。网关不发布文件入口。业务接收端、控制与数据端口限于私网并按调用方执行 ACL。代理按前端 render_file_pool.py 的 --replicas 生成，只有一个统一准入点和一个私有代理。外层两站点共享限制。
+
+**静态发现与就绪顺序。** 使用 file_topology.py 生成的同机 Compose 和 `docker compose up -d --wait`。Gateway 等待 Auth、IAM、Member、BFF、Security 健康，File 的每个副本等待共享接收端及本清单启用的专池健康。Auth、IAM 需要本机 TLS readiness 和账本、安全变更检查通过。禁止用端口可连或固定等待秒数替代。独立清单之间按相同顺序人工核验。已有服务运行中掉线不触发 Compose 自动摘流，IAM 连接被拒时 Gateway 返回 503 S0001，文件授权拒绝为 503 AuthorizationUnavailable。恢复后用原会话分别回读成员和文件。
+
+**双 File 的事件投递。** 启用前核实两个 File 共用的证书同时覆盖 `ingot-file` 和 `ingot-file-2`，先按轮换流程更新证书及接收端固定指纹。两个管理探针分别校验对应的主机名。私有代理对两者仍以 ingot-file 校验。仅给已登记的 IAM、Member 来源开放两个 5500 端口的必要内部路径，核对 TLS、请求签名、防重放和同库回执，再更新来源服务与清单。双副本清单在 SPRING_APPLICATION_JSON 注入 `ingot.file.source.event-replica=https://ingot-file-2:5500`。未确认事件沿用原号与 30 秒领取间隔，按已领取次数交替选择两个地址，每轮重新签名。业务请求、导出制品写入及上传 PUT 不随事件重试。核实来源发件箱及文件绑定水位，不能把 READY 当作 BOUND。退回单副本前先停新写、确认第一副本健康及未决事件，再用一份 File 的清单重建来源服务并排空第二副本。
+
+上线前逐跳对照实际证书、DNS、时钟、主库 UUID、运行时连接、Nacos 快照和配额。不能用域名差异证明实例独立。没有共享额度时不允许复制代理。轮换或回退先关新准入、排空或取消在途流、核实许可过期和写入回执。成套切换证书与用途密钥，依次核实接收端、File 和代理，验证旧证书拒绝后才可恢复。缩容先移出上游并排空。无法核实就保持入口关闭，保留审计、引用、未决意图和清理锁。
+
+#### 单机增强版的 IAM 专池验证
+
+仅隔离的 DEV_GROUP / TEST_GROUP，在增强版清单顶层增加 `"iamFile":{"requests":5,"jdbc":5,"redis":12}`。三个数是额外进程的普通预留 R，需按站点核实。省略整个字段保留共享模式。原 IAM 各资源的文件额度 F 移入专池，业务预算保留 Q−F，专池另计 R+H+F。JDBC 预留至少覆盖默认 Druid 初始值与 min-idle 5。其他初始化值、作业并发或恢复要求更高时重新核算。Redis 计入在途额度，仍须核验实际连接池和其他客户端。命令同时输出按清单汇总的三个预算。不要用一段实测峰值代替上限。
+
+- `ingot-iam-file` 复用 IAM 镜像摘要、配置组、字段密钥以及主库和实时权威依赖，使用文件 CPU 集和独立数据目录。单列内存和调度作业的容量。不得注册到业务发现。普通端口只绑定容器回环。业务实例停用文件专口，保留业务线程和普通池，原文件内网路径和带文件截止头的调用在业务实例拒绝。
+- 为文件实例准备独立的 `FC1_TLS_ROOT/iam-file` 材料、匹配 ingot-iam-file 的服务证书、`FC1_IAM_FILE_STORE_PASSWORD` 和 `FC1_IAM_FILE_SHA256`。Auth 校验该专池证书。File 与 Member 的文件端点固定为 `https://ingot-iam-file:5546`。业务发现与 Auth 变更调用仍指向 ingot-iam。核对两个实例的实际证书、文件工作凭据及监听。专池失败时不得把文件请求发往业务 IAM。
+- 切换前关闭入口并排空，按原顺序校验接收者和发送者。停掉专池核验授权不可用、业务可用、无跨池，再恢复并核对真实字节。回退也须先停流、排空，成套恢复共享清单、证书信任和来源地址。该选项仅供容量验证，不能据此切流。
+
+### 增强版的 Auth 文件核验专池
+
+仅供隔离的 DEV_GROUP 或 TEST_GROUP 验证。先核对 IAM 专池，在同一清单中加入 `"authFile":{"requests":5,"jdbc":5,"redis":12}`。未配置时沿用共享接收。每个独立进程分别预留普通额度 R 和开销 H，沿用文件配额 F。以 JDBC 为例，业务原上限 46 中将 F=6 转给新进程，保留 36+4，另计专池 5+4+6，合计 55。不能复用业务的 H。额外进程的定时任务、内存和 Redis 容量都要单独核对。
+
+- 两个 Auth 实例使用相同制品、权威数据源与运行材料。业务实例承担服务发现和业务会话，关闭文件监听。文件实例普通端口只绑定回环，禁用注册，仅从专口接受受信来源。为其配置独立的 `FC1_TLS_ROOT/auth-file`、匹配 `ingot-auth-file` 的证书和 `FC1_AUTH_FILE_STORE_PASSWORD`。File、IAM 文件接收端和 Member 的文件调用改用该专口。原证书校验、实时查询及拒绝条件保持不变。
+- 若给 Gateway 或 BFF 计零连接，必须将相应 `pools` 项设为 0，逐项在 `noJdbcJars` 中绑定实际 Boot JAR 的 SHA-256。生成和 `--check` 均传 `--jars DIR`，文件名为 `gateway.jar`、`bff.jar`。工具校验摘要、Boot 目录、嵌套驱动注册和常用客户端类。另行核实制品与镜像的对应关系及全程出站连接。引入驱动、外部加载数据库客户端或无法证明时恢复原连接预算，重新核算，不得只改摘要。
+- 入口排空后按接收端、调用端顺序部署。核对健康、文件专口与普通入口的分端计数及故障拒绝，验证失败时保持入口关闭。回退须整套恢复共享清单、调用地址及信任材料。不得用于生产切流。
+
+#### 物理连接的主库 CPU 分组实验
+
+仅限独占的增强版双专池 DEV_GROUP / TEST_GROUP 实验。清单省略 `mysqlGroups` 时原配置不变。启用前先核实主库线程支持 CPU 亲和性，确认业务 CPU 0 与文件 CPU 1 在主库容器实际允许集合内。由实验库管理员预置已启用的 USER 资源组 FC3_B 和 FC3_F，分别绑定 0、1，使用具有切换到这两个资源组所需权限的实验账号。主库限制、线程模型或其他租户不能满足前提时停用此项。不得把实验库管理员账号配给服务。
+
+- 在冻结清单增加 `"mysqlGroups":true`，核对实际 Nacos 各导入文档中的 Druid 初始化步骤与同组仓库版本一致。使用生成器和运行预检。保留原始初始化后，业务 Auth、IAM、Member、Security 进入 FC3_B，Auth 和 IAM 文件实例进入 FC3_F。Member 两个池要分别检查。Gateway、BFF 和 File 独立库不参加。
+- Hikari 文件连接由 Connector/J 设置锁等待 1 秒和执行时限 1,000 毫秒，再由 Hikari 选择 FC3_F。禁止在 JDBC URL 中重复声明 sessionVariables，禁止启用多语句解决初始化顺序。任一步失败都不应放行未分组连接。
+- 开流前实测文件路径，核对 performance_schema.threads、variables_by_thread 和操作系统对应线程的 Cpus_allowed_list。实验样例见 [重建和漂移验证](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/V3-CHAIN.md)。生成配置成功不代表底层支持或实际绑定成功。
+- 先停止实验流量并排空，再移除开关，重新生成和部署原配置、重建连接池。核实旧连接全部退出后，才可移除专属实验组。不得修改其他租户的线程。此项没有扩大业务连接或文件配额。

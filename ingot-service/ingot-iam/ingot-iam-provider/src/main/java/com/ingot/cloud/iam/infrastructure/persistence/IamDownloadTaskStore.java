@@ -45,6 +45,8 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
         row.setSource(task.source());
         row.setTitle(task.title());
         row.setStatus(task.status());
+        row.setOperationId(java.util.UUID.randomUUID().toString());
+        row.setTaskVersion(1L);
         row.setCreatedAt(utc(task.createdAt()));
         row.setExpiresAt(utc(task.expiresAt()));
         mapper.insert(row);
@@ -55,21 +57,25 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
         return mapper.update(Wrappers.<IamDownloadTaskEntity>lambdaUpdate()
                 .eq(IamDownloadTaskEntity::getId, BigInteger.valueOf(id))
                 .eq(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.PENDING)
+                .setSql("task_version=task_version+1")
                 .set(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.RUNNING)
                 .set(IamDownloadTaskEntity::getStartedAt, utc(startedAt))) == 1;
     }
 
     @Override
-    public boolean markSucceeded(long id, String filename, String contentType, long fileSize, String objectPath,
+    public boolean markSucceeded(long id, String filename, String contentType, long fileSize, String refId,
             Instant completedAt) {
         return mapper.update(Wrappers.<IamDownloadTaskEntity>lambdaUpdate()
                 .eq(IamDownloadTaskEntity::getId, BigInteger.valueOf(id))
                 .eq(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.RUNNING)
+                .eq(IamDownloadTaskEntity::getTaskVersion, 2L)
+                .gt(IamDownloadTaskEntity::getExpiresAt,utc(completedAt))
+                .setSql("task_version=task_version+1")
                 .set(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.SUCCEEDED)
                 .set(IamDownloadTaskEntity::getFilename, filename)
                 .set(IamDownloadTaskEntity::getContentType, contentType)
                 .set(IamDownloadTaskEntity::getFileSize, fileSize)
-                .set(IamDownloadTaskEntity::getObjectPath, objectPath)
+                .set(IamDownloadTaskEntity::getRefId, refId)
                 .set(IamDownloadTaskEntity::getCompletedAt, utc(completedAt))) == 1;
     }
 
@@ -78,6 +84,7 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
         return mapper.update(Wrappers.<IamDownloadTaskEntity>lambdaUpdate()
                 .eq(IamDownloadTaskEntity::getId, BigInteger.valueOf(id))
                 .in(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.PENDING, DownloadTaskStatus.RUNNING)
+                .setSql("task_version=task_version+1")
                 .set(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.FAILED)
                 .set(IamDownloadTaskEntity::getFailureReason, reason)
                 .set(IamDownloadTaskEntity::getCompletedAt, utc(completedAt))) == 1;
@@ -120,8 +127,9 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
         return mapper.update(Wrappers.<IamDownloadTaskEntity>lambdaUpdate()
                 .eq(IamDownloadTaskEntity::getId, BigInteger.valueOf(id))
                 .eq(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.SUCCEEDED)
+                .setSql("task_version=task_version+1")
                 .set(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.EXPIRED)
-                .set(IamDownloadTaskEntity::getObjectPath, null)) == 1;
+                .set(IamDownloadTaskEntity::getRefId, null)) == 1;
     }
 
     @Override
@@ -129,6 +137,7 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
         return mapper.update(Wrappers.<IamDownloadTaskEntity>lambdaUpdate()
                 .in(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.PENDING, DownloadTaskStatus.RUNNING)
                 .lt(IamDownloadTaskEntity::getCreatedAt, utc(createdBefore))
+                .setSql("task_version=task_version+1")
                 .set(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.FAILED)
                 .set(IamDownloadTaskEntity::getFailureReason, reason)
                 .set(IamDownloadTaskEntity::getCompletedAt, utc(completedAt)));
@@ -138,7 +147,8 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
     public int purge(Instant createdBefore) {
         return mapper.delete(Wrappers.<IamDownloadTaskEntity>lambdaQuery()
                 .in(IamDownloadTaskEntity::getStatus, DownloadTaskStatus.FAILED, DownloadTaskStatus.EXPIRED)
-                .lt(IamDownloadTaskEntity::getCreatedAt, utc(createdBefore)));
+                .lt(IamDownloadTaskEntity::getCreatedAt, utc(createdBefore))
+                .isNull(IamDownloadTaskEntity::getUploadId));
     }
 
     private static LambdaQueryWrapper<IamDownloadTaskEntity> owned(DownloadOwner owner) {
@@ -158,7 +168,7 @@ public class IamDownloadTaskStore implements DownloadTaskStore {
                 row.getTenantId() == null ? null : row.getTenantId().longValueExact(),
                 row.getActorMemberId().longValueExact());
         return new DownloadTaskRecord(row.getId().longValueExact(), owner, row.getSource(), row.getTitle(),
-                row.getStatus(), row.getFilename(), row.getContentType(), row.getFileSize(), row.getObjectPath(),
+                row.getStatus(), row.getFilename(), row.getContentType(), row.getFileSize(), row.getRefId(),
                 row.getFailureReason(), instant(row.getCreatedAt()), instant(row.getStartedAt()),
                 instant(row.getCompletedAt()), instant(row.getExpiresAt()));
     }

@@ -41,6 +41,14 @@ public final class JdbcSecurityLedger {
     private static final int MAX_QUERY_ROWS = 1000;
     private static final int TRANSACTION_TIMEOUT_SECONDS = 5;
     private static final Map<LedgerTable, Set<LedgerField>> COLUMNS = columns();
+    // 只复用固定 SQL 形状，控制行、凭据、会话和上下文均按请求从主库读取。
+    private static final String ACCESS_COLUMNS = projection(LedgerTable.TOKEN, "t") + ","
+            + projection(LedgerTable.SESSION, "s") + "," + projection(LedgerTable.CONTEXT, "c");
+    private static final String ACCESS_JOINS = " LEFT JOIN " + LedgerTable.SESSION.getValue()
+            + " s ON s.id=t.sid AND s.authority_incarnation=t.authority_incarnation LEFT JOIN "
+            + LedgerTable.CONTEXT.getValue() + " c ON c.id=s.root_id AND c.authority_incarnation=t.authority_incarnation";
+    private static final String ACCESS_ONLY = "SELECT " + ACCESS_COLUMNS + " FROM " + LedgerTable.TOKEN.getValue()
+            + " t" + ACCESS_JOINS + " WHERE t.id=? AND t.authority_incarnation=?";
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final LedgerStorageGuard guard;
@@ -77,18 +85,26 @@ public final class JdbcSecurityLedger {
 
     /** 执行本地原子单元；控制记录和一致性校验失败会回滚，不执行缓存回退。 */
     public <T> T transaction(Function<JdbcSecurityLedger, T> action) {
-        return guarded(() -> action.apply(this), true);
+        return guarded(() -> action.apply(this), () -> {
+            guard.verify();
+            requireControl(LedgerMode.REQUIRED);
+        });
     }
 
-    private <T> T guarded(java.util.function.Supplier<T> work, boolean verifyControlSeparately) {
+    /** 在线读取在同一事务验证存储和本代控制记录，只有验证通过才可进入解码、核验。 */
+    public <T> T onlineTransaction(java.util.function.Supplier<T> action) {
+        return guarded(action, () -> guard.verifyOnline(CONTROL_ID, incarnation,
+                rs -> verifyControl(decode(LedgerTable.CONTROL, rs), LedgerMode.REQUIRED)));
+    }
+
+    private <T> T guarded(java.util.function.Supplier<T> work, Runnable verify) {
         try {
             return transactions.execute(status -> {
                 Object connection = TransactionSynchronizationManager.getResource(jdbc.getDataSource());
                 Object previous = verifiedConnection.get();
                 boolean verified = connection != null && connection == previous;
                 if (!verified) {
-                    guard.verify();
-                    if (verifyControlSeparately) requireControl(LedgerMode.REQUIRED);
+                    verify.run();
                     if (connection != null) verifiedConnection.set(connection);
                 }
                 try { return work.get(); }
@@ -116,7 +132,7 @@ public final class JdbcSecurityLedger {
                     rs.getString("k_id") == null ? null : decode(LedgerTable.SIGNING_KEY, rs, "k_"),
                     rs.getObject("db_now", LocalDateTime.class).toInstant(ZoneOffset.UTC)), hint, CONTROL_ID, incarnation);
             return action.apply(read);
-        }, false);
+        }, guard::verify);
     }
 
     record SigningRead(LedgerEntry control, LedgerEntry candidate, Instant now) {}
@@ -212,14 +228,14 @@ public final class JdbcSecurityLedger {
 
     Optional<LedgerAccessFacts> readAccessFacts(String credentialId) {
         requireTransaction();
-        String query = "SELECT " + projection(LedgerTable.TOKEN, "t") + "," + projection(LedgerTable.SESSION, "s")
-                + "," + projection(LedgerTable.CONTEXT, "c") + " FROM " + LedgerTable.TOKEN.getValue() + " t LEFT JOIN "
-                + LedgerTable.SESSION.getValue() + " s ON s.id=t.sid AND s.authority_incarnation=t.authority_incarnation LEFT JOIN "
-                + LedgerTable.CONTEXT.getValue() + " c ON c.id=s.root_id AND c.authority_incarnation=t.authority_incarnation"
-                + " WHERE t.id=? AND t.authority_incarnation=?";
-        return jdbc.query(query, (rs, row) -> new LedgerAccessFacts(decode(LedgerTable.TOKEN, rs, "t_"),
+        return jdbc.query(ACCESS_ONLY, (rs, row) -> decodeAccessFacts(rs), credentialId, incarnation)
+                .stream().findFirst();
+    }
+
+    private LedgerAccessFacts decodeAccessFacts(ResultSet rs) throws SQLException {
+        return new LedgerAccessFacts(decode(LedgerTable.TOKEN, rs, "t_"),
                 rs.getString("s_id") == null ? null : decode(LedgerTable.SESSION, rs, "s_"),
-                rs.getString("c_id") == null ? null : decode(LedgerTable.CONTEXT, rs, "c_")), credentialId, incarnation).stream().findFirst();
+                rs.getString("c_id") == null ? null : decode(LedgerTable.CONTEXT, rs, "c_"));
     }
 
     /** 按白名单索引条件读取有界记录；全量撤销应优先推进作用域代次。 */
@@ -471,7 +487,7 @@ public final class JdbcSecurityLedger {
                 crypto.decrypt(rs.getString(prefix + "payload"), aad(table, encrypted)), fields);
     }
 
-    private String projection(LedgerTable table, String alias) {
+    private static String projection(LedgerTable table, String alias) {
         var columns = new ArrayList<>(List.of("id", "version", "expires_at", "payload"));
         COLUMNS.get(table).stream().sorted().map(LedgerField::getValue).forEach(columns::add);
         return columns.stream().map(column -> alias + "." + column + " AS " + alias + "_" + column).collect(Collectors.joining(","));

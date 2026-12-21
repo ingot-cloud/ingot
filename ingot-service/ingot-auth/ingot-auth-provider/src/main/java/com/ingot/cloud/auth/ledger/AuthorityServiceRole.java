@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum AuthorityServiceRole {
-    BFF("BFF"), GATEWAY("GATEWAY"), RESOURCE("RESOURCE");
+    BFF("BFF"), GATEWAY("GATEWAY"), RESOURCE("RESOURCE"), FILE_ENTRY("FILE_ENTRY");
     /** 服务能力字面量。 */
     @JsonValue @EnumValue private final String value;
     private static final Map<String, AuthorityServiceRole> INDEX = EnumUtils.index(values(), AuthorityServiceRole::getValue);

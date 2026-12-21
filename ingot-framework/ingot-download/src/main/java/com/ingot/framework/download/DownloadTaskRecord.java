@@ -17,7 +17,7 @@ import com.ingot.framework.commons.model.download.DownloadTaskStatus;
  * @param filename 文件名
  * @param contentType MIME 类型
  * @param fileSize 字节数
- * @param objectPath {@code bucket/objectName}
+ * @param refId {@code bucket/objectName}
  * @param failureReason 可展示失败原因
  * @param createdAt 登记时间
  * @param startedAt 开始生成时间
@@ -25,6 +25,6 @@ import com.ingot.framework.commons.model.download.DownloadTaskStatus;
  * @param expiresAt 文件过期时间
  */
 public record DownloadTaskRecord(long id, DownloadOwner owner, String source, String title,
-        DownloadTaskStatus status, String filename, String contentType, Long fileSize, String objectPath,
+        DownloadTaskStatus status, String filename, String contentType, Long fileSize, String refId,
         String failureReason, Instant createdAt, Instant startedAt, Instant completedAt, Instant expiresAt) {
 }

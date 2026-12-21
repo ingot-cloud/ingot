@@ -12,6 +12,10 @@ import org.springframework.util.Assert;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.interceptor.Context;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
+import software.amazon.awssdk.http.SdkHttpRequest;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.*;
@@ -34,6 +38,13 @@ public class RustfsService implements S3Client, InitializingBean {
 
     private software.amazon.awssdk.services.s3.S3Client awsS3Client;
     private S3Presigner presigner;
+    private boolean expectContinue=true;
+
+    /** 对长度已知且受限的小文件直传，避免等待部分兼容端点不发送的 100 Continue。 */
+    public RustfsService(String endpoint,String accessKey,String secretKey,String region,boolean expectContinue) {
+        this(endpoint,accessKey,secretKey,region);
+        this.expectContinue=expectContinue;
+    }
 
     @Override
     public void createBucket(String bucketName) {
@@ -122,6 +133,11 @@ public class RustfsService implements S3Client, InitializingBean {
     }
 
     @Override
+    public long objectLength(String bucket,String path) throws Exception {
+        return awsS3Client.headObject(h->h.bucket(bucket).key(path)).contentLength();
+    }
+
+    @Override
     public String getPresignedObjectUrl(String bucketName, String objectName, int duration, TimeUnit unit) {
         try {
             GetObjectRequest getObjectRequest = GetObjectRequest.builder()
@@ -168,6 +184,18 @@ public class RustfsService implements S3Client, InitializingBean {
                 .endpointOverride(URI.create(endpoint))
                 .credentialsProvider(StaticCredentialsProvider.create(credentials))
                 .region(Region.of(region))
+                // S3 SDK 自身也会为 PutObject 写入 Expect，因此需在签名前处理该头。
+                .overrideConfiguration(c->c.addExecutionInterceptor(new ExecutionInterceptor() {
+                    @Override
+                    public SdkHttpRequest modifyHttpRequest(Context.ModifyHttpRequest context,ExecutionAttributes attributes) {
+                        if (!expectContinue && context.request() instanceof PutObjectRequest) {
+                            return context.httpRequest().toBuilder().removeHeader("Expect").build();
+                        }
+                        return context.httpRequest();
+                    }
+                }))
+                .httpClientBuilder(software.amazon.awssdk.http.apache.ApacheHttpClient.builder()
+                        .expectContinueEnabled(expectContinue))
                 .forcePathStyle(true) // RustFS 需启用 Path-Style，S3 默认virtual-host-style，http://{bucket}.{endpoint}/{object}
                 .build();
 

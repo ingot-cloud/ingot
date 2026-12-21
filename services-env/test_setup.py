@@ -623,7 +623,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(1, report["h2"]["generation"])
         self.assertEqual([hashlib.sha256(base64.b64decode(key)).hexdigest() for key in saved["h2_root_public"]],
                          report["h2"]["rootSpkiSha256"])
-        self.assertEqual(7, len(report["hmacFromTo"]))
+        self.assertEqual(8, len(report["hmacFromTo"]))
         declared = set().union(*Contract("dev", self.dev / "nacos/DEV_GROUP").allowed.values())
         protected = {key for key in declared if re.search("PASSWORD|USERNAME|SECRET|_KEY($|_)", key)}
         self.assertEqual(protected, set(report["holders"]))
@@ -677,7 +677,7 @@ class SetupTest(unittest.TestCase):
         custom = self.idea / "custom.xml"
         custom.write_text('<configuration name="My debug"/>')
         snapshot = self.fresh()
-        self.assertEqual(13, len(list(snapshot.glob("*.yml"))))
+        self.assertEqual(14, len(list(snapshot.glob("*.yml"))))
         for path in snapshot.glob("*.yml"):
             self.assertEqual([l.split("#", 1)[1] for l in path.read_text().splitlines() if "#" in l],
                              [l.split("#", 1)[1] for l in (ROOT / "nacos/DEV_GROUP" / path.name).read_text().splitlines() if "#" in l])
@@ -694,8 +694,8 @@ class SetupTest(unittest.TestCase):
             self.assertEqual("dev", opts["ACTIVE_PROFILES"])
             main = opts["SPRING_BOOT_MAIN_CLASS"].replace(".", "/") + ".java"
             self.assertTrue((ROOT / module(s) / "src/main/java" / main).exists())
-            self.assertEqual(s in ("auth", "iam", "member", "security"), "MYSQL_PASSWORD" in row)
-            self.assertEqual(s in ("member", "iam"), "MINIO_SECRET_KEY" in row)
+            self.assertEqual(s in ("auth", "iam", "member", "security", "file"), "MYSQL_PASSWORD" in row)
+            self.assertEqual(s in ("member", "iam", "file"), "MINIO_SECRET_KEY" in row)
             self.assertEqual(s == "auth", "AUTH_LEDGER_INDEX_KEY" in row)
             self.assertEqual(s in ("bff", "iam", "member"),
                     any(name.startswith("CRYPTO_HYBRID_PRIVATE_KEY_") for name in row))
@@ -902,7 +902,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(catalog.strip(), doc.split("<!-- VARIABLE_CATALOG_START -->")[1].split(
             "<!-- VARIABLE_CATALOG_END -->")[0].strip())
 
-    @unittest.skipUnless(os.environ.get("INGOT_TEST_BOOT_JARS") == "1", "Build six bootJar artifacts to test Spring binding")
+    @unittest.skipUnless(os.environ.get("INGOT_TEST_BOOT_JARS") == "1", "Build seven bootJar artifacts to test Spring binding")
     def test_packaged_spring_binding(self):
         classes = self.root / "probe"
         classes.mkdir()
@@ -1267,7 +1267,7 @@ esac
             (runtime / f"{name}.env").touch()
         compose = self.deploy / ".env"
         defaults = {s: "2g" for s in SERVICES}
-        defaults.update(bff="1g", security="512m")
+        defaults.update(bff="1g", security="512m", file="512m")
         for template in sorted((self.deploy / "env-templates").glob("env.*.template")):
             compose.write_text(fixture_compose(template, "prod"))
             limits = read_env(compose)

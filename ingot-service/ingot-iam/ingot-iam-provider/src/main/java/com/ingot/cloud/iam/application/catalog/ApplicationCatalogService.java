@@ -115,7 +115,7 @@ public class ApplicationCatalogService {
             entity.setName(input.name());
             entity.setDescription(CatalogOperations.nullable(input.description()));
             operationsContext.access().require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_APPLICATION_CREATE);
-            entity.setIcon(operationsContext.images().bind(actor.context(), ImageUploadPurpose.APPLICATION_CREATE, null, CatalogOperations.nullable(input.icon()), null));
+            entity.setIcon(operationsContext.images().bind(actor.context(), ImageUploadPurpose.APPLICATION_CREATE, Long.toString(id), CatalogOperations.nullable(input.icon()), null));
             entity.setSortOrder(input.sortOrder());
             entity.setBaseline(input.baseline());
             entity.setEnabled(true);
@@ -147,7 +147,7 @@ public class ApplicationCatalogService {
             operationsContext.access().require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_APPLICATION_UPDATE);
             operationsContext.catalog().updateApplication(applicationId, input.name(), CatalogOperations.nullable(input.description()),
                     operationsContext.images().bind(actor.context(), ImageUploadPurpose.APPLICATION_UPDATE, IamIds.text(applicationId),
-                            CatalogOperations.nullable(input.icon()), current.getIcon()), input.sortOrder(), input.baseline(),
+                            CatalogOperations.nullable(input.icon()), current.getIcon()), operationsContext.images().supplied(), input.sortOrder(), input.baseline(),
                     current.getVersion());
             String next = CatalogOperations.nextVersion(current.getVersion());
             operationsContext.audits().write(actor.context(), operationsContext.access().nextId(), CatalogOperations.APPLICATION, id, AuditChangeType.UPDATE,

@@ -130,6 +130,168 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void actualTokenMustBelongToSameCookieRootAppAndGeneration() {
+        var session = login("2", "1");
+        var sid = session.getSid();
+        var app = session.getAppId();
+        var root = session.getRootId();
+        long generation = session.getGeneration();
+        ledger.transaction(tx -> {
+            Instant deadline = tx.now().plusSeconds(60);
+            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, deadline).isPresent());
+            assertTrue(authorizations.currentBff(tx, sid, app, random(), generation, deadline).isEmpty());
+            assertTrue(authorizations.currentBff(tx, sid, "another-app", root, generation, deadline).isEmpty());
+            assertTrue(authorizations.currentBff(tx, sid, app, root, generation + 1, deadline).isEmpty());
+            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, tx.now()).isEmpty());
+            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, null).isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void expiredCookieCannotRelayALiveAccessToken() {
+        var session = login("2", "1");
+        expire(LedgerTable.TOKEN, ledger.digest("bff-cookie:" + session.getAppId(), session.getSessionId()));
+        assertNull(readCookie(session));
+    }
+
+    @Test
+    void expiredBrowserBindingCannotRelayALiveAccessToken() {
+        var session = login("2", "1");
+        expire(LedgerTable.BINDING, ledger.digest("bff-binding:" + session.getAppId(), session.getBindingId()));
+        assertNull(readCookie(session));
+    }
+
+    private void expire(LedgerTable table, String id) {
+        ledger.transaction(tx -> {
+            var row = tx.read(table, id, true).orElseThrow();
+            assertTrue(tx.compareAndSet(table, row.version(), new LedgerEntry(row.id(), row.version() + 1,
+                    tx.now().minusSeconds(1), row.payload(), row.fields())));
+            return null;
+        });
+    }
+
+    @Test
+    void fileSessionCannotDeliverOrChangeTheCurrentGeneration() {
+        String device = random();
+        var current = finish(prepareLogin("2","1",null,device));
+        var pending = fileRequest(current,device,current.getTransactionId());
+        assertThrows(BizException.class, () -> fileRead(pending));
+        assertThrows(BizException.class, () -> fileRead(pending));
+        var confirm = command(BffLedgerAction.CONFIRM);
+        confirm.setDeviceFingerprint(device);
+        confirm.setSession(current);
+        assertTrue(bff.execute(confirm).isAccepted());
+        var before = ledger.transaction(tx -> tx.read(LedgerTable.CONTEXT,current.getRootId(),false).orElseThrow());
+        var answer = fileRead(pending);
+        assertEquals(current.getSid(), answer.sid());
+        assertEquals(current.getAccessToken(), answer.accessToken());
+        assertEquals(current.getTransactionId(), answer.contextVersion());
+        assertEquals(Long.toString(current.getGeneration()), answer.sessionGeneration());
+        assertFalse(answer.deadline().isAfter(Instant.ofEpochSecond(current.getExpiresAt())));
+        assertEquals(before, ledger.transaction(tx -> tx.read(LedgerTable.CONTEXT,current.getRootId(),false).orElseThrow()));
+        assertThrows(BizException.class, () -> fileRead(fileRequest(current,random(),current.getTransactionId())));
+        assertEquals(BffErrorCode.CONTEXT_CHANGED.getCode(),
+                assertThrows(BizException.class, () -> fileRead(fileRequest(current,device,random()))).getCode());
+        authorizations.revoke(current.getSid());
+        assertThrows(BizException.class, () -> fileRead(pending));
+    }
+
+    @Test
+    void fileReadNeverDeliversExpiredPendingSession() {
+        String device = random();
+        var pending = finish(prepareLogin("2", "1", null, device));
+        ledger.transaction(tx -> {
+            var root = tx.read(LedgerTable.CONTEXT, pending.getRootId(), true).orElseThrow();
+            var codec = new LedgerContextCodec();
+            var data = codec.decode(root.payload());
+            assertNull(data.getDeliveredAt());
+            data.setRecoveryExpiresAt(tx.now().minusSeconds(1));
+            assertTrue(tx.compareAndSet(LedgerTable.CONTEXT, root.version(), new LedgerEntry(root.id(), root.version() + 1,
+                    root.expiresAt(), codec.encode(data), root.fields())));
+            return null;
+        });
+        assertThrows(BizException.class, () -> fileRead(fileRequest(pending, device, pending.getTransactionId())));
+        assertNull(ledger.transaction(tx -> new LedgerContextCodec().decode(
+                tx.read(LedgerTable.CONTEXT, pending.getRootId(), false).orElseThrow().payload()).getDeliveredAt()));
+    }
+
+    @Test
+    void racingFileReadCannotReviveOldOrganization() throws Exception {
+        String device = random();
+        var original = finish(prepareLogin("2", "1", null, device));
+        var old = fileRequest(original, device, original.getTransactionId());
+        var confirm = command(BffLedgerAction.CONFIRM);
+        confirm.setSession(original);
+        confirm.setDeviceFingerprint(device);
+        assertTrue(bff.execute(confirm).isAccepted());
+        assertEquals("2", fileRead(old).tenantId());
+        var change = prepareSwitch(original, "3");
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var reading = workers.submit(() -> {
+                assertTrue(start.await(10, TimeUnit.SECONDS));
+                try { return fileRead(old); }
+                catch (BizException rejected) {
+                    assertEquals(BffErrorCode.TOKEN_INVALID.getCode(), rejected.getCode());
+                    return null;
+                }
+            });
+            var switching = workers.submit(() -> {
+                assertTrue(start.await(10, TimeUnit.SECONDS));
+                return finish(change);
+            });
+            start.countDown();
+            var result = reading.get(15, TimeUnit.SECONDS);
+            var next = switching.get(15, TimeUnit.SECONDS);
+            if (result != null) {
+                assertEquals(original.getSid(), result.sid());
+                assertEquals("2", result.tenantId());
+            }
+            assertThrows(BizException.class, () -> fileRead(old));
+            var current = fileRequest(next, device, next.getTransactionId());
+            assertThrows(BizException.class, () -> fileRead(current));
+            confirm.setSession(next);
+            assertTrue(bff.execute(confirm).isAccepted());
+            assertEquals("3", fileRead(current).tenantId());
+            var logout = command(BffLedgerAction.LOGOUT);
+            logout.setDeviceFingerprint(device);
+            logout.setContextVersion(next.getTransactionId());
+            assertTrue(bff.execute(logout).isAccepted());
+            assertThrows(BizException.class, () -> fileRead(current));
+        }
+    }
+
+    private FileSession.Request fileRequest(BffSession value,String device,String version) {
+        return new FileSession.Request(UUID.randomUUID().toString(), BffConstants.APP_TENANT, "https://example.test",
+                "GET", "/api/file/v1/operations/123", null, value.getSessionId(),version,"127.0.0.1","lab",device);
+    }
+
+    private FileSession.Result fileRead(FileSession.Request request) {
+        return bff.fileSession(request,(token,online) -> new AuthorityIdentity(online.getSid(), online.getUserId(),
+                online.getTenantId(), online.getClientId(),null,null,online.getUserType(),null,
+                null,null,online.getIssuedAt(),online.getExpiresAt(),online.getSessionBinding()));
+    }
+
+    @Test
+    void relayVerifiesActualCredentialAndRechecksLogout() {
+        var original = login("2", "1");
+        var command = command(BffLedgerAction.READ_SESSION);
+        command.setId(original.getSessionId());
+        var result = bff.relay(command, (token, online) -> {
+            assertEquals(original.getAccessToken(), token);
+            assertEquals(original.getSid(), online.getSid());
+            return new com.ingot.framework.commons.model.bff.AuthorityIdentity(online.getSid(),
+                    online.getUserId(), online.getTenantId(), online.getClientId(), null, null, null, null,
+                    null, null, online.getIssuedAt(), online.getExpiresAt());
+        });
+        assertEquals(original.getSid(), result.getRelayIdentity().sid());
+        assertNull(bff.execute(command).getRelayIdentity());
+        logout(original);
+        assertNull(bff.relay(command, (token, online) -> fail("revoked")).getSession());
+    }
+
+    @Test
     void unknownIssuedLoginCompletesOriginalCandidateWithoutIssuingAgain() {
         var pending = unknownLogin();
         bff.completeCandidate(pending.transaction().getTransactionId());
@@ -572,6 +734,10 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         return accepted;
     }
     private Prepared prepareLogin(String tenant, String account, Instant registeredDeadline) {
+        return prepareLogin(tenant,account,registeredDeadline,null);
+    }
+
+    private Prepared prepareLogin(String tenant, String account, Instant registeredDeadline, String device) {
         var tx = new LoginTransaction(); tx.setTransactionId(random()); tx.setAppId(BffConstants.APP_TENANT); tx.setDomain(AuthorizationDomain.TENANT);
         tx.setBindingId(binding.getBindingId()); tx.setStage(BffLoginStage.LOGIN); tx.setState(random()); tx.setCodeVerifier(random()); tx.setExpiresAt(Instant.now().plusSeconds(600).getEpochSecond());
         var create = command(BffLedgerAction.CREATE_TRANSACTION); create.setTransaction(tx); tx = bff.execute(create).getTransaction();
@@ -590,6 +756,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         var base = authorizations.findByToken(code, new OAuth2TokenType(OAuth2ParameterNames.CODE));
         Instant cutoff = Instant.ofEpochSecond(((Number) base.getAttribute(AbsoluteTokenExpiry.ATTRIBUTE)).longValue());
         var result = preliminary(tx, tenant, registeredDeadline == null ? cutoff : registeredDeadline); result.setSid(sid);
+        if (device != null) { result.setFingerprint(device); result.setFingerprintMode(BffFingerprintMode.DEVICE); }
         var register = command(BffLedgerAction.REGISTER_ISSUANCE); register.setTransaction(tx); register.setSession(result); bff.execute(register);
         base = authorizations.findByToken(code, new OAuth2TokenType(OAuth2ParameterNames.CODE));
         cutoff = Instant.ofEpochSecond(((Number) base.getAttribute(AbsoluteTokenExpiry.ATTRIBUTE)).longValue());
@@ -608,6 +775,8 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         tx.setResultSessionId(random()); tx.setExpiresAt(source.getExpiresAt()); tx.setAuthenticationExpiresAt(source.getExpiresAt());
         var create = command(BffLedgerAction.CREATE_TRANSACTION); create.setTransaction(tx); tx = bff.execute(create).getTransaction(); tx = claim(tx);
         var result = preliminary(tx, tenant, Instant.ofEpochSecond(source.getExpiresAt())); result.setSid(tx.getIssuedSid());
+        result.setFingerprintMode(source.getFingerprintMode());
+        result.setFingerprint(source.getFingerprint());
         var register = command(BffLedgerAction.REGISTER_ISSUANCE); register.setTransaction(tx); register.setSession(result); bff.execute(register);
         var proof = new TenantSessionProof(source.getAccessToken(), source.getSid(), source.getUserId(), source.getTenantId(), source.getClientId(), Instant.ofEpochSecond(source.getExpiresAt()));
         var issued = switches.issue(tx.getTransactionId(), new TenantSwitchIssueRequest(proof, tenant, tx.getIssuedSid()));

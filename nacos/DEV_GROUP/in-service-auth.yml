@@ -4,9 +4,22 @@
 spring:
   # 本服务目标 JDBC URL；共用连接池/凭据在 in-database.yml。UTC 参数不可移除；目标库必须核对。
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ingot_auth}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ingot_auth}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&useServerPrepStmts=${MYSQL_SERVER_PREP_STMTS:false}&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
 
 ingot:
+  file-isolation:
+    enabled: ${FC1_ISOLATION_ENABLED:false}
+    authority-peers:
+      file: ${FC1_PEER_SHA256:}
+      iam: ${FC1_IAM_PEER_SHA256:}
+      member: ${FC1_MEMBER_PEER_SHA256:}
+  file-channel:
+    enabled: ${FC1_ENABLED:false}
+    control-port: ${FC1_CONTROL_PORT:5543}
+    key-store: ${FC1_KEY_STORE:}
+    trust-store: ${FC1_TRUST_STORE:}
+    password: ${FC1_STORE_PASSWORD:}
+    peer-sha256: ${FC1_PEER_SHA256:}
   security:
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     ledger:
@@ -42,6 +55,12 @@ ingot:
           role: GATEWAY
         iam:
           secret: ${IAM_AUTHORITY_HMAC_KEY}
+          role: RESOURCE
+        file-entry:
+          secret: ${FILE_ENTRY_AUTHORITY_HMAC_KEY:}
+          role: FILE_ENTRY
+        file:
+          secret: ${FILE_AUTHORITY_HMAC_KEY}
           role: RESOURCE
         member:
           secret: ${MEMBER_AUTHORITY_HMAC_KEY}

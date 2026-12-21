@@ -109,10 +109,16 @@ public class SnapshotAssembler {
     }
 
     private static IpListItem toIpListItem(IpListItemVO v) {
+        var list = IpListType.fromCode(v.getListType());
+        var key = IpKeyType.fromCode(v.getKeyType());
+        if (v.isEnabled() && (!(list.name().equalsIgnoreCase(v.getListType()) || list.dbCode().equalsIgnoreCase(v.getListType()))
+                || !(key.name().equalsIgnoreCase(v.getKeyType()) || key.dbCode().equalsIgnoreCase(v.getKeyType())))) {
+            throw new IllegalStateException("名单类型或匹配维度无效");
+        }
         return IpListItem.builder()
                 .id(v.getId())
-                .listType(IpListType.fromCode(v.getListType()))
-                .keyType(IpKeyType.fromCode(v.getKeyType()))
+                .listType(list)
+                .keyType(key)
                 .keyValue(v.getKeyValue())
                 .reason(v.getReason())
                 .source(v.getSource())

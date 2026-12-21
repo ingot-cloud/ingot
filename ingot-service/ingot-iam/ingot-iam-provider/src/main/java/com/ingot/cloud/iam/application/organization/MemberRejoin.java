@@ -173,8 +173,8 @@ public class MemberRejoin {
                             List.copyOf(departmentIds)),
                     submitted);
             String avatar = images.bind(actor.context(), ImageUploadPurpose.TENANT_MEMBER_REJOIN,
-                    IamIds.text(targetId), input.avatar(), null);
-            return applyLocked(actor, locked, displayName, phone, email, avatar, departmentBindings);
+                    IamIds.text(targetId), input.avatar(), locked.getAvatar());
+            return applyLocked(actor, locked, displayName, phone, email, avatar, images.supplied(), departmentBindings);
         });
     }
 
@@ -186,12 +186,13 @@ public class MemberRejoin {
      * @param displayName 新显示名
      * @param phone 组织通讯录手机号
      * @param email 组织通讯录邮箱，可空
-     * @param avatar 绑定后的头像路径
+     * @param avatar 绑定后的头像引用
+     * @param avatarSupplied 是否显式修改头像，工作簿导入恒为 false
      * @param departments 目标任职
      * @return 复用后的成员结果
      */
     public TenantMemberCreated applyLocked(ActiveIdentity actor, IamTenantMemberEntity locked, String displayName,
-            String phone, String email, String avatar, Map<String, Boolean> departments) {
+            String phone, String email, String avatar, boolean avatarSupplied, Map<String, Boolean> departments) {
         long tenantId = locked.getTenantId().longValueExact();
         long memberId = locked.getId().longValueExact();
         Map<String, Integer> cleared = clearRelations(actor, tenantId, memberId);
@@ -201,7 +202,7 @@ public class MemberRejoin {
             }
         }
         members.replaceDepartments(tenantId, memberId, departments);
-        if (members.rejoinTenant(tenantId, memberId, displayName, phone, email, avatar, versionValue(locked)) != 1) {
+        if (members.rejoinTenant(tenantId, memberId, displayName, phone, email, avatar, avatarSupplied, versionValue(locked)) != 1) {
             throw new BizException(IamReasonCode.REVISION_CONFLICT);
         }
         String version = nextVersion(locked);

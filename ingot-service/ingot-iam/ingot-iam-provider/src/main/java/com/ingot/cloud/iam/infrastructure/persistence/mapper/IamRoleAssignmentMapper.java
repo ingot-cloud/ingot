@@ -25,6 +25,16 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 @InterceptorIgnore(tenantLine = IamPersistence.EXPLICIT_BOUNDARY, dataPermission = IamPersistence.EXPLICIT_BOUNDARY)
 public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEntity> {
+    /** 以权威写审计排除给本人新建或修改过的分配，不影响正常 IAM 求值。 */
+    @Select("""
+            SELECT DISTINCT a.id FROM iam_role_assignment a
+              JOIN iam_authorization_audit e ON e.domain='PLATFORM' AND e.target_type='assignment'
+               AND e.target_id=CAST(a.id AS CHAR(24)) AND e.actor_member_id=a.platform_member_id
+             WHERE a.domain='PLATFORM' AND a.platform_member_id=#{memberId} AND a.status='ACTIVE'
+            """)
+    List<BigInteger> selfAssigned(@Param("memberId") BigInteger memberId);
+
+
     /**
      * 读取可信成员对应账号的即时改密状态，供求值器在缓存及管理员捷径前收紧资格。
      * @param domain 可信管理域

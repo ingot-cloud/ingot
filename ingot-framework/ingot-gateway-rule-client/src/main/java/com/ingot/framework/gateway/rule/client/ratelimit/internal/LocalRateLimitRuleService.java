@@ -54,4 +54,9 @@ public class LocalRateLimitRuleService implements RateLimitRuleService {
                 snapshot.getRules().size(), snapshot.getGroups().size(), snapshot.getVersion());
         return snapshot;
     }
+
+    @Override
+    public RateLimitSnapshot fileSnapshot() {
+        return getSnapshot();
+    }
 }

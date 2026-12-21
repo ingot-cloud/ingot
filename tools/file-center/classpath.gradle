@@ -1,0 +1,13 @@
+// 仅供隔离验收进程加载 test 夹具，不把模拟身份加入任何应用启动包。
+allprojects { p ->
+    if (p.name in ['ingot-file-provider', 'ingot-gateway']) {
+        p.afterEvaluate {
+            p.tasks.register('fcClasspath') {
+                dependsOn p.sourceSets.test.runtimeClasspath
+                doLast {
+                    new File(System.getenv('FC1_DIR'), p.name + '.cp').text = p.sourceSets.test.runtimeClasspath.asPath
+                }
+            }
+        }
+    }
+}

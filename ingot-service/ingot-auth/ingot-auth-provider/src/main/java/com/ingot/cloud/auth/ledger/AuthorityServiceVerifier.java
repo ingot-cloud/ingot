@@ -17,6 +17,18 @@ import lombok.RequiredArgsConstructor;
 public final class AuthorityServiceVerifier {
     private final AuthorityServiceProperties properties;
 
+    public void requireFileEntry() {
+        var callers = properties.getCallers();
+        String key = com.ingot.framework.commons.model.bff.FileSession.CALLER;
+        var caller = callers.get(key);
+        if (caller == null || caller.role() != AuthorityServiceRole.FILE_ENTRY)
+            throw new IllegalStateException("Missing file entry role");
+        SessionAuthoritySignature.validate(caller.secret());
+        if (callers.entrySet().stream().anyMatch(entry -> !key.equals(entry.getKey())
+                && caller.secret().equals(entry.getValue().secret())))
+            throw new IllegalStateException("Reused file entry key");
+    }
+
     /** 校验服务签名；用户凭据仍由执行器逐请求验证。 */
     public AuthorityServiceRole verify(HttpServletRequest request, Object body) {
         String id = request.getHeader(SessionAuthorityConstants.KEY_ID_HEADER);

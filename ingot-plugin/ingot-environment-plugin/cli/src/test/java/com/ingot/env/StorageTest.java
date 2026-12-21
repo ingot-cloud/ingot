@@ -25,7 +25,7 @@ class StorageTest {
     private Store fixture() throws Exception {
         Path root = temp.toRealPath();
         Path group = Files.createDirectories(root.resolve("nacos/DEV_GROUP"));
-        for (int i = 0; i < 13; i++) Files.writeString(group.resolve(i + ".yml"), "");
+        for (int i = 0; i < 14; i++) Files.writeString(group.resolve(i + ".yml"), "");
         var store = new Store(root, root.resolve("私有 目录"), "dev");
         try (var ignored = store.session(false)) {
             OS.atomic(store.path("inputs.env"), "X=old", false);

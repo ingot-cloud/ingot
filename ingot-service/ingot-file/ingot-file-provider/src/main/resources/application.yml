@@ -1,0 +1,11 @@
+server:
+  port: ${SERVER_PORT:5500}
+
+spring:
+  application:
+    name: in-service-file
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:6500}
+    address: 127.0.0.1

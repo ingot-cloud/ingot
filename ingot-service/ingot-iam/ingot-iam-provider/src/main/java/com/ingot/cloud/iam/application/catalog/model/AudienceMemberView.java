@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotBlank;
  * @since 1.0.0
  * @param id 租户成员 ID
  * @param name 显示名称；缺失或空白时为 {@link AudienceView#RESTRICTED_NAME}
- * @param avatar 库存头像路径，可空；响应签发时效链接
+ * @param avatar 已授权的头像引用，隐藏时省略
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "展示当前应用已绑定的一名成员")
@@ -20,6 +20,6 @@ public record AudienceMemberView(
         String id,
         @NotBlank @Schema(description = "显示名称；缺失时为信息受限", requiredMode = Schema.RequiredMode.REQUIRED)
         String name,
-        @Schema(description = "库存头像路径，可空")
+        @Schema(description = "头像引用标识，可空")
         String avatar) {
 }

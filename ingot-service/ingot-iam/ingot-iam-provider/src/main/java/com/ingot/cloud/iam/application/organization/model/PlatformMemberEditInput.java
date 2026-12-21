@@ -20,7 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @since 1.0.0
  * @param expectedVersion 成员读取版本
  * @param displayName 显示名
- * @param avatar 头像路径或时效链接，复用成员资料的对象绑定
+ * @param avatar 头像上传凭证，显式 null 清空
  * @param phone 平台联系手机号
  * @param email 平台联系邮箱
  * @param roleChanges 可选角色差量

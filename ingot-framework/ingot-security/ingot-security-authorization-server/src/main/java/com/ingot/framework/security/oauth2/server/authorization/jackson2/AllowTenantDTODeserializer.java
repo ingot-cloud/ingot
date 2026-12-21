@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingot.framework.commons.model.common.FileRef;
 import com.ingot.framework.commons.model.common.TenantMainDTO;
 import lombok.extern.slf4j.Slf4j;
 
@@ -31,7 +32,9 @@ final class AllowTenantDTODeserializer extends JsonDeserializer<TenantMainDTO> {
             throws JsonParseException {
         String id = JsonNodeUtils.findStringValue(root, "id");
         String name = JsonNodeUtils.findStringValue(root, "name");
-        String avatar = JsonNodeUtils.findStringValue(root, "avatar");
+        JsonNode image = root.path("avatar");
+        FileRef avatar = "1".equals(image.path("version").textValue())
+                ? FileRef.of(image.path("refId").textValue()) : null;
         Boolean main = JsonNodeUtils.findBooleanValue(root, "main");
         TenantMainDTO result = new TenantMainDTO();
         result.setId(id);

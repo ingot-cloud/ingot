@@ -1,4 +1,4 @@
-"""从权威 SQL 在临时无网络 MySQL 实例逐步生成四库结构指纹。"""
+"""从权威 SQL 在临时无网络 MySQL 实例逐步生成五库结构指纹。"""
 import argparse
 import hashlib
 import json
@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "tools/iam"))
 from isolated_mysql import IsolatedMysql
 
 DIGEST = lambda b: hashlib.sha256(b).hexdigest()
+DATABASES = ("iam", "auth", "member", "security", "file")
 
 
 def snapshot(mysql, db):
@@ -30,14 +31,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="mysql:8.4")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--database", choices=DATABASES, help="仅处理指定库，默认处理全部初装库")
     args = parser.parse_args()
+    sequence = json.loads((ROOT / "databases/init/sequence.json").read_text())["databases"]
+    if sequence != {name: [f"databases/init/{name}.sql"] for name in DATABASES}:
+        raise SystemExit("初装序列与结构指纹生成范围不一致")
+    selected = (args.database,) if args.database else DATABASES
     iam = json.loads((ROOT / "databases/iam/manifest.json").read_text())
     with IsolatedMysql(args.image) as mysql:
-        for db in ("iam", "auth", "member", "security"):
+        for db in selected:
             sources = (
                 iam["schemas"] + iam["frameworkSchemas"] + [iam["bootstrap"]]
                 if db == "iam"
-                else [f"databases/init/{db}.sql"]
+                else sequence[db]
             )
             hashes = {}
             mysql.sql("CREATE DATABASE p5_" + db + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
@@ -45,7 +51,8 @@ def main():
                 raw = (ROOT / path).read_bytes()
                 hashes[path] = DIGEST(raw)
                 sql = raw.decode()
-                if db != "iam":
+                # File 初装自带策略种子，建表使用实例默认引擎，不能用 ENGINE= 截断。
+                if db not in ("iam", "file"):
                     sql = "\n".join(re.findall(r"(?ims)^CREATE TABLE .*?^\) ENGINE=[^;]+;", sql))
                 mysql.sql(sql, "p5_" + db)
             seeds = {"iam": [iam["initialAccounts"]]}

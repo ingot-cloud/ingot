@@ -35,6 +35,20 @@ class CurrentIdentityServiceTest {
     }
 
     @Test
+    void filterChecksCurrentMembershipAndPasswordTogetherEveryTime() {
+        assertThrows(BizException.class, service::requiresPasswordChange);
+        var user = user(UserTypeEnum.ADMIN).toBuilder().authorizationContext(PLATFORM).build();
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
+        when(identities.requirePasswordRestriction(PLATFORM)).thenReturn(false, true)
+                .thenThrow(new BizException(IamReasonCode.IDENTITY_INVALID));
+        assertFalse(service.requiresPasswordChange());
+        assertTrue(service.requiresPasswordChange());
+        assertThrows(BizException.class, service::requiresPasswordChange);
+        verify(identities, times(3)).requirePasswordRestriction(PLATFORM);
+    }
+
+    @Test
     void authenticatedPrincipalIsStillRevalidatedInDatabase() {
         var user = user(UserTypeEnum.ADMIN).toBuilder().authorizationContext(PLATFORM).build();
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));

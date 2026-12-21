@@ -4,7 +4,12 @@ import com.ingot.cloud.member.api.model.dto.user.MemberUserDTO;
 import com.ingot.cloud.member.asset.MemberImageAccess;
 import com.ingot.cloud.member.service.biz.BizAuthService;
 import com.ingot.cloud.member.service.biz.BizUserService;
+import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.model.support.R;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import com.ingot.framework.commons.model.support.RShortcuts;
 import com.ingot.framework.security.core.context.SecurityAuthContext;
 import com.ingot.framework.security.crypto.annotation.InCryptoHybridContext;
@@ -27,6 +32,23 @@ public class AppUserAPI implements RShortcuts {
     private final MemberImageAccess images;
     private final BizAuthService bizAuthService;
     private final BizUserService bizUserService;
+
+    /** 关系撤销与权威服务不可用须区分，禁止返回内部调用详情。 */
+    @ExceptionHandler(BizException.class)
+    ResponseEntity<R<?>> accessFailure(BizException failure) {
+        IamReasonCode reason;
+        HttpStatus status;
+        if (IamReasonCode.ACTION_DENIED.getCode().equals(failure.getCode())) {
+            reason = IamReasonCode.ACTION_DENIED;
+            status = HttpStatus.FORBIDDEN;
+        } else if (IamReasonCode.AUTHORIZATION_UNAVAILABLE.getCode().equals(failure.getCode())) {
+            reason = IamReasonCode.AUTHORIZATION_UNAVAILABLE;
+            status = HttpStatus.SERVICE_UNAVAILABLE;
+        } else {
+            throw failure;
+        }
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(R.error(reason));
+    }
 
     @Operation(summary = "获取当前用户信息", description = "获取当前用户信息")
     @InCryptoHybridContext

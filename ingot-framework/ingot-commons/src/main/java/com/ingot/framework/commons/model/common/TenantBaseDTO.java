@@ -27,5 +27,5 @@ public class TenantBaseDTO implements Serializable {
     /**
      * logo
      */
-    private String avatar;
+    private com.ingot.framework.commons.model.common.FileRef avatar;
 }

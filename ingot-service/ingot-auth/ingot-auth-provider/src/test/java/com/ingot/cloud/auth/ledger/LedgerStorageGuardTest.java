@@ -35,6 +35,26 @@ class LedgerStorageGuardTest {
                 .when(jdbc).queryForObject(anyString(), any(RowMapper.class));
     }
     @ParameterizedTest @EnumSource(LedgerStorageMode.class)
+    void onlineReadChecksStorageBeforeControlInOneQuery(LedgerStorageMode mode) throws Exception {
+        doAnswer(call -> ((RowMapper<?>) call.getArgument(1)).mapRow(facts, 0))
+                .when(jdbc).queryForObject(anyString(), any(RowMapper.class), eq("control"), eq("deployment"));
+        var guard = new LedgerStorageGuard(jdbc, mode);
+        var control = mock(org.springframework.jdbc.core.RowCallbackHandler.class);
+        guard.verifyOnline("control", "deployment", control);
+        verify(control).processRow(facts);
+        verify(jdbc).queryForObject(argThat((String sql) -> sql.contains("gate.authority_incarnation=?")
+                && sql.contains("UTC_TIMESTAMP(6)") && sql.contains("replication_group_members")
+                == (mode == LedgerStorageMode.GROUP_REPLICATION)), any(RowMapper.class), eq("control"), eq("deployment"));
+        verify(jdbc, never()).queryForObject(anyString(), any(RowMapper.class));
+        when(facts.getBoolean("durable")).thenReturn(false);
+        assertThrows(DataAccessResourceFailureException.class, () -> guard.verifyOnline("control", "deployment", control));
+        when(facts.getBoolean("durable")).thenReturn(true);
+        when(facts.getObject("utc", LocalDateTime.class)).thenReturn(null);
+        assertThrows(DataAccessResourceFailureException.class, () -> guard.verifyOnline("control", "deployment", control));
+        verifyNoMoreInteractions(control);
+    }
+
+    @ParameterizedTest @EnumSource(LedgerStorageMode.class)
     void onlyGrModeUsesClusterSql(LedgerStorageMode mode) {
         new LedgerStorageGuard(jdbc, mode).verify();
         verify(jdbc).execute(argThat((String sql) -> sql.contains("time_zone")

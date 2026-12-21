@@ -68,6 +68,7 @@ class AuthorizationEvaluatorTest {
     void database() {
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("DROP ALL OBJECTS");
+        jdbc.execute("CREATE TABLE iam_authorization_audit(domain VARCHAR(16), target_type VARCHAR(64), target_id VARCHAR(128), actor_member_id BIGINT)");
         jdbc.execute("CREATE TABLE iam_application(id BIGINT PRIMARY KEY, domain VARCHAR(16), enabled BOOLEAN)");
         jdbc.execute(
                 "CREATE TABLE iam_action(id BIGINT PRIMARY KEY, application_id BIGINT, code VARCHAR(192), enabled BOOLEAN)");
@@ -261,6 +262,25 @@ class AuthorizationEvaluatorTest {
         jdbc.update("UPDATE iam_role_assignment SET scope_bindings='{\"new-objects\":{\"kind\":\"OBJECTS\",\"ids\":[\"701\"]}}' WHERE id=42");
         assertTrue(evaluator.evaluate(TENANT).actionCodes().contains(IamAction.VALUE_TENANT_MEMBER_UPDATE));
         assertEquals(List.of("701"),evaluator.evaluate(TENANT).scope(IamAction.VALUE_TENANT_MEMBER_UPDATE).clauses().getFirst().objectIds());
+    }
+
+    @Test
+    void explicitFileGrantsExcludeGroupsSystemAndRevokedRoles() {
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("UPDATE iam_role_assignment SET subject_type='MEMBER',platform_member_id=1001,platform_group_id=NULL WHERE id=41");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().contains(IamAction.VALUE_PLATFORM_TENANT_CREATE));
+        jdbc.update("INSERT INTO iam_authorization_audit VALUES('PLATFORM','assignment','41',1001)");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("DELETE FROM iam_authorization_audit");
+        jdbc.update("UPDATE iam_role_assignment SET valid_until=TIMESTAMP '2001-01-01 00:00:00' WHERE id=41");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("UPDATE iam_role_assignment SET valid_until=NULL,delegation_grant_id=100 WHERE id=41");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("UPDATE iam_role_assignment SET delegation_grant_id=NULL,status='REVOKED' WHERE id=41");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("UPDATE iam_role_assignment SET status='ACTIVE',revision_kind='SYSTEM' WHERE id=41");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> evaluator.explicitPlatformGrants(TENANT));
     }
 
     @Test

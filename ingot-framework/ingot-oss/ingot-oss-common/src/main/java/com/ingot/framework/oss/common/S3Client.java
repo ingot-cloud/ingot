@@ -75,6 +75,11 @@ public interface S3Client {
      */
     String getPresignedObjectUrl(String bucketName, String objectName, int duration, TimeUnit unit);
 
+    /** 私有元数据请求使用 HEAD，未实现的驱动不回退到 GET。 */
+    default long objectLength(String bucket,String path) throws Exception {
+        throw new UnsupportedOperationException("存储驱动未提供 HEAD");
+    }
+
     /**
      * 删除对象
      *

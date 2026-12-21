@@ -52,6 +52,16 @@ public class IdentityRepository {
                 value.getMemberVersion(), value.getTenantVersion()));
     }
 
+    /** 仅用于过滤器的实时改密检查，必须同时匹配账号、有效成员和所属组织。 */
+    public Optional<Boolean> activePasswordRestriction(AuthorizationContext context) {
+        if (context == null || context.domain() == null) {
+            throw new BizException(IamReasonCode.IDENTITY_INVALID);
+        }
+        BigInteger tenant = context.domain() == AuthorizationDomain.TENANT ? databaseId(context.tenantId()) : null;
+        return Optional.ofNullable(mapper.passwordRestriction(databaseId(context.accountId()), tenant,
+                databaseId(context.memberId()), MemberStatus.ACTIVE));
+    }
+
     /**
      * 在凭证认证成功后按账号和显式目标域选择有效成员，不使用角色或默认租户推断身份。
      *

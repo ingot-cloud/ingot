@@ -134,7 +134,7 @@ public class TenantQueryService {
             access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_TENANT_UPDATE);
             String avatar = images.bind(actor.context(), ImageUploadPurpose.PLATFORM_TENANT_UPDATE,
                     IamIds.text(tenantId), input.avatar(), current.record().avatar());
-            requireApplied(tenants.update(tenantId, input.name(), avatar,
+            requireApplied(tenants.update(tenantId, input.name(), avatar, images.supplied(),
                     input.status() == ConfigurationStatus.ENABLED, new BigInteger(current.version())));
             audits.write(actor.context(), access.nextId(), TENANT, id, AuditChangeType.UPDATE,
                     Map.of(AuditField.NAME, current.record().name()), Map.of(AuditField.NAME, input.name()),
@@ -172,9 +172,9 @@ public class TenantQueryService {
             ResourceDetail<TenantRecord> current = lock(tenantId);
             IamIds.requireVersion(input.expectedVersion(), current.version());
             access.require(AuthorizationDomain.TENANT, IamAction.TENANT_SETTINGS_UPDATE);
-            String avatar = images.bind(actor.context(), ImageUploadPurpose.TENANT_SETTINGS_UPDATE, null,
+            String avatar = images.bind(actor.context(), ImageUploadPurpose.TENANT_SETTINGS_UPDATE, IamIds.text(tenantId),
                     input.avatar(), current.record().avatar());
-            requireApplied(tenants.update(tenantId, input.name(), avatar, null,
+            requireApplied(tenants.update(tenantId, input.name(), avatar, images.supplied(), null,
                     new BigInteger(current.version())));
             audits.write(actor.context(), access.nextId(), TENANT, IamIds.text(tenantId), AuditChangeType.UPDATE,
                     Map.of(AuditField.NAME, current.record().name()), Map.of(AuditField.NAME, input.name()),

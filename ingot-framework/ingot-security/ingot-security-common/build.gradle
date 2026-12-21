@@ -15,7 +15,14 @@ dependencies {
     // User-Agent 解析库
     implementation(deps.useragent_parse)
 
+    compileOnly(deps.spring.spring_boot.jdbc_starter)
+    testImplementation(deps.spring.spring_boot.jdbc_starter)
+    compileOnly(deps.alibaba.druid_spring_boot_starter)
+    testImplementation(deps.alibaba.druid_spring_boot_starter)
+    testImplementation(deps.spring.spring_boot.web_starter)
+    testRuntimeOnly(deps.mysql.connector)
     compileOnly(deps.jakarta_servlet_api)
+    compileOnly("org.apache.tomcat.embed:tomcat-embed-core") { transitive = false }
     compileOnly(deps.spring.spring_boot.actuator_autoconfigure)
     compileOnly(deps.spring.spring_boot.actuator_starter)
 

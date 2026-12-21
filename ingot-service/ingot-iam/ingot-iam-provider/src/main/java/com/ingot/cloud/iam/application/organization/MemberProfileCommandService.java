@@ -173,7 +173,7 @@ public class MemberProfileCommandService {
                     : input.displayName().trim();
             String avatar = images.bind(actor.context(), domain == AuthorizationDomain.PLATFORM
                     ? ImageUploadPurpose.PLATFORM_MEMBER_CREATE : ImageUploadPurpose.TENANT_MEMBER_CREATE,
-                    null, input.avatar(), null);
+                    IamIds.text(id), input.avatar(), null);
             try {
                 if (domain == AuthorizationDomain.PLATFORM) {
                     members.insertPlatform(id, accountId, displayName, avatar);
@@ -213,6 +213,19 @@ public class MemberProfileCommandService {
      * @return 更新后投影
      */
     public ResourceDetail<MemberRecord> patch(AuthorizationDomain domain, String memberId, MemberProfileInput input) {
+        return patch(domain, memberId, input, false);
+    }
+
+    /** 导入只更新工作簿中明确提供的资料列，不接受头像或清空头像的意图。 */
+    void patchFromWorkbook(String memberId, MemberProfileInput input) {
+        if (input.avatar() != null || input.suppliedFields().contains(MemberFieldKey.VALUE_AVATAR)) {
+            throw new BizException(IamReasonCode.INVALID_ARGUMENT);
+        }
+        patch(AuthorizationDomain.TENANT, memberId, input, true);
+    }
+
+    private ResourceDetail<MemberRecord> patch(AuthorizationDomain domain, String memberId, MemberProfileInput input,
+            boolean fromWorkbook) {
         ActiveIdentity actor = access.require(domain, domain == AuthorizationDomain.PLATFORM
                 ? IamAction.PLATFORM_MEMBER_UPDATE : IamAction.TENANT_MEMBER_UPDATE);
         long id = IamIds.require(memberId);
@@ -239,7 +252,8 @@ public class MemberProfileCommandService {
             var writeDecision = fieldWrites.require(resource, domain == AuthorizationDomain.PLATFORM ? IamAction.VALUE_PLATFORM_MEMBER_UPDATE
                     : IamAction.VALUE_TENANT_MEMBER_UPDATE,
                     new ScopeTarget(memberId, memberId, actor.context().tenantId(), actualDepartments), submitted);
-            String avatar = images.bind(actor.context(), domain == AuthorizationDomain.PLATFORM
+            String avatar = fromWorkbook ? current.record().avatar() : images.bind(actor.context(),
+                    domain == AuthorizationDomain.PLATFORM
                     ? ImageUploadPurpose.PLATFORM_MEMBER_UPDATE : ImageUploadPurpose.TENANT_MEMBER_UPDATE,
                     IamIds.text(id), input.avatar(), current.record().avatar());
             if (domain == AuthorizationDomain.PLATFORM) {

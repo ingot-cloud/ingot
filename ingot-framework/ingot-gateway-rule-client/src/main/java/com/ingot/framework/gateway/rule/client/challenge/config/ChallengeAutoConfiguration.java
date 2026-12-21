@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Bean;
  *         {@code /inner/security/policy/snapshot} 拉取 {@code challengePolicies}。</li>
  * </ul>
  *
- * <p>向 {@link SecurityPolicyCacheCoordinator} 注册 {@code CHALLENGE_POLICY} 域 evictor，
+ * <p>向 {@link SecurityPolicyCacheCoordinator} 注册 {@code CHALLENGE_POLICY} 和 {@code ENDPOINT_GROUP} 域 evictor，
  * Platform 改策略后各节点 {@code evictAll()} 清空 L1 编译索引。</p>
  *
  * <h3>典型配置 — local 模式</h3>
@@ -118,7 +118,7 @@ public class ChallengeAutoConfiguration {
 
     /**
      * 在 {@link jakarta.annotation.PostConstruct} 阶段把
-     * {@link ChallengePolicyService#evictAll()} 挂到 Coordinator 的 {@code CHALLENGE_POLICY} 域。
+     * {@link ChallengePolicyService#evictAll()} 挂到 Coordinator 的 {@code CHALLENGE_POLICY} 和 {@code ENDPOINT_GROUP} 域。
      */
     static class ChallengeCoordinatorRegistrar {
 
@@ -137,8 +137,9 @@ public class ChallengeAutoConfiguration {
         @PostConstruct
         public void register() {
             if (coordinator != null && challengePolicyService != null) {
-                coordinator.register(SecurityPolicyDomain.CHALLENGE_POLICY,
-                        challengePolicyService::evictAll);
+                Runnable evict = challengePolicyService::evictAll;
+                coordinator.register(SecurityPolicyDomain.CHALLENGE_POLICY, evict);
+                coordinator.register(SecurityPolicyDomain.ENDPOINT_GROUP, evict);
             }
             if (refreshListener != null && challengePolicyService != null && properties != null
                     && properties.getPolicy().getMode() == PolicySourceMode.LOCAL) {

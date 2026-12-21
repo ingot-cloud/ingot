@@ -38,7 +38,7 @@ import jakarta.validation.constraints.NotNull;
  * @since 1.0.0
  * @param accountId 已存在的全局账号 ID
  * @param displayName 当前域显示名，可空
- * @param avatar 当前域头像，可空；可提交时效链接或对象路径，入库只保存路径
+ * @param avatar 当前域头像，可空；仅接受上传凭证，显式 null 表示清空
  * @param departments 租户任职；平台必须为空且最多一个主部门
  * @param roleIds 选填的直接角色定义 ID，默认为空；平台创建时可写入最新已发布版本
  * @param groupIds 选填的平台用户组 ID，默认为空；租户路径拒绝非空
@@ -50,7 +50,7 @@ import jakarta.validation.constraints.NotNull;
 public record MemberCreateInput(
         @PublicField @NotBlank @Schema(description = "已存在的全局账号 ID", requiredMode = Schema.RequiredMode.REQUIRED) String accountId,
         @FieldBinding(key = MemberFieldKey.VALUE_DISPLAY_NAME, uses = FieldUse.WRITE) @Schema(description = "当前域显示名，可空") String displayName,
-        @FieldBinding(key = MemberFieldKey.VALUE_AVATAR, uses = FieldUse.WRITE) @Schema(description = "当前域头像，可空；可提交时效链接或对象路径，入库只保存路径") String avatar,
+        @FieldBinding(key = MemberFieldKey.VALUE_AVATAR, uses = FieldUse.WRITE) @Schema(description = "当前域头像，可空；仅接受上传凭证，显式 null 表示清空") String avatar,
         @PublicField @NotNull @Schema(description = "租户任职；平台必须为空且最多一个主部门",
                 requiredMode = Schema.RequiredMode.REQUIRED) List<@NotNull @Valid MemberDepartmentBinding> departments,
         @PublicField @Schema(description = "选填的直接角色定义 ID，默认为空") List<String> roleIds,

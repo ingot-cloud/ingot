@@ -1,5 +1,11 @@
 {
   "base": {
+    "fw_file_binding": "8c460487b4407e98b4868ff83057fb6d27182d071ee2578f3d5ce59793b71cad",
+    "fw_file_nonce": "3b6c78880ea08cc01ea56ff631d27fc5583f1cff8078ee382e9f3e47c3214f9a",
+    "fw_file_operation": "ebdb6e5f4abbbdac68ae913183434c6baeec090868791abb01293c020d156333",
+    "fw_file_outbox": "ab2b49034764c6a4f38574e065ceba70e02cca2dd293887d46c7ec0b159f4cbc",
+    "fw_file_reference": "7d40ab9951028d73be468ed5576199ee1e9e5a4ed34a9976520a85dc9309a8a7",
+    "fw_file_source_request": "26f605be814b7e39f95a1d612914165f6f5504fcef25190572ef65e92913ef30",
     "fw_id_leaf_alloc": "54ebdd951a0cea46b764f8be1f889f413460ab907f5f959e00ff349b3fe27903",
     "fw_oss_asset_upload": "2d8693a7021083cb0ac7e5974848932a0be8f3670f8c6456c8320a8a134c9f1d",
     "fw_security_account_lock_state": "da6346455a5547e6a8f7159775851f11e97d3e04a8cbe37d9fc2b88ed0bb0012",
@@ -16,6 +22,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/member.sql": "dfa6d68a4808cd2b233765f98928c89ae5970d15d646d36486df607737649176"
+    "databases/init/member.sql": "3c8f4390929476c377e161c1795a9ef72a6cf7e1617b0d2742ed9779a9f9f92e"
   }
 }

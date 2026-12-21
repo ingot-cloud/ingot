@@ -53,6 +53,26 @@ class JwtKeyLifecycleIntegrationTest extends LedgerMysqlFixture {
         });
     }
 
+    @Test void filteredKeysHonorDatabaseRetirementDeadlineEvenAlongsideSigningKey() {
+        var keys = node(ledger, new SigningKeyHints(INCARNATION, null));
+        String old = keys.forSigning(deadline).getKeyID();
+        expire(old);
+        String active = keys.forSigning(deadline).getKeyID();
+        var requested = Set.of(old, active);
+        assertEquals(2, keys.publicKeys(requested).size());
+        ledger.transaction(tx -> {
+            var row = tx.read(LedgerTable.SIGNING_KEY, old, true).orElseThrow();
+            var fields = new java.util.EnumMap<>(row.fields());
+            fields.put(LedgerField.RETIRE_AFTER, tx.now().minusSeconds(1).toString());
+            assertTrue(tx.compareAndSet(LedgerTable.SIGNING_KEY, row.version(), new LedgerEntry(old,
+                    row.version() + 1, row.expiresAt(), row.payload(), fields)));
+            return null;
+        });
+        var remaining = keys.publicKeys(requested);
+        assertEquals(1, remaining.size());
+        assertNotNull(remaining.getKeyByKeyId(active));
+    }
+
     @Test void concurrentPreparationAndActivationNeverExposePreparedKey() throws Exception {
         var first = node(ledger, new SigningKeyHints(INCARNATION, null));
         var second = node(store(INCARNATION, true), new SigningKeyHints(INCARNATION, null));

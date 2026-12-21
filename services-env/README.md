@@ -70,13 +70,13 @@ ingotEnvironment {
 }
 ```
 
-目录内要有 `runtime/common.env`、六份服务文件、`field-keys/iam.json`、`field-keys/member.json` 及 `nacos/DEV_GROUP/` 下的 13 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
+目录内要有 `runtime/common.env`、七份服务文件、`field-keys/iam.json`、`field-keys/member.json` 及 `nacos/DEV_GROUP/` 下的 14 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
 
 已有导出覆盖的接入值沿用导出内容。来源是更早部署留下的运行文件时，先按[旧配置迁移](../nacos/README.md#旧配置迁移)补齐变量。要为其他实例准备 DEV 时使用独立检出。
 
 ### 全新独立 DEV
 
-确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值。示例使用四个默认库名和本机单节点 Nacos，其他地址以你的基础设施为准。
+确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值。示例使用五个默认库名和本机单节点 Nacos，其他地址以你的基础设施为准。
 
 ```groovy
 ingotEnvironment {
@@ -95,7 +95,7 @@ ingotEnvironment {
 | `redis` | `password` | `host`、`port` |
 | `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://localhost:9090` |
 
-四个库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已经准备过的环境留空时沿用上次的库名，IMPORT 取导入来源里的库名。
+五个库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已经准备过的环境留空时沿用上次的库名，IMPORT 取导入来源里的库名。
 
 | 字段 | 新建环境默认库名 |
 |---|---|
@@ -103,6 +103,7 @@ ingotEnvironment {
 | `authDatabase` | `ingot_auth` |
 | `memberDatabase` | `ingot_member` |
 | `securityDatabase` | `ingot_security` |
+| `fileDatabase` | `ingot_file` |
 
 例如，仓库单机编排默认把 MinIO API 暴露在 9000，此时在 `minio` 中填 `endpoint = 'http://localhost:9000'`。文件填好后重跑 Setup，再核对远端依赖。
 
@@ -110,7 +111,7 @@ ingotEnvironment {
 
 运行上表任一准备入口。工具生成文件后自动执行本地一致性检查。看到「已完成」后不用再单独运行 Check。看到「待填写」「待确认」或其他错误时，按提示处理并重跑。只读检查可用于判断编辑后的配置是否已应用。Check 只读本机文件。Setup 默认只准备本地环境。仅当 NEW 显式设置 `initialize.apply = true` 时，Setup 才会接着初始化所选目标。也可以在准备完成后单独运行同一环境的 init。
 
-默认生成六个独立 **Spring Boot** 运行项。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
+默认生成七个独立 **Spring Boot** 运行项。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
 
 需要调整时，在 `ingotEnvironment` 内修改以下分组并重新准备。
 
@@ -129,8 +130,8 @@ idea {
 | dev/inputs.env | 自动生成，勿手改 |
 | dev/secrets.json、原始配套导出 | 稳定实例、历史版本和来源，必须成套受控备份 |
 | dev/field-keys/ | iam.json 与 member.json 各自含独立数据密钥环和索引密钥，必须备份，丢失不能补造 |
-| dev/runtime/ | 自动分发的 common.env 与六份服务文件，可重建 |
-| dev/nacos/DEV_GROUP/ | 13 份待比对的配置，保留注释和环境引用 |
+| dev/runtime/ | 自动分发的 common.env 与七份服务文件，可重建 |
+| dev/nacos/DEV_GROUP/ | 14 份待比对的配置，保留注释和环境引用 |
 | .idea/runConfigurations/Ingot_DEV_*.xml | 本地运行配置，含明文环境值，只在 DEV 生成 |
 | dev/.manifest.json、.pending.json、.previous.json | 托管校验、未完成写入和上次变更前内容。后两者可能含秘密，不能用作长期备份 |
 
@@ -138,7 +139,7 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 
 ## 3. 核对发布与首次启动
 
-1. 对照真实 namespace 和 Group，逐项比较生成的 13 个 Data ID。重点核对地址、issuer、回调、拓扑、Auth 实例、版本与 HYBRID 公钥。保留目标的其他条目。由有权限的负责人按发布流程更新并确认生效，已一致则跳过。不要直接发布仓库占位模板。
+1. 对照真实 namespace 和 Group，逐项比较生成的 14 个 Data ID。重点核对地址、issuer、回调、拓扑、Auth 实例、版本与 HYBRID 公钥。保留目标的其他条目。由有权限的负责人按发布流程更新并确认生效，已一致则跳过。不要直接发布仓库占位模板。
 2. 按 [Nacos 数据库准备说明](../nacos/README.md)和 [Auth 账本手册](../databases/auth/README.md)核对实际库、迁移、持久性、UTC、时钟和控制状态。需要把所选空库、Nacos 快照和空账本一次做完时，在 `env.gradle` 填写 `initialize`，先 Setup，再运行 `./services-env/setup.sh init --env dev` 或 `ingotInitDev`。init 读取已经生成的运行文件和快照，执行 [databases/init](../databases/README.md) 里的空库 SQL。已有结构与权威指纹一致则跳过，不一致则停止且不删库。init 先核对本地运行文件及快照。它按服务合并公共变量和服务变量，再使用对应的地址、端口、库名和凭据。已有就绪库无需纳入 `initialize.databases`。三个环境均可显式选择 `standalone` 或 `group-replication`，主配置在 `in-database.yml`，Auth、IAM 可分别覆盖。字段见 [initialize](#initialize)。
 3. 如需重新核对本地文件，可运行 `./services-env/setup.sh check --env dev`。**本地通过不能证明远端已发布、账本就绪或服务已启动**。
 4. IDEA 刷新 Gradle 项目，选择以下运行项 Run。需要断点时选 Debug。每项使用对应模块目录、dev profile和显式进程环境，关闭继承父环境。自建调试参数请另存到自建配置。核对 IDE 本身附加的 VM 参数和实际进程 profile，避免覆盖。
@@ -148,6 +149,7 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | Ingot DEV auth | InAuthApplication | 5100 / 6100 |
 | Ingot DEV iam | InIamApplication | 5200 / 6200 |
 | Ingot DEV member | InMemberApplication | 5300 / 6300 |
+| Ingot DEV file | InFileApplication | 5500 / 6500 |
 | Ingot DEV security | InSecurityApplication | 5050 / 6050 |
 | Ingot DEV bff | InBffApplication | 5400 / 6400 |
 | Ingot DEV gateway | InGatewayApplication | 7980 / 8798 |
@@ -204,9 +206,10 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | `iamDatabase` | 否 | 新建环境为 `ingot_iam`。已经准备过的环境沿用上次的库名，IMPORT 取导入来源里的库名。写入 `IAM_DATABASE`。 |
 | `authDatabase` | 否 | 新建环境为 `ingot_auth`。已有环境沿用原值。写入该服务的 `MYSQL_DATABASE`。 |
 | `memberDatabase` | 否 | 新建环境为 `ingot_member`。已有环境沿用原值。 |
+| `fileDatabase` | 否 | 新建环境默认为 `ingot_file`。 |
 | `securityDatabase` | 否 | 新建环境为 `ingot_security`。已有环境沿用原值。 |
 
-四个库名都要在执行 init 前确定。留空的 Auth、Member、Security 会落到默认的 `ingot_*`，可能连上已经在用的库。
+五个库名都要在执行 init 前确定。留空的 Auth、Member、Security、File 会落到默认的 `ingot_*`，可能连上已经在用的库。
 
 ### redis
 
@@ -277,7 +280,7 @@ release {
 
 | 字段 | `-P` 参数 | 缺省 | 说明 |
 |---|---|---|---|
-| `services` | `ingotServices` | 全部六个服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`，关闭 `includeEnvironment` 并选择 OFFLINE 或 ONLINE。REUSE 省略此项时继承标准包范围。 |
+| `services` | `ingotServices` | 全部七个服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`，关闭 `includeEnvironment` 并选择 OFFLINE 或 ONLINE。REUSE 省略此项时继承标准包范围。 |
 | `middleware` | `ingotMiddleware` | 不带 | 本次随包带上的中间件：`mysql`、`redis`、`minio`、`nacos`、`xxl-job`。前四个由交付任务按 `platform` 自动导出，`xxl-job` 需要 `middlewareDir`。 |
 | `mode` | `ingotDeliveryMode` | `OFFLINE` | `OFFLINE` 生成带镜像 TAR 的离线包。`ONLINE` 先推送再交付仓库摘要。`REUSE` 复用已有标准包。 |
 | `customer`、`batch` | `ingotCustomer`、`ingotDeliveryBatch` | `generic`、随机 | 交付对象和批次，进入包名和输出路径。 |
@@ -316,7 +319,7 @@ initialize {
 | 字段 | 说明 |
 |---|---|
 | `databases` | `iam`、`auth`、`member`、`security`，可写成列表或逗号分隔字符串，不能重复。空库执行 `databases/init/<库>.sql`，再执行该库仍在使用的 migrations。无库或无表则初装；表集合和权威指纹一致则跳过；其余停止且不删表。DEV 不写 `ingot_schema_history`。 |
-| `nacos` | 把本次 Setup 生成的 13 个 Data ID 发布到运行文件里的 namespace，Group 固定为 `DEV_GROUP`、`TEST_GROUP` 或 `PROD_GROUP`。namespace 不存在时创建。内容相同则跳过，不同则停止。 |
+| `nacos` | 把本次 Setup 生成的 14 个 Data ID 发布到运行文件里的 namespace，Group 固定为 `DEV_GROUP`、`TEST_GROUP` 或 `PROD_GROUP`。namespace 不存在时创建。内容相同则跳过，不同则停止。 |
 | `ledger` | 处理 Auth 空账本。九张账本表都空时执行 initialize 再 promote；只有一条 PREPARE 控制记录时 promote；已经是 REQUIRED 则跳过。其他状态停止。账本表还没有时，先把 `auth` 放进 `databases`。 |
 | `apply` | `true` 且模式为 NEW 时，Setup 成功后接着做上面选中的初始化。IMPORT 即使设为 `true`，也只提示再运行 init。 |
 | `overwrite` | `true` 时允许覆盖已经不同的 Nacos Data ID。不影响数据库和账本。 |

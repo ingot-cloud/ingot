@@ -195,7 +195,7 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
 
     /** 读取未过期授权视图。 @param actor 可信身份 @return 授权视图 */
     public AuthorizationView evaluate(AuthorizationContext actor) {
-        if (actor != null && actor.domain() == AuthorizationDomain.TENANT) return evaluateFresh(actor);
+        if (actor != null && (actor.domain() == AuthorizationDomain.TENANT || IamReadRequestContext.fileReadActive(actor))) return evaluateFresh(actor);
         return IamReadRequestContext.view(actor, false, () -> evaluateCached(actor));
     }
 
@@ -272,17 +272,42 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
         return IamReadRequestContext.view(actor, true, () -> evaluateRaw(actor, true));
     }
 
+    /**
+     * 实时读取平台成员的有效普通直接分配。调用方仍须与正常操作授权和请求范围取交集。
+     * 系统角色、组展开与委派均不得提供显式资格。
+     * @param actor 已验证的平台身份
+     * @return 仅来自有效直接分配的操作与范围
+     */
+    public AuthorizationView explicitPlatformGrants(AuthorizationContext actor) {
+        if (actor.domain() != AuthorizationDomain.PLATFORM) throw new IllegalArgumentException("仅限平台身份");
+        return evaluateRaw(actor, false, true);
+    }
+
     private AuthorizationView evaluateRaw(AuthorizationContext actor, boolean requestPassword) {
+        return evaluateRaw(actor, requestPassword, false);
+    }
+
+    private AuthorizationView evaluateRaw(AuthorizationContext actor, boolean requestPassword, boolean explicit) {
         try {
             if (requestPassword ? passwordChangeRequired(actor) : passwordChangeRequiredRaw(actor)) return passwordRestrictedView();
             if (actor.domain() == AuthorizationDomain.TENANT) return tenantEvaluator.evaluate(actor);
-            if (actor.domain() == AuthorizationDomain.PLATFORM) {
+            if (!explicit && actor.domain() == AuthorizationDomain.PLATFORM) {
                 var administrators = evaluations.platformAdministrators(actor.memberId());
                 if (!administrators.isEmpty()) return administratorView(actor, administrators);
             }
             List<AssignmentEval> assignments = new ArrayList<>();
-            assignments.addAll(directAssignments(actor));
-            assignments.addAll(groupAssignments(actor));
+            if (explicit) {
+                var self = evaluations.selfAssigned(actor);
+                assignments.addAll(mapAssignments(actor, evaluations.listDirectAssignments(actor).stream()
+                        .filter(row -> row.groupId() == null && row.delegationGrantId() == null && row.assignmentId() != null
+                                && !self.contains(row.assignmentId())
+                                && (row.revisionKind() == com.ingot.framework.commons.model.iam.RoleKind.PLATFORM_CUSTOM
+                                || row.revisionKind() == com.ingot.framework.commons.model.iam.RoleKind.SHARED))
+                        .toList()));
+            } else {
+                assignments.addAll(directAssignments(actor));
+                assignments.addAll(groupAssignments(actor));
+            }
             Set<String> codes = new LinkedHashSet<>();
             Set<String> governed = new LinkedHashSet<>();
             Map<String, List<ScopeClause>> scopes = new LinkedHashMap<>();

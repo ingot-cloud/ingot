@@ -68,6 +68,7 @@ Docker Compose 单机部署脚本
     ingot-auth      # Auth 服务
     ingot-gateway   # Gateway 服务
     ingot-bff       # 同源登录 BFF
+    ingot-file      # 文件服务
     ingot-member    # Member 服务
     ingot-iam       # IAM 服务
     ingot-security  # 安全中心
@@ -335,6 +336,7 @@ show_logs() {
         echo "  - ingot-gateway"
         echo "  - ingot-bff"
         echo "  - ingot-member"
+        echo "  - ingot-file"
         echo "  - ingot-iam"
         exit 1
     fi

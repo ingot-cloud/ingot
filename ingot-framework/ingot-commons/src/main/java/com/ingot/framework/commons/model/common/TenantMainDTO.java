@@ -26,7 +26,7 @@ public class TenantMainDTO implements Serializable {
     /**
      * logo
      */
-    private String avatar;
+    private com.ingot.framework.commons.model.common.FileRef avatar;
     /**
      * 是否为主要租户
      */

@@ -1,7 +1,8 @@
 package com.ingot.cloud.iam;
 
 import com.ingot.framework.openapi.EnableOpenAPI;
-import com.ingot.framework.oss.upload.AssetUploadConfiguration;
+import com.ingot.framework.file.ImageWriteAdvice;
+import com.ingot.framework.file.SourceFiles;
 import com.ingot.framework.security.config.annotation.web.configuration.EnableInWebSecurity;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableInWebSecurity
 @EnableTransactionManagement
 @EnableDiscoveryClient
-@Import(AssetUploadConfiguration.class)
+@Import({SourceFiles.class, ImageWriteAdvice.class})
 @SpringBootApplication
 public class InIamApplication {
 

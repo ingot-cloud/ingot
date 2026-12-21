@@ -17,7 +17,7 @@ import jakarta.validation.constraints.*;
  * @param primary 是否为主负责人
  * @param available 成员有效且账号可用
  * @param departments 当前允许披露的任职部门，随候选和已绑定页返回
- * @param avatar 按成员头像字段策略投影的时效链接，未设置或隐藏时省略
+ * @param avatar 按成员头像字段策略投影的文件引用，可见无图时为空，隐藏时省略
  * @author jy
  * @since 1.0.0
  */

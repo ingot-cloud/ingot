@@ -108,7 +108,7 @@ class MemberWorkbookServiceTest {
         jdbc.execute("""
                 CREATE TABLE iam_download_task(id BIGINT PRIMARY KEY, domain VARCHAR(16), tenant_id BIGINT,
                   actor_member_id BIGINT, source VARCHAR(64), title VARCHAR(128), status VARCHAR(16),
-                  filename VARCHAR(255), content_type VARCHAR(128), file_size BIGINT, object_path VARCHAR(512),
+                  filename VARCHAR(255), content_type VARCHAR(128), file_size BIGINT, operation_id VARCHAR(36),task_version BIGINT,upload_id VARCHAR(36),ref_id VARCHAR(36),
                   failure_reason VARCHAR(255), created_at TIMESTAMP, started_at TIMESTAMP, completed_at TIMESTAMP,
                   expires_at TIMESTAMP)
                 """);
@@ -197,7 +197,7 @@ class MemberWorkbookServiceTest {
             }
             return ACTOR;
         });
-        when(onboarding.create(any())).thenAnswer(invocation -> {
+        when(onboarding.createFromWorkbook(any())).thenAnswer(invocation -> {
             access.require(AuthorizationDomain.TENANT, IamAction.TENANT_MEMBER_CREATE);
             return new TenantMemberCreated("301", "0", true, "secret");
         });
@@ -268,7 +268,20 @@ class MemberWorkbookServiceTest {
             public void check(DownloadOwner owner) {
             }
         };
-        return new DownloadCenter(IamMybatisTestAccess.downloads(dataSource, access::nextId), oss,
+        var tasks=IamMybatisTestAccess.downloads(dataSource, access::nextId);
+        var artifacts=new com.ingot.framework.download.DownloadArtifacts() {
+            public void publish(com.ingot.framework.download.DownloadTaskRecord row,
+                    com.ingot.framework.download.DownloadFile file,java.time.Instant now) {
+                uploaded=file.content();
+                org.junit.jupiter.api.Assertions.assertTrue(tasks.markSucceeded(row.id(),file.filename(),file.contentType(),uploaded.length,
+                        java.util.UUID.randomUUID().toString(),now));
+            }
+            public void expire(com.ingot.framework.download.DownloadTaskRecord row,java.time.Instant now) {
+                tasks.markExpired(row.id());
+            }
+            public java.util.Set<String> confirmed(java.util.Collection<String> refs) { return java.util.Set.copyOf(refs); }
+        };
+        return new DownloadCenter(tasks, artifacts,
                 new DownloadProperties(), Runnable::run, List.of(allow), Clock.systemUTC());
     }
 

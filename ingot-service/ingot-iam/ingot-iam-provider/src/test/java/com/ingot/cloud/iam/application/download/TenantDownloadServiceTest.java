@@ -60,8 +60,8 @@ class TenantDownloadServiceTest {
     }
 
     private void assertCode(DownloadCenterError error, String code) {
-        doThrow(new DownloadCenterException(error)).when(center).link(OWNER, 5L);
-        BizException exception = assertThrows(BizException.class, () -> service.link("5"));
+        doThrow(new DownloadCenterException(error)).when(center).get(OWNER, 5L);
+        BizException exception = assertThrows(BizException.class, () -> service.get("5"));
         assertEquals(code, exception.getCode());
     }
 }

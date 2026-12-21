@@ -26,10 +26,20 @@ public final class IamReadRequestContext {
     private static final String ATTRIBUTE = IamReadRequestContext.class.getName();
     private final Authentication authentication;
     private final AuthorizationContext actor;
+    private final Thread owner = Thread.currentThread();
     private ActiveIdentity identity;
     private Boolean passwordRequired;
     private AuthorizationView ordinary;
     private AuthorizationView fresh;
+    private Instant earliest;
+
+    /** 保留此次求值看过的最早边界，后续刷新视图也不能延长已作出的判定。 */
+    public static Instant fileUntil(Instant session) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a)
+                || !(a.getRequest().getAttribute(ATTRIBUTE) instanceof IamReadRequestContext c)
+                || !fileReadActive(c.actor)) throw new SecurityException();
+        return c.earliest != null && c.earliest.isBefore(session) ? c.earliest : session;
+    }
 
     private IamReadRequestContext(Authentication authentication, AuthorizationContext actor) {
         this.authentication = authentication;
@@ -77,7 +87,42 @@ public final class IamReadRequestContext {
             if (fresh) context.fresh = view;
             else context.ordinary = view;
         }
+        if (context.earliest == null || view.expiresAt().isBefore(context.earliest))
+            context.earliest = view.expiresAt();
         return view;
+    }
+
+    /** 仅在来源已验证委托后、同步只读事务内开启。任何异常都销毁该次调用的结果。 */
+    public static <T> T fileRead(Supplier<T> action) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes))
+            return action.get();
+        var request = attributes.getRequest();
+        var authentication = SecurityAuthContext.getAuthentication();
+        if (!fileScope(request) || authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof InUser user) || user.getAuthorizationContext() == null)
+            return action.get();
+        request.setAttribute(ATTRIBUTE, new IamReadRequestContext(authentication, user.getAuthorizationContext()));
+        try {
+            return action.get();
+        } finally {
+            clear(request);
+        }
+    }
+
+    private static boolean fileScope(HttpServletRequest request) {
+        if (!HttpMethod.POST.matches(request.getMethod()) || request.getDispatcherType() != DispatcherType.REQUEST
+                || request.isAsyncStarted() || !TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) return false;
+        String uri = request.getRequestURI();
+        return (request.getContextPath() + "/inner/file/v1/access/batch").equals(uri)
+                || (request.getContextPath() + "/inner/file/v1/uploads/check").equals(uri)
+                || (request.getContextPath() + "/inner/file/v1/metadata/scope").equals(uri);
+    }
+
+    /** 文件来源的普通准入也走实时求值，不读跨请求的普通缓存。 */
+    public static boolean fileReadActive(AuthorizationContext actor) {
+        return current(actor) != null && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a
+                && fileScope(a.getRequest());
     }
 
     private static IamReadRequestContext current(AuthorizationContext actor) {
@@ -85,8 +130,8 @@ public final class IamReadRequestContext {
                 && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) return null;
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) return null;
         var request = attributes.getRequest();
-        if (!eligible(request) || request.isAsyncStarted()
-                || !(request.getAttribute(ATTRIBUTE) instanceof IamReadRequestContext context)) return null;
+        if ((!eligible(request) && !fileScope(request)) || request.isAsyncStarted()
+                || !(request.getAttribute(ATTRIBUTE) instanceof IamReadRequestContext context) || context.owner != Thread.currentThread()) return null;
         var authentication = SecurityAuthContext.getAuthentication();
         if (authentication != context.authentication || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof InUser user)

@@ -22,7 +22,9 @@ import static com.ingot.env.Formats.*;
 final class SecretInventory {
     private static final Set<String> CREDENTIALS = Set.of(
             "NACOS_USERNAME", "NACOS_PASSWORD", "REDIS_PASSWORD", "MYSQL_USERNAME", "MYSQL_PASSWORD",
-            "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "DRUID_USERNAME", "DRUID_PASSWORD", "INITIAL_PASSWORD_FIXED_VALUE");
+            "FC1_EDGE_SECRET", "FC1_IAM_INTENT_KEY", "FC1_MEMBER_INTENT_KEY",
+            "FC1_IAM_REQUEST_KEY", "FC1_IAM_EVENT_KEY", "FC1_IAM_ARTIFACT_KEY", "FC1_IAM_RESOLVE_KEY",
+            "FC1_MEMBER_REQUEST_KEY", "FC1_MEMBER_EVENT_KEY", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "DRUID_USERNAME", "DRUID_PASSWORD", "INITIAL_PASSWORD_FIXED_VALUE");
     private static final String ROOT_MISMATCH = "签发根不匹配";
     private static final String GENERATION = "generation", EXPIRES = "expiresAt";
 

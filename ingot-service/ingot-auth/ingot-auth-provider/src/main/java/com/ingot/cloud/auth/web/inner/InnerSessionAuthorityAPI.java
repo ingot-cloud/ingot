@@ -35,31 +35,60 @@ public class InnerSessionAuthorityAPI {
 
     /** Gateway只能验证实际Cookie，不能创建、替换或注销BFF身份。 */
     @PostMapping(SessionAuthorityConstants.BFF_COMMAND)
-    public R<BffLedgerResult> execute(@jakarta.validation.Valid @RequestBody BffLedgerCommand command, HttpServletRequest request) {
+    public R<?> execute(@jakarta.validation.Valid @RequestBody BffLedgerCommand command, HttpServletRequest request) {
         var role = services.verify(request, command);
         request.setAttribute(ACTION_ATTRIBUTE, command.getAction());
         if (role != AuthorityServiceRole.BFF && !(role == AuthorityServiceRole.GATEWAY && command.getAction() == BffLedgerAction.READ_SESSION))
-            throw new BizException(BffErrorCode.TOKEN_INVALID);
-        return R.ok(bff.execute(command));
+            throw new BizException(role == AuthorityServiceRole.FILE_ENTRY ? BffErrorCode.IDENTITY_UNAVAILABLE : BffErrorCode.TOKEN_INVALID);
+        return R.ok(role == AuthorityServiceRole.GATEWAY
+                ? GatewayReply.from(bff.relay(command, (token, online) -> identity(decoder.decode(token), online)))
+                : bff.execute(command));
+    }
+
+    /** 仅复用既有 JSON 字段名，网关不能取得刷新凭据、登录 Cookie 或权限清单。 */
+    record GatewayReply(boolean accepted, Session session, Identity relayIdentity) {
+        record Session(String accessToken, String sid, String clientId, String domain, Long userId,
+                       String tenantId, String transactionId, String fingerprint, BffFingerprintMode fingerprintMode) {
+            @Override public String toString() { return "Session[redacted]"; }
+        }
+        record Identity(String sid, Long userId, Long tenantId, String clientId, String userType,
+                        java.time.Instant expiresAt) {
+            @Override public String toString() { return "Identity[redacted]"; }
+        }
+        static GatewayReply from(BffLedgerResult result) {
+            var s = result.getSession();
+            var i = result.getRelayIdentity();
+            if (!result.isAccepted() || s == null || i == null) return new GatewayReply(false, null, null);
+            return new GatewayReply(true, new Session(s.getAccessToken(), s.getSid(), s.getClientId(), s.getDomain(),
+                    s.getUserId(), s.getTenantId(), s.getTransactionId(), s.getFingerprint(), s.getFingerprintMode()),
+                    new Identity(i.sid(), i.userId(), i.tenantId(), i.clientId(), i.userType(), i.expiresAt()));
+        }
     }
 
     /** 只返回已提交且当前有效的实际AT身份；不返回任何凭据。 */
     @PostMapping(SessionAuthorityConstants.RESOLVE_ACCESS)
     public R<AuthorityIdentity> access(@RequestBody AuthorityAccessProof proof, HttpServletRequest request) {
-        services.verify(request, proof);
+        var role = services.verify(request, proof);
+        if (role != AuthorityServiceRole.RESOURCE && role != AuthorityServiceRole.GATEWAY)
+            throw new BizException(BffErrorCode.IDENTITY_UNAVAILABLE);
         if (proof == null || proof.accessToken() == null || proof.sid() == null) throw new BizException(BffErrorCode.TOKEN_INVALID);
-        return ledger.transaction(tx -> resolve(proof));
+        return ledger.onlineTransaction(() -> resolve(proof));
     }
 
     private R<AuthorityIdentity> resolve(AuthorityAccessProof proof) {
         var jwt = decoder.decode(proof.accessToken());
         if (!Objects.equals(proof.sid(), JwtClaimNamesExtension.getSid(jwt))) throw new BizException(BffErrorCode.TOKEN_INVALID);
         var actual = authorizations.resolveAccessToken(proof.accessToken(), proof.sid()).orElse(null);
-        if (actual != null && (!Objects.equals(actual.getUserId(), JwtClaimNamesExtension.getId(jwt))
+        return R.ok(actual == null ? null : identity(jwt, actual));
+    }
+
+    AuthorityIdentity identity(org.springframework.security.oauth2.jwt.Jwt jwt, OnlineToken actual) {
+        if (!Objects.equals(actual.getSid(), JwtClaimNamesExtension.getSid(jwt))
+                || !Objects.equals(actual.getUserId(), JwtClaimNamesExtension.getId(jwt))
                 || !Objects.equals(actual.getTenantId(), JwtClaimNamesExtension.getTenantId(jwt))
-                || jwt.getAudience().size() != 1 || !jwt.getAudience().contains(actual.getClientId()))) throw new BizException(BffErrorCode.TOKEN_INVALID);
-        return R.ok(actual == null ? null : new AuthorityIdentity(actual.getSid(), actual.getUserId(), actual.getTenantId(), actual.getClientId(),
-                actual.getPrincipalName(), actual.getAuthType(), actual.getUserType(), actual.getAuthorizationContext(), actual.getAuthorities(), actual.getDeptIds(), actual.getIssuedAt(), actual.getExpiresAt()));
+                || jwt.getAudience().size() != 1 || !jwt.getAudience().contains(actual.getClientId())) throw new BizException(BffErrorCode.TOKEN_INVALID);
+        return new AuthorityIdentity(actual.getSid(), actual.getUserId(), actual.getTenantId(), actual.getClientId(),
+                actual.getPrincipalName(), actual.getAuthType(), actual.getUserType(), actual.getAuthorizationContext(), actual.getAuthorities(), actual.getDeptIds(), actual.getIssuedAt(), actual.getExpiresAt(), actual.getSessionBinding());
     }
 
     /** 存储或依赖不确定时503，绝不以401/空会话掩盖故障。 */

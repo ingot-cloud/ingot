@@ -18,6 +18,7 @@ import com.ingot.framework.core.context.RequestContextHolder;
 import com.ingot.framework.security.core.InSecurityProperties;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineToken;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineTokenService;
+import com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority;
 import com.ingot.framework.security.oauth2.server.resource.authentication.InJwtAuthenticationConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +40,7 @@ import org.springframework.util.Assert;
  *
  * <p>平台身份的 {@code org} 为空，不能按租户头比对；租户身份仍要求 claim 与请求头
  * {@code Tenant} 一致。管理域以在线会话中的 {@link AuthorizationContext} 为准，
- * 不从 JWT 读取 domain。会话不可用时退回严格租户校验。</p>
+ * 不从 JWT 读取 domain。实际 AT 失效时拒绝，权威服务不可用时终止认证。</p>
  *
  * @author wangchao
  * @since 1.0.0
@@ -47,6 +48,8 @@ import org.springframework.util.Assert;
  */
 @Slf4j
 public class JwtTenantValidator implements OAuth2TokenValidator<Jwt> {
+    private static final OAuth2Error INVALID_SESSION = new OAuth2Error(
+            OAuth2ErrorCodes.INVALID_TOKEN, "The session is no longer active.", null);
     private static final OAuth2Error INVALID_ORG = new OAuth2Error(
             OAuth2ErrorCodes.INVALID_TOKEN,
             "The org claim is not valid",
@@ -98,12 +101,18 @@ public class JwtTenantValidator implements OAuth2TokenValidator<Jwt> {
         Set<GrantedAuthority> merged = new HashSet<>(authorities);
 
         OnlineToken session = null;
-        // 补齐会话中的完整权限：忽略租户校验的角色不进 JWT，只存在于会话
-        // 会话读取失败不在此处判定 Token 有效性（由 JwtInUserConverter 统一裁决），退化为严格租户校验
+        // 同一请求再次认证也必须重查权威，避免失败路径留下前一次的结果。
+        ValidatedSession.clear();
         try {
-            session = onlineTokenService instanceof com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority authority
-                    ? authority.resolveAccessToken(token.getTokenValue(), JwtClaimNamesExtension.getSid(token)).orElse(null)
-                    : onlineTokenService.getBySid(JwtClaimNamesExtension.getSid(token)).orElse(null);
+            if (onlineTokenService instanceof SessionTokenAuthority authority) {
+                session = authority.resolveAccessToken(token.getTokenValue(), JwtClaimNamesExtension.getSid(token))
+                        .orElse(null);
+                if (session == null) {
+                    return OAuth2TokenValidatorResult.failure(INVALID_SESSION);
+                }
+            } else {
+                session = onlineTokenService.getBySid(JwtClaimNamesExtension.getSid(token)).orElse(null);
+            }
             if (session != null && session.getAuthorities() != null) {
                 session.getAuthorities().forEach(auth ->
                         merged.add(new SimpleGrantedAuthority(InJwtAuthenticationConverter.AUTHORITY_PREFIX + auth)));
@@ -116,6 +125,14 @@ public class JwtTenantValidator implements OAuth2TokenValidator<Jwt> {
                 .stream()
                 .anyMatch(auth -> CollUtil.contains(ignoreRoleCodes, auth.getAuthority()));
 
+        OAuth2TokenValidatorResult result = validateTenant(token, session, ignoreValidate);
+        if (!result.hasErrors() && onlineTokenService instanceof SessionTokenAuthority authority) {
+            ValidatedSession.bind(authority, token, session);
+        }
+        return result;
+    }
+
+    private OAuth2TokenValidatorResult validateTenant(Jwt token, OnlineToken session, boolean ignoreValidate) {
         if (ignoreValidate) {
             return OAuth2TokenValidatorResult.success();
         }

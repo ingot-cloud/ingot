@@ -18,6 +18,7 @@ java "$tests/SetupSmoke.java"
     :ingot-service:ingot-auth:ingot-auth-provider:bootJar \
     :ingot-service:ingot-iam:ingot-iam-provider:bootJar \
     :ingot-service:ingot-member:ingot-member-provider:bootJar \
+    :ingot-service:ingot-file:ingot-file-provider:bootJar \
     :ingot-service:ingot-security:ingot-security-provider:bootJar \
     :ingot-service:ingot-bff:bootJar \
     :ingot-service:ingot-gateway:bootJar

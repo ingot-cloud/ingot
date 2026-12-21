@@ -8,6 +8,7 @@ ingotAssemble {
 }
 
 dependencies {
+    implementation project(ingot.framework_file_client)
     implementation project(ingot.framework_access_control)
     testRuntimeOnly(deps.h2)
     implementation project(ingot.iam_api)

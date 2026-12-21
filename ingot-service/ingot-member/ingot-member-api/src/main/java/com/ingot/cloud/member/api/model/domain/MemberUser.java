@@ -15,7 +15,6 @@ import com.ingot.framework.commons.model.types.UserType;
 import com.ingot.framework.core.utils.sensitive.Sensitive;
 import com.ingot.framework.core.utils.sensitive.SensitiveMode;
 import com.ingot.framework.data.mybatis.common.model.BaseModel;
-import com.ingot.framework.oss.common.OssUrl;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -118,7 +117,7 @@ public class MemberUser extends BaseModel<MemberUser> implements UserType {
     /**
      * 头像
      */
-    @OssUrl
+    @com.fasterxml.jackson.databind.annotation.JsonSerialize(using=com.ingot.framework.commons.model.common.FileRef.Avatar.class)
     private String avatar;
 
     /**

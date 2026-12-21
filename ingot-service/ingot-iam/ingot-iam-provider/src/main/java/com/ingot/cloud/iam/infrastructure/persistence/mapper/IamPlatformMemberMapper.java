@@ -19,6 +19,17 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 @InterceptorIgnore(tenantLine = IamPersistence.EXPLICIT_BOUNDARY, dataPermission = IamPersistence.EXPLICIT_BOUNDARY)
 public interface IamPlatformMemberMapper extends BaseMapper<IamPlatformMemberEntity> {
+    /** 已按成员范围与字段裁剪的候选集，只投影当前头像引用。 */
+    @Select("""
+            <script>
+            SELECT id,avatar FROM iam_platform_member
+             WHERE id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    java.util.List<IamPlatformMemberEntity> avatarReferences(
+            @Param("ids") java.util.Collection<BigInteger> ids);
+
     /**
      * 取得平台授权事务首锁，再锁定成员资格。
      * @return 治理应用标识

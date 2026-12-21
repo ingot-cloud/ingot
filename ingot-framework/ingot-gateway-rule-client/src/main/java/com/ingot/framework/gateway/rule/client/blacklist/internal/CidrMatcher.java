@@ -2,6 +2,8 @@ package com.ingot.framework.gateway.rule.client.blacklist.internal;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import lombok.experimental.UtilityClass;
 
@@ -25,30 +27,45 @@ public class CidrMatcher {
      * @return 匹配返回 true；非法表达式、IP 形态不匹配（v4 vs v6）或解析失败返回 false
      */
     public static boolean matches(String cidr, String ip) {
-        if (cidr == null || ip == null) return false;
-        int slash = cidr.indexOf('/');
-        if (slash < 0) return false;
-        String netStr = cidr.substring(0, slash);
-        int prefix;
         try {
-            prefix = Integer.parseInt(cidr.substring(slash + 1));
-        } catch (NumberFormatException e) {
+            return compile(cidr).test(ip);
+        } catch (IllegalArgumentException invalid) {
             return false;
         }
-        try {
-            byte[] netBytes = InetAddress.getByName(netStr).getAddress();
-            byte[] ipBytes = InetAddress.getByName(ip).getAddress();
-            if (netBytes.length != ipBytes.length) return false;
-            int fullBytes = prefix / 8;
-            int remainder = prefix % 8;
-            for (int i = 0; i < fullBytes; i++) {
-                if (netBytes[i] != ipBytes[i]) return false;
+    }
+
+    private static final Pattern LITERAL = Pattern.compile("[0-9.]+|[0-9a-fA-F.]*:[0-9a-fA-F:.]*");
+    private static final Pattern PREFIX = Pattern.compile("[0-9]{1,3}");
+
+    static Predicate<String> compile(String cidr) {
+        int slash = cidr == null ? -1 : cidr.indexOf('/');
+        if (slash <= 0 || !PREFIX.matcher(cidr.substring(slash + 1)).matches()) {
+            throw new IllegalArgumentException("名单网段格式无效");
+        }
+        byte[] network = address(cidr.substring(0, slash));
+        int prefix = Integer.parseInt(cidr.substring(slash + 1));
+        if (network == null || prefix > network.length * Byte.SIZE) {
+            throw new IllegalArgumentException("名单网段前缀无效");
+        }
+        int bytes = prefix / Byte.SIZE;
+        int bits = prefix % Byte.SIZE;
+        int mask = 0xff << (Byte.SIZE - bits);
+        return ip -> {
+            byte[] candidate = address(ip);
+            if (candidate == null || network.length != candidate.length) return false;
+            for (int i = 0; i < bytes; i++) {
+                if (network[i] != candidate[i]) return false;
             }
-            if (remainder == 0) return true;
-            int mask = 0xFF << (8 - remainder) & 0xFF;
-            return (netBytes[fullBytes] & mask) == (ipBytes[fullBytes] & mask);
-        } catch (UnknownHostException e) {
-            return false;
+            return bits == 0 || (network[bytes] & mask) == (candidate[bytes] & mask);
+        };
+    }
+
+    private static byte[] address(String literal) {
+        if (literal == null || !LITERAL.matcher(literal).matches()) return null;
+        try {
+            return InetAddress.getByName(literal).getAddress();
+        } catch (UnknownHostException invalid) {
+            return null;
         }
     }
 }

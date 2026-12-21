@@ -1,8 +1,6 @@
 package com.ingot.framework.security.oauth2.server.authorization.authentication;
 
-import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import cn.hutool.core.util.StrUtil;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
@@ -19,10 +17,10 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 
 /**
- * <p>把预授权用户解析成可签发会话的单一成员，租户管理用户必须重新加载成员上下文。</p>
+ * <p>把预授权用户解析成可签发会话的单一成员，租户管理用户和会员必须重新加载身份。</p>
  *
  * <p>选择阶段的预授权用户没有 {@code AuthorizationContext}。签发前按选定租户走身份服务，
- * 禁止管理用户沿用旧预授权部门切片。非管理用户仍按既有租户切片协议处理。</p>
+ * 禁止管理用户沿用旧预授权部门切片。会员在签发时重新核验加入关系和当前组织资格。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -36,7 +34,7 @@ public class AuthenticatedMemberBinder {
     private final OAuth2UserDetailsServiceManager users;
 
     /**
-     * 解析本次签发使用的用户：已绑定且租户匹配则原样返回；管理用户选定租户时重载成员。
+     * 解析本次签发使用的用户：已绑定且租户匹配则原样返回；选定租户时从权威来源重载身份。
      *
      * @param user 预授权或已绑定的认证用户
      * @param selectedTenant 授权请求选定的租户；平台签发应为 {@code null}
@@ -44,30 +42,27 @@ public class AuthenticatedMemberBinder {
      * @throws OAuth2AuthenticationException 已绑定身份试图换租户，或管理用户无法建立成员上下文
      */
     public InUser resolveForIssuance(InUser user, Long selectedTenant) {
+        if (user == null || (UserTypeEnum.getEnum(user.getUserType()) == UserTypeEnum.APP
+                && (selectedTenant == null || user.getAuthorizationContext() != null))) {
+            throw invalidGrant();
+        }
         if (user.getAuthorizationContext() != null) {
             if (selectedTenant != null && !Objects.equals(user.getTenantId(), selectedTenant)) {
                 throw invalidGrant();
             }
             return user;
         }
-        if (isAdmin(user) && selectedTenant != null) {
-            return bindSelectedTenant(user, selectedTenant.toString());
-        }
         if (selectedTenant == null) {
             return user;
         }
-        List<Long> pickedDeptIds = Optional.ofNullable(user.getTenantDeptIds())
-                .map(mapping -> mapping.get(selectedTenant))
-                .orElseGet(user::getDeptIds);
-        return user.toBuilder()
-                .tenantId(selectedTenant)
-                .deptIds(pickedDeptIds)
-                .tenantDeptIds(null)
-                .build();
+        if (user.getTenantId() != null && !selectedTenant.equals(user.getTenantId())) {
+            throw invalidGrant();
+        }
+        return bindSelectedTenant(user, selectedTenant.toString());
     }
 
     /**
-     * 按选定租户重新加载管理成员，保留当前客户端绑定。
+     * 按选定租户重新加载管理成员或 App 会员，保留当前客户端绑定。
      *
      * @param current 凭证已通过、尚未绑定成员的预授权用户
      * @param tenantId 候选列表中已校验的租户 ID
@@ -94,7 +89,11 @@ public class AuthenticatedMemberBinder {
         }
         if (!(loaded instanceof InUser bound)
                 || !Objects.equals(current.getId(), bound.getId())
-                || bound.getAuthorizationContext() == null
+                || !Objects.equals(current.getUserType(), bound.getUserType())
+                || !tenantId.equals(Objects.toString(bound.getTenantId(), null))
+                || (isAdmin(current) ? bound.getAuthorizationContext() == null
+                        : UserTypeEnum.getEnum(current.getUserType()) != UserTypeEnum.APP
+                                || bound.getAuthorizationContext() != null)
                 || !bound.isEnabled()
                 || !bound.isAccountNonLocked()) {
             throw invalidGrant();

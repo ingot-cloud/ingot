@@ -2,6 +2,7 @@ package com.ingot.framework.gateway.rule.client.internal;
 
 import com.ingot.cloud.security.api.model.vo.policy.SecurityPolicySnapshotVO;
 import com.ingot.framework.cache.derived.SnapshotVersion;
+import com.ingot.framework.cache.source.CacheSource;
 import com.ingot.framework.cache.source.CacheSourceHolder;
 import com.ingot.framework.cache.spi.LayeredCache;
 import lombok.RequiredArgsConstructor;
@@ -58,5 +59,23 @@ public class RemoteSnapshotFetcher {
      */
     public void evictAll() {
         cache.evictAll();
+    }
+
+    /** 文件入口不能把故障降级时的本地地板或旧策略当作正常的空策略。 */
+    public SecurityPolicySnapshotVO fetchForFile() {
+        var snapshot = fetch();
+        if (sourceHolder.current() != CacheSource.REMOTE) {
+            throw new IllegalStateException("File security policy unavailable");
+        }
+        return requireFileSnapshot(snapshot);
+    }
+
+    /** 全量接口用空列表表示无规则，缺域不得缓存为正常策略。违规升级配置可合法缺省。 */
+    public static SecurityPolicySnapshotVO requireFileSnapshot(SecurityPolicySnapshotVO snapshot) {
+        if (snapshot == null || snapshot.getGroups() == null || snapshot.getIpList() == null
+                || snapshot.getRateLimitRules() == null || snapshot.getChallengePolicies() == null) {
+            throw new IllegalStateException("Incomplete file security policy");
+        }
+        return snapshot;
     }
 }

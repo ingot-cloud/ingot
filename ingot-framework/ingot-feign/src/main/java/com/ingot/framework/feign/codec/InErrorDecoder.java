@@ -24,6 +24,7 @@ public class InErrorDecoder implements ErrorDecoder {
     @SuppressWarnings("rawtypes")
     @Override
     public Exception decode(String methodKey, Response response) {
+        if (response.body() == null) return defaultErrorDecoder.decode(methodKey, response);
         ObjectMapper mapper = new ObjectMapper();
         log.debug("IngotErrorDecoder - decode, methodKey={}, status={}", methodKey, response.status());
         try {

@@ -32,7 +32,7 @@ final class Environment {
     Map<String, String> databaseInputs(Map<String, String> requested, String previous, boolean newInstance) {
         var inputs = new TreeMap<>(requested);
         var old = previous == null ? Map.<String, String>of() : parse(previous, INPUT);
-        for (String service : List.of(AUTH, IAM, MEMBER, SECURITY_SERVICE)) {
+        for (String service : List.of(AUTH, IAM, MEMBER, SECURITY_SERVICE, "file")) {
             boolean iam = IAM.equals(service);
             String key = iam ? DATABASE : MYSQL_DATABASE;
             String scoped = scopedInput(service, key);
@@ -128,7 +128,7 @@ final class Environment {
         var all = new HashSet<String>();
         c.allowed.values().forEach(all::addAll);
         for (String name : row.keySet()) {
-            if (c.keys.contains(name) || all.contains(name) && name.matches(".*(PASSWORD|SECRET|ACCESS_KEY).*")
+            if (c.keys.contains(name) || all.contains(name) && name.matches(".*(PASSWORD|SECRET|ACCESS_KEY|FC1_[A-Z_]+_KEY).*")
                     || name.matches("(SPRING_CLOUD_NACOS_|SPRING_DATASOURCE_|SPRING_CONFIG_|INGOT_SECURITY_).*"))
                 require(allowed.contains(name), s + " 进程含越权变量或直接覆盖 " + name);
         }

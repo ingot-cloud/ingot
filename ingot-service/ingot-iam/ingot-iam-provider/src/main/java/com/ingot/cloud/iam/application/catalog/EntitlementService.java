@@ -3,6 +3,7 @@ package com.ingot.cloud.iam.application.catalog;
 import com.ingot.cloud.iam.domain.catalog.ResolvedEntitlement;
 
 import java.math.BigInteger;
+import com.ingot.cloud.iam.application.asset.MemberAvatarAccess;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -74,6 +75,7 @@ public class EntitlementService {
     private final CatalogRepository catalog;
     private final EntitlementRepository entitlements;
     private final TenantRepository tenants;
+    private final MemberAvatarAccess avatars;
     private final EntitlementResolver resolver;
     private final TransactionTemplate transaction;
 
@@ -93,7 +95,7 @@ public class EntitlementService {
      */
     public EntitlementService(IamAccess access, AuthorizationAuditWriter audits, AuthorizationChangeNotifier changes,
                                   CatalogRepository catalog, EntitlementRepository entitlements,
-                                  TenantRepository tenants, EntitlementResolver resolver,
+                                  TenantRepository tenants, EntitlementResolver resolver, MemberAvatarAccess avatars,
                                   PlatformTransactionManager transactionManager) {
         this.access = access;
         this.audits = audits;
@@ -101,6 +103,7 @@ public class EntitlementService {
         this.catalog = catalog;
         this.entitlements = entitlements;
         this.tenants = tenants;
+        this.avatars = avatars;
         this.resolver = resolver;
         this.transaction = new TransactionTemplate(transactionManager);
     }
@@ -256,7 +259,7 @@ public class EntitlementService {
         ActiveIdentity actor = access.require(AuthorizationDomain.TENANT, IamAction.TENANT_AUDIENCE_READ);
         long tenantId = IamIds.require(actor.context().tenantId());
         long appId = IamIds.require(applicationId);
-        return loadAudience(tenantId, appId);
+        return loadAudience(actor, tenantId, appId);
     }
 
     /**
@@ -279,7 +282,7 @@ public class EntitlementService {
             if (!entitlements.entitled(tenantId, appId)) {
                 throw new BizException(IamReasonCode.APPLICATION_UNAVAILABLE);
             }
-            ResourceDetail<AudienceView> current = loadAudience(tenantId, appId);
+            ResourceDetail<AudienceView> current = loadAudience(actor, tenantId, appId);
             IamIds.requireVersion(input.expectedVersion(), current.version());
             entitlements.deleteAudienceSelections(tenantId, appId);
             entitlements.updateAudience(tenantId, appId, audience.kind(), new BigInteger(current.version()));
@@ -289,7 +292,7 @@ public class EntitlementService {
             audits.write(actor.context(), access.nextId(), AUDIENCE, applicationId, AuditChangeType.UPDATE,
                     Map.of(), Map.of(AuditField.SCOPE, audience.kind().name()), Map.of(AUDIENCE, nextVersion(current.version())));
             changes.markAll();
-            return loadAudience(tenantId, appId);
+            return loadAudience(actor, tenantId, appId);
         });
     }
 
@@ -342,7 +345,7 @@ public class EntitlementService {
         return value == null || value.isBlank();
     }
 
-    private ResourceDetail<AudienceView> loadAudience(long tenantId, long applicationId) {
+    private ResourceDetail<AudienceView> loadAudience(ActiveIdentity actor, long tenantId, long applicationId) {
         if (!entitlements.entitled(tenantId, applicationId)) {
             throw new BizException(IamReasonCode.APPLICATION_UNAVAILABLE);
         }
@@ -354,9 +357,11 @@ public class EntitlementService {
             return ResourceDetailFactory.of(new AudienceView(AudienceKind.ALL, List.of(), List.of(), List.of()),
                     version(row.getVersion()));
         }
-        List<AudienceMemberView> members = entitlements.audienceMembers(tenantId, applicationId).stream()
+        var rows = entitlements.audienceMembers(tenantId, applicationId);
+        var readable = avatars.visible(actor.context(), rows.stream().map(member -> member.id()).toList());
+        List<AudienceMemberView> members = rows.stream()
                 .map(item -> new AudienceMemberView(text(item.id()), label(item.name(), AudienceView.RESTRICTED_NAME),
-                        blankToNull(item.avatar())))
+                        readable.contains(item.id()) ? java.util.Objects.toString(item.avatar(), "") : null))
                 .toList();
         List<AudienceDepartmentView> departments = entitlements.audienceDepartments(tenantId, applicationId).stream()
                 .map(item -> new AudienceDepartmentView(text(item.id()), label(item.name(), AudienceView.RESTRICTED_NAME),

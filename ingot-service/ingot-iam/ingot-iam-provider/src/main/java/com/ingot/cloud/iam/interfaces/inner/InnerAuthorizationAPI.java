@@ -3,6 +3,8 @@ package com.ingot.cloud.iam.interfaces.inner;
 import com.ingot.cloud.iam.api.model.dto.authorization.AuthorizationSnapshotDTO;
 import com.ingot.cloud.iam.api.model.dto.authorization.AuthorizationSnapshotRequest;
 import com.ingot.cloud.iam.application.authorization.snapshot.LocalAuthorizationSnapshotLoader;
+import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.commons.model.support.RShortcuts;
 import com.ingot.framework.security.config.annotation.web.configuration.Permit;
@@ -34,8 +36,16 @@ public class InnerAuthorizationAPI implements RShortcuts {
      */
     @PostMapping("/snapshot")
     public R<AuthorizationSnapshotDTO> snapshot(@RequestBody(required = false) AuthorizationSnapshotRequest request) {
-        return ok(snapshots.assemble(
-                request == null ? null : request.getTenantId(),
-                request == null ? null : request.getUserId()));
+        try {
+            return ok(snapshots.assemble(
+                    request == null ? null : request.getTenantId(),
+                    request == null ? null : request.getUserId()));
+        } catch (BizException failure) {
+            // 只有完成服务认证并进入 IAM 求值后，才能把明确的身份失效作为 RPC 业务结果。
+            // HTTP 401 还可能是服务调用认证失败，部分客户端不会交付其正文。
+            if (IamReasonCode.IDENTITY_INVALID.getCode().equals(failure.getCode()))
+                return R.error(IamReasonCode.IDENTITY_INVALID);
+            throw failure;
+        }
     }
 }

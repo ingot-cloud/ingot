@@ -41,8 +41,8 @@ class InternalDetailsContractTest {
         TenantDetailsDTO details = new TenantDetailsDTO();
         details.setId(42L);
         details.setName("组织");
-        details.setAvatar("test-bucket/avatar.png");
-        when(oss.getObjectURL("test-bucket/avatar.png")).thenReturn("https://test.invalid/avatar?signature=test");
+        var avatar = new com.ingot.framework.commons.model.common.FileRef("4bfe51dc-e5b7-46af-a0d6-7a73bf6109c8", "1");
+        details.setAvatar(avatar);
         details.setCreatedAt(LocalDateTime.of(2026, 11, 7, 1, 2, 3));
         var json = mapper.readTree(mapper.writeValueAsString(details));
         Set<String> fields = new HashSet<>();
@@ -51,7 +51,8 @@ class InternalDetailsContractTest {
                 "createdAt", "updatedAt", "deletedAt"), fields);
         assertEquals("2026-11-07T01:02:03Z", json.get("createdAt").asText());
         assertTrue(json.get("planId").isNull());
-        assertEquals("https://test.invalid/avatar?signature=test", json.get("avatar").asText());
+        assertEquals(mapper.valueToTree(avatar), json.get("avatar"));
+        verifyNoInteractions(oss);
         assertEquals(Object.class, TenantDetailsDTO.class.getSuperclass());
     }
 

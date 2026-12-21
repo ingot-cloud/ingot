@@ -225,6 +225,33 @@ MEMBER_RESOURCES = {
 # view_path 为前端 definePluginPages 生成的 canonical 键，path 为浏览器路由。
 # 目录节点携带其子页 ACTION 的并集并使用 ANY，子页全部不可见时目录随之隐藏。
 # 一级目录使用两管理台已离线打包的 ep 图标集。
+# 文件治理只在平台应用注册。对象集合的候选为目标组织。
+FILE_ACTIONS = {
+    'file-object': {
+        'read': '查看文件', 'detail': '文件详情', 'references': '查看文件引用', 'upload': '上传独立文件',
+        'preview': '预览文件', 'download': '下载文件', 'configure': '配置文件', 'disable': '停用文件',
+        'enable': '启用文件', 'delete': '移入回收站', 'trash': '查看回收站', 'restore': '恢复文件',
+        'purge': '永久删除文件', 'publish': '发布文件', 'unpublish': '撤下文件', 'cross-tenant': '按指定组织管理文件',
+    },
+    'file-policy': {'read': '查看文件策略', 'update': '调整全域文件策略'},
+    'file-storage': {'read': '查看文件存储'},
+    'file-audit': {'read': '查看文件操作日志'},
+}
+FILE_NAMES = {'file-object': '文件', 'file-policy': '文件策略', 'file-storage': '文件存储', 'file-audit': '文件操作日志'}
+for number, (resource, name) in enumerate(FILE_NAMES.items()):
+    RESOURCES[resource] = (name, OBJECT_SCOPES if resource in ('file-object', 'file-audit') else SINGLETON_SCOPES, [])
+    ADDITIONAL_RESOURCE_IDS['iam-platform', resource] = 111400 + number
+    for offset, action in enumerate(FILE_ACTIONS[resource]):
+        ADDITIONAL_ACTION_IDS[f'iam-platform:{resource}:{action}'] = 121400 + number * 30 + offset
+
+FILE_PAGES = [
+    ('文件管理', 'platform.settings.files', ['iam-platform:file-object:read']),
+    ('文件策略', 'platform.settings.file.policies', ['iam-platform:file-policy:read']),
+    ('存储管理', 'platform.settings.file.storages', ['iam-platform:file-storage:read']),
+    ('文件回收站', 'platform.settings.file.trash', ['iam-platform:file-object:read', 'iam-platform:file-object:trash']),
+    ('文件操作日志', 'platform.settings.file.audits', ['iam-platform:file-audit:read']),
+]
+
 PLATFORM_MENUS = [
     ('租户管理', 'platform.iam.tenant', 'ep:office-building', [
         ('租户列表', 'platform.iam.tenants', ['iam-platform:tenant:read']),
@@ -243,6 +270,7 @@ PLATFORM_MENUS = [
     ]),
     ('系统设置', 'platform.settings', 'ep:setting', [
         ('字典管理', 'platform.settings.dictionaries', ['iam-platform:dictionary:read']),
+        *FILE_PAGES,
     ]),
 ]
 
@@ -335,6 +363,10 @@ def json_literal(value):
     return "CAST(" + quote(json.dumps(value, ensure_ascii=False)) + " AS JSON)"
 
 
+for _, page, _ in FILE_PAGES:
+    PAGE_PATHS[page] = '/platform/settings/' + page.removeprefix('platform.settings.').replace('.', '-')
+
+
 def menu_path(view_key):
     """由 canonical 视图键推导默认浏览器路由，与前端 toDefaultMenuPath 一致。"""
     return PAGE_PATHS.get(view_key, DIRECTORY_PATHS.get(view_key, '/' + view_key.replace('.', '/')))
@@ -354,12 +386,17 @@ RESOURCE_NAMES = {
 }
 
 
+RESOURCE_NAMES['iam-platform'].update(FILE_NAMES)
+
+
 def action_name(application, resource, code):
     """按应用内资源显示名生成精确操作名称。"""
     for actions in (*DEVELOPER_ACTIONS.values(), *MEMBER_ACTIONS.values()):
         if code in actions:
             return actions[code]
     suffix = code.rsplit(':', 1)[-1]
+    if application == 'iam-platform' and resource in FILE_ACTIONS:
+        return FILE_ACTIONS[resource][suffix]
     name = RESOURCE_NAMES[application][resource]
     if resource == 'jwt-key':
         return {'read': '查看 JWT 密钥', 'rotate': '轮换 JWT 密钥', 'revoke': '吊销 JWT 密钥'}[suffix]
@@ -400,6 +437,8 @@ def collect(routes):
         catalog[DEVELOPER_APPLICATION].setdefault(resource, set()).update(actions)
     for resource, actions in MEMBER_ACTIONS.items():
         catalog[MEMBER_APPLICATION][resource] = set(actions)
+    for resource, actions in FILE_ACTIONS.items():
+        catalog['iam-platform'][resource] = {f'iam-platform:{resource}:{action}' for action in actions}
     return catalog
 
 
@@ -529,6 +568,7 @@ def build(check=False):
     lines.append('-- 菜单：目录携带子页操作并集，子页全部不可见时目录随之隐藏。')
     # 增量菜单使用单独的保留 ID，避免改变既有初始化记录的主键。
     reserved_pages = {'security.jwt.keys': 131301}
+    reserved_pages.update({page: 131400 + i for i, (_, page, _) in enumerate(FILE_PAGES)})
     menu_count = 0
     menu_links = []
 
@@ -571,7 +611,7 @@ def build(check=False):
                 [reserved_id('iam_menu', page_id, MENU_BASE, ROLE_BASE),
                  'parent.application_id', 'parent.id',
                  quote(page_name), quote(menu_path(view_key)), quote(view_key), quote(view_key),
-                 *icon_values, quote('PAGE'), quote('ANY'), quote('ACTION'), str(child_order), 'TRUE'],
+                 *icon_values, quote('PAGE'), quote('ALL' if view_key == 'platform.settings.file.trash' else 'ANY'), quote('ACTION'), str(child_order), 'TRUE'],
                 f"application_id = parent.application_id AND route_name = {quote(view_key)}",
                 source=parent_source, where=parent_where))
             menu_links.extend((application, view_key, code) for code in sorted(set(codes)))

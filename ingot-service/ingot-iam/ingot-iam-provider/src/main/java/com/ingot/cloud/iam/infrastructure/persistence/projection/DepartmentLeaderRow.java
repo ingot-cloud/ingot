@@ -21,7 +21,7 @@ public class DepartmentLeaderRow {
     private BigInteger memberId;
     /** 原始显示名，仅供服务端字段投影。 */
     private String displayName;
-    /** 库存头像路径，仅供字段策略处理后签发，不向客户端直接披露。 */
+    /** 头像引用标识，经过字段策略投影后才允许输出。 */
     private String avatar;
     /** 原始成员状态。 */
     private MemberStatus status;

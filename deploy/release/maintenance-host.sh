@@ -16,7 +16,7 @@ maintenance_run() {
         if [[ "$bff" == "$revision" ]]; then bff_cfg=$cfg; fi
     else [[ "$record" =~ ^deploy-[a-f0-9]{24}$ && "$bundle" =~ ^[a-f0-9]{64}$ ]] || return 1; fi
     [[ "$revision" =~ ^[0-9a-f]{64}$ &&
-       "$service" =~ ^(auth|iam|member|security|bff|gateway)$ ]] || return 1
+       "$service" =~ ^(auth|iam|member|file|security|bff|gateway)$ ]] || return 1
     local -a private=() snapshots=()
     local field rel
     IFS=, read -r -a snapshots <<<"$imports"

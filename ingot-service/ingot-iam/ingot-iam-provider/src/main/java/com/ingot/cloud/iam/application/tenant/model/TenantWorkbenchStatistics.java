@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @since 1.0.0
  * @param tenantId 当前可信组织 ID
  * @param tenantName 当前组织名称
- * @param tenantAvatar 当前组织头像时效链接，可空
+ * @param tenantAvatar 当前组织头像文件引用，可空
  * @param memberCount 当前成员读取范围内的在册人数，含暂停、不含移出；无读取权限时为空
  * @param departmentCount 当前部门读取范围内的普通部门数，不含组织根；无读取权限时为空
  * @param groupCount 当前组织用户组数；无组读取权限时为空

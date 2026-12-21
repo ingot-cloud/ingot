@@ -161,7 +161,7 @@ dispatch() {
             [[ "$rec" =~ ^deploy-[a-f0-9]{24}$ ]] || return 1
             local action=$2; shift 2
             local -a args=(docker compose --project-name "$instance-app" --env-file /dev/null -f "$dest/releases/$rec/compose.json")
-            for svc in "$@"; do [[ "$svc" =~ ^ingot-(auth|bff|gateway|iam|member|security)$ ]] || return 1; done
+            for svc in "$@"; do [[ "$svc" =~ ^ingot-(auth|bff|gateway|iam|member|file|security)$ ]] || return 1; done
             case "$action" in
                 config) "${args[@]}" config --quiet;;
                 up) "${args[@]}" up -d --no-deps --pull never --no-build "$@" >/dev/null;;

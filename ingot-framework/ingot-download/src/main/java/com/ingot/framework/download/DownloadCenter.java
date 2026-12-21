@@ -1,20 +1,15 @@
 package com.ingot.framework.download;
 
-import java.io.ByteArrayInputStream;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
-import com.ingot.framework.commons.model.download.DownloadLink;
 import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.commons.model.download.DownloadTaskStatus;
-import com.ingot.framework.commons.oss.OssService;
 import com.ingot.framework.download.config.DownloadProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutor;
@@ -22,18 +17,16 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * <p>下载任务门面：登记后异步生成并上传对象存储，按归属列出与签发链接，定期清理到期文件。</p>
+ * <p>下载任务门面：按来源裁决产物登记与访问，文件字节由文件服务处理。</p>
  *
  * @author jy
  * @since 1.0.0
  */
 @Slf4j
 public class DownloadCenter {
-    private static final char PATH_SEPARATOR = '/';
-    private static final String NO_TENANT = "-";
 
     private final DownloadTaskStore store;
-    private final OssService oss;
+    private final DownloadArtifacts artifacts;
     private final DownloadProperties properties;
     private final Executor executor;
     private final Map<String, DownloadSourceAccess> accesses;
@@ -50,10 +43,10 @@ public class DownloadCenter {
      * @param accesses 各来源的权限复核
      * @param clock 时钟
      */
-    public DownloadCenter(DownloadTaskStore store, OssService oss, DownloadProperties properties, Executor executor,
+    public DownloadCenter(DownloadTaskStore store, DownloadArtifacts artifacts, DownloadProperties properties, Executor executor,
             List<DownloadSourceAccess> accesses, Clock clock) {
         this.store = store;
-        this.oss = oss;
+        this.artifacts = artifacts;
         this.properties = properties;
         this.executor = new DelegatingSecurityContextExecutor(executor);
         Map<String, DownloadSourceAccess> index = new LinkedHashMap<>();
@@ -75,6 +68,7 @@ public class DownloadCenter {
      * @throws IllegalStateException 来源未注册权限复核
      */
     public long submit(DownloadRequest request, DownloadJob job) {
+        if (artifacts==null) throw new DownloadCenterException(DownloadCenterError.LINK_UNAVAILABLE);
         if (!accesses.containsKey(request.source())) {
             throw new IllegalStateException("下载来源未注册权限复核: " + request.source());
         }
@@ -111,78 +105,60 @@ public class DownloadCenter {
             return new DownloadTaskPage(List.of(), 0);
         }
         Instant now = clock.instant();
-        List<DownloadTask> items = store.page(owner, (long) (page - 1) * size, size).stream()
-                .map(row -> view(row, now))
-                .toList();
-        return new DownloadTaskPage(items, total);
+        var tasks = store.page(owner, (long)(page-1)*size,size);
+        return new DownloadTaskPage(views(tasks,now),total);
     }
 
-    /**
-     * 读取归属下的单个任务。
-     *
-     * @param owner 归属
-     * @param id 任务 ID
-     * @return 任务
-     * @throws DownloadCenterException 不存在或不属于该归属
-     */
-    public DownloadTask get(DownloadOwner owner, long id) {
-        return view(require(owner, id), clock.instant());
+    public DownloadTask get(DownloadOwner owner,long id) {
+        return views(List.of(require(owner,id)),clock.instant()).getFirst();
     }
 
-    /**
-     * 复核来源权限后签发下载链接，签名失败不回退原始路径。
-     *
-     * @param owner 归属
-     * @param id 任务 ID
-     * @return 链接
-     * @throws DownloadCenterException 不可下载
-     */
-    public DownloadLink link(DownloadOwner owner, long id) {
-        DownloadTaskRecord row = require(owner, id);
-        Instant now = clock.instant();
-        if (row.status().active()) {
-            throw new DownloadCenterException(DownloadCenterError.NOT_READY);
+    private boolean permitted(DownloadTaskRecord row) {
+        var source=accesses.get(row.source());
+        if (source==null) return false;
+        try { source.check(row.owner()); return true; }
+        catch (com.ingot.framework.commons.error.BizException failure) {
+            if (com.ingot.framework.commons.model.iam.IamReasonCode.ACTION_DENIED.getCode().equals(failure.getCode())) return false;
+            throw failure;
         }
-        if (row.status() != DownloadTaskStatus.SUCCEEDED || expired(row, now) || isBlank(row.objectPath())) {
-            throw new DownloadCenterException(DownloadCenterError.NOT_FOUND);
-        }
-        DownloadSourceAccess access = accesses.get(row.source());
-        if (access == null) {
-            throw new DownloadCenterException(DownloadCenterError.ACCESS_DENIED);
-        }
-        access.check(owner);
-        Duration ttl = properties.getLinkTtl();
-        String url;
-        try {
-            url = oss.getObjectURL(row.objectPath(), Math.toIntExact(ttl.toSeconds()));
-        } catch (RuntimeException exception) {
-            log.warn("[Download] 签发链接失败 task={}", id, exception);
-            throw new DownloadCenterException(DownloadCenterError.LINK_UNAVAILABLE);
-        }
-        if (isBlank(url) || url.equals(row.objectPath())) {
-            throw new DownloadCenterException(DownloadCenterError.LINK_UNAVAILABLE);
-        }
-        return new DownloadLink(url, row.filename(), now.plus(ttl));
     }
 
-    /**
-     * 删除到期文件、结束超时任务并清除过旧记录；多节点重复执行幂等。
-     */
-    public void cleanup() {
-        Instant now = clock.instant();
-        for (DownloadTaskRecord row : store.listExpired(now, properties.getCleanupBatchSize())) {
-            try {
-                removeObject(row.objectPath());
-                store.markExpired(row.id());
-            } catch (RuntimeException exception) {
-                log.warn("[Download] 清理到期文件失败 task={}", row.id(), exception);
+    private List<DownloadTask> views(List<DownloadTaskRecord> tasks,Instant now) {
+        Map<String,Boolean> decisions=new LinkedHashMap<>();
+        var refs=tasks.stream().filter(row->!expired(row,now) && row.status()==DownloadTaskStatus.SUCCEEDED)
+                .filter(row->decisions.computeIfAbsent(row.source(),k->permitted(row)))
+                .map(DownloadTaskRecord::refId).filter(java.util.Objects::nonNull).toList();
+        var confirmed=refs.isEmpty() || artifacts==null?java.util.Set.<String>of():artifacts.confirmed(refs);
+        return tasks.stream().map(row->{
+            boolean expired=expired(row,now)||row.status()==DownloadTaskStatus.EXPIRED;
+            var status=expired && row.status()==DownloadTaskStatus.SUCCEEDED ? DownloadTaskStatus.EXPIRED:row.status();
+            boolean finished=status==DownloadTaskStatus.SUCCEEDED || status==DownloadTaskStatus.EXPIRED;
+            var availability=DownloadTask.Availability.UNAVAILABLE;
+            com.ingot.framework.commons.model.common.FileRef ref=null;
+            if (expired) availability=DownloadTask.Availability.EXPIRED;
+            else if (status!=DownloadTaskStatus.FAILED && decisions.computeIfAbsent(row.source(),k->permitted(row))) {
+                availability=DownloadTask.Availability.PREPARING;
+                if (status==DownloadTaskStatus.SUCCEEDED && row.refId()!=null && confirmed.contains(row.refId())) {
+                    ref=com.ingot.framework.commons.model.common.FileRef.of(row.refId());
+                    if (ref!=null) availability=DownloadTask.Availability.AVAILABLE;
+                }
             }
+            return new DownloadTask(String.valueOf(row.id()),row.source(),row.title(),status,
+                    finished?row.filename():null,finished?row.fileSize():null,
+                    status==DownloadTaskStatus.FAILED?row.failureReason():null,row.createdAt(),row.completedAt(),
+                    row.expiresAt(),availability,ref);
+        }).toList();
+    }
+
+    public void cleanup() {
+        if (artifacts==null) return;
+        Instant now=clock.instant();
+        for (var row:store.listExpired(now,properties.getCleanupBatchSize())) {
+            try { artifacts.expire(row,now); }
+            catch (RuntimeException unavailable) { log.warn("[Download] 到期任务等待重试 task={}",row.id()); }
         }
-        int stale = store.failStale(now.minus(properties.getRunTimeout()), DownloadFailures.STALE, now);
-        int purged = store.purge(now.minus(properties.getRecordRetention()));
-        if (stale > 0 || purged > 0) {
-            log.info("[Download] 清理完成 stale={} purged={}", stale, purged);
-        }
+        store.failStale(now.minus(properties.getRunTimeout()),DownloadFailures.STALE,now);
+        store.purge(now.minus(properties.getRecordRetention()));
     }
 
     private void dispatch(long id, DownloadOwner owner, DownloadJob job) {
@@ -213,26 +189,12 @@ public class DownloadCenter {
             store.markFailed(id, DownloadFailures.GENERATE, clock.instant());
             return;
         }
-        String bucket = properties.getBucket();
-        String objectName = objectName(owner, id, file.filename());
         try {
-            oss.uploadFile(bucket, objectName, new ByteArrayInputStream(file.content()));
-        } catch (RuntimeException exception) {
-            log.warn("[Download] 上传文件失败 task={}", id, exception);
-            store.markFailed(id, DownloadFailures.STORE, clock.instant());
-            return;
-        }
-        boolean saved;
-        try {
-            saved = store.markSucceeded(id, file.filename(), file.contentType(), file.content().length,
-                    bucket + PATH_SEPARATOR + objectName, clock.instant());
-        } catch (RuntimeException exception) {
-            log.warn("[Download] 记录结果失败 task={}", id, exception);
-            saved = false;
-        }
-        if (!saved) {
-            removeQuietly(bucket, objectName, id);
-            store.markFailed(id, DownloadFailures.STORE, clock.instant());
+            artifacts.publish(require(owner,id),file,clock.instant());
+        } catch (RuntimeException failure) {
+            // 只允许仍在运行的原任务转失败。提交结果未知时绝不删除对象。
+            log.warn("[Download] 登记结果待来源核对 task={}",id);
+            store.markFailed(id,DownloadFailures.STORE,clock.instant());
         }
     }
 
@@ -244,47 +206,8 @@ public class DownloadCenter {
         return row;
     }
 
-    private void removeObject(String objectPath) {
-        if (isBlank(objectPath)) {
-            return;
-        }
-        int split = objectPath.indexOf(PATH_SEPARATOR);
-        if (split <= 0 || split == objectPath.length() - 1) {
-            return;
-        }
-        oss.removeFile(objectPath.substring(0, split), objectPath.substring(split + 1));
-    }
-
-    private void removeQuietly(String bucket, String objectName, long id) {
-        try {
-            oss.removeFile(bucket, objectName);
-        } catch (RuntimeException exception) {
-            log.warn("[Download] 删除孤立文件失败 task={}", id, exception);
-        }
-    }
-
-    private static DownloadTask view(DownloadTaskRecord row, Instant now) {
-        DownloadTaskStatus status = row.status() == DownloadTaskStatus.SUCCEEDED && expired(row, now)
-                ? DownloadTaskStatus.EXPIRED : row.status();
-        boolean finished = status == DownloadTaskStatus.SUCCEEDED || status == DownloadTaskStatus.EXPIRED;
-        return new DownloadTask(String.valueOf(row.id()), row.source(), row.title(), status,
-                finished ? row.filename() : null, finished ? row.fileSize() : null,
-                status == DownloadTaskStatus.FAILED ? row.failureReason() : null,
-                row.createdAt(), row.completedAt(), row.expiresAt());
-    }
-
     private static boolean expired(DownloadTaskRecord row, Instant now) {
         return row.expiresAt() != null && !row.expiresAt().isAfter(now);
-    }
-
-    private static String objectName(DownloadOwner owner, long id, String filename) {
-        String tenant = owner.tenantId() == null ? NO_TENANT : String.valueOf(owner.tenantId());
-        return owner.domain().getValue().toLowerCase(Locale.ROOT) + PATH_SEPARATOR + tenant + PATH_SEPARATOR
-                + owner.memberId() + PATH_SEPARATOR + id + PATH_SEPARATOR + safeName(filename);
-    }
-
-    private static String safeName(String filename) {
-        return filename.replace('/', '_').replace('\\', '_');
     }
 
     private static boolean isBlank(String value) {

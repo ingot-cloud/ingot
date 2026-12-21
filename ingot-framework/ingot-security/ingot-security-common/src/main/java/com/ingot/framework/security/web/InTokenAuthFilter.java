@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.framework.commons.constants.PermissionConstants;
+import com.ingot.framework.commons.model.bff.FileWork;
+import com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException;
 import com.ingot.framework.commons.error.BizException;
 import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.model.support.R;
@@ -95,10 +97,18 @@ public class InTokenAuthFilter extends OncePerRequestFilter {
                         restricted |= source.requiresPasswordChange();
                     }
                     if (restricted) {
+                        if ("POST".equals(request.getMethod()) &&
+                                (request.getContextPath()+"/inner/file/v1/transfer-checks").equals(request.getRequestURI())) {
+                            response.setHeader("X-FC-Error","PasswordChangeRequired");
+                        }
                         reject(response, IamReasonCode.PASSWORD_CHANGE_REQUIRED);
                         return;
                     }
                 } catch (RuntimeException failure) {
+                    if (FileWork.throttled()) {
+                        authenticationEntryPoint.commence(request, response, new SessionAuthorityUnavailableException());
+                        return;
+                    }
                     IamReasonCode reason = failure instanceof BizException business
                             ? IamReasonCode.find(business.getCode()) : null;
                     if (reason != IamReasonCode.IDENTITY_INVALID) {

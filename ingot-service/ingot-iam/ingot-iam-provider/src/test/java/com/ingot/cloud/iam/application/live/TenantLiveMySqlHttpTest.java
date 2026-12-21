@@ -224,7 +224,7 @@ class TenantLiveMySqlHttpTest {
         var assignmentService=com.ingot.cloud.iam.fixture.TenantAssignmentFixture.create(access,live,IamMybatisTestAccess.mapper(source,com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantRoleWorkspaceMapper.class),IamMybatisTestAccess.currentRoles(source),roleService,resources,transaction,IamMybatisTestAccess.audits(source),changes,IamMybatisTestAccess.mapper(source,TenantScopeCandidateMapper.class),new DepartmentClosure(IamMybatisTestAccess.mapper(source,IamDepartmentMapper.class)),new com.ingot.cloud.iam.application.organization.OrganizationMemberDepartments(access,resources,IamMybatisTestAccess.memberQueries(source),new DepartmentQueryRepository(IamMybatisTestAccess.mapper(source,IamDepartmentMapper.class),IamMybatisTestAccess.mapper(source,IamMemberDepartmentMapper.class),IamMybatisTestAccess.mapper(source,IamTenantMemberMapper.class))));
         var delegationService=com.ingot.cloud.iam.fixture.TenantDelegationFacadeFixture.create(access,live,IamMybatisTestAccess.currentRoles(source),new TenantRoleDefinitionResolver(live,IamMybatisTestAccess.currentRoles(source)),new TenantRoleLockService(live),new TenantScopeBindingService(live,IamMybatisTestAccess.mapper(source,TenantScopeCandidateMapper.class),new DepartmentClosure(IamMybatisTestAccess.mapper(source,IamDepartmentMapper.class))),resources,transaction,IamMybatisTestAccess.audits(source),changes);
         var sessionStore=new SessionRepository(IamMybatisTestAccess.mapper(source,IamPlatformMemberMapper.class),IamMybatisTestAccess.mapper(source,IamTenantMemberMapper.class),IamMybatisTestAccess.mapper(source,IamApplicationMapper.class),IamMybatisTestAccess.mapper(source,IamMenuMapper.class),IamMybatisTestAccess.entitlements(source));
-        var sessions=new SessionService(access,evaluator,sessionStore,live);
+        var sessions=new SessionService(access,evaluator,sessionStore,new org.springframework.mock.env.MockEnvironment(),live);
         var local = spy(registerResourceClients(web, source, identities, evaluator));
         doAnswer(invocation -> {
             AuthorizationDecision decision = (AuthorizationDecision) invocation.callRealMethod();
@@ -248,7 +248,8 @@ class TenantLiveMySqlHttpTest {
         var catalogRepository = IamMybatisTestAccess.catalogs(source);
         var entitlements = new EntitlementService(access, IamMybatisTestAccess.audits(source), changes,
                 catalogRepository, IamMybatisTestAccess.entitlements(source), IamMybatisTestAccess.tenants(source),
-                new EntitlementResolver(IamMybatisTestAccess.catalog(source), catalogRepository), transactions);
+                new EntitlementResolver(IamMybatisTestAccess.catalog(source), catalogRepository),
+                mock(com.ingot.cloud.iam.application.asset.MemberAvatarAccess.class), transactions);
         var groups = IamMybatisTestAccess.groups(source);
         var members = IamMybatisTestAccess.memberQueries(source);
         var organizationMembers = new OrganizationMemberRepository(IamMybatisTestAccess.mapper(source, IamTenantMemberMapper.class));

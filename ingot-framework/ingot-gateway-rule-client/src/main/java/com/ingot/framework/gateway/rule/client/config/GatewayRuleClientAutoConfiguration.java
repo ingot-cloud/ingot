@@ -24,6 +24,7 @@ import com.ingot.framework.gateway.rule.client.ratelimit.config.RateLimitPropert
 import com.ingot.framework.gateway.rule.client.violation.config.ViolationEscalationProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -135,6 +136,7 @@ public class GatewayRuleClientAutoConfiguration {
     @ConditionalOnBean({FeignPolicySnapshotFetcher.class, LocalPolicyFloorSupplier.class})
     @ConditionalOnMissingBean(name = "securityPolicySnapshotCache")
     public LayeredCache<String, SecurityPolicySnapshotVO> securityPolicySnapshotCache(
+            @Value("${ingot.file.enabled:false}") boolean fileEntry,
             FeignPolicySnapshotFetcher loader,
             LocalPolicyFloorSupplier floorSupplier,
             CacheSourceHolder sourceHolder,
@@ -148,9 +150,10 @@ public class GatewayRuleClientAutoConfiguration {
                 .l1Enabled(cacheProps.isL1Enabled())
                 .l1Ttl(cacheProps.getL1Ttl())
                 .l1MaximumSize(cacheProps.getL1MaximumSize())
-                .l2Enabled(cacheProps.isL2Enabled())
+                // 共享 L2 不携带降级来源。File 只信任本进程成功加载的快照，保留四域共享 L1 和失效通知。
+                .l2Enabled(!fileEntry && cacheProps.isL2Enabled())
                 .l2Ttl(cacheProps.getL2Ttl())
-                .resilienceEnabled(properties.isResilienceEnabled())
+                .resilienceEnabled(!fileEntry && properties.isResilienceEnabled())
                 .localFloorEnabled(properties.isLocalFloorEnabled())
                 .build();
 
@@ -158,7 +161,7 @@ public class GatewayRuleClientAutoConfiguration {
         ObjectMapper objectMapper = objectMapperProvider.getIfAvailable();
 
         return LayeredCacheBuilder.<String, SecurityPolicySnapshotVO>named(CACHE_NAME)
-                .loader(loader)
+                .loader(fileEntry ? key -> RemoteSnapshotFetcher.requireFileSnapshot(loader.load(key)) : loader)
                 .settings(settings)
                 .emptyValue(SecurityPolicySnapshotVO::new)
                 .sourceHolder(sourceHolder)

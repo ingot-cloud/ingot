@@ -146,13 +146,26 @@ public class MemberQueryRepository {
      * @return 以账号 ID 索引的联系资料
      */
     public Map<BigInteger, IamAccountEntity> accountContacts(Collection<BigInteger> accountIds) {
+        return contacts(accountIds, false);
+    }
+
+    /** 租户成员投影只需要登录手机号。保留解密所需主键，不读取账号名称和邮箱。 */
+    public Map<BigInteger, IamAccountEntity> loginPhones(Collection<BigInteger> accountIds) {
+        return contacts(accountIds, true);
+    }
+
+    private Map<BigInteger, IamAccountEntity> contacts(Collection<BigInteger> accountIds, boolean phoneOnly) {
         if (accountIds == null || accountIds.isEmpty()) {
             return Map.of();
         }
-        List<IamAccountEntity> rows = accounts.selectList(Wrappers.<IamAccountEntity>lambdaQuery()
-                .select(IamAccountEntity::getId, IamAccountEntity::getUsername, IamAccountEntity::getPhone,
-                        IamAccountEntity::getEmail)
-                .in(IamAccountEntity::getId, accountIds)
+        var query = Wrappers.<IamAccountEntity>lambdaQuery();
+        if (phoneOnly) {
+            query.select(IamAccountEntity::getId, IamAccountEntity::getPhone);
+        } else {
+            query.select(IamAccountEntity::getId, IamAccountEntity::getUsername, IamAccountEntity::getPhone,
+                    IamAccountEntity::getEmail);
+        }
+        List<IamAccountEntity> rows = accounts.selectList(query.in(IamAccountEntity::getId, accountIds)
                 .isNull(IamAccountEntity::getDeletedAt));
         Map<BigInteger, IamAccountEntity> indexed = new LinkedHashMap<>();
         for (IamAccountEntity row : rows) {

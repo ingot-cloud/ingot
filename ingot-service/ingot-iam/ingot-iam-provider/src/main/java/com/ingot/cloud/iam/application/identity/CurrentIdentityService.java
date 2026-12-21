@@ -32,6 +32,16 @@ public class CurrentIdentityService {
      * @throws BizException 缺失可信成员上下文时使用 IdentityInvalid；数据库故障使用 AuthorizationUnavailable
      */
     public ActiveIdentity requireCurrent() {
+        var context = currentUser().getAuthorizationContext();
+        return IamReadRequestContext.identity(context, () -> identities.requireActive(context));
+    }
+
+    /** 安全过滤器每次单独确认身份和改密要求。MVC 方法仍独立执行权限与改密核验。 */
+    public boolean requiresPasswordChange() {
+        return identities.requirePasswordRestriction(currentUser().getAuthorizationContext());
+    }
+
+    private InUser currentUser() {
         var authentication = SecurityAuthContext.getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof InUser user)
@@ -39,8 +49,7 @@ public class CurrentIdentityService {
                 || user.getAuthorizationContext() == null) {
             throw new BizException(IamReasonCode.IDENTITY_INVALID);
         }
-        return IamReadRequestContext.identity(user.getAuthorizationContext(),
-                () -> identities.requireActive(user.getAuthorizationContext()));
+        return user;
     }
 
     /**

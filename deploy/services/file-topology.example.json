@@ -1,0 +1,96 @@
+{
+  "layout": "enhanced",
+  "group": "DEV_GROUP",
+  "admissionPoints": 1,
+  "fileReplicas": 2,
+  "mysql": 151,
+  "mysqlOther": 8,
+  "redis": 100,
+  "redisOther": 38,
+  "heapMiB": 640,
+  "memoryMiB": 1536,
+  "images": {
+    "auth": "registry.invalid/ingot/auth@sha256:REPLACE_WITH_DIGEST",
+    "bff": "registry.invalid/ingot/bff@sha256:REPLACE_WITH_DIGEST",
+    "gateway": "registry.invalid/ingot/gateway@sha256:REPLACE_WITH_DIGEST",
+    "iam": "registry.invalid/ingot/iam@sha256:REPLACE_WITH_DIGEST",
+    "member": "registry.invalid/ingot/member@sha256:REPLACE_WITH_DIGEST",
+    "security": "registry.invalid/ingot/security@sha256:REPLACE_WITH_DIGEST",
+    "file": "registry.invalid/ingot/file@sha256:REPLACE_WITH_DIGEST"
+  },
+  "pools": {
+    "auth": 36,
+    "iam": 16,
+    "member": 12,
+    "security": 12,
+    "gateway": 12,
+    "bff": 12,
+    "file": 12
+  },
+  "slots": {
+    "auth": {
+      "requests": [
+        38,
+        32,
+        4,
+        2
+      ],
+      "jdbc": [
+        42,
+        32,
+        4,
+        2
+      ],
+      "redis": [
+        18,
+        12,
+        4,
+        2
+      ]
+    },
+    "iam": {
+      "requests": [
+        30,
+        24,
+        4,
+        2
+      ],
+      "jdbc": [
+        22,
+        12,
+        4,
+        2
+      ],
+      "redis": [
+        18,
+        12,
+        4,
+        2
+      ]
+    },
+    "member": {
+      "requests": [
+        18,
+        12,
+        4,
+        2
+      ],
+      "jdbc": [
+        18,
+        8,
+        4,
+        2
+      ],
+      "redis": [
+        18,
+        12,
+        4,
+        2
+      ]
+    }
+  },
+  "fileMysql": 50,
+  "fileMysqlOther": 8,
+  "businessCpus": "0,1,2,3",
+  "fileCpus": "4,5"
+}

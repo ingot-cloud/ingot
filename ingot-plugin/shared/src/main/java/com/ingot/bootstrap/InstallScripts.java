@@ -9,13 +9,13 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * <p>读取四库空库初装 SQL。发版打包和 DEV 初始化使用同一份文件。</p>
+ * <p>读取各库空库初装 SQL。发版打包和 DEV 初始化使用同一份文件。</p>
  *
  * @author jy
  * @since 1.0.0
  */
 public final class InstallScripts {
-    private static final List<String> DATABASES = List.of("iam", "auth", "member", "security");
+    private static final List<String> DATABASES = List.of("iam", "auth", "member", "security", "file");
 
     private InstallScripts() {
     }
@@ -31,7 +31,7 @@ public final class InstallScripts {
                     "databases/auth/migrations/003_security_outbox_channel.sql",
                     "databases/auth/migrations/004_security_outbox_channel_indexes.sql");
             case "iam" -> List.of("databases/iam/migrations/039_security_mutation_result.sql");
-            case "member", "security" -> List.of();
+            case "member", "security", "file" -> List.of();
             default -> throw new IllegalArgumentException("未知初装库");
         };
     }
@@ -77,6 +77,10 @@ public final class InstallScripts {
             case "member" -> {
                 if (!text.contains("role_member_user") || text.contains("18612341234"))
                     throw new IllegalStateException("Member 初装包含测试账号");
+            }
+            case "file" -> {
+                if (!text.contains("file_upload") || !text.contains("file_reference"))
+                    throw new IllegalStateException("File 独立库初装缺失");
             }
             case "security" -> {
                 if (!text.contains("INSERT INTO `credential_policy_config`") || text.contains("127.0.0.1"))

@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from urllib.parse import urlsplit
 import binascii
 import hmac
 import json
@@ -26,11 +27,12 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 IMPORTS = {
-    "auth": ("common", "database", "service-auth", "security-messages"),
+    "auth": ("common", "bff-apps", "database", "service-auth", "security-messages"),
     "bff": ("common", "bff-apps", "security-crypto", "security-policy", "service-bff"),
     "gateway": ("common", "bff-apps", "security-gateway", "service-gateway"),
     "iam": ("common", "database", "security-crypto", "security-policy", "service-iam"),
     "member": ("common", "database", "security-crypto", "security-policy", "service-member"),
+    "file": ("common", "bff-apps", "security-gateway", "database", "security-policy", "service-file"),
     "security": ("common", "database", "security-policy", "service-security"),
 }
 REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
@@ -141,8 +143,27 @@ def required_names(text, values, service, documents=None):
     names = set(REQUIRED.findall(text)) | {"NACOS_SERVER_ADDR", "NACOS_USERNAME", "NACOS_PASSWORD"}
     if documents is not None:
         names.update(k for k, enabled in conditional_credentials(documents, values).items() if enabled)
-    elif service in {"auth", "iam", "member", "security"} and values.get("DRUID_STAT_VIEW_ENABLED", "false").lower() == "true":
+    elif service in {"auth", "iam", "member", "security", "file"} and values.get("DRUID_STAT_VIEW_ENABLED", "false").lower() == "true":
         names.update(("DRUID_USERNAME", "DRUID_PASSWORD"))
+    if values.get("FC1_BUSINESS_ENABLED", "false").lower() == "true":
+        names.update(name for name in REFERENCE.findall(text)
+                     if name.startswith("FC1_") and (name.endswith("_KEY") or
+                     name.endswith("_ORIGIN") and (service == "file" or name == "FC1_FILE_ORIGIN")))
+    if values.get("FC1_ISOLATION_ENABLED", "false").lower() == "true":
+        if service in {"iam", "member"}:
+            names.update(("FC1_PEER_SHA256", "FC1_KEY_STORE", "FC1_TRUST_STORE",
+                          "FC1_STORE_PASSWORD", "FC1_AUTH_ORIGIN"))
+        if service in {"auth", "iam"}:
+            names.add("FC1_MEMBER_PEER_SHA256")
+        if service == "auth":
+            names.add("FC1_IAM_PEER_SHA256")
+        if service == "member":
+            names.add("FC1_IAM_ORIGIN")
+    if values.get("FC1_ENABLED", "false").lower() == "true" and service in {"auth", "file"}:
+        names.update(("FILE_ENTRY_AUTHORITY_HMAC_KEY", "FC1_PEER_SHA256", "FC1_KEY_STORE",
+                      "FC1_TRUST_STORE", "FC1_STORE_PASSWORD"))
+        if service == "file":
+            names.add("FC1_EDGE_SECRET")
     return names
 
 
@@ -380,7 +401,18 @@ def validate_value(name, value):
     """Validate secret formats by purpose; diagnostics return reasons and never include input values."""
     if not value or PLACEHOLDER.search(value):
         return "missing or example placeholder"
-    if "HMAC_KEY" in name or name == "AUTH_LEDGER_INDEX_KEY" or name.startswith("AUTH_LEDGER_ENCRYPTION_KEY_"):
+    if name.startswith("FC1_") and name.endswith("PEER_SHA256") and not re.fullmatch("[0-9a-f]{64}", value):
+        return "expected lower-case SHA-256 certificate fingerprint"
+    if name.startswith("FC1_") and name.endswith("_ORIGIN"):
+        try:
+            url = urlsplit(value)
+            if (not url.hostname or url.username is not None or url.password is not None
+                    or url.path or url.query or url.fragment or url.port == 0
+                    or url.scheme != "https" and not (url.scheme == "http" and url.hostname == "127.0.0.1")):
+                return "expected internal HTTPS origin"
+        except ValueError:
+            return "invalid origin"
+    if "HMAC_KEY" in name or (name.startswith("FC1_") and name.endswith("_KEY")) or name == "AUTH_LEDGER_INDEX_KEY" or name.startswith("AUTH_LEDGER_ENCRYPTION_KEY_"):
         try:
             key = base64.b64decode(value, validate=True)
         except (ValueError, binascii.Error):
@@ -412,14 +444,89 @@ def check(config_dir, env_dir, compose_env, services, process_env=False, group=N
     return validate(configs, environments, group or config_dir.name)
 
 
+def file_issues(environments):
+    """Only compare services present in this preflight. Never print a value."""
+    issues, seen, peers = [], {}, {}
+    receivers = {"auth", "iam", "member", "file"} & environments.keys()
+    isolated = {environments[s].get("FC1_ISOLATION_ENABLED", "false").lower() for s in receivers}
+    if len(isolated) > 1 or not isolated.issubset({"true", "false"}):
+        issues.append("FC1_ISOLATION_ENABLED: inconsistent or invalid")
+    if "true" in isolated:
+        pins = {}
+        for service in sorted(receivers):
+            values = environments[service]
+            flag = "FC1_ENABLED" if service == "auth" else "FC1_BUSINESS_ENABLED"
+            if values.get(flag, "false").lower() != "true":
+                issues.append(f"{service}: isolation requires {flag}")
+            for key, role in (("FC1_PEER_SHA256", "proxy" if service == "file" else "file"),
+                              ("FC1_IAM_PEER_SHA256", "iam"), ("FC1_MEMBER_PEER_SHA256", "member")):
+                if key in values and values[key] != pins.setdefault(role, values[key]):
+                    issues.append(f"{service}: inconsistent {key}")
+        if len(set(pins.values())) != len(pins):
+            issues.append("FC1: certificate reused across roles")
+    flags = set()
+    management = set()
+    for service in ("file", "member", "iam"):
+        if service not in environments:
+            continue
+        values = environments[service]
+        enabled = values.get("FC1_BUSINESS_ENABLED", "false").lower()
+        flags.add(enabled)
+        if service in ("iam", "file"):
+            admin = values.get("FC1_MANAGEMENT_ENABLED", "false").lower()
+            management.add(admin)
+            if admin == "true" and enabled != "true":
+                issues.append(f"{service}: FC1_MANAGEMENT_ENABLED requires FC1_BUSINESS_ENABLED")
+            cleanup = values.get("FC1_AUTOMATIC_CLEANUP", "false").lower()
+            if service == "file" and (cleanup not in ("true", "false") or
+                                      cleanup == "true" and admin != "true"):
+                issues.append("file: FC1_AUTOMATIC_CLEANUP requires FC1_MANAGEMENT_ENABLED")
+        if enabled != "true":
+            continue
+        if service == "file" and values.get("FC1_ENABLED", "false").lower() != "true":
+            issues.append("file: FC1_BUSINESS_ENABLED requires FC1_ENABLED")
+        for name, value in values.items():
+            if not name.startswith("FC1_") or not name.endswith("_KEY") or validate_value(name, value):
+                continue
+            key = base64.b64decode(value, validate=True)
+            if key != peers.setdefault(name, key):
+                issues.append(f"{service}: {name}: differs from peer environment")
+            if name != seen.setdefault(key, name):
+                issues.append(f"{service}: {name}: reused key")
+    if len(management) > 1 or not management.issubset({"true", "false"}):
+        issues.append("FC1_MANAGEMENT_ENABLED: inconsistent or invalid")
+    if len(flags) > 1 or not flags.issubset({"true", "false"}):
+        issues.append("FC1_BUSINESS_ENABLED: inconsistent or invalid")
+    gateway = environments.get("gateway", {})
+    if gateway.get("FC1_ENABLED", "false").lower() != "false" or gateway.get("FC1_EDGE_SECRET"):
+        issues.append("gateway: remove legacy file entry and proxy secret")
+    listeners = []
+    for service in ("auth", "file"):
+        values = environments.get(service, {})
+        if values.get("FC1_ENABLED", "false").lower() != "true":
+            continue
+        entry = values.get("FILE_ENTRY_AUTHORITY_HMAC_KEY")
+        if entry:
+            listeners.append(entry)
+            if any(v == entry for k, v in values.items() if k != "FILE_ENTRY_AUTHORITY_HMAC_KEY"
+                   and (k.endswith("_KEY") or k == "FC1_EDGE_SECRET")):
+                issues.append(f"{service}: file entry signing key must be independent")
+    if len(set(listeners)) > 1:
+        issues.append("file: FILE_ENTRY_AUTHORITY_HMAC_KEY differs from file Auth")
+    return issues
+
+
 def validate(configs, environments, group):
     """Same checks for staged, file and process inputs."""
-    issues = []
+    issues = file_issues(environments)
     checked = lru_cache(maxsize=128)(validate_value)
     pairs = set()
     services = environments.keys()
     for service, values in environments.items():
         text, documents = configs[service]
+        if service == "file" and values.get("FC1_ENABLED", "false").lower() == "true":
+            if effective_field(documents, ("ingot", "security", "file-entry-policy-version"), None) != "fc1-v1":
+                issues.append("file: missing shared entry security policy fc1-v1")
         if service in {"auth", "iam"}:
             issue = storage_mode_issue(documents, values)
             if issue:

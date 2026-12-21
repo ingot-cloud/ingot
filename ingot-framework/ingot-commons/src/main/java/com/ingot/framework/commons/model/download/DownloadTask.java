@@ -31,5 +31,10 @@ public record DownloadTask(
         String failureReason,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         Instant completedAt,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant expiresAt) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant expiresAt,
+        Availability downloadAvailability,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        com.ingot.framework.commons.model.common.FileRef fileRef) {
+
+    public enum Availability { AVAILABLE, PREPARING, UNAVAILABLE, EXPIRED }
 }

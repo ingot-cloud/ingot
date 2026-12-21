@@ -1,0 +1,44 @@
+package com.ingot.cloud.file.api;
+
+import java.time.Instant;
+import java.util.*;
+
+/**
+ * <p>平台文件目录与在线授权 RPC 的共同白名单。</p>
+ *
+ * @author jy
+ * @since 1.0.0
+ */
+public final class FileManagement {
+    private FileManagement() {}
+    /** 治理权限归属的平台应用。 */
+    public static final String APPLICATION="iam-platform";
+    /** 文件、策略、存储及审计的独立授权资源。 */
+    public static final String OBJECT="file-object", POLICY="file-policy", STORAGE="file-storage", AUDIT="file-audit";
+    /** 仅用于独立资源的上传目的。 */
+    public static final String UPLOAD="platform-file-upload";
+    /** 平台自有引用的完整资源键。 */
+    public static final String RESOURCE="PLATFORM:iam-platform:file-object";
+    /** 向 IAM 精确询问的动作集合。 */
+    public static final Map<String,List<String>> ACTIONS=Map.of(
+            OBJECT,List.of("read","detail","references","upload","preview","download","configure","disable","enable",
+                    "delete","trash","restore","purge","publish","unpublish","cross-tenant"),
+            POLICY,List.of("read","update"), STORAGE,List.of("read"), AUDIT,List.of("read"));
+    /** 允许进入治理写路径的操作。 */
+    public static final Set<String> MUTATIONS=Set.of("update","upload","configure","disable","enable","delete",
+            "restore","purge","publish","unpublish");
+    /** 需要普通固定角色显式直接分配的高风险操作。 */
+    public static final Set<String> EXPLICIT=Set.of("preview","download","purge","publish","unpublish","cross-tenant","update");
+
+    /** 拼接前校验完整资源与精确动作。 */
+    public static String code(String resource,String action) {
+        if (!ACTIONS.getOrDefault(resource,List.of()).contains(action)) throw new IllegalArgumentException();
+        return APPLICATION+":"+resource+":"+action;
+    }
+    /** 请求不携带操作者身份。 */
+    public record Check(String requestId,String resource,List<String> actions,String scopeKind,Set<String> tenantIds) {}
+    /** 组织集合不使用通配符。 */
+    public record Range(String kind,Set<String> tenantIds) {}
+    /** 限本次请求的在线判定。 */
+    public record Result(String action,boolean allowed,boolean explicit,Range scope,Instant until) {}
+}

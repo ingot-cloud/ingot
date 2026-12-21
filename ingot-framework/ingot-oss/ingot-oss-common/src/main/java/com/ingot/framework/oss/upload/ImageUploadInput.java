@@ -16,7 +16,7 @@ import com.ingot.framework.commons.model.iam.IamReasonCode;
  * @author jy
  * @since 1.0.0
  */
-record ImageUploadInput(byte[] bytes, String extension) {
+public record ImageUploadInput(byte[] bytes, String extension) {
     private static final int MAX_BYTES = 5 * 1024 * 1024;
     private static final int MAX_DIMENSION = 2048;
     private static final Set<String> FORMATS = Set.of("jpeg", "png", "webp");
@@ -24,7 +24,8 @@ record ImageUploadInput(byte[] bytes, String extension) {
     private static final int WEBP_HEADER_BYTES = 12;
     private static final int CHUNK_HEADER_BYTES = 8;
 
-    static ImageUploadInput read(InputStream input) {
+    /** 按实际格式校验字节流。 */
+    public static ImageUploadInput read(InputStream input) {
         try {
             byte[] bytes = input.readNBytes(MAX_BYTES + 1);
             if (bytes.length == 0 || bytes.length > MAX_BYTES) {

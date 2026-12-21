@@ -40,13 +40,9 @@ class RemoteSessionAuthorityHttpTest {
             properties.setClientId("fixture");
             properties.setClientSecret(Base64.getEncoder().encodeToString(new byte[32]));
             var authority = new RemoteSessionAuthority(properties);
-            if (status == 503) {
-                var failure = assertThrows(SessionAuthorityUnavailableException.class,
+            var failure = assertThrows(SessionAuthorityUnavailableException.class,
                         () -> authority.resolveAccessToken("fixture-access", "fixture-sid"));
-                assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ((BearerTokenError) failure.getError()).getHttpStatus());
-            } else {
-                assertTrue(authority.resolveAccessToken("fixture-access", "fixture-sid").isEmpty());
-            }
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ((BearerTokenError) failure.getError()).getHttpStatus());
             assertEquals(1, calls.get());
         } finally { server.stop(0); }
     }

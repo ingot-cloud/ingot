@@ -17,7 +17,7 @@ public final class AudienceBindingRows {
      *
      * @param id 成员 ID
      * @param name 显示名称，可空
-     * @param avatar 库存头像路径，可空
+     * @param avatar 头像引用标识，可空
      * @author jy
      * @since 1.0.0
      */

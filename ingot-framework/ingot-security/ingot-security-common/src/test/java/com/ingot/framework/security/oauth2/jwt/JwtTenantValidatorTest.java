@@ -12,6 +12,10 @@ import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.security.core.InSecurityProperties;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineToken;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineTokenService;
+import com.ingot.framework.security.oauth2.server.authorization.SessionAuthorityUnavailableException;
+import com.ingot.framework.security.oauth2.server.authorization.SessionStoreAvailability;
+import com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority;
+import com.ingot.framework.security.oauth2.server.resource.authentication.JwtInUserConverter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -24,6 +28,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -98,6 +105,67 @@ class JwtTenantValidatorTest {
                 .build();
         JwtTenantValidator validator = new JwtTenantValidator(properties, onlineTokenService);
         assertFalse(validator.validate(jwt).hasErrors());
+    }
+
+    private interface Authority extends OnlineTokenService, SessionTokenAuthority {}
+
+    @Test
+    void validatedAccessIsConsumedOnceAndRevocationIsNotMasked() {
+        bindTenantHeader(Long.toString(TENANT_ID));
+        var jwt = jwtWithOrg(TENANT_ID);
+        var authority = mock(Authority.class);
+        var validator = new JwtTenantValidator(new InSecurityProperties(), authority);
+        var converter = new JwtInUserConverter(authority, new SessionStoreAvailability(java.time.Duration.ZERO));
+        when(authority.resolveAccessToken("token", SID)).thenReturn(Optional.of(tenantSession()))
+                .thenReturn(Optional.empty());
+        assertFalse(validator.validate(jwt).hasErrors());
+        assertEquals(USER_ID, converter.convert(jwt).getId());
+        verify(authority).resolveAccessToken("token", SID);
+        assertTrue(ValidatedSession.consume(authority, jwt, SID).isEmpty());
+        bindTenantHeader(Long.toString(TENANT_ID));
+        assertTrue(validator.validate(jwt).hasErrors());
+        verify(authority, times(3)).resolveAccessToken("token", SID);
+    }
+
+    @Test
+    void tokenRequestAuthorityAndExpiryMustAllMatch() {
+        var jwt = jwtWithoutOrg();
+        var authority = mock(Authority.class);
+        var other = mock(Authority.class);
+        var validator = new JwtTenantValidator(new InSecurityProperties(), authority);
+        var session = platformSession();
+        when(authority.resolveAccessToken("token", SID)).thenReturn(Optional.of(session));
+        bindTenantHeader("11");
+        assertFalse(validator.validate(jwt).hasErrors());
+        assertTrue(ValidatedSession.consume(other, jwt, SID).isEmpty());
+        assertFalse(validator.validate(jwt).hasErrors());
+        assertTrue(ValidatedSession.consume(authority, jwtWithoutOrgBuilder().tokenValue("another").build(), SID).isEmpty());
+        assertFalse(validator.validate(jwt).hasErrors());
+        bindTenantHeader("11");
+        ValidatedSession.consume(authority, jwt, SID);
+        assertFalse(validator.validate(jwt).hasErrors());
+        session.setExpiresAt(Instant.EPOCH);
+        when(authority.resolveAccessToken("token", SID)).thenReturn(Optional.empty());
+        assertTrue(ValidatedSession.consume(authority, jwt, SID).isEmpty());
+        verify(authority, times(6)).resolveAccessToken("token", SID);
+    }
+
+    @Test
+    void mismatchAndOutageCannotReusePriorValidation() {
+        bindTenantHeader("11");
+        var jwt = jwtWithOrg(TENANT_ID);
+        var authority = mock(Authority.class);
+        var validator = new JwtTenantValidator(new InSecurityProperties(), authority);
+        when(authority.resolveAccessToken("token", SID)).thenReturn(Optional.of(tenantSession()))
+                .thenThrow(new SessionAuthorityUnavailableException());
+        assertFalse(validator.validate(jwt).hasErrors());
+        assertThrows(SessionAuthorityUnavailableException.class, () -> validator.validate(jwt));
+        assertThrows(SessionAuthorityUnavailableException.class, () -> ValidatedSession.consume(authority, jwt, SID));
+        var denied = mock(Authority.class);
+        when(denied.resolveAccessToken("token", SID)).thenReturn(Optional.of(tenantSession())).thenReturn(Optional.empty());
+        bindTenantHeader("12");
+        assertTrue(new JwtTenantValidator(new InSecurityProperties(), denied).validate(jwt).hasErrors());
+        assertTrue(ValidatedSession.consume(denied, jwt, SID).isEmpty());
     }
 
     private JwtTenantValidator validator() {

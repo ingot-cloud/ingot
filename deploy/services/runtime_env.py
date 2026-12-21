@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-SERVICES = ("auth", "bff", "gateway", "iam", "member", "security")
+SERVICES = ("auth", "bff", "gateway", "iam", "member", "security", "file")
 DIRECTORY = "INGOT_SERVICE_ENV_DIR"
 HERE = Path(__file__).resolve().parent
 MEMORY_RESERVATION = re.compile(r"\$\{(([A-Z][A-Z_0-9]*_MEMORY)_RESERVATION):-([^{}]+)\}")

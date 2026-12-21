@@ -22,6 +22,17 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 @InterceptorIgnore(tenantLine = IamPersistence.EXPLICIT_BOUNDARY, dataPermission = IamPersistence.EXPLICIT_BOUNDARY)
 public interface IamTenantMemberMapper extends BaseMapper<IamTenantMemberEntity> {
+    /** 已按成员范围与字段裁剪的候选集，只投影当前头像引用。 */
+    @Select("""
+            <script>
+            SELECT id,tenant_id AS tenantId,avatar FROM iam_tenant_member
+             WHERE tenant_id=#{tenantId} AND id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    java.util.List<IamTenantMemberEntity> avatarReferences(
+            @Param("tenantId") BigInteger tenantId, @Param("ids") java.util.Collection<BigInteger> ids);
+
     /**
      * 锁定当前租户成员，调用方须处于事务中并提供可信 tenantId。
      * @param tenantId 已授权租户 ID

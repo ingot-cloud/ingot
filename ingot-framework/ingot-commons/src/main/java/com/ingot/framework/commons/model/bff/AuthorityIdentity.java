@@ -24,7 +24,13 @@ import com.ingot.framework.commons.model.iam.AuthorizationContext;
  */
 public record AuthorityIdentity(String sid, Long userId, Long tenantId, String clientId, String username,
         String authType, String userType, AuthorizationContext context, Set<String> authorities,
-        List<Long> deptIds, Instant issuedAt, Instant expiresAt) {
+        List<Long> deptIds, Instant issuedAt, Instant expiresAt, FileSession.Binding sessionBinding) {
+    public AuthorityIdentity(String sid, Long userId, Long tenantId, String clientId, String username,
+            String authType, String userType, AuthorizationContext context, Set<String> authorities,
+            List<Long> deptIds, Instant issuedAt, Instant expiresAt) {
+        this(sid, userId, tenantId, clientId, username, authType, userType, context, authorities,
+                deptIds, issuedAt, expiresAt, null);
+    }
     /** 结果集合不可变。 */
     public AuthorityIdentity { authorities = authorities == null ? Set.of() : Set.copyOf(authorities); deptIds = deptIds == null ? List.of() : List.copyOf(deptIds); }
     /** 不在普通日志暴露内部会话标识和账号资料。 */

@@ -5,10 +5,30 @@ spring:
   # 本服务目标 JDBC URL；共用连接池/凭据在 in-database.yml。UTC 参数不可移除；目标库必须核对。
   datasource:
     # 数据库连接URL配置
-    url: jdbc:mysql://${MYSQL_HOST:mysql-db}:${MYSQL_PORT:3306}/${IAM_DATABASE}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
+    url: jdbc:mysql://${MYSQL_HOST:mysql-db}:${MYSQL_PORT:3306}/${IAM_DATABASE}?useUnicode=true&characterEncoding=UTF8&useSSL=${MYSQL_SSL:false}&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&useServerPrepStmts=${MYSQL_SERVER_PREP_STMTS:false}&cachePrepStmts=true&prepStmtCacheSize=${MYSQL_PREP_STMT_CACHE_SIZE:250}&prepStmtCacheSqlLimit=${MYSQL_PREP_STMT_SQL_LIMIT:2048}&cacheResultSetMetadata=true&cacheServerConfiguration=true&maintainTimeStats=false&useLocalSessionState=true&elideSetAutoCommits=true&socketTimeout=${MYSQL_SOCKET_TIMEOUT:30000}&connectTimeout=${MYSQL_CONNECT_TIMEOUT:10000}
 
 # 业务配置
 ingot:
+  file-isolation:
+    enabled: ${FC1_ISOLATION_ENABLED:false}
+    member-peer-sha256: ${FC1_MEMBER_PEER_SHA256:}
+  file-channel:
+    control-port: ${FC1_CONTROL_PORT:5546}
+    key-store: ${FC1_KEY_STORE:}
+    trust-store: ${FC1_TRUST_STORE:}
+    password: ${FC1_STORE_PASSWORD:}
+    peer-sha256: ${FC1_PEER_SHA256:}
+    auth-origin: ${FC1_AUTH_ORIGIN:}
+  file:
+    management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    source:
+      enabled: ${FC1_BUSINESS_ENABLED:false}
+      origin: ${FC1_FILE_ORIGIN:}
+      intent-key: ${FC1_IAM_INTENT_KEY:}
+      request-key: ${FC1_IAM_REQUEST_KEY:}
+      event-key: ${FC1_IAM_EVENT_KEY:}
+      artifact-key: ${FC1_IAM_ARTIFACT_KEY:}
+      resolve-key: ${FC1_IAM_RESOLVE_KEY:}
   security:
     crypto:
       hybrid:

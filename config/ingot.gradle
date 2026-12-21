@@ -52,4 +52,7 @@ ingot.iam_api = ":ingot-service:ingot-iam:ingot-iam-api"
 ingot.member_api = ":ingot-service:ingot-member:ingot-member-api"
 ingot.security_api = ":ingot-service:ingot-security:ingot-security-api"
 
+ingot.file_api = ":ingot-service:ingot-file:ingot-file-api"
+ingot.framework_file_client = ":ingot-framework:ingot-file-client"
+
 ext.ingot = ingot

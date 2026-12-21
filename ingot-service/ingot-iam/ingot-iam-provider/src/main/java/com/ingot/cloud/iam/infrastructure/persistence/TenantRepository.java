@@ -60,10 +60,10 @@ public class TenantRepository {
     }
 
     /**
-     * 按 ID 集合读取未删除组织。
+     * 按 ID 集合读取会员可用的组织。
      *
      * @param ids 组织 ID
-     * @return 未删除组织
+     * @return 启用且未删除的组织
      */
     public List<IamTenantEntity> listByIds(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -71,6 +71,7 @@ public class TenantRepository {
         }
         return tenants.selectList(Wrappers.<IamTenantEntity>lambdaQuery()
                 .in(IamTenantEntity::getId, ids.stream().map(BigInteger::valueOf).toList())
+                .eq(IamTenantEntity::getEnabled, true)
                 .isNull(IamTenantEntity::getDeletedAt)
                 .orderByAsc(IamTenantEntity::getId));
     }
@@ -88,7 +89,8 @@ public class TenantRepository {
      * 按持锁读到的版本条件更新已锁定组织的设置并递增版本。
      * @param id 已授权组织 ID
      * @param name 组织名称
-     * @param avatar 头像引用，可清空；入库只保存 {@code bucket/objectName}
+     * @param avatar 头像引用标识，可清空
+     * @param supplied 本次是否写入头像
      * @param enabled 启用状态，为空时保持原值
      * @param version 持锁读到的版本
      * @return 受影响行数；为 0 表示版本已被并发改写
@@ -105,11 +107,11 @@ public class TenantRepository {
                 .set(IamTenantEntity::getPlanId, planId == null ? null : BigInteger.valueOf(planId)));
     }
 
-    public int update(long id, String name, String avatar, Boolean enabled, BigInteger version) {
+    public int update(long id, String name, String avatar, boolean supplied, Boolean enabled, BigInteger version) {
         return tenants.update(Wrappers.<IamTenantEntity>lambdaUpdate()
                 .eq(IamTenantEntity::getId, BigInteger.valueOf(id))
                 .eq(IamTenantEntity::getVersion, version)
-                .set(IamTenantEntity::getName, name).set(IamTenantEntity::getAvatar, IamOssPaths.store(avatar))
+                .set(IamTenantEntity::getName, name).set(supplied, IamTenantEntity::getAvatar, IamOssPaths.store(avatar))
                 .set(enabled != null, IamTenantEntity::getEnabled, enabled)
                 .set(IamTenantEntity::getVersion, version.add(BigInteger.ONE)));
     }

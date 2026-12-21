@@ -4,7 +4,6 @@ import com.ingot.cloud.iam.application.identity.CurrentIdentityService;
 import com.ingot.cloud.iam.domain.shared.IamIds;
 import com.ingot.cloud.iam.application.shared.IamPages;
 import com.ingot.framework.commons.error.BizException;
-import com.ingot.framework.commons.model.download.DownloadLink;
 import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.IamReasonCode;
@@ -60,21 +59,6 @@ public class TenantDownloadService {
         DownloadOwner owner = owner();
         try {
             return downloads.get(owner, IamIds.require(taskId));
-        } catch (DownloadCenterException exception) {
-            throw translate(exception);
-        }
-    }
-
-    /**
-     * 签发当前成员任务的下载链接。
-     *
-     * @param taskId 任务 ID
-     * @return 链接
-     */
-    public DownloadLink link(String taskId) {
-        DownloadOwner owner = owner();
-        try {
-            return downloads.link(owner, IamIds.require(taskId));
         } catch (DownloadCenterException exception) {
             throw translate(exception);
         }

@@ -77,6 +77,11 @@ public class FieldAccessEvaluator {
         return snapshots.snapshotFresh(tenantId, resource);
     }
 
+    /** 读取租户成员头像的当前字段配置。 */
+    public FieldPolicySnapshot tenantAvatar(long tenantId) {
+        return snapshots.tenantAvatar(tenantId);
+    }
+
     /** 缓存 loader 使用当前默认引用缓存；业务写入调用 snapshotFresh。 */
     public FieldPolicySnapshot snapshotCachedConfiguration(long tenantId, ResourceKey resource) {
         return snapshots.snapshotCachedConfiguration(tenantId, resource);
@@ -206,6 +211,11 @@ public class FieldAccessEvaluator {
 
     private FieldBatch prepareResolved(FieldPolicySnapshot snapshot, long viewerId, java.util.Collection<Long> targetIds,
             Map<Selection, Boolean> viewers, boolean includeRowOperations) {
+        // 无目标规则时部门不会参与行级字段匹配，操作规则仍按查看者独立求值。
+        if (snapshot.rules().isEmpty()) {
+            return new FieldBatch(snapshot, List.of(), Map.of(),
+                    includeRowOperations ? rowOperations(snapshot, viewerId, viewers) : Map.of());
+        }
         Set<BigInteger> ids = targetIds.stream().map(BigInteger::valueOf).collect(Collectors.toSet());
         ids.add(BigInteger.valueOf(viewerId));
         Map<Long, List<String>> departments = new LinkedHashMap<>();
@@ -246,7 +256,8 @@ public class FieldAccessEvaluator {
     private Map<String, FieldOperations> rowOperations(FieldPolicySnapshot snapshot, long viewerId,
             Map<Selection, Boolean> viewers) {
         Map<String, FieldOperations> operations = new LinkedHashMap<>();
-        String update = snapshot.baseline().isEmpty() ? "" : updateAction(snapshot.resource());
+        String update = snapshot.baseline().isEmpty() || snapshot.operationRules().isEmpty()
+                ? "" : updateAction(snapshot.resource());
         for (var field : snapshot.baseline().keySet()) {
             var matched = matchedOperations(snapshot, viewerId, update, field, viewers);
             var baseline = matched == null ? snapshot.operationDefaults().getOrDefault(field, FieldOperations.NONE) : matched;

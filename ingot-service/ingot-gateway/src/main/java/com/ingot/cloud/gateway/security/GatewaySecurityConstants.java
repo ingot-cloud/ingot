@@ -70,7 +70,7 @@ public class GatewaySecurityConstants {
     // ---- 审计 / 违规规则编码 ----
 
     /** 限流触发自动封禁时写入审计的 ruleCode。 */
-    public static final String RULE_CODE_RATE_LIMIT = "RATE_LIMIT";
+    public static final String RULE_CODE_RATE_LIMIT = com.ingot.framework.commons.constants.RedisKeyConstants.Gateway.RATE_LIMIT;
 
     // ---- PassToken ----
 

@@ -167,13 +167,13 @@ public class CatalogApplicationRepository {
      * @param baseline 是否基础开通
      * @param currentVersion 锁定后的当前版本
      */
-    public void updateApplication(long id, String name, String description, String icon, int sortOrder,
+    public void updateApplication(long id, String name, String description, String icon, boolean supplied, int sortOrder,
                                   boolean baseline, BigInteger currentVersion) {
         applications.update(Wrappers.<IamApplicationEntity>lambdaUpdate()
                 .eq(IamApplicationEntity::getId, BigInteger.valueOf(id))
                 .set(IamApplicationEntity::getName, name)
                 .set(IamApplicationEntity::getDescription, description)
-                .set(IamApplicationEntity::getIcon, icon)
+                .set(supplied, IamApplicationEntity::getIcon, icon)
                 .set(IamApplicationEntity::getSortOrder, sortOrder)
                 .set(IamApplicationEntity::getBaseline, baseline)
                 .set(IamApplicationEntity::getVersion, currentVersion.add(BigInteger.ONE)));

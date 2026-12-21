@@ -7,7 +7,8 @@ import static com.ingot.release.ReleaseArchive.*
 /** 两仓共享 web.json。只复制明确选中的文件，保留原有 dist 和 h2 校验。 */
 final class WebDelivery {
     private static final List ENDS = ['platform', 'tenant']
-    private static final List TEMPLATES = ['Dockerfile', 'app.conf.template', 'api.conf.template', 'ingress.conf.template']
+    private static final List TEMPLATES = ['Dockerfile', 'app.conf.template', 'api.conf.template', 'ingress.conf.template',
+            'file.locations.conf', 'file.private.conf.template', 'edge.inc']
     private static final List DELIVERY = ['deploy.sh', 'README.md', 'frontend.example.yaml', 'images.tsv']
 
     static void select(Map opts, String env, String expected) {

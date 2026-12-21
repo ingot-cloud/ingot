@@ -39,6 +39,8 @@ import static org.mockito.Mockito.when;
 class EntitlementServiceTest {
     private JdbcTemplate jdbc;
     private IamAccess access;
+    private final com.ingot.cloud.iam.application.asset.MemberAvatarAccess avatars =
+            mock(com.ingot.cloud.iam.application.asset.MemberAvatarAccess.class);
     private EntitlementService service;
 
     @BeforeEach
@@ -115,7 +117,7 @@ class EntitlementServiceTest {
                 com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.tenants(dataSource),
                 new EntitlementResolver(com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.catalog(dataSource),
                         com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.catalogs(dataSource)),
-                new DataSourceTransactionManager(dataSource));
+                avatars, new DataSourceTransactionManager(dataSource));
     }
 
     @Test
@@ -176,7 +178,7 @@ class EntitlementServiceTest {
                 """);
         jdbc.update("""
                 INSERT INTO iam_tenant_member(id,tenant_id,status,display_name,avatar)
-                VALUES (50,10,'ACTIVE','张三','bucket/a.png')
+                VALUES (50,10,'ACTIVE','张三','7b4bcfc7-be88-410b-ad48-26eb67cb56a8')
                 """);
         jdbc.update("""
                 INSERT INTO iam_audience_member(tenant_id,application_id,member_id) VALUES (10,3,50),(10,3,99)
@@ -190,12 +192,14 @@ class EntitlementServiceTest {
         jdbc.update("INSERT INTO iam_audience_group(tenant_id,application_id,group_id) VALUES (10,3,80),(10,3,81)");
         when(access.require(any(), any())).thenReturn(new ActiveIdentity(
                 new AuthorizationContext(AuthorizationDomain.TENANT, "10", "2", "1002"), "0", "0", null));
+        assertNull(service.getAudience("3").record().members().getFirst().avatar());
+        when(avatars.visible(any(), any())).thenReturn(java.util.Set.of(java.math.BigInteger.valueOf(50)));
         var view = service.getAudience("3");
         assertEquals("4", view.version());
         assertEquals(AudienceKind.SELECTED, view.record().kind());
         assertEquals("50", view.record().members().getFirst().id());
         assertEquals("张三", view.record().members().getFirst().name());
-        assertEquals("bucket/a.png", view.record().members().getFirst().avatar());
+        assertEquals("7b4bcfc7-be88-410b-ad48-26eb67cb56a8", view.record().members().getFirst().avatar());
         assertEquals("99", view.record().members().get(1).id());
         assertEquals(AudienceView.RESTRICTED_NAME, view.record().members().get(1).name());
         assertNull(view.record().members().get(1).avatar());

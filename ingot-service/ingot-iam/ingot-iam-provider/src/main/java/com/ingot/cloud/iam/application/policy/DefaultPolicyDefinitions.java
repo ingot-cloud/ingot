@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.policy;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -49,7 +50,7 @@ public final class DefaultPolicyDefinitions {
      * @return 按字段键索引的访问
      */
     public static Map<String, FieldAccess> fieldAccess(String definition, ResourceDescriptor resource) {
-        return fieldMap(definition, false, resource);
+        return fieldMap(parse(definition), false, resource);
     }
 
     /**
@@ -60,7 +61,7 @@ public final class DefaultPolicyDefinitions {
      * @return 按字段键索引的上限
      */
     public static Map<String, FieldAccess> fieldCeiling(String definition, ResourceDescriptor resource) {
-        return fieldMap(definition, true, resource);
+        return fieldMap(parse(definition), true, resource);
     }
 
     /**
@@ -92,8 +93,11 @@ public final class DefaultPolicyDefinitions {
         return access;
     }
 
-    private static Map<String, FieldAccess> fieldMap(String definition, boolean ceiling, ResourceDescriptor resource) {
-        FieldBody body = IamJsonCodec.read(definition, FIELD);
+    static FieldBody parse(String definition) {
+        return IamJsonCodec.read(definition, FIELD);
+    }
+
+    static Map<String, FieldAccess> fieldMap(FieldBody body, boolean ceiling, ResourceDescriptor resource) {
         Map<String, FieldVisibility> configured = ceiling
                 ? body == null || body.ceiling() == null ? Map.of() : body.ceiling()
                 : body == null || body.fields() == null ? Map.of() : body.fields();
@@ -116,7 +120,10 @@ public final class DefaultPolicyDefinitions {
      * @return 按字段键索引的操作能力
      */
     public static Map<String, FieldOperations> fieldOperations(String definition, boolean ceiling, ResourceDescriptor resource) {
-        FieldBody body = IamJsonCodec.read(definition, FIELD);
+        return operations(parse(definition), ceiling, resource);
+    }
+
+    static Map<String, FieldOperations> operations(FieldBody body, boolean ceiling, ResourceDescriptor resource) {
         Map<String, FieldOperations> configured = body == null ? Map.of()
                 : ceiling ? body.operationCeiling() : body.operations();
         configured = configured == null ? Map.of() : configured;
@@ -136,7 +143,17 @@ public final class DefaultPolicyDefinitions {
         return new FieldAccess(visibility, visibility != FieldVisibility.HIDDEN && field.editable());
     }
 
-    private record FieldBody(Map<String, FieldVisibility> fields, Map<String, FieldVisibility> ceiling,
+    record FieldBody(Map<String, FieldVisibility> fields, Map<String, FieldVisibility> ceiling,
             Map<String, FieldOperations> operations, Map<String, FieldOperations> operationCeiling) {
+        FieldBody {
+            fields = freeze(fields);
+            ceiling = freeze(ceiling);
+            operations = freeze(operations);
+            operationCeiling = freeze(operationCeiling);
+        }
+
+        private static <T> Map<String, T> freeze(Map<String, T> input) {
+            return input == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(input));
+        }
     }
 }

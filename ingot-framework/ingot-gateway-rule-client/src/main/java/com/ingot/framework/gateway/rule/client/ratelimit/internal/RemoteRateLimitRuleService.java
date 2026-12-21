@@ -57,4 +57,11 @@ public class RemoteRateLimitRuleService implements RateLimitRuleService {
         cache.evictAll();
         log.debug("[RateLimit] remote snapshot evicted");
     }
+
+    @Override
+    public RateLimitSnapshot fileSnapshot() {
+        var raw = fetcher.fetchForFile();
+        if (raw.getRateLimitRules() == null) throw new IllegalStateException("Missing file rate policy");
+        return cache.get(raw);
+    }
 }

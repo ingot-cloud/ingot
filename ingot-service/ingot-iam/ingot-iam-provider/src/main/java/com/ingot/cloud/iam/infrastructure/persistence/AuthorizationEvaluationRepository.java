@@ -77,6 +77,11 @@ public class AuthorizationEvaluationRepository {
         return assignments.listPlatformDirect(actor.domain(), GrantStatus.ACTIVE, SubjectType.MEMBER, memberId);
     }
 
+    /** 平台显式授权需要额外排除自授记录。 */
+    public java.util.Set<BigInteger> selfAssigned(AuthorizationContext actor) {
+        return java.util.Set.copyOf(assignments.selfAssigned(new BigInteger(actor.memberId())));
+    }
+
     /**
      * 读取当前成员通过组主体展开的有效分配。
      *

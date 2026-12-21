@@ -179,8 +179,9 @@ public class InOAuth2ResourceServerConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(OnlineTokenService.class)
-    public OnlineTokenService onlineTokenService(com.ingot.framework.commons.model.bff.SessionAuthorityClientProperties properties) {
-        return new com.ingot.framework.security.oauth2.server.authorization.RemoteSessionAuthority(properties);
+    public OnlineTokenService onlineTokenService(com.ingot.framework.commons.model.bff.SessionAuthorityClientProperties properties,
+            org.springframework.beans.factory.ObjectProvider<com.ingot.framework.security.file.FileIsolation.Transport> transport) {
+        return new com.ingot.framework.security.oauth2.server.authorization.RemoteSessionAuthority(properties,transport.getIfAvailable());
     }
 
     /**

@@ -2,14 +2,19 @@ package com.ingot.cloud.gateway.error;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.framework.commons.constants.BffConstants;
+import com.ingot.framework.commons.constants.ServiceNameConstants;
 import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.net.ConnectException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,6 +26,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class GatewayErrorWebExceptionHandlerTest {
     private final ObjectMapper json = new ObjectMapper();
     private final GatewayErrorWebExceptionHandler handler = new GatewayErrorWebExceptionHandler(json);
+
+    @Test
+    void iamConnectionFailureUsesMatchedRouteAndKeepsSession() throws Exception {
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/v1/tenant/members").build());
+        var route = Route.async().id("iam").uri("lb://" + ServiceNameConstants.IAM_SERVICE)
+                .predicate(request -> true).build();
+        exchange.getAttributes().put(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR, route);
+        handler.handle(exchange, new ConnectException("fixture-diagnostic")).block();
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+        var body = json.readTree(exchange.getResponse().getBodyAsString().block());
+        assertEquals(BaseErrorCode.REQUEST_FALLBACK.getCode(), body.path("code").asText());
+        assertFalse(body.toString().contains("fixture-diagnostic"));
+        assertFalse(exchange.getResponse().getHeaders().containsKey("Set-Cookie"));
+        assertSafe(new ConnectException("fixture-diagnostic"), HttpStatus.INTERNAL_SERVER_ERROR,
+                BaseErrorCode.INTERNAL_SERVER_ERROR);
+    }
 
     @Test
     void unexpectedGatewayFailureReturnsSafeHttp500() throws Exception {

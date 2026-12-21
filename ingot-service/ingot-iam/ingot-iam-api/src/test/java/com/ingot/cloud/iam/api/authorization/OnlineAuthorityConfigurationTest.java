@@ -79,4 +79,17 @@ class OnlineAuthorityConfigurationTest {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(user, "unused", List.of()));
     }
+
+    @Test void onlyAnExplicitInvalidIdentityChangesTheSession() {
+        var remote = mock(RemoteIamAuthorizationService.class);
+        when(remote.snapshot(any())).thenReturn(R.error("IdentityInvalid","invalid"))
+                .thenReturn(R.error("S0401","service authentication"))
+                .thenReturn(R.error("AuthorizationUnavailable","offline"));
+        for (String code : List.of("IdentityInvalid","AuthorizationUnavailable","AuthorizationUnavailable")) {
+            var failure = assertThrows(com.ingot.framework.commons.error.BizException.class,
+                    () -> OnlineAuthorityConfiguration.snapshot(remote, 0, 1));
+            assertEquals(code, failure.getCode());
+        }
+    }
+
 }

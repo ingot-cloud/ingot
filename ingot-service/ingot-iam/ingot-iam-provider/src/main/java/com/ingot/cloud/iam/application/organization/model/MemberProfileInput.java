@@ -29,7 +29,7 @@ import com.ingot.framework.commons.annotation.field.*;
  * @since 1.0.0
  * @param expectedVersion 成员读取版本
  * @param displayName 显示名，可空表示不修改
- * @param avatar 头像，可空表示不修改；可提交时效链接或对象路径，入库只保存路径
+ * @param avatar 头像，可空表示不修改；仅接受上传凭证，显式 null 表示清空
  * @param phone 当前域联系手机号，可空表示不修改；不修改登录信息，不可编辑或脱敏占位由服务拒绝
  * @param email 当前域联系邮箱，可空表示不修改；不修改账号信息，不可编辑或脱敏占位由服务拒绝
  * @param suppliedFields 实际提交的键，仅服务端校验使用；平台显式 null 同样校验字段权限
@@ -39,7 +39,7 @@ import com.ingot.framework.commons.annotation.field.*;
 public record MemberProfileInput(
         @PublicField @NotBlank @Schema(description = "成员读取版本", requiredMode = Schema.RequiredMode.REQUIRED) String expectedVersion,
         @Schema(description = "显示名，可空表示不修改") @FieldBinding(key = MemberFieldKey.VALUE_DISPLAY_NAME, uses = FieldUse.WRITE) String displayName,
-        @Schema(description = "头像，可空表示不修改；可提交时效链接或对象路径，入库只保存路径") @FieldBinding(key = MemberFieldKey.VALUE_AVATAR, uses = FieldUse.WRITE) String avatar,
+        @Schema(description = "头像，可空表示不修改；仅接受上传凭证，显式 null 表示清空") @FieldBinding(key = MemberFieldKey.VALUE_AVATAR, uses = FieldUse.WRITE) String avatar,
         @Schema(description = "当前域联系手机号，可空表示不修改；不修改全局登录手机号") @FieldBinding(key = MemberFieldKey.VALUE_PHONE, uses = FieldUse.WRITE) String phone,
         @Schema(description = "当前域联系邮箱，可空表示不修改；不修改全局账号邮箱") @FieldBinding(key = MemberFieldKey.VALUE_EMAIL, uses = FieldUse.WRITE) String email,
         @com.fasterxml.jackson.annotation.JsonIgnore @Schema(hidden = true) java.util.Set<String> suppliedFields) {

@@ -14,12 +14,20 @@ import com.ingot.framework.commons.model.iam.*;
  * </p>
  *
  * @param resource 服务器接入的资源
+ * @param fresh 显式缩短读取缓存窗口至单次请求，不授予额外权限
  * @param actionCodes 精确操作编码
  * @author jy
  * @since 1.0.0
  */
 public record AuthorizationRequest(@NotNull @Valid ResourceKey resource,
-        @NotEmpty @Size(max = AuthorizationRequest.MAX_ACTIONS) List<@NotBlank String> actionCodes) {
+        @NotEmpty @Size(max = AuthorizationRequest.MAX_ACTIONS) List<@NotBlank String> actionCodes,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+        boolean fresh) {
+    /** 默认沿用已注册操作的缓存语义。 */
+    public AuthorizationRequest(ResourceKey resource, List<String> actionCodes) {
+        this(resource, actionCodes, false);
+    }
+
     /** 同一次资源求值的最大精确操作数。 */
     public static final int MAX_ACTIONS = 100;
 

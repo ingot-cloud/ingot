@@ -59,6 +59,7 @@ public class MemberUserTenant extends BaseModel<MemberUserTenant> {
     /**
      * 头像
      */
+    @com.fasterxml.jackson.databind.annotation.JsonSerialize(using=com.ingot.framework.commons.model.common.FileRef.Avatar.class)
     private String avatar;
 
     /**

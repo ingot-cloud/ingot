@@ -317,7 +317,7 @@ public class MemberQueryService {
         fields.requireFilters(snapshot, viewerId, BuiltinResourceProviders.TENANT_MEMBER_RESOURCE, action.getCode(), scope, submitted);
         Page<IamTenantMemberEntity> result = members.pageTenant(tenantId, scope, phone, email,
                 IamIds.optional(departmentId), status, page, pageSize);
-        Map<BigInteger, IamAccountEntity> accounts = members.accountContacts(result.getRecords().stream()
+        Map<BigInteger, IamAccountEntity> accounts = members.loginPhones(result.getRecords().stream()
                 .map(IamTenantMemberEntity::getAccountId).filter(java.util.Objects::nonNull).toList());
         Map<BigInteger, List<MemberDepartmentView>> departments = members.departmentViews(tenantId,
                 result.getRecords().stream().map(IamTenantMemberEntity::getId).toList());
@@ -371,7 +371,7 @@ public class MemberQueryService {
         for (IamTenantMemberEntity row : rows) {
             byId.put(row.getId().toString(), row);
         }
-        Map<BigInteger, IamAccountEntity> accounts = members.accountContacts(rows.stream()
+        Map<BigInteger, IamAccountEntity> accounts = members.loginPhones(rows.stream()
                 .map(IamTenantMemberEntity::getAccountId).filter(java.util.Objects::nonNull).toList());
         Map<BigInteger, List<MemberDepartmentView>> departments = members.departmentViews(tenantId,
                 rows.stream().map(IamTenantMemberEntity::getId).toList());
@@ -588,10 +588,17 @@ public class MemberQueryService {
     private List<ResourceDetail<MemberRecord>> projectMembers(FieldAccessEvaluator.FieldBatch batch,
             ObjectCapabilities.Snapshot caps, List<MemberRecord> raws, List<String> versions) {
         var rowCapabilities = capabilities.tenantMembers(caps, raws);
-        List<ResourceDetail<MemberRecord>> items = new ArrayList<>();
+        List<ResourceDetail<MemberRecord>> items = new ArrayList<>(raws.size());
+        // 仅本次分页、同一查看者。无目标规则时可复用字段投影，仍须逐行判断操作权限。
+        Map<Boolean, Map<String, FieldAccess>> uniform = batch.rules().isEmpty() ? new java.util.HashMap<>(2) : null;
         for (int index = 0; index < raws.size(); index++) {
-            items.add(detail(batch, rowCapabilities.get(raws.get(index).id()), raws.get(index), versions.get(index),
-                    false, null));
+            var raw = raws.get(index);
+            var target = rowCapabilities.get(raw.id());
+            long id = IamIds.require(raw.id());
+            boolean update = tenantUpdateAllowed(target);
+            var access = uniform == null ? memberFields(batch, id, update, false, null)
+                    : uniform.computeIfAbsent(update, allowed -> memberFields(batch, id, allowed, false, null));
+            items.add(projectDetail(batch, target, raw, versions.get(index), access));
         }
         return items;
     }
@@ -599,9 +606,15 @@ public class MemberQueryService {
     private ResourceDetail<MemberRecord> detail(FieldAccessEvaluator.FieldBatch batch,
             Map<String, ObjectCapability> targetCapabilities, MemberRecord raw, String version, boolean retainTimes,
             Map<String, FieldAccess> writeFields) {
-        boolean canUpdate = tenantUpdateAllowed(targetCapabilities);
+        var access = memberFields(batch, IamIds.require(raw.id()), tenantUpdateAllowed(targetCapabilities),
+                retainTimes, writeFields);
+        return projectDetail(batch, targetCapabilities, raw, version, access);
+    }
+
+    private Map<String, FieldAccess> memberFields(FieldAccessEvaluator.FieldBatch batch, long id, boolean canUpdate,
+            boolean retainTimes, Map<String, FieldAccess> writeFields) {
         Map<String, FieldAccess> access = new LinkedHashMap<>();
-        fields.memberAccess(batch, IamIds.require(raw.id())).forEach((key, read) -> {
+        fields.memberAccess(batch, id).forEach((key, read) -> {
             var write = writeFields == null ? read : writeFields.getOrDefault(key, HIDDEN_FIELD);
             boolean editable = canUpdate && read.visibility() != FieldVisibility.HIDDEN
                     && write.visibility() != FieldVisibility.HIDDEN && write.editable();
@@ -613,6 +626,12 @@ public class MemberQueryService {
             access.put(MemberTimeFields.LAST_LOGIN_AT, readonly);
             access.put(MemberTimeFields.UPDATED_AT, readonly);
         }
+        return java.util.Collections.unmodifiableMap(access);
+    }
+
+    private ResourceDetail<MemberRecord> projectDetail(FieldAccessEvaluator.FieldBatch batch,
+            Map<String, ObjectCapability> targetCapabilities, MemberRecord raw, String version,
+            Map<String, FieldAccess> access) {
         return ResourceDetailFactory.of(fields.project(raw, access, BuiltinResourceProviders.TENANT_MEMBER_RESOURCE, batch.snapshot().masks()),
                 access, targetCapabilities, version);
     }
@@ -642,14 +661,14 @@ public class MemberQueryService {
     }
 
     private static MemberRecord platformMember(IamPlatformMemberEntity row, IamAccountEntity account) {
-        return new MemberRecord(row.getId().toString(), row.getDisplayName(), row.getAvatar(),
+        return new MemberRecord(row.getId().toString(), row.getDisplayName(), MemberRecord.avatarColumn(row.getAvatar()),
                 row.getPhone(), row.getEmail(),
                 account == null ? null : account.getUsername(), loginPhone(account), row.getStatus(), List.of(),
                 null, null, null);
     }
 
     private static MemberRecord platformMemberDetail(IamPlatformMemberEntity row, IamAccountEntity account) {
-        return new MemberRecord(row.getId().toString(), row.getDisplayName(), row.getAvatar(),
+        return new MemberRecord(row.getId().toString(), row.getDisplayName(), MemberRecord.avatarColumn(row.getAvatar()),
                 row.getPhone(), row.getEmail(), account == null ? null : account.getUsername(), loginPhone(account),
                 row.getStatus(), List.of(), utcInstant(row.getCreatedAt()),
                 account == null ? null : utcInstant(account.getLastLoginAt()), utcInstant(row.getUpdatedAt()));
@@ -661,13 +680,13 @@ public class MemberQueryService {
 
     private static MemberRecord tenantMember(IamTenantMemberEntity row, List<MemberDepartmentView> departments,
                                              String loginPhone) {
-        return new MemberRecord(row.getId().toString(), row.getDisplayName(), row.getAvatar(), row.getPhone(),
+        return new MemberRecord(row.getId().toString(), row.getDisplayName(), MemberRecord.avatarColumn(row.getAvatar()), row.getPhone(),
                 row.getEmail(), null, loginPhone, row.getStatus(), departments, null, null, null);
     }
 
     private MemberRecord tenantMemberDetail(IamTenantMemberEntity row, List<MemberDepartmentView> departments) {
         IamAccountEntity account = row.getAccountId() == null ? null : members.accountLoginInfo(row.getAccountId());
-        return new MemberRecord(row.getId().toString(), row.getDisplayName(), row.getAvatar(), row.getPhone(),
+        return new MemberRecord(row.getId().toString(), row.getDisplayName(), MemberRecord.avatarColumn(row.getAvatar()), row.getPhone(),
                 row.getEmail(), null, loginPhone(account), row.getStatus(), departments, utcInstant(row.getCreatedAt()),
                 account == null ? null : utcInstant(account.getLastLoginAt()), utcInstant(row.getUpdatedAt()));
     }

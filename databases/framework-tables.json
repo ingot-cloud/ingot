@@ -67,6 +67,22 @@
         "ingot_iam",
         "ingot_member"
       ]
+    },
+    {
+      "module": "ingot-file-client",
+      "schema": "ingot-framework/ingot-file-client/src/main/resources/file-binding.sql",
+      "tables": [
+        "fw_file_operation",
+        "fw_file_binding",
+        "fw_file_reference",
+        "fw_file_outbox",
+        "fw_file_source_request",
+        "fw_file_nonce"
+      ],
+      "services": [
+        "ingot_iam",
+        "ingot_member"
+      ]
     }
   ],
   "serviceBundles": {

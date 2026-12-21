@@ -8,7 +8,7 @@ import static com.ingot.release.ReleaseArchive.*
 
 /** 明确归集公共材料与可选组件；运行凭据由独立的受控快照进程处理。 */
 class ReleaseMaterials {
-    static final List SERVICES = ['auth','bff','gateway','iam','member','security']
+    static final List SERVICES = ['auth','bff','gateway','iam','member','security','file']
     static final List PROXY = ['nginx-domains.conf','nginx-ip.conf','application.locations.conf','application.security.conf','README.md']
     static final Map MIGRATIONS = [auth: com.ingot.bootstrap.InstallScripts.migrations('auth').collect { it.substring('databases/'.length()) },
                                     iam: com.ingot.bootstrap.InstallScripts.migrations('iam').collect { it.substring('databases/'.length()) }]
@@ -108,7 +108,7 @@ class ReleaseMaterials {
                     dependency:'preserve-unselected-services', upgrade:'requires-verified-source-baseline']
         }
         copy(repo.resolve('deploy/release/database/history.sql'),dir.resolve('databases/history.sql'))
-        services.findAll { it in ['auth','iam','member','security'] }.each { service ->
+        services.findAll { it in ['auth','iam','member','security','file'] }.each { service ->
             def contract = repo.resolve("deploy/release/database/${service}.json")
             def snapshot = read(contract)
             if (full) snapshot.sources.each { path, digest ->

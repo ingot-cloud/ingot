@@ -41,8 +41,8 @@ RELEASES = BASE / "releases"
 ARTIFACTS = BASE / "artifacts"
 REVISIONS = BASE / "config/revisions"
 PENDING = STATE / "pending.json"
-SERVICES = {"auth", "iam", "gateway", "security", "bff", "member"}
-ORDER = ["security", "iam", "auth", "member", "bff", "gateway"]
+SERVICES = {"auth", "iam", "gateway", "security", "bff", "member", "file"}
+ORDER = ["security", "iam", "auth", "member", "file", "bff", "gateway"]
 SIGNIN = {
     "platform-login",
     "platform-authorize",
@@ -539,7 +539,7 @@ def external(a, r, prior):
         incarnation=r["incarnation"],
         target=key(paths(r)),
         nacos=expected,
-        databases={s: "" for s in ("auth", "iam", "member", "security")},
+        databases={s: "" for s in ("auth", "iam", "member", "security", "file")},
         ledger="",
         switchStopped=False,
         compatible=False,

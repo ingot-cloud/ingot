@@ -17,6 +17,8 @@ public class BffLedgerResult {
     private LoginTransaction transaction;
     /** 权威正式会话。 */
     private BffSession session;
+    /** 仅 Gateway 读取 Cookie 时由 Auth 对同一实际 AT 验签并核验在线身份。 */
+    private AuthorityIdentity relayIdentity;
     /** NX/确认等条件操作是否成功。 */
     private boolean accepted;
     /** TTL等非敏感计数。 */

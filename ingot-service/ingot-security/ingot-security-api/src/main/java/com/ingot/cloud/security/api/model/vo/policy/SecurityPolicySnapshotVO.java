@@ -32,7 +32,7 @@ public class SecurityPolicySnapshotVO implements Serializable {
     private List<RateLimitRuleVO> rateLimitRules;
 
     /**
-     * 黑白名单条目列表，对应 {@code gateway_ip_list} 当前有效记录。
+     * 黑白名单条目列表，对应 {@code gateway_ip_list} 全量记录，按请求判断生效时间。
      */
     private List<IpListItemVO> ipList;
 
@@ -47,7 +47,7 @@ public class SecurityPolicySnapshotVO implements Serializable {
     private ViolationEscalationVO violationEscalation;
 
     /**
-     * 快照单调递增版本号；任意策略变更后递增，供 SDK 增量比对与 InvalidationBus 通知。
+     * 完整策略的内容标识，仅作相等性比较，不表示时间或先后顺序。
      */
     private long version;
 }

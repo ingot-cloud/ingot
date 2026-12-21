@@ -48,7 +48,7 @@ public class PlatformSessionVO implements Serializable {
     /**
      * 用户头像，IAM 不可用或非管理用户时为空。
      */
-    private String avatar;
+    private com.ingot.framework.commons.model.common.FileRef avatar;
 
     private Long tenantId;
 

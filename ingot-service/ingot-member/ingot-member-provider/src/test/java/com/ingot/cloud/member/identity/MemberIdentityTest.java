@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import com.ingot.cloud.member.api.model.domain.MemberUser;
-import com.ingot.cloud.member.api.model.domain.MemberUserTenant;
+import com.ingot.framework.commons.model.common.TenantMainDTO;
 import com.ingot.cloud.member.service.biz.BizUserService;
 import com.ingot.cloud.member.service.domain.MemberUserService;
 import com.ingot.cloud.member.service.domain.MemberUserTenantService;
@@ -54,10 +54,9 @@ class MemberIdentityTest {
 
     @Test
     void bindsRequestedTenantAndUsesItsRoles() {
-        var relation = new MemberUserTenant();
-        relation.setUserId(7L);
-        relation.setTenantId(23L);
-        when(tenants.getUserOrgs(7L)).thenReturn(List.of(relation));
+        var tenant = new TenantMainDTO();
+        tenant.setId("23");
+        when(tenants.loginTenants(7L, 23L)).thenReturn(List.of(tenant));
         when(roles.getUserRoles(7L)).thenAnswer(call -> {
             assertEquals(23L, TenantContextHolder.get());
             return List.of();
@@ -76,7 +75,12 @@ class MemberIdentityTest {
 
     @Test
     void doesNotInventDefaultTenant() {
-        assertNull(resolver.load(request).getTenant());
-        verifyNoInteractions(tenants);
+        var tenant = new TenantMainDTO();
+        tenant.setId("23");
+        when(tenants.loginTenants(7L, null)).thenReturn(List.of(tenant));
+        var result = resolver.load(request);
+        assertNull(result.getTenant());
+        assertEquals(List.of(tenant), result.getAllows());
+        verifyNoInteractions(roles);
     }
 }

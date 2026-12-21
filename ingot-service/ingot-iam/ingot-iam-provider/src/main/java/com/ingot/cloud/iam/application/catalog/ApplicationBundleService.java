@@ -64,7 +64,7 @@ public class ApplicationBundleService {
             entity.setName(application.name());
             entity.setDescription(CatalogOperations.nullable(application.description()));
             operationsContext.access().require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_APPLICATION_CREATE);
-            entity.setIcon(operationsContext.images().bind(actor.context(), ImageUploadPurpose.APPLICATION_CREATE, null, CatalogOperations.nullable(application.icon()), null));
+            entity.setIcon(operationsContext.images().bind(actor.context(), ImageUploadPurpose.APPLICATION_CREATE, Long.toString(appId), CatalogOperations.nullable(application.icon()), null));
             entity.setSortOrder(application.sortOrder());
             entity.setBaseline(application.baseline());
             entity.setEnabled(true);

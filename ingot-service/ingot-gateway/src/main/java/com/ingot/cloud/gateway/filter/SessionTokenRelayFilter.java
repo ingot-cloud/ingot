@@ -15,6 +15,8 @@ import com.ingot.framework.commons.constants.SecurityConstants;
 import com.ingot.framework.commons.model.bff.BffAppRegistration;
 import com.ingot.framework.commons.model.bff.BffFingerprintMode;
 import com.ingot.framework.commons.model.bff.BffSession;
+import com.ingot.framework.commons.model.bff.AuthorityIdentity;
+import com.ingot.framework.commons.utils.SecretPolicy;
 import com.ingot.framework.commons.model.bff.BffErrorCode;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
@@ -114,7 +116,11 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
                         return error(exchange, HttpStatus.UNAUTHORIZED);
                     builder.header(HeaderConstants.TENANT, session.getTenantId());
                 }
-                return chain.filter(exchange.mutate().request(builder.build()).build());
+                var forwarded = builder.build();
+                if (decision.identity() != null) {
+                    exchange.getAttributes().put(RELAY, new Relay(forwarded, decision.identity()));
+                }
+                return chain.filter(exchange.mutate().request(forwarded).build());
             });
     }
 
@@ -131,7 +137,15 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
                     || !app.getOauthClientId().equals(session.getClientId()) || session.getSid() == null
                     || session.getAccessToken() == null || !fingerprint(session, request))
                 return new Decision(null, HttpStatus.UNAUTHORIZED);
-            return new Decision(session, null);
+            var identity = result.getRelayIdentity();
+            if (identity != null && (!session.getSid().equals(identity.sid())
+                    || !session.getClientId().equals(identity.clientId())
+                    || !java.util.Objects.equals(session.getUserId(), identity.userId())
+                    || !java.util.Objects.equals(session.getTenantId(), java.util.Objects.toString(identity.tenantId(), null))
+                    || !SecretPolicy.permittedHeader(session.getAccessToken()))) {
+                return new Decision(null, HttpStatus.UNAUTHORIZED);
+            }
+            return new Decision(session, null, identity);
         }).defaultIfEmpty(new Decision(null, HttpStatus.UNAUTHORIZED))
                 .onErrorResume(org.springframework.web.server.ResponseStatusException.class, error -> Mono.just(new Decision(null,
                         error.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value() ? HttpStatus.UNAUTHORIZED : HttpStatus.SERVICE_UNAVAILABLE)));
@@ -167,6 +181,9 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Void> contextChanged(ServerWebExchange exchange) {
+        if ("/inner/file/v1/transfer-checks".equals(exchange.getRequest().getPath().value())) {
+            exchange.getResponse().getHeaders().set("X-FC-Error", "BFF_CONTEXT_CHANGED");
+        }
         exchange.getResponse().setStatusCode(HttpStatus.CONFLICT);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         try {
@@ -196,7 +213,26 @@ public class SessionTokenRelayFilter implements GlobalFilter, Ordered {
     }
 
     /** 单次源状态读取的决定，不捕获下游业务异常。 */
-    private record Decision(BffSession session, HttpStatus error) {
+    private static final String RELAY = SessionTokenRelayFilter.class.getName() + ".verified";
+
+    private record Relay(ServerHttpRequest request, AuthorityIdentity identity) {
+        @Override public String toString() { return "Relay[redacted]"; }
+    }
+
+    /** 只交给同一次中继、同一不可变请求的下一道过滤器。改写或过期必须重新核验。 */
+    public static AuthorityIdentity consume(ServerWebExchange exchange, String token, String sid) {
+        Object value = exchange.getAttributes().remove(RELAY);
+        if (!(value instanceof Relay relay) || relay.request() != exchange.getRequest()
+                || !sid.equals(relay.identity().sid()) || relay.identity().expiresAt() == null
+                || !relay.identity().expiresAt().isAfter(Instant.now())
+                || !(SecurityConstants.OAUTH2_BEARER_TYPE_WITH_SPACE + token).equals(
+                        relay.request().getHeaders().getFirst(HttpHeaders.AUTHORIZATION))
+                || !SecretPolicy.permittedHeader(token)) return null;
+        return relay.identity();
+    }
+
+    private record Decision(BffSession session, HttpStatus error, AuthorityIdentity identity) {
+        private Decision(BffSession session, HttpStatus error) { this(session, error, null); }
     }
 
 }

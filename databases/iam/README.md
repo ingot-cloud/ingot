@@ -1,6 +1,6 @@
 # IAM 数据库初始化
 
-环境工具和交付包的空库初装执行 [init/iam.sql](../init/iam.sql)。它在已经选定的库中建立 60 张运行表和正式种子，不删除、不创建、不切换数据库，也不另外导入应用、角色和菜单。平台账号为 `platform`，口令由执行器写入。DEV 未填写口令时使用 `11111111`，首次登录必须改密。
+环境工具和交付包的空库初装执行 [init/iam.sql](../init/iam.sql)。它在已经选定的库中建立 66 张运行表和正式种子，不删除、不创建、不切换数据库，也不另外导入应用、角色和菜单。平台账号为 `platform`，口令由执行器写入。DEV 未填写口令时使用 `11111111`，首次登录必须改密。
 
 [ingot_iam.sql](../ingot_iam.sql) 会删除并重建固定库名 `ingot_iam`。重新执行也会清空该库全部表及数据，历史表和其他遗留表随之清除。其他数据库不受影响。只在明确要清空这个固定库时手工执行，执行账号须具备建库、删库、建表及写入权限。
 
@@ -50,7 +50,7 @@ python3 databases/iam/test_bootstrap_seed.py
 mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.sql
 ```
 
-连接地址和执行账号按环境调整，密码通过客户端提示输入。这个文件自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立 60 张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL 自动提交。它不能保留或升级已有业务数据。环境工具的 init 不执行这个文件。
+连接地址和执行账号按环境调整，密码通过客户端提示输入。这个文件自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立 66 张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL 自动提交。它不能保留或升级已有业务数据。环境工具的 init 不执行这个文件。
 
 001–007及框架 DDL 是内部维护和测试来源，空库初装文件和手工重建文件都由它们生成。分片适用于明确选定的空库，按 manifest 的 001–005、框架 CREATE、006、007 顺序使用；框架 SQL 只投影 CREATE 段。验证应用启动器或历史人工夹具时，分片导入到 006 即可。
 
@@ -61,6 +61,7 @@ mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.
 - 一级 DIRECTORY 默认 `view_path = 'layout.main'`；有子菜单的二级 DIRECTORY 默认 `layout.simple`。PAGE 使用对应页面注册键；完整初始化和正式种子保持一致。
 - 正式应用的10个一级目录在 `iam_menu.icon` 保存 `ep:*` Iconify名称，两管理台已离线打包该图标集。已有目录的空图标通过 [019_root_menu_icons.sql](./migrations/019_root_menu_icons.sql) 补齐；单独重跑006仍跳过既有记录。
 - 正式应用编码为 `iam-platform`、`iam-tenant`、`platform-developer`、`platform-security` 和 `platform-member`。操作采用 `应用:资源:操作` 编码。既有管理页面 URL、路由名和视图键保留。
+- 文件治理预置 4 个平台资源、20 个精确操作、5 个页面。新库完整目录有 50 个资源、205 个操作、47 个菜单、95 个菜单操作关联。回收站要求 read 和 trash。SYSTEM 动态权限不代替文件内容、发布、跨租户、模板写入及销毁的显式固定角色授权。启用顺序见[文件接入](../../nacos/README.md#新项目文件接入)。
 - 此目录面向新建库。用完整脚本重建隔离测试库，测试角色按新操作码重新授予。历史补丁对应其发布时的旧目录。
 - IAM 与 Member 的图片暂存需要可用的私有对象存储 bucket。通过 `INGOT_OSS_ASSET_BUCKET` 配置，默认 `ingot-assets`。Member 库使用自己的 `databases/init/member.sql` 初始化暂存表。
 
@@ -128,7 +129,7 @@ IAM 文件只初始化 IAM 及其共库框架表。Auth、Member、Security 使�
 
 ## 字段字典与主键评估
 
-正式运行清单当前为59张表、501个字段（包含6张框架共库表）。字段说明只在权威DDL维护，完整初始化与[数据字典](../../docs/modules/iam/DATA-DICTIONARY.md)由`generate_database.py`同步生成；[逐表主键索引评估](../../docs/modules/iam/DATABASE-REVIEW.md)由`generate_database_review.py`生成。接收成员表新增Leaf显式主键；密码历史精简重复索引，公共API保持原样。已有库见[027/028升级说明](./migrations/README.md#027028-接收成员主键与密码历史索引)。
+正式运行清单包含 66 张表。字段说明只在权威DDL维护，完整初始化与[数据字典](../../docs/modules/iam/DATA-DICTIONARY.md)由`generate_database.py`同步生成；[逐表主键索引评估](../../docs/modules/iam/DATABASE-REVIEW.md)由`generate_database_review.py`生成。接收成员表新增Leaf显式主键；密码历史精简重复索引，公共API保持原样。已有库见[027/028升级说明](./migrations/README.md#027028-接收成员主键与密码历史索引)。
 
 已有库只补注释时，先阅读[026升级说明](./migrations/README.md#026-字段说明升级)。不要导入完整初始化文件，也不要直接绕过预检导入026。注释工具不连接任何默认库，必须显式选择目标并提供mysql配置文件；默认仅只读核对全部表，`--apply`才修改注释。
 

@@ -19,7 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param available 是否可新增选择
  * @param departments 真实且可披露的任职
  * @param implicitRoot 确实未绑定任何部门时可披露的根展示，不是持久化任职
- * @param avatar 当前候选已授权的头像时效链接，未设置或隐藏时省略
+ * @param avatar 当前候选已授权的头像文件引用，可见无图时为空，隐藏时省略
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "组织成员选择器候选")

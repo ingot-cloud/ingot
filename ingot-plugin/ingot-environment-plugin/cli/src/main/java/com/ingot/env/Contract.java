@@ -27,11 +27,11 @@ final class Contract {
     static final String ACTIVE_KID = "active-kid", TRUSTED_ROOTS = "trusted-roots", KEY_SET = "key-set";
     static final String SUITE = "suite", PRIVATE_KEY = "private-key";
     static final String PUBLIC_KEY = "public-key", INCARNATION = "incarnation";
-    static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, SECURITY_SERVICE);
+    static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, SECURITY_SERVICE, "file");
     static final Set<String> ENVS = Set.of(DEV, "test", "prod");
     static final Pattern REQUIRED = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)[}]");
     static final Pattern REFERENCE = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)(?=[:}])");
-    private static final Pattern PROTECTED = Pattern.compile("PASSWORD|SECRET|ACCESS_KEY|HMAC_KEY|CRYPTO_AES|IAM_DATABASE");
+    private static final Pattern PROTECTED = Pattern.compile("PASSWORD|SECRET|ACCESS_KEY|FC1_[A-Z_]+_KEY|HMAC_KEY|CRYPTO_AES|IAM_DATABASE");
     final Path root, source;
     final String env, group, digest;
     final Map<String, String> text = new TreeMap<>(), ring = new TreeMap<>(), pairs = new TreeMap<>();
@@ -65,7 +65,7 @@ final class Contract {
     static List<String> names(Path root, String group) throws IOException {
         try (var files = Files.list(root.resolve("nacos").resolve(group))) {
             var names = files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".yml")).sorted().toList();
-            require(names.size() == 13, "仓库模板必须有 13 个 Data ID");
+            require(names.size() == 14, "仓库模板必须有 14 个 Data ID");
             return names;
         }
     }
@@ -136,11 +136,12 @@ final class Contract {
 
     private static List<String> expectedImports(String s) {
         var names = switch (s) {
-            case AUTH -> List.of("common", "database", "service-auth", "security-messages");
+            case "file" -> List.of("common", "bff-apps", "security-gateway", "database", "security-policy", "service-file");
+            case AUTH -> List.of("common", "bff-apps", "database", "service-auth", "security-messages");
             case BFF -> List.of("common", "bff-apps", "security-crypto", "security-policy", "service-bff");
             case GATEWAY -> List.of("common", "bff-apps", "security-gateway", "service-gateway");
             case IAM, MEMBER -> List.of("common", "database", "security-crypto", "security-policy", "service-" + s);
-            default -> List.of("common", "database", "security-policy", "service-security");
+            default -> List.of("common", "database", "security-policy", "service-" + s);
         };
         return names.stream().map(n -> "in-" + n + ".yml").toList();
     }
@@ -204,7 +205,15 @@ final class Contract {
         var callers = map(at(security(AUTH), "session-authority.callers"));
         var others = new HashSet<>(SERVICES);
         others.remove(AUTH);
-        require(callers.keySet().equals(others), "请核对 Auth callers");
+        // FILE_ENTRY 只存在于文件通道。普通 File 仍须独立通过 RESOURCE 身份校验。
+        var expected = new HashSet<>(others);
+        expected.add("file-entry");
+        String entry = "${FILE_ENTRY_AUTHORITY_HMAC_KEY:}";
+        require(callers.keySet().equals(expected)
+                && "FILE_ENTRY".equals(at(callers.get("file-entry"), "role"))
+                && entry.equals(at(callers.get("file-entry"), "secret"))
+                && entry.equals(at(docs.get("in-service-file.yml"), "ingot.file-channel.entry-secret")),
+                "请核对 Auth callers 和 File 入口身份");
         for (String s : others) {
             var client = map(security(s).get("session-authority"));
             String role = Set.of(BFF, GATEWAY).contains(s) ? s.toUpperCase(Locale.ROOT) : "RESOURCE";

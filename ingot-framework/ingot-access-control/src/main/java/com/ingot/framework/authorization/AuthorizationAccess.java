@@ -30,7 +30,13 @@ public class AuthorizationAccess {
      * @return 同次求值
      */
     public AuthorizationDecision require(ResourceKey resource, String action) {
-        var result = client.evaluate(new AuthorizationRequest(resource, List.of(action)));
+        return require(resource,action,false);
+    }
+
+    /** 对实际交付前的授权跳过读取缓存及降级。 */
+    public AuthorizationDecision require(ResourceKey resource, String action, boolean fresh) {
+        var result = client.evaluate(new AuthorizationRequest(resource, List.of(action),fresh));
+        if (result==null || !resource.equals(result.resource())) throw new SdkAuthorizationException(IamReasonCode.ACTION_DENIED);
         requireDecision(result, action);
         FieldPolicyProcessor.forAction(result, action);
         return result;

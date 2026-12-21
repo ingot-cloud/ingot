@@ -133,7 +133,8 @@ public class BizUserServiceImpl implements BizUserService {
 
         MemberUser user = MemberUserConvert.INSTANCE.toEntity(params);
         user.setId(id);
-        user.setAvatar(images.bind(ImageUploadPurpose.APP_USER_UPDATE, id, params.getAvatar(), current.getAvatar()));
+        user.setAvatar(null);
+        images.bind(ImageUploadPurpose.APP_USER_UPDATE, id);
         if (StrUtil.isNotEmpty(user.getPhone())
                 && !StrUtil.equals(user.getPhone(), current.getPhone())) {
             assertionChecker.checkOperation(userService.count(Wrappers.<MemberUser>lambdaQuery()
@@ -183,7 +184,7 @@ public class BizUserServiceImpl implements BizUserService {
     @Transactional(rollbackFor = Exception.class)
     public ResetPwdVO createUser(MemberUserDTO params) {
         MemberUser user = MemberUserConvert.INSTANCE.toEntity(params);
-        user.setAvatar(images.bind(ImageUploadPurpose.APP_USER_CREATE, null, params.getAvatar(), null));
+        user.setAvatar(null);
 
         // 默认初始化密码（按初始密码策略生成）
         String initPwd = initialPasswordService.generate();
@@ -191,6 +192,7 @@ public class BizUserServiceImpl implements BizUserService {
         user.setUsername(params.getPhone());
         user.setPassword(initPwd);
         userService.create(user);
+        images.bind(ImageUploadPurpose.APP_USER_CREATE, user.getId());
 
         ResetPwdVO result = new ResetPwdVO();
         result.setRandom(initPwd);
@@ -202,7 +204,7 @@ public class BizUserServiceImpl implements BizUserService {
     @Transactional(rollbackFor = Exception.class)
     public void updateUser(MemberUserDTO params) {
         MemberUser user = MemberUserConvert.INSTANCE.toEntity(params);
-        if (params.getAvatar() != null) {
+        {
             MemberUser current = userService.getById(user.getId());
             assertionChecker.checkOperation(current != null, "MemberUserServiceImpl.UserNonExist");
             var actor = SecurityAuthContext.getUser();
@@ -212,7 +214,8 @@ public class BizUserServiceImpl implements BizUserService {
                         com.ingot.framework.commons.model.iam.IamReasonCode.ACTION_DENIED);
             }
             var purpose = self ? ImageUploadPurpose.APP_SELF_UPDATE : ImageUploadPurpose.APP_USER_UPDATE;
-            user.setAvatar(images.bind(purpose, user.getId(), params.getAvatar(), current.getAvatar()));
+            user.setAvatar(null);
+            images.bind(purpose, user.getId());
         }
         userService.update(user);
     }

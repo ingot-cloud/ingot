@@ -84,4 +84,13 @@ public class PathMatcher {
             return request != null && method.equalsIgnoreCase(request.name());
         }
     }
+
+    /** 普通网关允许跳过坏模式，文件入口必须验证全部启用模式。 */
+    public static boolean valid(EndpointPattern pattern) {
+        if (pattern == null || pattern.getPath() == null || !pattern.getPath().startsWith("/")
+                || pattern.getPath().chars().anyMatch(Character::isWhitespace)) return false;
+        String method = pattern.getMethod();
+        return method == null || EndpointPattern.ANY_METHOD.equalsIgnoreCase(method)
+                || java.util.Arrays.stream(HttpMethod.values()).anyMatch(v -> v.name().equalsIgnoreCase(method));
+    }
 }

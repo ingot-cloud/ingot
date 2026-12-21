@@ -111,6 +111,11 @@ public class MinioService implements S3Client, InitializingBean {
     }
 
     @Override
+    public long objectLength(String bucket,String path) throws Exception {
+        return client.statObject(StatObjectArgs.builder().bucket(bucket).object(path).build()).size();
+    }
+
+    @Override
     public String getPresignedObjectUrl(String bucketName, String objectName, int duration, TimeUnit unit) {
         try {
             return client.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()

@@ -86,4 +86,56 @@ class CompiledChallengePolicyTest {
         assertThat(compiled.matchByScope("/bff/auth/platform/login", HttpMethod.POST, "e2e-anon")).isNull();
         assertThat(compiled.matchByScope("/bff/auth/platform/login", HttpMethod.POST, "")).isNull();
     }
+
+    @Test void uploadPreflightResolvesBothKeysInOneSnapshotAndRejectsConflicts() {
+        String check="/inner/file/v1/transfer-checks", put="/files/v1/uploads/one";
+        var alias=EndpointPattern.of(check,"POST");
+        var external=EndpointPattern.of("/files/v1/uploads/*","PUT");
+        var old=ChallengePolicy.builder().enabled(true).code("old").scope("one").challengeType("SLIDER")
+                .trigger(ChallengeTrigger.ALWAYS).patternList(List.of(alias)).build();
+        assertThat(CompiledChallengePolicy.compile(List.of(old),null).uploadRules(put,check).always()).isSameAs(old);
+        old.setPatternList(List.of(alias,external));
+        assertThat(CompiledChallengePolicy.compile(List.of(old),null).uploadRules(put,check).always()).isSameAs(old);
+        var other=ChallengePolicy.builder().enabled(true).code("new").scope("two").challengeType("SLIDER")
+                .trigger(ChallengeTrigger.ALWAYS).patternList(List.of(external)).build();
+        var conflict=CompiledChallengePolicy.compile(List.of(old,other),null);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,()->conflict.uploadRules(put,check));
+    }
+
+    @Test
+    void preflightRejectsMissingGroupUnsupportedAliasAndInvalidPath() {
+        String check = "/inner/file/v1/transfer-checks";
+        String put = "/files/v1/uploads/one";
+        var rule = ChallengePolicy.builder().enabled(true).code("check").scope("one")
+                .challengeType("SMS").trigger(ChallengeTrigger.ALWAYS)
+                .patternList(List.of(EndpointPattern.of(check, "POST"))).build();
+        var unsupported = CompiledChallengePolicy.compile(List.of(rule), null);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> unsupported.uploadRules(put, check));
+        rule.setChallengeType("SLIDER");
+        rule.setGroupCode("uploads");
+        var missing = CompiledChallengePolicy.compile(List.of(rule), code -> null);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> missing.uploadRules(put, check));
+        var broken = CompiledChallengePolicy.compile(List.of(rule),
+                code -> List.of(EndpointPattern.of("/files/v1/uploads/{", "PUT")));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> broken.uploadRules(put, check));
+    }
+
+    @Test
+    void ordinaryFileRoutesRequireCompleteRulesAndChooseBothTriggersTogether() {
+        var rule = ChallengePolicy.builder().enabled(true).code("read").groupCode("gallery")
+                .challengeType("SLIDER").scope("gallery").trigger(ChallengeTrigger.ALWAYS).build();
+        String path = "/file/v1/thumbnails/batch";
+        var valid = EndpointPattern.of("/file/v1/**", "POST");
+        var active = CompiledChallengePolicy.compile(List.of(rule), key -> List.of(valid));
+        assertThat(active.fileRules(path, HttpMethod.POST).always()).isSameAs(rule);
+        assertThat(active.fileRules(path, HttpMethod.GET).always()).isNull();
+        for (var broken : List.of(CompiledChallengePolicy.compile(List.of(rule), key -> null),
+                CompiledChallengePolicy.compile(List.of(rule), key -> List.of()),
+                CompiledChallengePolicy.compile(List.of(rule), key -> List.of(valid, EndpointPattern.of("/{", "POST"))),
+                CompiledChallengePolicy.compile(List.of(rule), key -> List.of(EndpointPattern.of("/file/**", "BAD"))))) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> broken.fileRules(path, HttpMethod.POST));
+        }
+        assertThat(CompiledChallengePolicy.empty().fileRules(path, HttpMethod.POST).always()).isNull();
+    }
 }

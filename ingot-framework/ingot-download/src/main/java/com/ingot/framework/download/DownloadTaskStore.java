@@ -41,11 +41,11 @@ public interface DownloadTaskStore {
      * @param filename 文件名
      * @param contentType MIME 类型
      * @param fileSize 字节数
-     * @param objectPath {@code bucket/objectName}
+     * @param refId {@code bucket/objectName}
      * @param completedAt 完成时间
      * @return 恰好更新一行时为 true
      */
-    boolean markSucceeded(long id, String filename, String contentType, long fileSize, String objectPath,
+    boolean markSucceeded(long id, String filename, String contentType, long fileSize, String refId,
             Instant completedAt);
 
     /**

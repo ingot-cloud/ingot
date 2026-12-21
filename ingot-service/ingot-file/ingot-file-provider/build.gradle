@@ -1,0 +1,30 @@
+apply from: rootProject.file('config/database.gradle')
+apply from: rootProject.file('config/service-base.gradle')
+apply from: rootProject.file('config/docker-assemble.gradle')
+
+ingotAssemble { serviceName = 'file' }
+
+dependencies {
+    implementation project(ingot.framework_file_client)
+    implementation project(ingot.framework_access_control)
+    implementation project(ingot.framework_feign)
+    implementation project(ingot.framework_security_common)
+    implementation project(ingot.framework_oss_minio)
+    implementation project(ingot.framework_oss_rustfs)
+    implementation project(ingot.framework_core)
+    implementation project(ingot.framework_gateway_rule_client)
+    implementation project(ingot.framework_security_recording)
+    implementation project(ingot.framework_security_event_transport_feign)
+    implementation project(ingot.security_api)
+    implementation("com.alibaba.csp:sentinel-parameter-flow-control:1.8.9")
+    implementation(deps.spring.spring_boot.data_redis_starter)
+    implementation project(ingot.iam_api)
+    implementation(deps.spring.spring_boot.web_starter)
+    implementation(deps.spring.spring_boot.actuator_starter)
+    implementation(deps.caffeine)
+    testCompileOnly(deps.minio) { transitive = false }
+    testRuntimeOnly(deps.h2)
+}
+test {
+    systemProperty "fc1.schema", rootProject.file("databases/init/file.sql").absolutePath
+}

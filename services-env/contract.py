@@ -63,7 +63,7 @@ def replace_scalars(text, updates):
 
 def required_fields(template, actual, path):
     if isinstance(template, str) and any(
-            re.search(r"PASSWORD|SECRET|ACCESS_KEY|HMAC_KEY|CRYPTO_AES|IAM_DATABASE", name)
+            re.search(r"PASSWORD|SECRET|ACCESS_KEY|FC1_[A-Z_]+_KEY|HMAC_KEY|CRYPTO_AES|IAM_DATABASE", name)
             for name in pf.REFERENCE.findall(template)):
         require(isinstance(actual, str) and (actual == template or "IAM_DATABASE" in template and "$" + "{IAM_DATABASE}" in actual),
                 ".".join(map(str, path)) + " 请保留模板中的环境引用")
@@ -80,7 +80,7 @@ class Contract:
         require(source.name not in GROUPS.values() or source.name == self.group, "快照 Group 与 --env 不符")
         template = ROOT / "nacos" / self.group
         names = sorted(p.name for p in template.glob("*.yml"))
-        require(len(names) == 13, "仓库模板必须有 13 个 Data ID")
+        require(len(names) == 14, "仓库模板必须有 14 个 Data ID")
         self.text, self.docs, registered = {}, {}, {}
         for name in names:
             path = source / name

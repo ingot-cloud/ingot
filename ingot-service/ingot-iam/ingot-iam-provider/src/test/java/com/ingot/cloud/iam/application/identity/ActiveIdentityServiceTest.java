@@ -143,6 +143,27 @@ class ActiveIdentityServiceTest {
     }
 
     @Test
+    void passwordRestrictionIsLiveAndBoundToExactActiveIdentity() {
+        jdbc.execute("ALTER TABLE iam_account ADD must_change_password BOOLEAN DEFAULT FALSE");
+        assertFalse(service.requirePasswordRestriction(platform));
+        assertFalse(service.requirePasswordRestriction(tenantA));
+        jdbc.update("UPDATE iam_account SET must_change_password=TRUE WHERE id=1");
+        assertTrue(service.requirePasswordRestriction(tenantA));
+        assertThrows(BizException.class, () -> service.requirePasswordRestriction(
+                new AuthorizationContext(AuthorizationDomain.TENANT, "20", "1", "101")));
+        assertThrows(BizException.class, () -> service.requirePasswordRestriction(
+                new AuthorizationContext(AuthorizationDomain.TENANT, "10", "2", "101")));
+        jdbc.update("UPDATE iam_tenant SET enabled=FALSE WHERE id=10");
+        assertThrows(BizException.class, () -> service.requirePasswordRestriction(tenantA));
+        assertTrue(service.requirePasswordRestriction(tenantB));
+        jdbc.update("UPDATE iam_account SET must_change_password=NULL WHERE id=1");
+        assertThrows(BizException.class, () -> service.requirePasswordRestriction(platform));
+        jdbc.execute("DROP TABLE iam_account");
+        var failure = assertThrows(BizException.class, () -> service.requirePasswordRestriction(tenantB));
+        assertEquals(IamReasonCode.AUTHORIZATION_UNAVAILABLE.getCode(), failure.getCode());
+    }
+
+    @Test
     void databaseFailureIsUnavailableRatherThanInvalidIdentityOrSuccess() {
         jdbc.execute("DROP TABLE iam_account");
         var failure = assertThrows(BizException.class, () -> service.requireActive(platform));

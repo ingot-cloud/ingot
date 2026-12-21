@@ -42,4 +42,9 @@ public interface RateLimitRuleService {
      * 在收到 {@code RATE_LIMIT_RULE} / {@code ENDPOINT_GROUP} / {@code ALL} 失效事件时调用。</p>
      */
     void evictAll();
+
+    /** 不支持完整性检查的适配器不能供文件入口使用。 */
+    default RateLimitSnapshot fileSnapshot() {
+        throw new IllegalStateException("Missing file rate policy adapter");
+    }
 }

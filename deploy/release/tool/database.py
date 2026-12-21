@@ -12,7 +12,7 @@ import yaml
 from materials import Invalid, Unavailable, filehash, key, need, read
 
 HISTORY = "ingot_schema_history"
-DBS = {"auth", "iam", "member", "security"}
+DBS = {"auth", "iam", "member", "security", "file"}
 BASELINE = "initial-v1"
 
 
@@ -180,6 +180,9 @@ class Database:
                 == 1,
                 "Member 内置角色缺失",
             )
+        elif self.module == "file":
+            self.query("SELECT upload_id, state FROM file_upload LIMIT 0")
+            self.query("SELECT ref_id, generation FROM file_reference LIMIT 0")
         elif self.module == "security":
             for table in (
                 "credential_policy_config",

@@ -23,7 +23,7 @@ import jakarta.validation.constraints.Size;
  * @param ownerAccountId 已存在且有效的全局所有者账号
  * @param ownerDisplayName 所有者在本组织的显示名，可空时由服务生成
  * @param rootDepartmentName 根部门名称，可空时使用组织名称
- * @param avatar 组织头像，可空；可提交时效链接或对象路径，入库只保存路径
+ * @param avatar 组织头像，可空；仅接受上传凭证，显式 null 表示清空
  * @param planId 可选套餐；与自选应用取并集
  * @param applications 自选应用及期限覆盖，可空；不是完整目录
  */
@@ -37,7 +37,7 @@ public record TenantCreateInput(
         String ownerDisplayName,
         @Size(max = 128) @Schema(description = "根部门名称，可空时使用组织名称")
         String rootDepartmentName,
-        @Schema(description = "组织头像，可空；可提交时效链接或对象路径，入库只保存路径")
+        @Schema(description = "组织头像，可空；仅接受上传凭证，显式 null 表示清空")
         @JsonAlias(AssetFieldNames.AVATAR_UPLOAD_ID) String avatar,
         @Schema(description = "可选套餐；与自选应用取并集")
         String planId,

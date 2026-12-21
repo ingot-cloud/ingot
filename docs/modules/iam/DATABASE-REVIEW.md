@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部60张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部66张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -699,12 +699,12 @@
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[IamDownloadTaskEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamDownloadTaskEntity.java), [IamDownloadTaskMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamDownloadTaskMapper.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_download_task_owner` (`tenant_id`,`actor_member_id`,`created_at`)``；``KEY `idx_iam_download_task_status` (`status`,`expires_at`)``。
+- 主要访问/写入：[IamSourceImages.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/application/asset/IamSourceImages.java), [IamDownloadArtifacts.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/IamDownloadArtifacts.java), [IamDownloadTaskEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamDownloadTaskEntity.java)。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_download_task_owner` (`tenant_id`,`actor_member_id`,`created_at`)``；``KEY `idx_iam_download_task_status` (`status`,`expires_at`)``；``UNIQUE KEY `operation_id` (`operation_id`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：任务按ID定位，租户/成员/创建时间支持我的下载分页，状态/到期索引支持清理；文件在对象存储，7天删除对象、30天删除记录。
+- 判断：任务按ID定位，租户/成员/创建时间支持我的下载分页，状态/到期索引支持清理；任务操作号唯一，来源提交绑定和到期事件，文件服务独占物理清理。
 - DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_download_task)。
 
 后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
@@ -884,3 +884,87 @@ Leaf业务号段分配高水位；所属模块：ingot-id
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
 - 判断：一次性上传凭证按ID取得并在业务事务中消费；归属、用途、目标绑定与到期清理由上传框架维护，属于有效运行结构。
 - DDL证据：[schema.sql](../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_oss_asset_upload)。
+
+### fw_file_operation — 保留（P3）
+
+来源业务操作与执行租约
+
+- 主键：`actor_hash / request_id`；宽度：400 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[FileBindings.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/FileBindings.java), [SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `leases` (`state`,`lease_until`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：主体摘要和操作号联合唯一，租约索引支持超时回收，已提交结果不保存密码。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_operation)。
+
+### fw_file_binding — 保留（P3）
+
+来源上传凭证与取消墓碑
+
+- 主键：`upload_id`；宽度：144 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[FileBindings.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/FileBindings.java), [SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `binding_file` (`file_id`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：按上传号行锁互斥消费或取消，保留终态阻止迟到重放。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_binding)。
+
+### fw_file_reference — 保留（P3）
+
+业务字段的当前引用与永久水位
+
+- 主键：`key_hash`；宽度：256 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[IamDownloadArtifacts.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/IamDownloadArtifacts.java), [FileBindings.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/FileBindings.java), [SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `active_file` (`file_id`)``；``UNIQUE KEY `ref_id` (`ref_id`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：业务键摘要定位代次和确认水位，活动引用唯一，解除后保留墓碑。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_reference)。
+
+### fw_file_outbox — 保留（P3）
+
+待投递的来源引用事件
+
+- 主键：`event_id`；宽度：144 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[FileBindings.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/FileBindings.java), [SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `delivery` (`acknowledged`,`next_attempt`)``；``KEY `pending_key` (`key_hash`,`acknowledged`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：事件号唯一，按确认时间和下次投递时间轮询。未确认事件持续重试。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_outbox)。
+
+### fw_file_source_request — 保留（P3）
+
+来源查单的最小授权上下文
+
+- 主键：`actor_hash / request_id`；宽度：400 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[FileBindings.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/FileBindings.java), [SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `operation_upload` (`upload_id`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：按原主体和操作号查询用途与目标，支持复核写入资格。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_source_request)。
+
+### fw_file_nonce — 保留（P3）
+
+来源委托防重放记录
+
+- 主键：`nonce_hash`；宽度：256 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[SourceFiles.java](../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java)。
+- 有效二级索引/业务唯一键：``KEY `expiry` (`expires_at`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：按通道和随机数摘要原子拒绝重放，到期后允许清理。
+- DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_nonce)。

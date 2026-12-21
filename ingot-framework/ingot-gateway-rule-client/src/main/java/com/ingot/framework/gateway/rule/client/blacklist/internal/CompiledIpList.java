@@ -1,76 +1,55 @@
 package com.ingot.framework.gateway.rule.client.blacklist.internal;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 import com.ingot.framework.gateway.rule.client.blacklist.model.IpKeyType;
 import com.ingot.framework.gateway.rule.client.blacklist.model.IpListItem;
 import com.ingot.framework.gateway.rule.client.blacklist.model.IpListType;
-import lombok.extern.slf4j.Slf4j;
 
 /**
- * 编译后的黑白名单索引：按 listType + keyType 拆分到独立集合 / 正则列表，
- * 实现 O(1) IP / 用户 / 设备命中判断，UA / Referer 走正则。
- *
- * <p>编译期已过滤 {@code enabled=false}、{@code effectiveAt} 未到、{@code expiresAt} 已过的条目；
- * 非法正则跳过并打 warn 日志。</p>
- *
- * @author jy
- * @since 2026/5/26
+ * <p>按名单和维度编译索引。只缓存规则，不缓存生效结论，读路径不修改索引。</p>
  */
-@Slf4j
 public class CompiledIpList {
 
     private static final CompiledIpList EMPTY = new CompiledIpList();
+    private final Index black = new Index();
+    private final Index white = new Index();
+    private final Clock clock;
 
-    private final Map<IpKeyType, Set<String>> blackExact = new EnumMap<>(IpKeyType.class);
-    private final Map<IpKeyType, Set<String>> whiteExact = new EnumMap<>(IpKeyType.class);
-    private final List<Pattern> blackUaPatterns = new ArrayList<>();
-    private final List<Pattern> whiteUaPatterns = new ArrayList<>();
-    private final List<Pattern> blackRefererPatterns = new ArrayList<>();
-    private final List<Pattern> whiteRefererPatterns = new ArrayList<>();
-    private final List<String> blackCidrs = new ArrayList<>();
-    private final List<String> whiteCidrs = new ArrayList<>();
+    /** 创建空的 UTC 索引。 */
+    public CompiledIpList() {
+        this(Clock.systemUTC());
+    }
 
-    /** 空索引单例，无任何命中条目。 */
+    private CompiledIpList(Clock clock) {
+        this.clock = clock;
+    }
+
+    /** 空索引。 */
     public static CompiledIpList empty() {
         return EMPTY;
     }
 
-    /**
-     * 将原始名单条目编译为多维索引。
-     * <p>编译期过滤 {@code enabled=false}、生效时间未到、已过期条目；非法正则跳过并打 warn。</p>
-     *
-     * @param items 原始条目列表；null 或空时返回空索引
-     */
+    /** 编译所有启用项。非法规则使整份索引不可用，避免部分放行。 */
     public static CompiledIpList compile(List<IpListItem> items) {
-        CompiledIpList compiled = new CompiledIpList();
-        if (items == null || items.isEmpty()) {
-            return compiled;
-        }
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        return compile(items, Clock.systemUTC());
+    }
+
+    static CompiledIpList compile(List<IpListItem> items, Clock clock) {
+        CompiledIpList compiled = new CompiledIpList(clock);
+        if (items == null) return compiled;
         for (IpListItem item : items) {
-            if (!isActive(item, now)) {
-                continue;
+            if (!item.isEnabled()) continue;
+            if (item.getListType() == null || item.getKeyType() == null || !notBlank(item.getKeyValue())) {
+                throw new IllegalStateException("名单条目不完整");
             }
-            boolean blacklist = item.getListType() == IpListType.BLACK;
-            String key = item.getKeyValue();
-            if (key == null || key.isBlank()) {
-                continue;
-            }
-            switch (item.getKeyType()) {
-                case IP, DEVICE, USER, CLIENT -> compiled.exact(blacklist, item.getKeyType()).add(key);
-                case CIDR -> (blacklist ? compiled.blackCidrs : compiled.whiteCidrs).add(key);
-                case USER_AGENT -> addPattern(blacklist, key, item, compiled.blackUaPatterns,
-                        compiled.whiteUaPatterns);
-                case REFERER -> addPattern(blacklist, key, item, compiled.blackRefererPatterns,
-                        compiled.whiteRefererPatterns);
-                default -> {
-                }
-            }
+            Index index = item.getListType() == IpListType.BLACK ? compiled.black : compiled.white;
+            index.add(item);
         }
         return compiled;
     }
@@ -105,116 +84,104 @@ public class CompiledIpList {
      * 精确键查询：判断指定 keyType + keyValue 是否在黑/白名单精确集合中（不含 CIDR / 正则）。
      */
     public boolean contains(IpKeyType keyType, String keyValue, boolean blacklist) {
-        Set<String> set = blacklist ? blackExact.get(keyType) : whiteExact.get(keyType);
-        return set != null && set.contains(keyValue);
+        return (blacklist ? black : white).contains(keyType, keyValue, LocalDateTime.now(clock));
     }
 
     private boolean match(boolean blacklist, String ip, String device, String user, String clientId,
-                        String ua, String referer) {
-        if (notBlank(ip) && exact(blacklist, IpKeyType.IP).contains(ip)) {
-            return true;
-        }
-        if (notBlank(device) && exact(blacklist, IpKeyType.DEVICE).contains(device)) {
-            return true;
-        }
-        if (notBlank(user) && exact(blacklist, IpKeyType.USER).contains(user)) {
-            return true;
-        }
-        if (notBlank(clientId) && exact(blacklist, IpKeyType.CLIENT).contains(clientId)) {
-            return true;
-        }
-        if (notBlank(ip) && cidrMatch(blacklist, ip)) {
-            return true;
-        }
-        if (notBlank(ua) && patternMatch(blacklist, ua, true)) {
-            return true;
-        }
-        if (notBlank(referer) && patternMatch(blacklist, referer, false)) {
-            return true;
-        }
-        return false;
+                          String ua, String referer) {
+        Index index = blacklist ? black : white;
+        LocalDateTime now = LocalDateTime.now(clock);
+        return index.contains(IpKeyType.IP, ip, now)
+                || index.contains(IpKeyType.DEVICE, device, now)
+                || index.contains(IpKeyType.USER, user, now)
+                || index.contains(IpKeyType.CLIENT, clientId, now)
+                || index.matches(IpKeyType.CIDR, ip, now)
+                || index.matches(IpKeyType.USER_AGENT, ua, now)
+                || index.matches(IpKeyType.REFERER, referer, now);
     }
 
-    private boolean patternMatch(boolean blacklist, String value, boolean ua) {
-        List<Pattern> patterns = blacklist
-                ? (ua ? blackUaPatterns : blackRefererPatterns)
-                : (ua ? whiteUaPatterns : whiteRefererPatterns);
-        for (Pattern p : patterns) {
-            if (p.matcher(value).find()) {
-                return true;
+    /** UTC 左闭右开区间。 */
+    private record Window(LocalDateTime start, LocalDateTime end) {
+        Window {
+            if (start != null && end != null && !end.isAfter(start)) {
+                throw new IllegalStateException("名单生效时间无效");
             }
         }
-        return false;
+
+        boolean active(LocalDateTime now) {
+            return (start == null || !now.isBefore(start)) && (end == null || now.isBefore(end));
+        }
     }
 
-    private boolean cidrMatch(boolean blacklist, String ip) {
-        List<String> cidrs = blacklist ? blackCidrs : whiteCidrs;
-        for (String cidr : cidrs) {
-            if (CidrMatcher.matches(cidr, ip)) {
-                return true;
+    /** 同一个精确键可能有多个独立的有效区间。 */
+    private static final class Index {
+        private final Map<IpKeyType, Map<String, List<Window>>> exact = new EnumMap<>(IpKeyType.class);
+        private final Map<IpKeyType, List<Rule>> rules = new EnumMap<>(IpKeyType.class);
+
+        void add(IpListItem item) {
+            String key = item.getKeyValue();
+            Window window = new Window(item.getEffectiveAt(), item.getExpiresAt());
+            IpKeyType type = item.getKeyType();
+            switch (type) {
+                case IP, DEVICE, USER, CLIENT -> exact.computeIfAbsent(type, ignored -> new HashMap<>())
+                        .computeIfAbsent(key, ignored -> new ArrayList<>()).add(window);
+                case CIDR, USER_AGENT, REFERER -> rules.computeIfAbsent(type, ignored -> new ArrayList<>())
+                        .add(new Rule(window, matcher(type, key)));
             }
         }
-        return false;
-    }
 
-    private Set<String> exact(boolean blacklist, IpKeyType type) {
-        Map<IpKeyType, Set<String>> map = blacklist ? blackExact : whiteExact;
-        return map.computeIfAbsent(type, k -> new HashSet<>());
-    }
-
-    private static void addPattern(boolean blacklist, String regex, IpListItem item,
-                                   List<Pattern> blackList, List<Pattern> whiteList) {
-        try {
-            Pattern p = Pattern.compile(regex);
-            (blacklist ? blackList : whiteList).add(p);
-        } catch (PatternSyntaxException e) {
-            log.warn("[Blacklist] skip invalid regex, keyType={} value={} id={}: {}",
-                    item.getKeyType(), regex, item.getId(), e.getMessage());
+        private static Predicate<String> matcher(IpKeyType type, String key) {
+            if (type == IpKeyType.CIDR) return CidrMatcher.compile(key);
+            try {
+                return Pattern.compile(key).asPredicate();
+            } catch (PatternSyntaxException invalid) {
+                throw new IllegalStateException("名单正则无效");
+            }
         }
-    }
 
-    private static boolean isActive(IpListItem item, LocalDateTime now) {
-        if (!item.isEnabled()) {
+        boolean contains(IpKeyType type, String value, LocalDateTime now) {
+            if (!notBlank(value)) return false;
+            var keys = exact.get(type);
+            if (keys == null) return false;
+            for (Window window : keys.getOrDefault(value, List.of())) {
+                if (window.active(now)) return true;
+            }
             return false;
         }
-        if (item.getEffectiveAt() != null && item.getEffectiveAt().isAfter(now)) {
+
+        boolean matches(IpKeyType type, String value, LocalDateTime now) {
+            if (!notBlank(value)) return false;
+            for (Rule rule : rules.getOrDefault(type, List.of())) {
+                if (rule.window.active(now) && rule.matcher.test(value)) return true;
+            }
             return false;
         }
-        return item.getExpiresAt() == null || item.getExpiresAt().isAfter(now);
+
+        void describe(String prefix, Map<String, Integer> result) {
+            exact.forEach((type, keys) -> result.put(prefix + type.name(), keys.size()));
+            result.put(prefix + "CIDR", rules.getOrDefault(IpKeyType.CIDR, List.of()).size());
+            result.put(prefix + "UA", rules.getOrDefault(IpKeyType.USER_AGENT, List.of()).size());
+            result.put(prefix + "REFERER", rules.getOrDefault(IpKeyType.REFERER, List.of()).size());
+        }
     }
+
+    /** 带有效期的网段或正则匹配器。 */
+    private record Rule(Window window, Predicate<String> matcher) {}
 
     private static boolean notBlank(String s) {
         return s != null && !s.isBlank();
     }
 
-    /** 已编译条目总数（各维度集合 + CIDR + 正则之和）。 */
+    /** 已编译键及匹配器总数，含暂未生效的条目。 */
     public int size() {
-        int total = 0;
-        for (Set<String> set : blackExact.values()) {
-            total += set.size();
-        }
-        for (Set<String> set : whiteExact.values()) {
-            total += set.size();
-        }
-        total += blackCidrs.size() + whiteCidrs.size();
-        total += blackUaPatterns.size() + whiteUaPatterns.size();
-        total += blackRefererPatterns.size() + whiteRefererPatterns.size();
-        return total;
+        return describe().values().stream().mapToInt(Integer::intValue).sum();
     }
 
-    /**
-     * 当前已加载的条目数量明细，便于启动日志与运维排查。
-     */
+    /** 已编译条目明细。 */
     public Map<String, Integer> describe() {
-        Map<String, Integer> map = new LinkedHashMap<>();
-        blackExact.forEach((k, v) -> map.put("black:" + k.name(), v.size()));
-        whiteExact.forEach((k, v) -> map.put("white:" + k.name(), v.size()));
-        map.put("black:CIDR", blackCidrs.size());
-        map.put("white:CIDR", whiteCidrs.size());
-        map.put("black:UA", blackUaPatterns.size());
-        map.put("white:UA", whiteUaPatterns.size());
-        map.put("black:REFERER", blackRefererPatterns.size());
-        map.put("white:REFERER", whiteRefererPatterns.size());
-        return map;
+        Map<String, Integer> result = new LinkedHashMap<>();
+        black.describe("black:", result);
+        white.describe("white:", result);
+        return result;
     }
 }

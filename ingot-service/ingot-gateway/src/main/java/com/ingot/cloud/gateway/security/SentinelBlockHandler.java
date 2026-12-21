@@ -5,6 +5,7 @@ import java.time.Duration;
 import com.alibaba.csp.sentinel.adapter.gateway.sc.callback.BlockRequestHandler;
 import com.alibaba.csp.sentinel.adapter.gateway.sc.callback.GatewayCallbackManager;
 import com.alibaba.csp.sentinel.slots.block.flow.FlowException;
+import com.alibaba.csp.sentinel.slots.block.flow.param.ParamFlowException;
 import com.ingot.cloud.security.api.model.dto.BlacklistReportDTO;
 import com.ingot.cloud.security.api.model.enums.BlacklistEventAction;
 import com.ingot.cloud.security.api.model.enums.BlacklistTriggerSource;
@@ -89,9 +90,7 @@ public class SentinelBlockHandler implements BlockRequestHandler {
     public Mono<ServerResponse> handleRequest(ServerWebExchange exchange, Throwable ex) {
         ClientIdentity identity = (ClientIdentity) exchange.getAttributes()
                 .get(GatewaySecurityConstants.ATTR_CLIENT_IDENTITY);
-        String ruleCode = ex instanceof FlowException
-                ? GatewaySecurityConstants.RULE_CODE_RATE_LIMIT
-                : ex.getClass().getSimpleName();
+        String ruleCode = violationCode(ex);
         accumulateAndMaybeBlock(exchange, identity, ruleCode);
 
         ChallengePolicy challenge = matchOnRateLimitChallenge(exchange);
@@ -188,5 +187,11 @@ public class SentinelBlockHandler implements BlockRequestHandler {
         return responseWriter.writeJson(response, HttpStatus.TOO_MANY_REQUESTS,
                 R.error(GatewaySecurityConstants.CODE_LIMIT_TOO_MANY,
                         GatewaySecurityConstants.MSG_TOO_MANY_REQUESTS));
+    }
+
+    /** Gateway 参数限流和 File 使用同一真实 IP 的违规窗口，其他拒绝类别独立。 */
+    static String violationCode(Throwable failure) {
+        return failure instanceof FlowException || failure instanceof ParamFlowException
+                ? GatewaySecurityConstants.RULE_CODE_RATE_LIMIT : failure.getClass().getSimpleName();
     }
 }

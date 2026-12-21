@@ -33,6 +33,61 @@ class EnvironmentPreflightTest(unittest.TestCase):
         self.key = base64.b64encode(bytes(range(32))).decode()
         (self.env / "gateway.env").write_text("GATEWAY_AUTHORITY_HMAC_KEY=" + self.key + "\n")
 
+    def test_file_governance_needs_both_services_and_cleanup_is_opt_in(self):
+        file = {"FC1_ENABLED":"true", "FC1_BUSINESS_ENABLED":"true"}
+        iam = {"FC1_BUSINESS_ENABLED":"true"}
+        env = {"file": file, "iam": iam}
+        self.assertEqual([], preflight.file_issues(env))
+        file["FC1_AUTOMATIC_CLEANUP"]="true"
+        self.assertTrue(preflight.file_issues(env))
+        file["FC1_MANAGEMENT_ENABLED"]="true"
+        self.assertTrue(preflight.file_issues(env))
+        iam["FC1_MANAGEMENT_ENABLED"]="true"
+        self.assertEqual([], preflight.file_issues(env))
+        iam["FC1_BUSINESS_ENABLED"]="false"
+        self.assertTrue(preflight.file_issues(env))
+
+    def test_file_entry_security_imports_match_every_profile(self):
+        for env in ("dev", "test", "prod"):
+            for service in ("auth", "file", "gateway"):
+                imports, _ = preflight.profile(service, env)
+                self.assertIn("in-bff-apps.yml", imports)
+                if service != "auth":
+                    self.assertIn("in-security-gateway.yml", imports)
+
+    def test_file_entry_rejects_legacy_gateway_and_shared_secrets(self):
+        direct = dict(FC1_ENABLED="true", FILE_ENTRY_AUTHORITY_HMAC_KEY=self.key)
+        env = dict(gateway={}, auth=dict(direct), file=dict(direct))
+        self.assertFalse(preflight.file_issues(env))
+        self.assertIn("FC1_EDGE_SECRET", preflight.required_names("", direct, "file"))
+        self.assertNotIn("FC1_EDGE_SECRET", preflight.required_names("", direct, "gateway"))
+        self.assertIn("FC1_PEER_SHA256", preflight.required_names("", direct, "auth"))
+        self.assertTrue(preflight.validate_value("FC1_PEER_SHA256", "invalid"))
+        for svc, name, value in (("gateway","FC1_ENABLED","true"), ("gateway","FC1_EDGE_SECRET","legacy"),
+                                 ("file","FILE_AUTHORITY_HMAC_KEY",self.key),
+                                 ("auth","FILE_ENTRY_AUTHORITY_HMAC_KEY","different")):
+            bad = {s: dict(v) for s, v in env.items()}
+            bad[svc][name] = value
+            issues = preflight.file_issues(bad)
+            self.assertTrue(issues)
+            self.assertNotIn(self.key, str(issues))
+
+    def test_file_service_credentials_are_separate_and_matched(self):
+        names = preflight.required_names("${FC1_IAM_REQUEST_KEY:} ${FC1_IAM_ORIGIN:}",
+                                         {"FC1_BUSINESS_ENABLED": "true"}, "file")
+        self.assertTrue({"FC1_IAM_REQUEST_KEY", "FC1_IAM_ORIGIN"} <= names)
+        self.assertIsNotNone(preflight.validate_value("FC1_IAM_REQUEST_KEY", "short"))
+        self.assertIsNotNone(preflight.validate_value("FC1_IAM_ORIGIN", "http://iam.invalid"))
+        self.assertIsNone(preflight.validate_value("FC1_IAM_ORIGIN", "https://iam.invalid:8443"))
+        shared = {"FC1_BUSINESS_ENABLED": "true", "FC1_IAM_REQUEST_KEY": self.key}
+        env = {"iam": dict(shared), "file": dict(shared, FC1_ENABLED="true")}
+        self.assertEqual([], preflight.file_issues(env))
+        env["file"]["FC1_IAM_EVENT_KEY"] = self.key
+        env["iam"]["FC1_IAM_REQUEST_KEY"] = base64.b64encode(bytes(reversed(range(32)))).decode()
+        issues = preflight.file_issues(env)
+        self.assertEqual(2, len(issues))
+        self.assertNotIn(self.key, str(issues))
+
     def test_sm2_pairing_checks_the_point_not_only_lengths(self):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ec
@@ -105,7 +160,7 @@ class EnvironmentPreflightTest(unittest.TestCase):
         auth = config / "in-service-auth.yml"
         auth.write_text(auth.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "fixture-incarnation"))
         names = ["MYSQL_USERNAME", "MYSQL_PASSWORD", "BFF_AUTHORITY_HMAC_KEY", "GATEWAY_AUTHORITY_HMAC_KEY",
-                 "IAM_AUTHORITY_HMAC_KEY", "MEMBER_AUTHORITY_HMAC_KEY", "SECURITY_AUTHORITY_HMAC_KEY",
+                 "IAM_AUTHORITY_HMAC_KEY", "MEMBER_AUTHORITY_HMAC_KEY", "FILE_AUTHORITY_HMAC_KEY", "SECURITY_AUTHORITY_HMAC_KEY",
                  "AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY", "AUTH_LEDGER_ENCRYPTION_KEY_V1", "AUTH_LEDGER_INDEX_KEY"]
         other = base64.b64encode(bytes(reversed(range(32)))).decode()
         (self.env / "auth.env").write_text("\n".join(name + "=" + other for name in names) + "\n")

@@ -89,6 +89,12 @@ public class RoleFieldPermissionService {
         return Map.copyOf(result);
     }
 
+    /** 敏感内容交付时重读授权、元数据和字段策略。 */
+    public FieldPolicyDecision fresh(ResourceKey key,AuthorizationContext actor,IamAction action) {
+        var view=evaluator.evaluateForExecution(actor,true);
+        return evaluate(key,actor,view,List.of(action.getCode()),true).get(action.getCode());
+    }
+
     /** 批量计算界面预览，操作包含写类别也不触发执行路径的 fresh 读取。 */
     public Map<IamAction, FieldPolicyDecision> previewAll(ResourceKey key, AuthorizationContext actor, List<IamAction> actions) {
         var view = evaluator.evaluate(actor);

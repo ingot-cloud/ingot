@@ -22,4 +22,7 @@ public interface IamIdentityMapper {
     /** 验证当前租户身份；tenantId 必填，memberId 为空用于已认证账号的身份选择。 */
     IdentityRow tenant(@Param("accountId") BigInteger accountId, @Param("tenantId") BigInteger tenantId,
                        @Param("memberId") BigInteger memberId, @Param("active") MemberStatus active);
+    /** 仅返回当前有效身份的改密标志，要求精确账号与成员。 */
+    Boolean passwordRestriction(@Param("accountId") BigInteger accountId, @Param("tenantId") BigInteger tenantId,
+                                @Param("memberId") BigInteger memberId, @Param("active") MemberStatus active);
 }

@@ -7,7 +7,6 @@ import java.util.List;
 import com.ingot.cloud.member.api.model.domain.MemberRole;
 import com.ingot.framework.core.utils.sensitive.Sensitive;
 import com.ingot.framework.core.utils.sensitive.SensitiveMode;
-import com.ingot.framework.oss.common.OssUrl;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -55,8 +54,7 @@ public class MemberUserProfileVO implements Serializable {
      * 头像
      */
     @Schema(description = "头像")
-    @OssUrl
-    private String avatar;
+    private com.ingot.framework.commons.model.common.FileRef avatar;
 
     /**
      * 是否启用

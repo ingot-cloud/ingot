@@ -1,0 +1,19 @@
+apply from: rootProject.file('config/library-base.gradle')
+dependencies {
+    api project(ingot.file_api)
+    compileOnly project(ingot.framework_feign)
+    testImplementation project(ingot.framework_feign)
+    implementation project(ingot.framework_commons)
+    compileOnly project(ingot.framework_security_common)
+    compileOnly(deps.spring.spring_boot.web_starter)
+    testImplementation(deps.spring.spring_boot.web_starter)
+    testImplementation project(ingot.framework_security_common)
+    implementation(deps.jackson.jsr310)
+    api(deps.spring.framework_jdbc)
+    implementation(deps.jackson.data_bind)
+    testImplementation(deps.spring.spring_boot.test)
+    testImplementation(deps.jackson.jsr310)
+    testRuntimeOnly(deps.h2)
+    testRuntimeOnly(deps.junit.platform_launcher)
+}
+test { useJUnitPlatform() }

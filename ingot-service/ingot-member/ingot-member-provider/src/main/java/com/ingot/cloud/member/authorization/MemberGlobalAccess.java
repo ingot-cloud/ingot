@@ -31,11 +31,20 @@ public class MemberGlobalAccess {
 
     /** 同时返回业务操作绑定的可信平台身份。 */
     public AuthorizationContext requireContext(ResourceKey key, String action) {
-        var decision = authorization.require(key, action);
+        return requireContext(key,action,false);
+    }
+
+    public AuthorizationContext requireContext(ResourceKey key,String action,boolean fresh) {
+        return requireDecision(key,action,fresh).context();
+    }
+
+    public com.ingot.framework.commons.model.iam.extension.AuthorizationDecision requireDecision(
+            ResourceKey key,String action,boolean fresh) {
+        var decision = fresh ? authorization.require(key,action,true) : authorization.require(key,action);
         if (!key.equals(decision.resource()) || decision.context().domain() != AuthorizationDomain.PLATFORM) {
             throw new SdkAuthorizationException(IamReasonCode.ACTION_DENIED);
         }
         authorization.requireTarget(decision, action, GLOBAL_TARGET);
-        return decision.context();
+        return decision;
     }
 }

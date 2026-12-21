@@ -125,3 +125,8 @@ include 'ingot-plugin:ingot-mybatisplus-plugin'
 findProject(':ingot-plugin:ingot-mybatisplus-plugin')?.name = 'ingot-mybatisplus-plugin'
 
 include ':examples:iam-ops'
+
+// 文件中心
+include 'ingot-service:ingot-file:ingot-file-api'
+include 'ingot-service:ingot-file:ingot-file-provider'
+include 'ingot-framework:ingot-file-client'

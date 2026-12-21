@@ -38,13 +38,15 @@ def controller_operations():
         text = path.read_text()
         if not re.search(r'@(?:RestController|Controller)\b', text):
             continue
+        for constant, value in re.findall(r'static final String (\w+_PATH) = "([^"]+)";', text):
+            text = text.replace('(' + path.stem + '.' + constant + ')', '("' + value + '")')
+            text = text.replace('(' + constant + ')', '("' + value + '")')
         class_match = CLASS_MAPPING.search(text)
         if class_match is None:
-            if '@RequestMapping(UploadForm.PATH)' not in text:
-                raise AssertionError(f'missing class RequestMapping: {path}')
-            prefix = '/v1/assets/uploads'
-        else:
-            prefix = class_match.group(1)
+            raise AssertionError(f'missing class RequestMapping: {path}')
+        prefix = class_match.group(1)
+        if prefix.startswith('/inner/'):
+            continue
         for method, suffix in METHOD_MAPPING.findall(text):
             operations.add((normalize_path(join_path(prefix, suffix)), method.lower()))
     return operations
@@ -194,12 +196,22 @@ class ContractTest(unittest.TestCase):
 
     def test_management_controllers_match_published_routes_excluding_oss_and_inner(self):
         published = {(normalize_path(route['path']), route['method']) for route in self.route_items}
+        # 历史快照保持可重现。FC1 在新项目中由来源共享控制器提供查单。
+        retired = {('/v1/assets/uploads', 'post'), ('/v1/tenant/downloads/{}/link', 'post')}
+        self.assertTrue(retired.issubset(published))
+        published -= retired
+        operation = ('/v1/file-operations/{}', 'get')
+        published.add(operation)
         controllers = controller_operations()
+        sdk = ROOT / 'ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java'
+        controllers.update((normalize_path(path), method.lower()) for method, path in METHOD_MAPPING.findall(sdk.read_text())
+                           if path.startswith('/v1/'))
+        self.assertFalse(retired & controllers)
         self.assertEqual(set(), published - controllers)
         self.assertEqual(set(), controllers - published)
         self.assertFalse(any(path.startswith('/v1/oss') or path.startswith('/inner/')
                              for path, _ in published))
-        self.assertIn(('/v1/assets/uploads', 'post'), published)
+        self.assertIn(operation, controllers)
 
 
 if __name__ == '__main__':

@@ -26,7 +26,7 @@ class SwarmTest(unittest.TestCase):
         shutil.copy(swarm.DEFAULT_COMPOSE, self.template)
         runtime = self.root / "services-env"
         runtime.mkdir()
-        for name in ("common", "gateway", "auth", "bff", "member", "iam", "security"):
+        for name in ("common", "gateway", "auth", "bff", "member", "iam", "security", "file"):
             (runtime / (name + ".env")).write_text("TEST_VALUE='sensitive fixture'\n")
         (self.root / ".env").write_text("IAM_DATABASE=fixture\n")
         self.net = dict(Id="net1", Name=swarm.NETWORK, Scope="swarm", Driver="overlay",
@@ -396,7 +396,7 @@ class SwarmTest(unittest.TestCase):
     def test_templates_reservations_replicas_and_internal_proxy(self):
         self.real_render = True
         self.mesh = None
-        for size, replicas, cpu, memory in (("4c8g", 1, 3, 6), ("8c16g", 1, 5.25, 9.5), ("16c32g", 2, 10.5, 19)):
+        for size, replicas, cpu, memory in (("4c8g", 1, 3.5, 7), ("8c16g", 1, 5.5, 10), ("16c32g", 2, 11, 20)):
             config = (swarm.HERE / f"env-templates/env.{size}.template").read_text()
             config = re.sub(r"(?m)^([A-Z]+_VERSION)=$", r"\1=test", config)
             (self.root / ".env").write_text(config.replace("IAM_DATABASE=\n", "IAM_DATABASE=fixture\n"))
@@ -404,7 +404,7 @@ class SwarmTest(unittest.TestCase):
             with patch.object(swarm, "check_capacity") as check:
                 self.invoke("check", "--internal-gateway", self.template)
                 demands = check.call_args.args[-1]
-                self.assertEqual(len(demands), 6)
+                self.assertEqual(len(demands), 7)
                 self.assertTrue(all(d.replicas == replicas for d in demands.values()))
                 self.assertEqual(sum(d.cpu * replicas for d in demands.values()), cpu * 10**9)
                 self.assertEqual(sum(d.memory * replicas for d in demands.values()), memory * 2**30)

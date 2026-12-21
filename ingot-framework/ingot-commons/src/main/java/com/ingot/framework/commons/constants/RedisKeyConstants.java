@@ -28,6 +28,7 @@ public interface RedisKeyConstants {
         String TEMP_BLOCK_PREFIX = PREFIX + ":bl:tmp:";
 
         /** 限流违规计数：{@code in:gw:violation:{keyType}:{keyValue}:{ruleCode}}。 */
+        String RATE_LIMIT = "RATE_LIMIT";
         String VIOLATION_PREFIX = PREFIX + ":violation:";
 
         /** PassToken：{@code in:gw:vc:pass:{scope}:{token}}。 */

@@ -1,8 +1,8 @@
 # Nacos 配置使用手册
 
-首次使用请从[六服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
+首次使用请从[七服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
 
-这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 13 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/archive/exports/ingot_nacos_config.sql` 不用于覆盖现有环境。
+这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 14 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/archive/exports/ingot_nacos_config.sql` 不用于覆盖现有环境。
 
 密钥和密码由 **Java 服务进程的环境变量**提供。Nacos 服务端的环境变量不会自动传给消费服务。ID、角色、规则、地址和普通调优主要在 Nacos 中维护，环境文件不预先激活全部可选调优。
 
@@ -23,6 +23,7 @@
 | BFF 会话/事务预算、指纹、服务身份、认证 RPC 日志 | [in-service-bff.yml](./DEV_GROUP/in-service-bff.yml) | 四个敏感 Feign context 固定 NONE |
 | 路由、验证码、网关服务身份、安全域执行/策略缓存 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 不保留已删除的 `/auth/token/**` 路由 |
 | IAM 数据库/服务身份、双向安全变更、锁定、MinIO/下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，MinIO 是当前 provider |
+| File 独立库、存储与受信入口 | [in-service-file.yml](./DEV_GROUP/in-service-file.yml) | 文件中心默认关闭，启用要求认证代理及显式来源 |
 | Member 数据库/服务身份、锁定、MinIO/微信 | [in-service-member.yml](./DEV_GROUP/in-service-member.yml) | 锁定规则可以与 IAM 不同 |
 | 安全中心数据库/服务身份、事件接收/存储/保留 | [in-service-security.yml](./DEV_GROUP/in-service-security.yml) | 当前不消费 Crypto；会话管理 RPC 固定 NONE |
 
@@ -105,7 +106,7 @@
 
 先准备 DEV_GROUP 中匹配版本的配置、Redis、MinIO 和相应数据库；在 in-database.yml 显式选择实际存储模式，本机单库使用 standalone。Auth 仍需要已迁移并初始化的持久账本，IAM需要安全变更结果表；两模式均检查落盘、UTC与时钟。普通 dev 不自动建表或初始化；只连通数据库或添加模式字段不代表账本已就绪。
 
-在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成六个独立 dev 运行项。下表供核对每个进程的实际输入。
+在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成七个独立 dev 运行项。下表供核对每个进程的实际输入。
 
 四个数据库服务的目标库都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
 
@@ -124,11 +125,11 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 ## TEST / PROD：容器和环境文件
 
-[部署目录](../deploy/services/README.md)中的两个 Compose 模板均包含六服务。目录 `.env` 是 Compose 插值输入；`services-env/common.env` 和各服务 `.env` 是注入 Java 进程的输入，二者不同。
+[部署目录](../deploy/services/README.md)中的两个 Compose 模板均包含七服务。目录 `.env` 是 Compose 插值输入；`services-env/common.env` 和各服务 `.env` 是注入 Java 进程的输入，二者不同。
 
 按[部署与迁移手册](../services-env/README.md)准备运行目录。用 INGOT_SERVICE_ENV_DIR 显式选择绝对路径。省略时只读编排旁旧目录。实际环境文件保留本地，按受控来源迁移。
 
-填入本环境接入值和秘密；CHANGE_ME_* 不能作为运行值。common 只放六服务确需的接入项，MYSQL/OSS/Crypto/HMAC 等专属秘密留给实际消费服务。环境文件可能被 Docker dotenv 解析，包含 `$` 等特殊字符的值按 dotenv 引号规则填写；不能将其当 Shell 脚本执行。
+填入本环境接入值和秘密；CHANGE_ME_* 不能作为运行值。common 只放七服务确需的接入项，MYSQL/OSS/Crypto/HMAC 等专属秘密留给实际消费服务。环境文件可能被 Docker dotenv 解析，包含 `$` 等特殊字符的值按 dotenv 引号规则填写；不能将其当 Shell 脚本执行。
 
 | 项目 | TEST | PROD |
 |---|---|---|
@@ -143,7 +144,7 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 各 Group 的内部 URL/Redis/MySQL/MinIO 地址是环境配置入口；TEST/PROD 的 Docker DNS 地址仅为接线示例，实际部署前必须核对。issuer、Origin 和 OAuth 回调各有自身契约，不能从内部 base-url 推导或自动重写。TEST 与 PROD 的 `in-bff-apps.yml` 模板使用相同的 origin 和回调。部署前逐环境比对实际入口、Auth 注册与回读结果。首次部署准备匹配本环境的公私钥。
 
-复制资源模板为部署 `.env` 后，填写六服务镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
+复制资源模板为部署 `.env` 后，填写七服务镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
 
 单机模板默认每服务一实例。Swarm 新部署的 spool 父目录按 `{{.Service.Name}}/{{.Task.Slot}}` 隔离；升级已有部署前必须先对照原有目录和挂载，保留/有界迁移旧状态，不能直接切空目录。任务重调度还需可访问相应持久卷。已有 BFF_SECURITY_SPOOL_DIRECTORY 会优先于公共路径，多副本时也必须单独核对。
 
@@ -209,6 +210,16 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 现有实际环境文件需要按新清单逐项迁移，但保留本地原内容作为核对依据；不要为补齐新变量随机替换在用密钥。三组升级应协调应用、Nacos、环境和部署模板，不先给旧实例推送尚缺变量的新配置。回退使用成套且兼容持久账本的已验收版本，不恢复已撤销身份或回退 Redis 权威。
 
+## 新项目文件接入
+
+平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含五个管理页面的平台前端、网关与站点配置。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
+
+只有在验证回收期限、来源核对和存储删除后，才在 File 设置 `FC1_AUTOMATIC_CLEANUP=true`。默认仅执行手动提交的清理作业。关闭自动清理后不会生成新的定时作业，已排队作业仍执行。自动作业每分钟扫描到期孤儿和回收项，来源状态未知或水位不齐时保留对象并退避重试。
+
+File 和 Gateway 使用同一份入口密钥并启用 `FC1_ENABLED`。为 File、IAM、Member 配好内网 HTTPS 服务根地址及下表所列的业务密钥，再同步启用 `FC1_BUSINESS_ENABLED`。每个 `FC1_*_KEY` 独立生成，使用至少 32 字节随机值的标准 Base64，只有表中列出的进程持有。每个来源单独持有自己的意图摘要密钥，禁止写入 Nacos、前端或 Git。
+
+默认关闭时，业务图片写入矩阵内的请求（包括只改文字的同一接口）返回 503，导出产物无法登记。全新数据库需包含来源凭证、事务事件和文件服务表。联调先核对服务间签名、当前身份、查单与事件确认，再开放表单及下载入口。故障时保留数据库和预留，不回退到对象存储直链。
+
 ## 完整变量目录
 
 下面按当前仓库所有配置引用生成，不包含变量值；必填是“所选消费服务加载该功能时”的要求。目录 `.env` 中镜像/资源/卷/域名插值变量另见 deploy/services/env-templates，不能把它们全当 Java 服务变量。
@@ -227,101 +238,127 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `BFF_FINGERPRINT_MODE` | bff | 可选覆盖 |
 | `BFF_SECURITY_SPOOL_DIRECTORY` | bff | 可选覆盖 |
 | `BFF_SESSION_TTL` | auth, bff | 可选覆盖 |
-| `CREDENTIAL_MODE` | bff, iam, member, security | 可选覆盖 |
+| `CREDENTIAL_MODE` | bff, file, iam, member, security | 可选覆盖 |
 | `CRYPTO_HYBRID_PRIVATE_KEY_H2` | bff, iam, member | 必填 |
-| `DB_FILTERS` | auth, iam, member, security | 可选覆盖 |
-| `DB_KEEP_ALIVE` | auth, iam, member, security | 可选覆盖 |
-| `DB_LOG_ABANDONED` | auth, iam, member, security | 可选覆盖 |
-| `DB_POOL_INITIAL_SIZE` | auth, iam, member, security | 可选覆盖 |
-| `DB_POOL_MAX_ACTIVE` | auth, iam, member, security | 可选覆盖 |
-| `DB_POOL_MAX_WAIT` | auth, iam, member, security | 可选覆盖 |
-| `DB_POOL_MIN_IDLE` | auth, iam, member, security | 可选覆盖 |
-| `DB_QUERY_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
-| `DB_REMOVE_ABANDONED` | auth, iam, member, security | 可选覆盖 |
-| `DB_REMOVE_ABANDONED_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
-| `DB_SLOW_SQL_MILLIS` | auth, iam, member, security | 可选覆盖 |
-| `DB_TX_QUERY_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
-| `DB_WALL_ALTER_TABLE` | auth, iam, member, security | 可选覆盖 |
-| `DB_WALL_CREATE_TABLE` | auth, iam, member, security | 可选覆盖 |
-| `DB_WALL_DROP_TABLE` | auth, iam, member, security | 可选覆盖 |
-| `DB_WALL_TRUNCATE` | auth, iam, member, security | 可选覆盖 |
+| `DB_FILTERS` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_KEEP_ALIVE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_LOG_ABANDONED` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_POOL_INITIAL_SIZE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_POOL_MAX_ACTIVE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_POOL_MAX_WAIT` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_POOL_MIN_IDLE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_QUERY_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_REMOVE_ABANDONED` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_REMOVE_ABANDONED_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_SLOW_SQL_MILLIS` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_STAT_MERGE_SQL` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_TX_QUERY_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_WALL_ALTER_TABLE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_WALL_CREATE_TABLE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_WALL_DROP_TABLE` | auth, file, iam, member, security | 可选覆盖 |
+| `DB_WALL_TRUNCATE` | auth, file, iam, member, security | 可选覆盖 |
 | `DOWNLOAD_BUCKET` | iam | 可选覆盖 |
-| `DRUID_ALLOW` | auth, iam, member, security | 可选覆盖 |
-| `DRUID_DENY` | auth, iam, member, security | 可选覆盖 |
-| `DRUID_PASSWORD` | auth, iam, member, security | 启用控制台时必填 |
-| `DRUID_STAT_VIEW_ENABLED` | auth, iam, member, security | 可选覆盖 |
-| `DRUID_USERNAME` | auth, iam, member, security | 启用控制台时必填 |
-| `DRUID_WEB_STAT_ENABLED` | auth, iam, member, security | 可选覆盖 |
-| `FEIGN_CONNECT_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_LOGGER_LEVEL` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_READ_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_SENTINEL_ENABLED` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `DRUID_ALLOW` | auth, file, iam, member, security | 可选覆盖 |
+| `DRUID_DENY` | auth, file, iam, member, security | 可选覆盖 |
+| `DRUID_PASSWORD` | auth, file, iam, member, security | 启用控制台时必填 |
+| `DRUID_STAT_VIEW_ENABLED` | auth, file, iam, member, security | 可选覆盖 |
+| `DRUID_USERNAME` | auth, file, iam, member, security | 启用控制台时必填 |
+| `DRUID_WEB_STAT_ENABLED` | auth, file, iam, member, security | 可选覆盖 |
+| `FC1_AUTOMATIC_CLEANUP` | file | 可选覆盖 |
+| `FC1_BUCKET` | file | 可选覆盖 |
+| `FC1_BUSINESS_ENABLED` | file, iam, member | 可选覆盖 |
+| `FC1_DRIVER` | file | 可选覆盖 |
+| `FC1_EDGE_SECRET` | file, gateway | 可选覆盖 |
+| `FC1_ENABLED` | file, gateway | 可选覆盖 |
+| `FC1_FILE_ORIGIN` | iam, member | 可选覆盖 |
+| `FC1_IAM_ARTIFACT_KEY` | file, iam | 可选覆盖 |
+| `FC1_IAM_EVENT_KEY` | file, iam | 可选覆盖 |
+| `FC1_IAM_INTENT_KEY` | iam | 可选覆盖 |
+| `FC1_IAM_ORIGIN` | file | 可选覆盖 |
+| `FC1_IAM_REQUEST_KEY` | file, iam | 可选覆盖 |
+| `FC1_IAM_RESOLVE_KEY` | file, iam | 可选覆盖 |
+| `FC1_MANAGEMENT_ENABLED` | file, iam | 可选覆盖 |
+| `FC1_MEMBER_EVENT_KEY` | file, member | 可选覆盖 |
+| `FC1_MEMBER_INTENT_KEY` | member | 可选覆盖 |
+| `FC1_MEMBER_ORIGIN` | file | 可选覆盖 |
+| `FC1_MEMBER_REQUEST_KEY` | file, member | 可选覆盖 |
+| `FC1_REGION` | file | 可选覆盖 |
+| `FEIGN_CONNECT_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_LOGGER_LEVEL` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_READ_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_SENTINEL_ENABLED` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FILE_AUTHORITY_HMAC_KEY` | auth, file | 必填 |
 | `GATEWAY_AUTHORITY_HMAC_KEY` | auth, gateway | 必填 |
-| `HEALTH_DISK_THRESHOLD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `HEALTH_SHOW_DETAILS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `HEALTH_DISK_THRESHOLD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `HEALTH_SHOW_DETAILS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `IAM_AUTHORITY_HMAC_KEY` | auth, iam | 必填 |
 | `IAM_DATABASE` | iam | 必填 |
 | `IAM_MUTATION_HMAC_KEY` | auth, iam | 必填 |
 | `INGOT_SECURITY_LEDGER_STORAGE_MODE` | auth, iam | 可选实例覆盖，默认读对应 Group 的显式拓扑 |
-| `INITIAL_PASSWORD_FIXED_VALUE` | bff, iam, member, security | FIXED 时必填 |
-| `LOG_FILE_MAX_HISTORY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_FILE_MAX_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_FILE_TOTAL_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_ALIBABA_CLOUD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_APP` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_CLOUD` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_NACOS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_ROOT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_SECURITY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_WEB` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `LOG_PATH` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `MANAGEMENT_ENDPOINTS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `MANAGEMENT_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `MAX_FILE_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `MAX_REQUEST_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `INITIAL_PASSWORD_FIXED_VALUE` | bff, file, iam, member, security | FIXED 时必填 |
+| `LOG_FILE_MAX_HISTORY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_MAX_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_TOTAL_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ALIBABA_CLOUD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_APP` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_CLOUD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_NACOS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ROOT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_SECURITY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_WEB` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_PATH` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_ENDPOINTS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MAX_FILE_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MAX_REQUEST_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `MEMBER_AUTHORITY_HMAC_KEY` | auth, member | 必填 |
-| `MINIO_ACCESS_KEY` | iam, member | 必填 |
-| `MINIO_SECRET_KEY` | iam, member | 必填 |
-| `MINIO_URL` | iam, member | 可选覆盖 |
-| `MYBATIS_PLUS_ID_TYPE` | auth, iam, member, security | 可选覆盖 |
+| `MINIO_ACCESS_KEY` | file, iam, member | 必填 |
+| `MINIO_SECRET_KEY` | file, iam, member | 必填 |
+| `MINIO_URL` | file, iam, member | 可选覆盖 |
+| `MYBATIS_PLUS_ID_TYPE` | auth, file, iam, member, security | 可选覆盖 |
 | `MYBATIS_SHOW_SQL` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_CONNECT_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_DATABASE` | auth, member, security | 可选覆盖 |
-| `MYSQL_HOST` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_PASSWORD` | auth, iam, member, security | 必填 |
-| `MYSQL_PORT` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_PREP_STMT_CACHE_SIZE` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_PREP_STMT_SQL_LIMIT` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_SOCKET_TIMEOUT` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_SSL` | auth, iam, member, security | 可选覆盖 |
-| `MYSQL_USERNAME` | auth, iam, member, security | 必填 |
-| `NACOS_GROUP` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `NACOS_NAMESPACE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `NACOS_PASSWORD` | auth, bff, gateway, iam, member, security | 必填 |
-| `NACOS_SERVER_ADDR` | auth, bff, gateway, iam, member, security | DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写 |
-| `NACOS_USERNAME` | auth, bff, gateway, iam, member, security | 必填 |
-| `REDIS_DATABASE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_HOST` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_PASSWORD` | auth, bff, gateway, iam, member, security | 必填 |
-| `REDIS_POOL_MAX_ACTIVE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MAX_IDLE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MAX_WAIT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MIN_IDLE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_SSL_ENABLED` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `MYSQL_CONNECT_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_DATABASE` | auth, file, member, security | 可选覆盖 |
+| `MYSQL_HOST` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_PASSWORD` | auth, file, iam, member, security | 必填 |
+| `MYSQL_PORT` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_PREP_STMT_CACHE_SIZE` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_PREP_STMT_SQL_LIMIT` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_SERVER_PREP_STMTS` | auth, file, iam, member | 可选覆盖 |
+| `MYSQL_SOCKET_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_SSL` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_USERNAME` | auth, file, iam, member, security | 必填 |
+| `NACOS_GROUP` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_NAMESPACE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_PASSWORD` | auth, bff, file, gateway, iam, member, security | 必填 |
+| `NACOS_SERVER_ADDR` | auth, bff, file, gateway, iam, member, security | DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写 |
+| `NACOS_USERNAME` | auth, bff, file, gateway, iam, member, security | 必填 |
+| `REDIS_DATABASE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_HOST` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PASSWORD` | auth, bff, file, gateway, iam, member, security | 必填 |
+| `REDIS_POOL_MAX_ACTIVE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_IDLE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_WAIT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MIN_IDLE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_SSL_ENABLED` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `SECURITY_AUTHORITY_HMAC_KEY` | auth, security | 必填 |
-| `SECURITY_EVENT_SPOOL_DIRECTORY` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `SENTINEL_LOG_DIR` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `SERVER_PORT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SECURITY_EVENT_SPOOL_DIRECTORY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SENTINEL_LOG_DIR` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SERVER_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `SERVICE_AUTH_HOST` | auth | 可选覆盖 |
-| `SHUTDOWN_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_ACCEPT_COUNT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_CONNECTION_TIMEOUT` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_MAX_CONNECTIONS` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_MAX_POST_SIZE` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_THREADS_MAX` | auth, bff, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_THREADS_MIN` | auth, bff, gateway, iam, member, security | 可选覆盖 |
+| `SHUTDOWN_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_ACCEPT_COUNT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_CONNECTION_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_CONNECTIONS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_POST_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MAX` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MIN` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 
 版本化变量按所选快照的全部现役及历史映射准备。控制台与固定初始密码凭据只分发给启用该功能的进程。
 <!-- VARIABLE_CATALOG_END -->
+
+Druid 保留 `stat,wall`。默认 `DB_STAT_MERGE_SQL=false`，按原始 SQL 模板统计，预编译参数仍须使用占位符。动态 SQL 的统计条目可能增加，禁止拼入敏感字面量，统计控制台仍默认关闭。诊断需要归并时可以将该变量设为 true 并重启对应实例，对照线程采样和延迟。请勿通过移除 wall 或关闭在线核验降低开销。
+
+文件池可单独配置 `MYSQL_SERVER_PREP_STMTS=true`，只复用预编译语句，默认关闭。鉴权结果和授权行不参与缓存。先按各实例 `DB_POOL_MAX_ACTIVE × MYSQL_PREP_STMT_CACHE_SIZE` 之和核算总上限，为其他连接、执行中语句与滚动升级保留余量，再核实服务器 `max_prepared_stmt_count`、`Prepared_stmt_count` 及执行/预编译次数。P3 隔离站点采用每实例 12 个连接、每连接 96 条语句、`MYSQL_PREP_STMT_SQL_LIMIT=8192`。这组参数仅适用于该次测试，连接数、模板长度和内存上限需按目标并发复核。回退时取消文件池覆盖并滚动重建连接。

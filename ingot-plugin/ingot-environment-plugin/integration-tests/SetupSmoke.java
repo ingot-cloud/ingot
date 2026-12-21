@@ -28,7 +28,7 @@ public final class SetupSmoke {
             }
             """.formatted(VALUE).replace("\n", "\r\n");
     private static final String CUSTOM_DATABASES = "iamDatabase = 'fixture_iam'; authDatabase = 'fixture_auth'; "
-            + "memberDatabase = 'fixture_member'; securityDatabase = 'fixture_security'";
+            + "memberDatabase = 'fixture_member'; securityDatabase = 'fixture_security'; fileDatabase = 'fixture_file'";
     private static final String SETUP = "ingotSetupDev", CHECK = "ingotCheckDev";
 
     private static void require(boolean ok, String reason) {
@@ -60,7 +60,7 @@ public final class SetupSmoke {
         }
         for (String size : List.of("4c8g", "8c16g", "16c32g"))
             copy(root, ROOT.resolve("deploy/services/env-templates/env." + size + ".template"));
-        for (String s : List.of("auth", "iam", "member", "security", "gateway", "bff")) {
+        for (String s : List.of("auth", "iam", "member", "security", "file", "gateway", "bff")) {
             Path module = ROOT.resolve("ingot-service/ingot-" + s);
             if (!Set.of("gateway", "bff").contains(s)) module = module.resolve("ingot-" + s + "-provider");
             for (String file : List.of("application.yml", "application-dev.yml", "application-test.yml", "application-prod.yml"))
@@ -107,7 +107,7 @@ public final class SetupSmoke {
     }
 
     private static void checkDatabaseDefaults(Path base, String group) throws IOException {
-        for (String service : List.of("auth", "member", "security"))
+        for (String service : List.of("auth", "member", "security", "file"))
             require(Files.readString(base.resolve("nacos/" + group + "/in-service-" + service + ".yml"))
                     .contains("${MYSQL_DATABASE:ingot_" + service + "}"), "missing JDBC default for " + service);
         require(Files.readString(base.resolve("runtime/iam.env")).contains("IAM_DATABASE=ingot_iam"),
@@ -115,7 +115,7 @@ public final class SetupSmoke {
     }
 
     private static void checkCustomDatabases(Path base) throws IOException {
-        for (String service : List.of("auth", "member", "security"))
+        for (String service : List.of("auth", "member", "security", "file"))
             require(Files.readString(base.resolve("runtime/" + service + ".env"))
                     .contains("MYSQL_DATABASE=fixture_" + service), "incorrect custom database for " + service);
         require(Files.readString(base.resolve("runtime/iam.env")).contains("IAM_DATABASE=fixture_iam"),
@@ -249,7 +249,7 @@ public final class SetupSmoke {
         Path idea = Path.of(".idea/runConfigurations");
         try (var files = Files.list(second.resolve(idea))) {
             var configs = files.filter(p -> p.toString().endsWith(".xml")).toList();
-            require(configs.size() == 6, "expected six independent configurations");
+            require(configs.size() == 7, "expected seven independent configurations");
             require(Files.readString(configs.getFirst()).contains("SpringBootApplicationConfigurationType"), "Spring Boot");
             for (Path config : configs) {
                 String previous = Files.readString(first.resolve(idea).resolve(config.getFileName()));

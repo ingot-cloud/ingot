@@ -19,7 +19,7 @@ trap cleanup EXIT
 "${mysql[@]}" "$NACOS_DATABASE" < /opt/nacos-schema.sql
 sql="CREATE USER IF NOT EXISTS '${NACOS_DB_USER}'@'%' IDENTIFIED BY '${NACOS_DB_PASSWORD}'; GRANT ALL PRIVILEGES ON \`${NACOS_DATABASE}\`.* TO '${NACOS_DB_USER}'@'%';"
 sql+="CREATE USER IF NOT EXISTS '${INGOT_DB_USER}'@'%' IDENTIFIED BY '${INGOT_DB_PASSWORD}';"
-IFS=, read -r -a names <<<"${INGOT_DATABASES:-ingot_iam,ingot_auth,ingot_member,ingot_security}"
+IFS=, read -r -a names <<<"${INGOT_DATABASES:-ingot_iam,ingot_auth,ingot_member,ingot_security,ingot_file}"
 for name in "${names[@]}"; do
     ident "$name"
     sql+="CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON \`${name}\`.* TO '${INGOT_DB_USER}'@'%';"

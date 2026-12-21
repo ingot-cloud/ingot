@@ -1,6 +1,8 @@
 package com.ingot.cloud.iam.application.policy;
 
+import com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders;
 import com.ingot.cloud.iam.domain.policy.FieldPolicyCacheKeys;
+import com.ingot.framework.commons.model.iam.IamAction;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,6 +49,9 @@ public class FieldPolicySnapshotLoader {
     };
     private static final TypeReference<Map<String, ScopeBinding>> BINDINGS = new TypeReference<>() {
     };
+    private final AvatarFieldDefinitions avatarDefinitions = new AvatarFieldDefinitions();
+    @org.springframework.beans.factory.annotation.Value("${ingot.iam.avatar.compiled-definitions:true}")
+    private boolean reuseAvatarDefinitions = true;
     private final FieldPolicyRepository policies;
     private final com.ingot.cloud.iam.application.authorization.extension.ResourceFieldMetadata metadata;
     private final org.springframework.beans.factory.ObjectProvider<com.ingot.framework.cache.spi.LayeredCache<String, FieldDefaultReference>> defaults;
@@ -66,16 +71,25 @@ public class FieldPolicySnapshotLoader {
 
     /** 加载当前配置事实；写事务和缓存 loader 使用，绝不回读热缓存。 */
     public FieldPolicySnapshot snapshotFresh(long tenantId, ResourceKey resource) {
-        try { return loadSnapshot(tenantId, resource, true); }
+        return fresh(tenantId, resource, false);
+    }
+
+    /** 仅租户头像精确读动作可复用静态语法树，不改变配置、规则和时效来源。 */
+    FieldPolicySnapshot tenantAvatar(long tenantId) {
+        return fresh(tenantId, BuiltinResourceProviders.TENANT_MEMBER_RESOURCE, reuseAvatarDefinitions);
+    }
+
+    private FieldPolicySnapshot fresh(long tenantId, ResourceKey resource, boolean avatar) {
+        try { return loadSnapshot(tenantId, resource, true, avatar); }
         catch(org.springframework.dao.DataAccessException failure) { throw new BizException(IamReasonCode.AUTHORIZATION_UNAVAILABLE); }
     }
 
     /** 缓存 loader 使用当前默认引用缓存；业务写入调用 snapshotFresh。 */
     public FieldPolicySnapshot snapshotCachedConfiguration(long tenantId, ResourceKey resource) {
-        return loadSnapshot(tenantId, resource, false);
+        return loadSnapshot(tenantId, resource, false, false);
     }
 
-    private FieldPolicySnapshot loadSnapshot(long tenantId, ResourceKey resource, boolean fresh) {
+    private FieldPolicySnapshot loadSnapshot(long tenantId, ResourceKey resource, boolean fresh, boolean avatar) {
         var entry = metadata.requireFresh(resource, false);
         long resourceId = Long.parseLong(entry.id());
         var descriptor = entry.descriptor();
@@ -104,14 +118,22 @@ public class FieldPolicySnapshotLoader {
                     IamJsonCodec.read(item.getScopeBindings(), BINDINGS),
                     item.getFieldKey(), item.getVisibility()));
         }
+        var base = parse(tenantId, resource, baseline.definition(), avatar);
+        var upper = java.util.Objects.equals(baseline.definition(), latest.definition())
+                ? base : parse(tenantId, resource, latest.definition(), avatar);
         return governedSnapshot(tenantId, resource, descriptor, entry.expiresAt(),
-                DefaultPolicyDefinitions.fieldAccess(baseline.definition(), descriptor),
-                DefaultPolicyDefinitions.fieldCeiling(latest.definition(), descriptor),
+                DefaultPolicyDefinitions.fieldMap(base, false, descriptor),
+                DefaultPolicyDefinitions.fieldMap(upper, true, descriptor),
                 List.copyOf(rows), policy == null || policy.getOperationRules() == null ? List.of()
                         : IamJsonCodec.read(policy.getOperationRules(), new TypeReference<List<FieldOperationRule>>() { }),
-                DefaultPolicyDefinitions.fieldOperations(baseline.definition(), false, descriptor),
-                DefaultPolicyDefinitions.fieldOperations(latest.definition(), true, descriptor),
+                DefaultPolicyDefinitions.operations(base, false, descriptor),
+                DefaultPolicyDefinitions.operations(upper, true, descriptor),
                 com.ingot.framework.commons.model.iam.extension.FieldPolicyLifetime.earliest(latest.expiresAt(), baseline.expiresAt()));
+    }
+
+    private DefaultPolicyDefinitions.FieldBody parse(long tenantId, ResourceKey resource, String definition, boolean avatar) {
+        return avatar ? avatarDefinitions.parse(tenantId, resource, IamAction.TENANT_MEMBER_READ, definition)
+                : DefaultPolicyDefinitions.parse(definition);
     }
 
     private static FieldDefaultReference referenceOf(IamDefaultPolicyRevisionEntity revision, ResourceDescriptor descriptor) {

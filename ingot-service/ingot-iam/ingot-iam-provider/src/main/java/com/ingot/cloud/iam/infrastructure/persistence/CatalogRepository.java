@@ -134,9 +134,9 @@ public class CatalogRepository {
      * @param baseline 是否基础开通
      * @param currentVersion 锁定后的当前版本
      */
-    public void updateApplication(long id, String name, String description, String icon, int sortOrder,
+    public void updateApplication(long id, String name, String description, String icon, boolean supplied, int sortOrder,
                                   boolean baseline, BigInteger currentVersion) {
-        application.updateApplication(id, name, description, icon, sortOrder, baseline, currentVersion);
+        application.updateApplication(id, name, description, icon, supplied, sortOrder, baseline, currentVersion);
     }
 
     /**

@@ -380,9 +380,77 @@ public final class LedgerBffTransactions {
         BffSession result = recoveryResult(tx, command, app);
         var response = accepted(); response.setSession(result); return response;
     }
+    /** 入口先锁绑定、根，再按实际 AT 复核当前账本。这里没有任何交付或恢复分支。 */
+    public FileSession.Result fileSession(FileSession.Request request,
+            java.util.function.BiFunction<String, OnlineToken, AuthorityIdentity> verify) {
+        var app = app(request.appId());
+        return ledger.transaction(tx -> {
+            String key = cookieKey(request.appId(), request.sessionId());
+            var cookie = tx.read(LedgerTable.TOKEN, key, false).orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
+            var seen = json.decode(cookie.payload(), BffSession.class);
+            var fields = cookie.fields();
+            if (!request.appId().equals(seen.getAppId()) || !request.sessionId().equals(seen.getSessionId())
+                    || !LedgerCredentialStatus.ACTIVE.getValue().equals(fields.get(LedgerField.STATUS))
+                    || !LedgerTokenKind.BFF_COOKIE.getValue().equals(fields.get(LedgerField.TOKEN_TYPE))
+                    || !Objects.equals(seen.getRootId(), fields.get(LedgerField.ROOT_ID))
+                    || !Objects.equals(seen.getSid(), fields.get(LedgerField.SID))
+                    || !Objects.equals(seen.getTransactionId(), fields.get(LedgerField.FAMILY_ID))
+                    || !Long.toString(seen.getGeneration()).equals(fields.get(LedgerField.GENERATION)))
+                throw error(BffErrorCode.TOKEN_INVALID);
+            var binding = tx.read(LedgerTable.BINDING, bindingKey(request.appId(), seen.getBindingId()), true)
+                    .orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
+            var root = tx.read(LedgerTable.CONTEXT, seen.getRootId(), true)
+                    .orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
+            var delivery = contexts.decode(root.payload());
+            if (!root.id().equals(binding.fields().get(LedgerField.CURRENT_CONTEXT))
+                    || !Long.toString(seen.getBindingEpoch()).equals(binding.fields().get(LedgerField.SLOT_EPOCH))
+                    || delivery.getDeliveredAt() == null || !request.appId().equals(delivery.getAppId())
+                    || !binding.id().equals(delivery.getBindingDigest()) || seen.getBindingEpoch() != delivery.getBindingEpoch()
+                    || !Objects.equals(seen.getTransactionId(), delivery.getOperationId())
+                    || !cookie.equals(tx.read(LedgerTable.TOKEN, key, true).orElse(null))) throw error(BffErrorCode.TOKEN_INVALID);
+            var facts = new BffLedgerCommand();
+            facts.setClientIp(request.clientIp());
+            facts.setUserAgent(request.userAgent());
+            facts.setDeviceFingerprint(request.deviceFingerprint());
+            if (seen.getFingerprint() == null || !fingerprint(seen, facts)) throw error(BffErrorCode.TOKEN_INVALID);
+            if (app.domain() == AuthorizationDomain.TENANT && !Objects.equals(request.contextVersion(), delivery.getOperationId()))
+                throw error(BffErrorCode.CONTEXT_CHANGED);
+            var state = authorizations.currentBff(tx, seen.getSid(), request.appId(), root.id(), seen.getGeneration(),
+                    earlier(cookie.expiresAt(), binding.expiresAt())).orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
+            var token = state.authorization().getAccessToken().getToken();
+            var who = verify.apply(token.getTokenValue(), state.online());
+            if (!app.clientId().equals(seen.getClientId()) || !app.clientId().equals(who.clientId())
+                    || !app.domain().getValue().equals(seen.getDomain()) || !seen.getUserId().equals(who.userId())
+                    || !Objects.equals(seen.getTenantId(), Objects.toString(who.tenantId(), null))
+                    || !new FileSession.Binding(request.appId(), Long.toString(seen.getGeneration()), request.contextVersion())
+                        .equals(who.sessionBinding())) throw error(BffErrorCode.TOKEN_INVALID);
+            var until = Collections.min(List.of(cookie.expiresAt(), binding.expiresAt(), root.expiresAt(),
+                    token.getExpiresAt(), who.expiresAt(), Instant.ofEpochSecond(seen.getExpiresAt())));
+            if (!until.isAfter(tx.now())) throw error(BffErrorCode.TOKEN_INVALID);
+            return new FileSession.Result(request.requestId(), request.appId(), seen.getDomain(), who.clientId(),
+                    who.sid(), who.userId().toString(), who.userType(), seen.getTenantId(), request.contextVersion(),
+                    Long.toString(seen.getGeneration()), token.getTokenValue(), until.toString());
+        });
+    }
+
+    /** Gateway 只读中继。验签和账本核验必须属于同一次读取，不能外传候选或未提交的身份。 */
+    public BffLedgerResult relay(BffLedgerCommand command,
+                                 java.util.function.BiFunction<String, OnlineToken, AuthorityIdentity> verify) {
+        if (command.getAction() != BffLedgerAction.READ_SESSION) throw error(BffErrorCode.INVALID_REQUEST);
+        var app = app(command.getAppId());
+        return ledger.transaction(tx -> sessionResult(tx, command, app, Objects.requireNonNull(verify)));
+    }
+
     private BffLedgerResult sessionResult(JdbcSecurityLedger tx, BffLedgerCommand command, LedgerBffSettings.App app) {
+        return sessionResult(tx, command, app, null);
+    }
+
+    private BffLedgerResult sessionResult(JdbcSecurityLedger tx, BffLedgerCommand command, LedgerBffSettings.App app,
+            java.util.function.BiFunction<String, OnlineToken, AuthorityIdentity> verify) {
         var response = new BffLedgerResult();
-        var value = session(tx, command.getAppId(), command.getId(), app);
+        var value = session(tx, command.getAppId(), command.getId(), app, (token, online) -> {
+            if (verify != null) response.setRelayIdentity(verify.apply(token, online));
+        });
         if (value != null) {
             if (!fingerprint(value, command)) throw error(BffErrorCode.TOKEN_INVALID);
             if (command.isConfirmDelivery()) confirmDelivery(tx, value);
@@ -509,21 +577,29 @@ public final class LedgerBffTransactions {
                 && fingerprint(proof, command);
     }
     private BffSession session(JdbcSecurityLedger tx, String appId, String cookieId, LedgerBffSettings.App app) {
+        return session(tx, appId, cookieId, app, (token, online) -> { });
+    }
+
+    private BffSession session(JdbcSecurityLedger tx, String appId, String cookieId, LedgerBffSettings.App app,
+                               java.util.function.BiConsumer<String, OnlineToken> verified) {
         if (!valid(cookieId)) return null;
         var credential = tx.read(LedgerTable.TOKEN, cookieKey(appId, cookieId), false).orElse(null);
-        if (credential == null || !LedgerCredentialStatus.ACTIVE.getValue().equals(credential.fields().get(LedgerField.STATUS)) || !credential.expiresAt().isAfter(tx.now())) return null;
+        if (credential == null || credential.expiresAt() == null
+                || !LedgerCredentialStatus.ACTIVE.getValue().equals(credential.fields().get(LedgerField.STATUS))) return null;
         var value = json.decode(credential.payload(), BffSession.class);
         var binding = tx.read(LedgerTable.BINDING, bindingKey(appId, value.getBindingId()), false).orElse(null);
-        if (binding == null || !binding.expiresAt().isAfter(tx.now()) || !value.getRootId().equals(binding.fields().get(LedgerField.CURRENT_CONTEXT))
+        if (binding == null || binding.expiresAt() == null
+                || !value.getRootId().equals(binding.fields().get(LedgerField.CURRENT_CONTEXT))
                 || value.getBindingEpoch() != Long.parseLong(binding.fields().get(LedgerField.SLOT_EPOCH))) return null;
-        var root = tx.read(LedgerTable.CONTEXT, value.getRootId(), false).orElse(null);
-        if (root == null || !appId.equals(root.fields().get(LedgerField.APP_ID)) || !value.getSid().equals(root.fields().get(LedgerField.CURRENT_SID))
-                || !Long.toString(value.getGeneration()).equals(root.fields().get(LedgerField.GENERATION))) return null;
-        var authorization = authorizations.findById(value.getSid());
-        if (authorization == null || authorization.getAccessToken() == null) return null;
+        // 在授权范围复核完成后，用同一个最新数据库时间校验 Cookie、浏览器绑定与实际 AT。
+        Instant deadline = earlier(credential.expiresAt(), binding.expiresAt());
+        var state = authorizations.currentBff(tx, value.getSid(), appId, value.getRootId(),
+                value.getGeneration(), deadline).orElse(null);
+        if (state == null || !app.clientId().equals(value.getClientId())
+                || !app.domain().getValue().equals(value.getDomain())) return null;
+        var authorization = state.authorization();
         String actual = authorization.getAccessToken().getToken().getTokenValue();
-        if (authorizations.resolveAccessToken(actual, value.getSid()).isEmpty()) return null;
-        if (!app.clientId().equals(value.getClientId()) || !app.domain().getValue().equals(value.getDomain())) return null;
+        verified.accept(actual, state.online());
         value.setAccessToken(actual); value.setRefreshToken(authorization.getRefreshToken() == null ? null : authorization.getRefreshToken().getToken().getTokenValue());
         return value;
     }

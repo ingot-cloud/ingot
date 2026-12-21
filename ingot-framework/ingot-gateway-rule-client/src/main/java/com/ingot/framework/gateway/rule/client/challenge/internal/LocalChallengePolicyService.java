@@ -39,6 +39,11 @@ public class LocalChallengePolicyService implements ChallengePolicyService {
 
     /** 按路径 + 方法 + 触发类型匹配策略；委托 {@link CompiledChallengePolicy#match}。 */
     @Override
+    public FileRules uploadRules(String uploadPath, String preflightPath) {
+        return resolve().uploadRules(uploadPath, preflightPath);
+    }
+
+    @Override
     public ChallengePolicy match(String requestPath, HttpMethod method, ChallengeTrigger trigger) {
         return resolve().match(requestPath, method, trigger);
     }
@@ -73,5 +78,10 @@ public class LocalChallengePolicyService implements ChallengePolicyService {
                 GroupPatternResolver.fromGroups(properties.getPolicy().getGroups()));
         log.info("[Challenge] local policies compiled, size={} version={}", c.all().size(), v);
         return c;
+    }
+
+    @Override
+    public FileRules fileRules(String path, HttpMethod method) {
+        return resolve().fileRules(path, method);
     }
 }

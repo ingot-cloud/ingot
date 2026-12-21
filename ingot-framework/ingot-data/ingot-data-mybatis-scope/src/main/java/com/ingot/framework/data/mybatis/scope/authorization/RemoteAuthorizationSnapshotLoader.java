@@ -1,10 +1,11 @@
 package com.ingot.framework.data.mybatis.scope.authorization;
 
 import com.ingot.cloud.iam.api.model.dto.authorization.AuthorizationSnapshotDTO;
-import com.ingot.cloud.iam.api.model.dto.authorization.AuthorizationSnapshotRequest;
+import com.ingot.cloud.iam.api.authorization.OnlineAuthorityConfiguration;
+import com.ingot.framework.commons.error.BizException;
+import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.cloud.iam.api.rpc.RemoteIamAuthorizationService;
 import com.ingot.framework.cache.spi.RemoteUnavailableException;
-import com.ingot.framework.commons.model.support.R;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,15 +23,11 @@ public class RemoteAuthorizationSnapshotLoader implements AuthorizationSnapshotL
 
     @Override
     public AuthorizationSnapshotDTO load(long tenantId, long userId) {
-        AuthorizationSnapshotRequest request = new AuthorizationSnapshotRequest();
-        request.setTenantId(tenantId);
-        request.setUserId(userId);
         try {
-            R<AuthorizationSnapshotDTO> response = remoteIamAuthorizationService.snapshot(request);
-            if (response == null || !response.isSuccess() || response.getData() == null) {
-                throw new RemoteUnavailableException("authorization snapshot rpc failed");
-            }
-            return response.getData();
+            return OnlineAuthorityConfiguration.snapshot(remoteIamAuthorizationService, tenantId, userId);
+        } catch (BizException ex) {
+            if (IamReasonCode.IDENTITY_INVALID.getCode().equals(ex.getCode())) throw ex;
+            throw new RemoteUnavailableException("authorization snapshot rpc failed", ex);
         } catch (RemoteUnavailableException ex) {
             throw ex;
         } catch (RuntimeException ex) {

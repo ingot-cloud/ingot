@@ -84,6 +84,40 @@ class IamReadRequestContextTest {
     }
 
     @Test
+    void fileDelegationOnlyReusesFreshViewInsideReadTransaction() {
+        IamReadRequestContext.clear(request);
+        request.setMethod("POST");
+        request.setRequestURI("/inner/file/v1/access/batch");
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(true);
+        Instant session = Instant.now().plusSeconds(90);
+        Instant deadline = session.minusSeconds(30);
+        assertThrows(SecurityException.class, () -> IamReadRequestContext.fileUntil(session));
+        IamReadRequestContext.fileRead(() -> {
+            IamReadRequestContext.view(ACTOR, true, () -> view("direct", deadline));
+            IamReadRequestContext.view(ACTOR, false, () -> view("regular", session));
+            assertEquals(deadline, IamReadRequestContext.fileUntil(session));
+            assertEquals(deadline.minusSeconds(1), IamReadRequestContext.fileUntil(deadline.minusSeconds(1)));
+            return null;
+        });
+        assertThrows(SecurityException.class, () -> IamReadRequestContext.fileUntil(session));
+        assertThrows(IllegalArgumentException.class, () -> IamReadRequestContext.fileRead(() -> {
+            current.requireCurrent();
+            current.requireCurrent();
+            assertSame(evaluator.evaluate(ACTOR), evaluator.evaluateForExecution(ACTOR, true));
+            throw new IllegalArgumentException();
+        }));
+        verifyNoInteractions(cache);
+        verify(identities).requireActive(ACTOR);
+        verify(repository).enabledPlatformActions();
+        assertFalse(IamReadRequestContext.fileReadActive(ACTOR));
+        when(repository.platformAdministrators("10")).thenReturn(List.of());
+        assertTrue(IamReadRequestContext.fileRead(() -> evaluator.evaluate(ACTOR).actionCodes().isEmpty()));
+        request.setRequestURI("/inner/file/v1/uploads/register");
+        assertFalse(IamReadRequestContext.fileRead(() -> IamReadRequestContext.fileReadActive(ACTOR)));
+    }
+
+    @Test
     void identityPasswordOrdinaryAndLiveSourcesAreIndependentAndReused() {
         var hot = view("hot", Instant.now().plusSeconds(30));
         when(cache.get(AuthorizationEvaluator.cacheKey(ACTOR))).thenReturn(hot);

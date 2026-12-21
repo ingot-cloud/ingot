@@ -1,8 +1,9 @@
-# 网关安全规则地板：仅 Gateway 加载。
-# 这里只放规则/分组/阈值；域级 enabled 与 policy.mode 在 in-service-gateway.yml。
+# Gateway 与 File 共用同一份入口规则。
+# 这里只放规则/分组/阈值；域级 enabled 与 policy.mode 在对应的 in-service-gateway.yml 和 in-service-file.yml。
 # remote 模式要在实际策略源配置同样规则，不能只改地板；支持的刷新/失效见使用手册。
 ingot:
   security:
+    file-entry-policy-version: fc1-v1
     # 限流域：编译为 Sentinel GatewayFlowRule；未配置的路径默认不限流（白名单式）
     ratelimit:
       policy:

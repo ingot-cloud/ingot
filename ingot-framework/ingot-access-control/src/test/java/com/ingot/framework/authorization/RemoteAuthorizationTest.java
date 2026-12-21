@@ -139,6 +139,15 @@ class RemoteAuthorizationTest {
         client.evaluate(new AuthorizationRequest(KEY, List.of(WRITE)));
         client.evaluate(new AuthorizationRequest(KEY, List.of(WRITE)));
         assertEquals(4, calls.get());
+        var fresh = new AuthorizationRequest(KEY, List.of(READ), true);
+        unavailable.set(true);
+        client.evaluate(read);
+        assertEquals(4, calls.get());
+        assertThrows(BizException.class, () -> client.evaluate(fresh));
+        assertEquals(5, calls.get());
+        unavailable.set(false);
+        client.evaluate(fresh);
+        assertEquals(6, calls.get());
         client.evictAll();
         unavailable.set(true);
         assertEquals(IamReasonCode.AUTHORIZATION_UNAVAILABLE.getCode(),

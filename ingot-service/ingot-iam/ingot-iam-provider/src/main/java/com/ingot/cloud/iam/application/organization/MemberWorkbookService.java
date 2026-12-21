@@ -448,7 +448,7 @@ public class MemberWorkbookService {
         String email = sheet.has(MemberWorkbookColumns.EMAIL) ? cell(row, sheet, MemberWorkbookColumns.EMAIL, true) : null;
         List<MemberDepartmentBinding> departments = sheet.has(MemberWorkbookColumns.DEPARTMENTS)
                 ? paths.parse(row.get(MemberWorkbookColumns.DEPARTMENTS)) : List.of();
-        return onboarding.create(new TenantMemberCreateInput(name, phone, blankToNull(email), departments));
+        return onboarding.createFromWorkbook(new TenantMemberCreateInput(name, phone, blankToNull(email), departments));
     }
 
     private TenantMemberCreated importUpdate(ActiveIdentity actor, Map<String, String> row, MemberWorkbookSheet sheet,
@@ -489,7 +489,7 @@ public class MemberWorkbookService {
             if (sheet.has(MemberWorkbookColumns.EMAIL)) {
                 supplied.add(MemberFieldKey.VALUE_EMAIL);
             }
-            members.patch(AuthorizationDomain.TENANT, memberId,
+            members.patchFromWorkbook(memberId,
                     new MemberProfileInput(current.version(), name, null, phone, email, supplied));
             current = loadForWrite(actor, memberId);
         }

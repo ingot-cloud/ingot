@@ -143,7 +143,12 @@ class SessionTokenRelayFilterCookieTest {
         session.setClientId("platform-admin-client");
         session.setSid("internal-sid");
         session.setAccessToken("server-token");
+        session.setUserId(9L);
         var accepted = new com.ingot.framework.commons.model.bff.BffLedgerResult(); accepted.setSession(session);
+        var identity = new com.ingot.framework.commons.model.bff.AuthorityIdentity("internal-sid", 9L, null,
+                session.getClientId(), "test", "0", "0", null, null, null,
+                java.time.Instant.now(), java.time.Instant.now().plusSeconds(60));
+        accepted.setRelayIdentity(identity);
         when(redis.bff(any())).thenAnswer(call -> {
             com.ingot.framework.commons.model.bff.BffLedgerCommand command = call.getArgument(0);
             assertEquals("platform-admin", command.getAppId()); assertEquals(ID, command.getId()); assertTrue(command.isConfirmDelivery());
@@ -155,8 +160,18 @@ class SessionTokenRelayFilterCookieTest {
         var f = new SessionTokenRelayFilter(redis, mapper, BffAppContextFilterTest.properties());
         f.filter(x, e -> {
             assertEquals("Bearer server-token", e.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
+            assertSame(identity, SessionTokenRelayFilter.consume(e, "server-token", "internal-sid"));
+            assertNull(SessionTokenRelayFilter.consume(e, "server-token", "internal-sid"));
             return Mono.empty();
         }).block();
+        f.filter(x, e -> {
+            assertNull(SessionTokenRelayFilter.consume(e, "other-token", "internal-sid"));
+            assertNull(SessionTokenRelayFilter.consume(e, "server-token", "internal-sid"));
+            return Mono.empty();
+        }).block();
+        session.setUserId(10L);
+        f.filter(x, e -> Mono.error(new AssertionError("mismatched account"))).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, x.getResponse().getStatusCode());
         doReturn(Mono.just(new com.ingot.framework.commons.model.bff.BffLedgerResult())).when(redis).bff(any());
         var invalid = MockServerWebExchange.from(MockServerHttpRequest.get("/iam/me")
             .header("Host", "127.0.0.1:8443")

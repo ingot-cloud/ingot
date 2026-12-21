@@ -1,5 +1,6 @@
 package com.ingot.cloud.security.service.impl;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.ingot.cloud.security.api.event.SecurityPolicyDomain;
@@ -25,6 +26,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -61,6 +63,23 @@ class SecurityPolicyAdminServiceImplChallengeTest {
                 new DefaultAssertionChecker(messageSource()),
                 busProvider);
         when(challengeMapper.insert(any(SecurityChallengePolicy.class))).thenReturn(1);
+    }
+
+    @Test
+    void contentVersionTracksSameSecondWritesAndDeletionOfOlderRule() {
+        var latest = new SecurityChallengePolicy();
+        latest.setUpdatedAt(LocalDateTime.of(2026, 12, 19, 1, 2, 3));
+        var older = new SecurityChallengePolicy();
+        older.setUpdatedAt(latest.getUpdatedAt().minusSeconds(2));
+        var reader = org.mockito.Mockito.spy(service);
+        org.mockito.Mockito.doReturn(List.of(older, latest)).when(reader).listChallengePolicies();
+        long initial = reader.snapshot().version();
+        assertEquals(initial, reader.snapshot().version());
+        latest.setScope("updated");
+        long changed = reader.snapshot().version();
+        assertNotEquals(initial, changed);
+        org.mockito.Mockito.doReturn(List.of(latest)).when(reader).listChallengePolicies();
+        assertNotEquals(changed, reader.snapshot().version());
     }
 
     @Test

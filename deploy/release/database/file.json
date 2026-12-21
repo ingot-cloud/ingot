@@ -1,0 +1,31 @@
+{
+  "base": {
+    "file_artifact": "f2d8530bee3d50ff06b575f76b238508f5f9c230fba3d38c9499986a1093bcca",
+    "file_audit": "e8e187d39fdd5f9217ea6efdc690890150ade45582f8c7b918c231f02bcf7e41",
+    "file_catalog": "34d2d32bbeecec24e6f513dfa8f3b4bc0cab93e3330048a5f72bea7948a23916",
+    "file_cleanup": "267fd2bd915c8059223183d1903ba0b871372ce9c8c31e6f4bf6a21f8896881c",
+    "file_expiry_check": "41e4736635b0f99bb7bf2619172ba4170b246391105a90676bd1d704cc9f8ee6",
+    "file_governance_request": "24ee1bd6d5985dec4a1f9c7a9fa6a296dc522848ad86cb5e392c216ca1973de3",
+    "file_image_job": "a437d4f46ec5944bf2e3d380ee72b3a6cc56456e3f49439dd06f36b015b6b4ae",
+    "file_inbox": "bd88e67b9bf0f1532a868cba570da88393a804412f48a3caac39390faec1bf1f",
+    "file_link_history": "7368bf66ecd81ad75a37a0ba4d07e9af2b5fdda8612f8e3f4ee9af5ee4516d5b",
+    "file_object": "dcad4018b07cc52b999d73d50c1f61273a451ef9397925ded7aeb50d6ec0c0a2",
+    "file_operation": "041b12061def4cd31257910a0502d8e44a054e5e99daf03d83641bf30edd2bfa",
+    "file_policy": "f0b93efb55108017f4fa76d2d43cf80d69bb787a164d62344091b66cb3dbdbac",
+    "file_policy_preview": "98c4ce25aaa0af09bf4741b426e881503a85c4b802fc94164b2da43af4b4790e",
+    "file_put": "fc298ccb02a5a8abe84cda4f4413a2437c1e5eafe4ddadc62dda59acb6db1c18",
+    "file_put_slot": "42e4304ae96fc40149e77d1f41a133e9d1fd2709468e14a9e72af0bd17303b7e",
+    "file_reference": "7ab3a8750bbe9a5f9b0bed0274cf08e305101fb78bf532a77186ea75034809fb",
+    "file_reference_conflict": "92f1ec1eccc19c5123385d1da550a128407e00306d41cbc6c88250f31af497c9",
+    "file_replay": "1ba8be06f760226f01c5c7623ff1093ae12cd638e0d910a12b97e0851f11047c",
+    "file_ticket": "1ce19163e7e874a0ede9b5ec49c7c7e90c75b9544b9f8f05e12f4ac75a78695a",
+    "file_upload": "6c3cfca37f4ec700ecd14727efb1513c82ac07f1ff9745adcd4be5d2b147084c",
+    "file_variant": "32a9ceee2f5c21a9c9ce7fdbb75011ac502e2d3391508a7891fbfa070f20337e",
+    "file_variant_put": "c4e77858af739a39ff91d5e6a8d2fd47959787acdcb21697e6939c6a10e2eb36"
+  },
+  "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
+  "migrations": {},
+  "sources": {
+    "databases/init/file.sql": "d6372699ef598c908e78e2e26b6ad28d93586ae4765f8c448f69eb5fac68c390"
+  }
+}

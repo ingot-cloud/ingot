@@ -94,20 +94,26 @@ class LoginRecordJacksonConfigurationTest {
     }
 
     @Test
-    void ossAndLongIdContractsRemainActiveAlongsideTimeModule() {
+    void fileReferenceAndLongIdContractsRemainActiveAlongsideTimeModule() {
         OssService oss = mock(OssService.class);
-        when(oss.getObjectURL("ingot/user/avatar/a.png")).thenReturn("https://signed.example/avatar.png");
+        when(oss.getObjectURL("ab1cd123-1234-4567-8690-123456789012")).thenReturn("https://signed.example/avatar.png");
         runner.withUserConfiguration(IamOssJacksonConfiguration.class).withBean(OssService.class, () -> oss)
                 .run(context -> {
                     ObjectMapper mapper = context.getBean(ObjectMapper.class);
                     MemberCreateInput input = mapper.readValue("""
-                            {"accountId":"1","avatar":"https://minio.local/ingot/user/avatar/a.png?X-Amz-Expires=3600","departments":[]}
+                            {"accountId":"1","avatarUploadId":"ab1cd123-1234-4567-8690-123456789012","departments":[]}
                             """, MemberCreateInput.class);
-                    assertEquals("ingot/user/avatar/a.png", input.avatar());
-                    MemberRecord record = new MemberRecord("1", "成员", "ingot/user/avatar/a.png", null, null, "alice",
+                    assertEquals("ab1cd123-1234-4567-8690-123456789012", input.avatar());
+                    MemberRecord record = new MemberRecord("1", "成员", "ab1cd123-1234-4567-8690-123456789012", null, null, "alice",
                             MemberStatus.ACTIVE, List.of());
-                    assertEquals("https://signed.example/avatar.png", mapper.readTree(mapper.writeValueAsString(record))
-                            .get("avatar").asText());
+                    assertEquals("ab1cd123-1234-4567-8690-123456789012", mapper.readTree(mapper.writeValueAsString(record))
+                            .get("avatar").get("refId").asText());
+                    var empty = new MemberRecord("1", "成员", MemberRecord.avatarColumn(null), null, null, "alice",
+                            MemberStatus.ACTIVE, List.of());
+                    var hidden = new MemberRecord("1", "成员", null, null, null, "alice", MemberStatus.ACTIVE, List.of());
+                    assertEquals(true, mapper.valueToTree(empty).required("avatar").isNull());
+                    assertEquals(false, mapper.valueToTree(hidden).has("avatar"));
+                    verifyNoInteractions(oss);
                     assertEquals("\"9007199254740993\"", mapper.writeValueAsString(9007199254740993L));
                 });
     }

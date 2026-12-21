@@ -93,6 +93,20 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void onlineLookupRequiresValidControlEvenForAnUnknownToken() {
+        authorizations.save(authorization("sid", 2L, "access", "refresh"));
+        assertTrue(authorizations.resolveAccessToken("unknown", "sid").isEmpty());
+        jdbc.update("UPDATE auth_security_control SET version=version+1 WHERE id=?", JdbcSecurityLedger.CONTROL_ID);
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> authorizations.resolveAccessToken("access", "sid"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> authorizations.resolveAccessToken("unknown", "sid"));
+        jdbc.update("DELETE FROM auth_security_control WHERE id=?", JdbcSecurityLedger.CONTROL_ID);
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
+                () -> authorizations.resolveAccessToken("unknown", "sid"));
+    }
+
+    @Test
     void joinedRootStillAuthenticatesItsEncryptedIndexes() {
         authorizations.save(authorization("sid", 2L, "access", "refresh"));
         assertTrue(authorizations.resolveAccessToken("access", "sid").isPresent());

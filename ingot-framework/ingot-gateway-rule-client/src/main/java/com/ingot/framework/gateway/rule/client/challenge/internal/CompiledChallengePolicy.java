@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.function.Function;
 
 import com.ingot.cloud.security.api.model.enums.ChallengeCaptchaType;
+import com.ingot.framework.gateway.rule.client.challenge.ChallengePolicyService.FileRules;
 import com.ingot.framework.gateway.rule.client.challenge.model.ChallengePolicy;
 import com.ingot.framework.gateway.rule.client.challenge.model.ChallengeTrigger;
 import com.ingot.framework.gateway.rule.client.model.EndpointPattern;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpMethod;
 
 /**
  * 编译后的挑战策略索引。
@@ -26,12 +28,17 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class CompiledChallengePolicy {
 
-    private static final CompiledChallengePolicy EMPTY = new CompiledChallengePolicy(List.of());
+    private static final CompiledChallengePolicy EMPTY = new CompiledChallengePolicy(List.of(), List.of(), true);
 
     private final List<Entry> entries;
 
-    private CompiledChallengePolicy(List<Entry> entries) {
+    private final List<PathMatcher.CompiledPattern> rejected;
+    private final boolean complete;
+
+    private CompiledChallengePolicy(List<Entry> entries, List<PathMatcher.CompiledPattern> rejected, boolean complete) {
         this.entries = entries;
+        this.rejected = rejected;
+        this.complete = complete;
     }
 
     /** 空策略索引，match 恒返回 null。 */
@@ -47,29 +54,37 @@ public final class CompiledChallengePolicy {
      */
     public static CompiledChallengePolicy compile(List<ChallengePolicy> policies,
                                                   Function<String, List<EndpointPattern>> groupResolver) {
-        if (policies == null || policies.isEmpty()) return EMPTY;
+        if (policies == null) return new CompiledChallengePolicy(List.of(), List.of(), false);
+        if (policies.isEmpty()) return EMPTY;
         List<Entry> list = new ArrayList<>();
+        List<PathMatcher.CompiledPattern> rejected = new ArrayList<>();
+        boolean complete = true;
+        var codes = new java.util.HashSet<String>();
         for (ChallengePolicy p : policies) {
             if (!p.isEnabled()) continue;
-            if (!ChallengeCaptchaType.isSupported(p.getChallengeType())) {
-                log.warn("[Challenge] skip policy {} with unsupported challengeType {}",
-                        p.getCode(), p.getChallengeType());
-                continue;
-            }
+            if (p.getCode() == null || p.getCode().isBlank() || !codes.add(p.getCode())
+                    || p.getTrigger() == null || p.getScope() == null
+                    || !p.getScope().matches("[A-Za-z0-9_.:-]{1,128}")) complete = false;
             List<EndpointPattern> patterns =
-                    p.getGroupCode() != null && groupResolver != null
-                            ? groupResolver.apply(p.getGroupCode())
+                    p.getGroupCode() != null && !p.getGroupCode().isBlank()
+                            ? (groupResolver == null ? null : groupResolver.apply(p.getGroupCode()))
                             : p.getPatternList();
-            if (patterns == null || patterns.isEmpty()) continue;
-            if (coversVcPath(patterns)) {
-                log.warn("[Challenge] skip policy {} because patterns cover {}",
-                        p.getCode(), ChallengeTypes.VC_PATH_PREFIX);
+            if (patterns == null || patterns.isEmpty()) {
+                complete = false;
                 continue;
             }
-            list.add(new Entry(p, PathMatcher.compile(patterns)));
+            var compiled = PathMatcher.compile(patterns);
+            if (compiled.size() != patterns.size() || !patterns.stream().allMatch(PathMatcher::valid))
+                complete = false;
+            if (!ChallengeCaptchaType.isSupported(p.getChallengeType()) || coversVcPath(patterns)) {
+                log.warn("[Challenge] skip invalid challenge policy {}", p.getCode());
+                rejected.addAll(compiled);
+                continue;
+            }
+            list.add(new Entry(p, compiled));
         }
         list.sort(Comparator.comparingInt(e -> e.policy.getPriority()));
-        return new CompiledChallengePolicy(list);
+        return new CompiledChallengePolicy(list, rejected, complete);
     }
 
     /**
@@ -109,6 +124,31 @@ public final class CompiledChallengePolicy {
             }
         }
         return null;
+    }
+
+    private void requireComplete() {
+        if (!complete || !rejected.isEmpty()) throw new IllegalStateException("Incomplete file challenge policy");
+    }
+
+    public FileRules fileRules(String path, HttpMethod method) {
+        requireComplete();
+        return new FileRules(match(path, method, ChallengeTrigger.ALWAYS),
+                match(path, method, ChallengeTrigger.ON_RATE_LIMIT));
+    }
+
+    /** 预检只能使用服务端固定别名。同一条规则命中两个键只执行一次。 */
+    public FileRules uploadRules(String uploadPath, String preflightPath) {
+        requireComplete();
+        ChallengePolicy always = null, onLimit = null;
+        for (Entry entry : entries) {
+            if (!PathMatcher.matches(entry.patterns, uploadPath, HttpMethod.PUT)
+                    && !PathMatcher.matches(entry.patterns, preflightPath, HttpMethod.POST)) continue;
+            var rule = entry.policy;
+            if (rule.getTrigger() == ChallengeTrigger.ALWAYS && always == null) always = rule;
+            else if (rule.getTrigger() == ChallengeTrigger.ON_RATE_LIMIT && onLimit == null) onLimit = rule;
+            else throw new IllegalStateException("Conflicting upload challenge policies");
+        }
+        return new FileRules(always, onLimit);
     }
 
     /** 返回所有已编译（启用且有有效路径）的策略列表。 */

@@ -29,6 +29,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
                     "password", "MYSQL_PASSWORD", "iamDatabase", DATABASE,
                     "authDatabase", scopedInput(AUTH, MYSQL_DATABASE),
                     "memberDatabase", scopedInput(MEMBER, MYSQL_DATABASE),
+                    "fileDatabase", scopedInput("file", MYSQL_DATABASE),
                     "securityDatabase", scopedInput(SECURITY_SERVICE, MYSQL_DATABASE)),
             "redis", Map.of("host", "REDIS_HOST", "port", "REDIS_PORT", "password", "REDIS_PASSWORD"),
             "minio", Map.of("endpoint", "MINIO_URL", "accessKey", "MINIO_ACCESS_KEY", "secretKey", "MINIO_SECRET_KEY"));
@@ -50,7 +51,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
     /**
      * <p>显式初始化选择。缺省分组不连接数据库或 Nacos。</p>
      *
-     * @param databases 要处理的 iam、auth、member、security
+     * @param databases 要处理的 iam、auth、member、security、file
      * @param present 配置文件里是否写了 initialize 分组的字段
      * @author jy
      * @since 1.0.0
@@ -158,8 +159,8 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
         for (String name : picked.getOrDefault("databases", "").split(",")) {
             String database = name.trim();
             if (database.isEmpty()) continue;
-            require(Set.of("iam", "auth", "member", "security").contains(database) && seen.add(database),
-                    "initialize.databases 只能填写 iam、auth、member、security，且不能重复");
+            require(Set.of("iam", "auth", "member", "security", "file").contains(database) && seen.add(database),
+                    "initialize.databases 只能填写 iam、auth、member、security、file，且不能重复");
             databases.add(database);
         }
         String password = picked.getOrDefault("platformPassword", "");

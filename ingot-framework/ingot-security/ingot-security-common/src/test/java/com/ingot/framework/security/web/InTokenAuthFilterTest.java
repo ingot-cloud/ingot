@@ -47,6 +47,16 @@ class InTokenAuthFilterTest {
         assertNull(SessionContextHolder.get());
     }
 
+    @Test void preflightPreservesPasswordChangeWithoutPublishingInternalHeaderElsewhere() throws Exception {
+        authenticate(List.of(PermissionConstants.INIT_PASSWORD));
+        var source=mock(TrustedAuthoritySource.class);
+        when(source.requiresPasswordChange()).thenReturn(true);
+        var preflight=perform(source,"POST","/inner/file/v1/transfer-checks");
+        assertEquals(403,preflight.getStatus());
+        assertEquals("PasswordChangeRequired",preflight.getHeader("X-FC-Error"));
+        assertNull(perform(source,"POST","/v1/uploads").getHeader("X-FC-Error"));
+    }
+
     @Test void onlyPasswordGetAndPutAreAllowedWhilePublicStillWorks() throws Exception {
         authenticate(List.of(PermissionConstants.INIT_PASSWORD));
         var source = mock(TrustedAuthoritySource.class);
@@ -66,6 +76,20 @@ class InTokenAuthFilterTest {
         assertEquals(503, perform(source, "GET", "/v1/me/profile").getStatus());
         doReturn(false).when(source).requiresPasswordChange();
         assertEquals(204, perform(source, "GET", "/v1/platform/members").getStatus());
+    }
+
+    @Test void nestedFileSnapshotRejectionDoesNotLookLikeIdentityLoss() throws Exception {
+        authenticate(List.of(RoleConstants.ROLE_ADMIN_CODE));
+        var source = mock(TrustedAuthoritySource.class);
+        when(source.requiresPasswordChange()).thenThrow(new IllegalStateException("unavailable"));
+        try (var work = new com.ingot.framework.commons.model.bff.FileWork(System.currentTimeMillis()+1500)) {
+            com.ingot.framework.commons.model.bff.FileWork.markThrottled();
+            var response = perform(source, "GET", "/v1/platform/files");
+            assertEquals(429, response.getStatus());
+            assertEquals("2", response.getHeader("Retry-After"));
+            assertEquals("FileThrottled", response.getHeader("X-FC-Error"));
+        }
+        assertEquals(503, perform(source, "GET", "/v1/me/profile").getStatus());
     }
 
     @Test void sessionStoreFallbackCannotUseTokenAloneForAuthenticatedOnlyEndpoint() throws Exception {

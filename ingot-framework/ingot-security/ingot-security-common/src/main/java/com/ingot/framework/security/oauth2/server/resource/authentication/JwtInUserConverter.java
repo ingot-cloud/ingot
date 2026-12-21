@@ -9,13 +9,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.oauth2.jwt.JwtClaimNamesExtension;
+import com.ingot.framework.security.oauth2.jwt.ValidatedSession;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineToken;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineTokenService;
 import com.ingot.framework.security.oauth2.server.authorization.SessionStoreAvailability;
+import com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.convert.converter.Converter;
@@ -32,8 +33,8 @@ import org.springframework.util.StringUtils;
 /**
  * <p>把校验通过的 JWT 还原成 {@link InUser}：定位性声明取自 JWT，权限与身份属性取自在线会话。</p>
  *
- * <p>Redis 中的会话是在线态的唯一权威来源，因此会话缺失即视为 Token 失效，不存在「仅凭 JWT 声明
- * 降级放行」的路径 —— 否则已撤销的 Token 会在 Redis 抖动期间重新可用。</p>
+ * <p>用户转换仅接收同一次租户校验取得的在线身份，或直接查询权威服务。
+ * 会话缺失不能仅凭 JWT 声明建立登录态。</p>
  *
  * @author wangchao
  * @since 1.0.0
@@ -55,13 +56,13 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
             throw invalidToken("The sid claim is missing.");
         }
 
-        OnlineToken session = readSession(source.getTokenValue(), sid);
+        OnlineToken session = readSession(source, sid);
         Long id = JwtClaimNamesExtension.getId(source);
         Long tenantId = JwtClaimNamesExtension.getTenantId(source);
         String clientId = JwtClaimNamesExtension.getAud(source);
         String username = JwtClaimNamesExtension.getUsername(source);
 
-        if (session.getAuthorizationContext() != null
+        if ((session.getAuthorizationContext() != null || onlineTokenService instanceof SessionTokenAuthority)
                 && (!Objects.equals(id, session.getUserId())
                     || !Objects.equals(tenantId, session.getTenantId())
                     || !Objects.equals(clientId, session.getClientId()))) {
@@ -71,6 +72,9 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
         log.debug("[JwtInUserConverter] authoritative identity resolved");
 
         try {
+            var verified = new java.util.HashMap<String, Object>();
+            if (session.getExpiresAt() != null) verified.put("onlineSessionUntil", session.getExpiresAt());
+            if (session.getSessionBinding() != null) verified.put("sessionBinding", session.getSessionBinding());
             return InUser.stateless(
                     id,
                     tenantId,
@@ -80,18 +84,19 @@ public class JwtInUserConverter implements Converter<Jwt, InUser> {
                     username,
                     mergeAuthorities(source, session),
                     session.getDeptIds(),
-                    MapUtil.empty()
-            ).toBuilder().authorizationContext(session.getAuthorizationContext()).build();
+                    java.util.Map.of()
+            ).toBuilder().authorizationContext(session.getAuthorizationContext())
+                    .meta(java.util.Map.copyOf(verified)).build();
         } catch (IllegalArgumentException exception) {
             throw invalidToken("The session identity does not match the token.");
         }
     }
 
     /** 实际AT和sid必须得到权威确认；不存在拒绝，依赖故障返回503。 */
-    private OnlineToken readSession(String actualToken, String sid) {
+    private OnlineToken readSession(Jwt jwt, String sid) {
         try {
-            OnlineToken session = onlineTokenService instanceof com.ingot.framework.security.oauth2.server.authorization.SessionTokenAuthority authority
-                    ? authority.resolveAccessToken(actualToken, sid).orElse(null) : onlineTokenService.getBySid(sid).orElse(null);
+            OnlineToken session = onlineTokenService instanceof SessionTokenAuthority authority
+                    ? ValidatedSession.consume(authority, jwt, sid).orElse(null) : onlineTokenService.getBySid(sid).orElse(null);
             if (session == null) throw invalidToken("The session is no longer active.");
             return session;
         } catch (DataAccessException unavailable) {

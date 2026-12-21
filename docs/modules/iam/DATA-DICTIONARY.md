@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 60 张表、519 个字段。
+manifest 管理 66 张表、558 个字段。
 
 ## 阅读约定
 
@@ -1351,7 +1351,10 @@ CONSTRAINT ck_iam_department_workbook_ids CHECK (department_ids IS NULL OR JSON_
 | `filename` | ``filename VARCHAR(255) NULL`` | 下载文件名；成功后有值 |
 | `content_type` | ``content_type VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 文件MIME类型 |
 | `file_size` | ``file_size BIGINT UNSIGNED NULL`` | 文件字节数 |
-| `object_path` | ``object_path VARCHAR(512) COLLATE utf8mb4_bin NULL`` | 对象存储路径bucket/objectName；过期删除后清空 |
+| `operation_id` | ``operation_id CHAR(36) NOT NULL UNIQUE`` | 生成尝试操作号 |
+| `task_version` | ``task_version BIGINT NOT NULL`` | 任务裁决版本 |
+| `upload_id` | ``upload_id CHAR(36) NULL`` | 文件中心预留标识 |
+| `ref_id` | ``ref_id VARCHAR(36) COLLATE utf8mb4_bin NULL`` | 文件中心引用标识 |
 | `failure_reason` | ``failure_reason VARCHAR(255) NULL`` | 可展示的失败原因，不包含异常堆栈及敏感原值 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL`` | 记录创建时间点，UTC |
 | `started_at` | ``started_at DATETIME(6) NULL`` | 开始生成时间点，UTC |
@@ -1739,4 +1742,133 @@ PRIMARY KEY (`biz_tag`)
 PRIMARY KEY (id)
 KEY idx_asset_upload_expires (expires_at, id)
 CONSTRAINT ck_asset_upload_state CHECK (state IN ('PENDING','READY'))
+```
+
+## fw_file_operation
+
+来源业务操作与执行租约
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `request_id` | ``request_id VARCHAR(36) NOT NULL`` | 原始业务操作号 |
+| `actor_key` | ``actor_key VARCHAR(480) NOT NULL`` | 在线主体键 |
+| `actor_hash` | ``actor_hash CHAR(64) NOT NULL`` | 主体键摘要 |
+| `intent_digest` | ``intent_digest CHAR(64) NOT NULL`` | 规范化业务意图的带密钥摘要 |
+| `state` | ``state VARCHAR(16) NOT NULL`` | 操作或凭证状态 |
+| `lease_version` | ``lease_version BIGINT NOT NULL`` | 租约代次 |
+| `lease_until` | ``lease_until BIGINT NOT NULL`` | 租约到期毫秒 |
+| `result_id` | ``result_id VARCHAR(100)`` | 结果业务标识 |
+| `result_version` | ``result_version VARCHAR(64)`` | 结果业务版本 |
+| `changed_at` | ``changed_at BIGINT NOT NULL`` | 最后变更毫秒 |
+
+约束与索引：
+
+```sql
+PRIMARY KEY(actor_hash,request_id)
+INDEX leases(state,lease_until)
+```
+
+## fw_file_binding
+
+来源上传凭证与取消墓碑
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `upload_id` | ``upload_id VARCHAR(36) PRIMARY KEY`` | 上传会话标识 |
+| `payload` | ``payload TEXT`` | 协议内容 |
+| `state` | ``state VARCHAR(16) NOT NULL`` | 操作或凭证状态 |
+| `ref_id` | ``ref_id VARCHAR(36)`` | 当前引用标识 |
+| `expires_at` | ``expires_at BIGINT`` | 过期毫秒 |
+| `file_id` | ``file_id VARCHAR(36)`` | 关联文件标识 |
+
+约束与索引：
+
+```sql
+INDEX binding_file(file_id)
+```
+
+## fw_file_reference
+
+业务字段的当前引用与永久水位
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `confirmed_generation` | ``confirmed_generation BIGINT NOT NULL DEFAULT 0`` | 已获文件服务确认的代次 |
+| `key_hash` | ``key_hash CHAR(64) PRIMARY KEY`` | 业务字段键摘要 |
+| `business_key` | ``business_key TEXT NOT NULL`` | 规范业务字段键 |
+| `generation` | ``generation BIGINT NOT NULL`` | 字段引用代次 |
+| `ref_id` | ``ref_id VARCHAR(36) UNIQUE`` | 当前引用标识 |
+| `file_id` | ``file_id VARCHAR(36)`` | 文件标识 |
+| `owner_key` | ``owner_key VARCHAR(480)`` | 实际归属键 |
+
+约束与索引：
+
+```sql
+INDEX active_file(file_id)
+```
+
+## fw_file_outbox
+
+待投递的来源引用事件
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `event_id` | ``event_id VARCHAR(36) PRIMARY KEY`` | 事件标识 |
+| `payload` | ``payload TEXT NOT NULL`` | 协议内容 |
+| `attempts` | ``attempts INT NOT NULL`` | 投递次数 |
+| `next_attempt` | ``next_attempt BIGINT NOT NULL`` | 下次可投递毫秒 |
+| `acknowledged` | ``acknowledged BIGINT`` | 已确认时间毫秒 |
+| `key_hash` | ``key_hash CHAR(64) NOT NULL`` | 业务字段键摘要 |
+
+约束与索引：
+
+```sql
+INDEX pending_key(key_hash,acknowledged)
+INDEX delivery (acknowledged, next_attempt)
+```
+
+## fw_file_source_request
+
+来源查单的最小授权上下文
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `actor_hash` | ``actor_hash CHAR(64) NOT NULL`` | 主体键摘要 |
+| `request_id` | ``request_id VARCHAR(36) NOT NULL`` | 原始业务操作号 |
+| `purpose` | ``purpose VARCHAR(100) NOT NULL`` | 授权用途 |
+| `target_id` | ``target_id VARCHAR(100)`` | 服务端核对的目标 |
+| `upload_id` | ``upload_id VARCHAR(36)`` | 待消费上传会话 |
+
+约束与索引：
+
+```sql
+INDEX operation_upload(upload_id)
+PRIMARY KEY(actor_hash,request_id)
+```
+
+## fw_file_nonce
+
+来源委托防重放记录
+
+权威来源：[ingot-framework/ingot-file-client/src/main/resources/file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `nonce_hash` | ``nonce_hash CHAR(64) PRIMARY KEY`` | 一次性随机数摘要 |
+| `expires_at` | ``expires_at BIGINT NOT NULL`` | 过期毫秒 |
+
+约束与索引：
+
+```sql
+INDEX expiry(expires_at)
 ```

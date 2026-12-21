@@ -163,6 +163,30 @@ services:
       retries: 3
       start_period: 90s
 
+  ingot-file:
+    image: ${REGISTRY_URL}/ingot/file:${FILE_VERSION}
+    restart: always
+    networks:
+      - extnet
+    env_file:
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/file.env
+    environment:
+      - SERVER_PORT=5500
+      - MANAGEMENT_PORT=6500
+    volumes:
+      - ${DOCKER_VOLUME}:/ingot-data
+    mem_limit: ${FILE_MEMORY:-1g}
+    cpus: ${FILE_CPUS:-1}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6500/actuator/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
 # ========== 网络配置 ==========
 networks:
   extnet:

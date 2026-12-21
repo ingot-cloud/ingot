@@ -40,6 +40,7 @@ public class MemberUserBaseInfoDTO implements Serializable {
      */
     @Schema(description = "头像")
     @JsonAlias(AssetFieldNames.AVATAR_UPLOAD_ID)
+    @com.fasterxml.jackson.databind.annotation.JsonSerialize(using=com.ingot.framework.commons.model.common.FileRef.Avatar.class)
     private String avatar;
 }
 

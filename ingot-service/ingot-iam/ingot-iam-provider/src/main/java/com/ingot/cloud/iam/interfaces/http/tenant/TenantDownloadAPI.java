@@ -2,7 +2,6 @@ package com.ingot.cloud.iam.interfaces.http.tenant;
 
 import com.ingot.cloud.iam.application.download.TenantDownloadService;
 import com.ingot.cloud.iam.application.shared.IamPages;
-import com.ingot.framework.commons.model.download.DownloadLink;
 import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.commons.model.iam.PageResponse;
 import com.ingot.framework.commons.model.support.R;
@@ -12,7 +11,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -56,15 +54,4 @@ public class TenantDownloadAPI implements RShortcuts {
         return ok(downloads.get(id));
     }
 
-    /**
-     * 复核来源权限后签发短时效下载链接。
-     *
-     * @param id 任务 ID
-     * @return 链接
-     */
-    @PostMapping("/{id}/link")
-    @Operation(summary = "签发下载链接")
-    public R<DownloadLink> link(@PathVariable String id) {
-        return ok(downloads.link(id));
-    }
 }

@@ -10,18 +10,32 @@
     <select id="platform" resultMap="identity">
         SELECT a.version AS account_version, m.version AS member_version, m.id AS member_id,
                NULL AS tenant_version
-          FROM iam_account a JOIN iam_platform_member m ON m.account_id = a.id
-         WHERE a.id = #{accountId} AND a.enabled = TRUE AND a.deleted_at IS NULL AND m.status = #{active}
+        <include refid="platformMembership"/>
         <if test="memberId != null">AND m.id = #{memberId}</if>
     </select>
     <select id="tenant" resultMap="identity">
         SELECT a.version AS account_version, m.version AS member_version, t.version AS tenant_version,
                m.id AS member_id
+        <include refid="tenantMembership"/>
+        <if test="memberId != null">AND m.id = #{memberId}</if>
+    </select>
+    <sql id="platformMembership">
+          FROM iam_account a JOIN iam_platform_member m ON m.account_id = a.id
+         WHERE a.id = #{accountId} AND a.enabled = TRUE AND a.deleted_at IS NULL AND m.status = #{active}
+    </sql>
+    <sql id="tenantMembership">
           FROM iam_account a JOIN iam_tenant_member m ON m.account_id = a.id
           JOIN iam_tenant t ON t.id = m.tenant_id
          WHERE a.id = #{accountId} AND m.tenant_id = #{tenantId}
            AND a.enabled = TRUE AND a.deleted_at IS NULL AND m.status = #{active}
            AND t.enabled = TRUE AND t.deleted_at IS NULL
-        <if test="memberId != null">AND m.id = #{memberId}</if>
+    </sql>
+    <select id="passwordRestriction" resultType="java.lang.Boolean">
+        SELECT a.must_change_password
+        <choose>
+            <when test="tenantId != null"><include refid="tenantMembership"/></when>
+            <otherwise><include refid="platformMembership"/></otherwise>
+        </choose>
+           AND m.id = #{memberId}
     </select>
 </mapper>

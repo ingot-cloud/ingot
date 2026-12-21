@@ -37,6 +37,9 @@ public class SessionService {
     private final IamAccess access;
     private final AuthorizationEvaluator evaluator;
     private final SessionRepository sessions;
+    private final org.springframework.core.env.Environment environment;
+    private static final Set<String> FILE_PAGES = Set.of("platform.settings.files", "platform.settings.file.policies",
+            "platform.settings.file.storages", "platform.settings.file.trash", "platform.settings.file.audits");
     private final com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantAdministrationMapper live;
 
     /**
@@ -81,7 +84,10 @@ public class SessionService {
         }
         Map<Long, SessionMenuAssembler.MenuRow> rows = new LinkedHashMap<>();
         Map<Long, List<String>> required = new LinkedHashMap<>();
+        boolean files = environment.getProperty("ingot.file.source.enabled", Boolean.class, false)
+                && environment.getProperty("ingot.file.management-enabled", Boolean.class, false);
         for (SessionMenuRow row : sessions.menus(actor.context().domain(), accessibleAppIds)) {
+            if (!files && row.getViewPath() != null && FILE_PAGES.contains(row.getViewPath())) continue;
             long menuId = row.getId().longValueExact();
             rows.computeIfAbsent(menuId, id -> new SessionMenuAssembler.MenuRow(
                     id, row.getApplicationId().longValueExact(),

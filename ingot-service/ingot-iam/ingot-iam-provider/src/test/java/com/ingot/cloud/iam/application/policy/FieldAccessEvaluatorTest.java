@@ -191,6 +191,24 @@ class FieldAccessEvaluatorTest {
     }
 
     @Test
+    void noTargetRulesStillAppliesViewerOperationRestrictionsAndDefaults() {
+        var resource = com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders.TENANT_MEMBER_RESOURCE;
+        var field = MemberFieldKey.VALUE_DISPLAY_NAME;
+        var rule = new com.ingot.cloud.iam.application.policy.model.FieldOperationRule(
+                com.ingot.framework.commons.model.iam.IamAction.VALUE_TENANT_MEMBER_UPDATE, field,
+                new Selection(List.of("101"), List.of()), com.ingot.framework.commons.model.iam.FieldOperations.NONE);
+        jdbc.update("""
+                INSERT INTO iam_field_policy(tenant_id,resource_id,default_revision_id,default_kind,version,operation_rules)
+                VALUES(10,10,22,'FIELD',0,?)
+                """, com.ingot.cloud.iam.infrastructure.serialization.IamJsonCodec.array(List.of(rule)));
+        var snapshot = evaluator.snapshotFresh(10, resource);
+        var batch = evaluator.prepare(snapshot, 101, List.of(102L));
+        assertTrue(batch.departments().isEmpty());
+        assertEquals(new FieldAccess(FieldVisibility.FULL, false), evaluator.memberAccess(batch, 102).get(field));
+        assertTrue(evaluator.memberAccess(snapshot, 102, 101).get(field).editable());
+    }
+
+    @Test
     void phoneAndEmailDefaultToMaskedAndNotEditable() {
         FieldAccess phone = evaluator.access(10, 101, 102, com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders.TENANT_MEMBER_RESOURCE, MemberFieldKey.VALUE_PHONE);
         assertEquals(FieldVisibility.MASKED, phone.visibility());

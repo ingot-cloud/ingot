@@ -68,9 +68,9 @@ public class LocalResourceAuthorizationClient implements AuthorizationClient {
                     || !a.resourceCode().equals(request.resource().resourceCode())
                     || a.domain() != request.resource().domain()))
             throw new BizException(IamReasonCode.ACTION_DENIED);
-        var view = evaluator.evaluateForExecution(actor.context(),
-                !preview && request.actionCodes().stream().anyMatch(c -> modes.get(c) == ExecutionMode.MUTATING));
-        boolean fresh = !preview && request.actionCodes().stream().anyMatch(code -> modes.get(code) == ExecutionMode.MUTATING);
+        boolean fresh = request.fresh() || (!preview && request.actionCodes().stream()
+                .anyMatch(code -> modes.get(code) == ExecutionMode.MUTATING));
+        var view = evaluator.evaluateForExecution(actor.context(), fresh);
         Map<String, com.ingot.framework.commons.model.iam.extension.FieldPolicyDecision> fieldDecisions = new LinkedHashMap<>();
         if (actor.context().domain() == com.ingot.framework.commons.model.iam.AuthorizationDomain.PLATFORM)
             fieldDecisions.putAll(roleFields.evaluate(request.resource(), actor.context(), view, request.actionCodes(), fresh));

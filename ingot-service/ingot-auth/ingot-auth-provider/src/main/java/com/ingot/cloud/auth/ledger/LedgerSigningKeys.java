@@ -310,13 +310,18 @@ public final class LedgerSigningKeys {
         return ledger.transaction(tx -> {
             var result = new ArrayList<JWK>();
             var keys = tx.readMany(LedgerTable.SIGNING_KEY, keyIds);
-            Instant now = tx.now();
+            // 仅 VERIFY 状态有退役截止时间。每次核验仍读取并认证当前账本行。
+            Instant now = null;
             for (LedgerEntry key : keys.values()) {
                 if (!trusted(key)) continue;
                 String status = key.fields().get(LedgerField.STATUS);
-                if (LedgerKeyStatus.SIGNING.getValue().equals(status)
-                        || (LedgerKeyStatus.VERIFY.getValue().equals(status)
-                            && Instant.parse(key.fields().get(LedgerField.RETIRE_AFTER)).isAfter(now))) result.add(parse(key).toPublicJWK());
+                if (LedgerKeyStatus.SIGNING.getValue().equals(status)) {
+                    result.add(parse(key).toPublicJWK());
+                } else if (LedgerKeyStatus.VERIFY.getValue().equals(status)) {
+                    if (now == null) now = tx.now();
+                    if (Instant.parse(key.fields().get(LedgerField.RETIRE_AFTER)).isAfter(now))
+                        result.add(parse(key).toPublicJWK());
+                }
             }
             return new JWKSet(result);
         });

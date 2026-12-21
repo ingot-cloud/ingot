@@ -1,6 +1,5 @@
 package com.ingot.framework.download;
 
-import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -13,11 +12,11 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 
-import com.ingot.framework.commons.model.download.DownloadLink;
+
 import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.commons.model.download.DownloadTaskStatus;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
-import com.ingot.framework.commons.oss.OssService;
+
 import com.ingot.framework.download.config.DownloadProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -26,15 +25,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class DownloadCenterTest {
     private static final String SOURCE = "test.export";
@@ -44,7 +34,21 @@ class DownloadCenterTest {
     private static final DownloadFile FILE = new DownloadFile("成员导出.xlsx", "application/xlsx", new byte[]{1, 2, 3});
 
     private final MemoryStore store = new MemoryStore();
-    private final OssService oss = mock(OssService.class);
+    private final String ref=java.util.UUID.randomUUID().toString();
+    private boolean failUpload, unconfirmed, failExpiry, loseResponse;
+    private final DownloadArtifacts artifacts = new DownloadArtifacts() {
+        public void publish(DownloadTaskRecord row,DownloadFile file,Instant now) {
+            if (failUpload || !store.markSucceeded(row.id(),file.filename(),file.contentType(),file.content().length,ref,now)
+                    || loseResponse) throw new IllegalStateException();
+        }
+        public void expire(DownloadTaskRecord row,Instant now) {
+            if (failExpiry) throw new IllegalStateException();
+            store.markExpired(row.id());
+        }
+        public java.util.Set<String> confirmed(java.util.Collection<String> refs) {
+            return unconfirmed?java.util.Set.of():java.util.Set.copyOf(refs);
+        }
+    };
     private final DownloadProperties properties = new DownloadProperties();
     private final List<DownloadOwner> checked = new ArrayList<>();
     private final DownloadSourceAccess access = new DownloadSourceAccess() {
@@ -72,10 +76,9 @@ class DownloadCenterTest {
 
         DownloadTaskRecord row = store.rows.get(id);
         assertThat(row.status()).isEqualTo(DownloadTaskStatus.SUCCEEDED);
-        assertThat(row.objectPath()).isEqualTo("ingot-download/tenant/10/20/" + id + "/成员导出.xlsx");
+        assertThat(row.refId()).isEqualTo(ref);
         assertThat(row.fileSize()).isEqualTo(3L);
         assertThat(row.expiresAt()).isEqualTo(NOW.plus(properties.getRetention()));
-        verify(oss).uploadFile(eq("ingot-download"), eq("tenant/10/20/" + id + "/成员导出.xlsx"), any(InputStream.class));
     }
 
     @Test
@@ -95,7 +98,7 @@ class DownloadCenterTest {
 
     @Test
     void uploadFailureMarksStoreFailure() {
-        when(oss.uploadFile(anyString(), anyString(), any())).thenThrow(new RuntimeException("down"));
+        failUpload=true;
 
         long id = center(Runnable::run, NOW).submit(request(), () -> FILE);
 
@@ -104,12 +107,11 @@ class DownloadCenterTest {
     }
 
     @Test
-    void lostResultRemovesUploadedObject() {
+    void rejectedCommitDoesNotReportSuccess() {
         store.rejectSucceeded = true;
 
         long id = center(Runnable::run, NOW).submit(request(), () -> FILE);
 
-        verify(oss).removeFile("ingot-download", "tenant/10/20/" + id + "/成员导出.xlsx");
         assertThat(store.rows.get(id).failureReason()).isEqualTo(DownloadFailures.STORE);
     }
 
@@ -147,31 +149,24 @@ class DownloadCenterTest {
     }
 
     @Test
-    void linkChecksOwnerStatusAndAccess() {
-        long id = center(Runnable::run, NOW).submit(request(), () -> FILE);
-        when(oss.getObjectURL(anyString(), anyInt())).thenReturn("https://oss/signed");
-        DownloadCenter center = center(Runnable::run, NOW);
-
-        assertError(() -> center.link(OTHER, id), DownloadCenterError.NOT_FOUND);
-        DownloadLink link = center.link(OWNER, id);
-
-        assertThat(link.url()).isEqualTo("https://oss/signed");
-        assertThat(link.filename()).isEqualTo("成员导出.xlsx");
-        assertThat(link.expiresAt()).isEqualTo(NOW.plus(properties.getLinkTtl()));
-        assertThat(checked).containsExactly(OWNER);
-        verify(oss).getObjectURL(store.rows.get(id).objectPath(), (int) properties.getLinkTtl().toSeconds());
+    void availabilityIsCheckedPerOwnerAndOnlyAfterDelivery() {
+        var center=center(Runnable::run,NOW);
+        long id=center.submit(request(),()->FILE);
+        assertError(()->center.get(OTHER,id),DownloadCenterError.NOT_FOUND);
+        unconfirmed=true;
+        assertThat(center.get(OWNER,id).downloadAvailability()).isEqualTo(DownloadTask.Availability.PREPARING);
+        assertThat(center.get(OWNER,id).fileRef()).isNull();
+        unconfirmed=false;
+        assertThat(center.get(OWNER,id).downloadAvailability()).isEqualTo(DownloadTask.Availability.AVAILABLE);
+        assertThat(center.get(OWNER,id).fileRef().refId()).isEqualTo(ref);
     }
 
     @Test
-    void linkRejectsActiveTasksAndUnsignedPaths() {
-        List<Runnable> queued = new ArrayList<>();
-        DownloadCenter center = center(queued::add, NOW);
-        long pending = center.submit(request(), () -> FILE);
-        assertError(() -> center.link(OWNER, pending), DownloadCenterError.NOT_READY);
-
-        queued.getFirst().run();
-        when(oss.getObjectURL(anyString(), anyInt())).thenAnswer(call -> call.getArgument(0));
-        assertError(() -> center.link(OWNER, pending), DownloadCenterError.LINK_UNAVAILABLE);
+    void successfulCommitSurvivesLostResponse() {
+        loseResponse=true;
+        var center=center(Runnable::run,NOW);
+        long id=center.submit(request(),()->FILE);
+        assertThat(center.get(OWNER,id).status()).isEqualTo(DownloadTaskStatus.SUCCEEDED);
     }
 
     @Test
@@ -188,11 +183,10 @@ class DownloadCenterTest {
                 throw new IllegalArgumentException("denied");
             }
         };
-        DownloadCenter center = new DownloadCenter(store, oss, properties, Runnable::run, List.of(denied),
+        DownloadCenter center = new DownloadCenter(store, artifacts, properties, Runnable::run, List.of(denied),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> center.link(OWNER, id)).hasMessage("denied");
-        verify(oss, never()).getObjectURL(anyString(), anyInt());
+        assertThatThrownBy(() -> center.get(OWNER, id)).hasMessage("denied");
     }
 
     @Test
@@ -203,7 +197,8 @@ class DownloadCenterTest {
         DownloadTask task = later.get(OWNER, id);
 
         assertThat(task.status()).isEqualTo(DownloadTaskStatus.EXPIRED);
-        assertError(() -> later.link(OWNER, id), DownloadCenterError.NOT_FOUND);
+        assertThat(task.downloadAvailability()).isEqualTo(DownloadTask.Availability.EXPIRED);
+        assertThat(task.fileRef()).isNull();
     }
 
     @Test
@@ -223,23 +218,22 @@ class DownloadCenterTest {
     @Test
     void cleanupRemovesExpiredFailsStaleAndPurges() {
         long id = center(Runnable::run, NOW).submit(request(), () -> FILE);
-        String path = store.rows.get(id).objectPath();
         DownloadCenter later = center(Runnable::run, NOW.plus(properties.getRetention()));
-        doThrow(new RuntimeException("retry")).doNothing().when(oss).removeFile(anyString(), anyString());
+        failExpiry=true;
 
         later.cleanup();
         assertThat(store.rows.get(id).status()).isEqualTo(DownloadTaskStatus.SUCCEEDED);
+        failExpiry=false;
         later.cleanup();
 
         assertThat(store.rows.get(id).status()).isEqualTo(DownloadTaskStatus.EXPIRED);
-        assertThat(store.rows.get(id).objectPath()).isNull();
-        verify(oss, org.mockito.Mockito.times(2)).removeFile("ingot-download", path.substring(path.indexOf('/') + 1));
+        assertThat(store.rows.get(id).refId()).isNull();
         assertThat(store.staleBefore).isEqualTo(NOW.plus(properties.getRetention()).minus(properties.getRunTimeout()));
         assertThat(store.purgeBefore).isEqualTo(NOW.plus(properties.getRetention()).minus(properties.getRecordRetention()));
     }
 
     private DownloadCenter center(Executor executor, Instant now) {
-        return new DownloadCenter(store, oss, properties, executor, List.of(access), Clock.fixed(now, ZoneOffset.UTC));
+        return new DownloadCenter(store, artifacts, properties, executor, List.of(access), Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static DownloadRequest request() {
@@ -279,13 +273,13 @@ class DownloadCenterTest {
         }
 
         @Override
-        public boolean markSucceeded(long id, String filename, String contentType, long fileSize, String objectPath,
+        public boolean markSucceeded(long id, String filename, String contentType, long fileSize, String refId,
                 Instant completedAt) {
             DownloadTaskRecord row = rows.get(id);
             if (rejectSucceeded || row == null || row.status() != DownloadTaskStatus.RUNNING) {
                 return false;
             }
-            rows.put(id, copy(row, DownloadTaskStatus.SUCCEEDED, filename, contentType, fileSize, objectPath, null,
+            rows.put(id, copy(row, DownloadTaskStatus.SUCCEEDED, filename, contentType, fileSize, refId, null,
                     row.startedAt(), completedAt));
             return true;
         }

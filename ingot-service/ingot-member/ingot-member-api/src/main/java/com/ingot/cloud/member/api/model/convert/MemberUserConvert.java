@@ -19,6 +19,7 @@ import org.mapstruct.factory.Mappers;
 public interface MemberUserConvert {
     MemberUserConvert INSTANCE = Mappers.getMapper(MemberUserConvert.class);
 
+    @org.mapstruct.Mapping(target="avatar",expression="java(com.ingot.framework.commons.model.common.FileRef.of(params.getAvatar()))")
     MemberUserProfileVO toProfileVO(MemberUser params);
 
     MemberUser toEntity(MemberUserBaseInfoDTO params);

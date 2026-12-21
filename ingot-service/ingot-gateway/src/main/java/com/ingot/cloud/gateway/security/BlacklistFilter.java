@@ -11,6 +11,7 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -74,8 +75,7 @@ public class BlacklistFilter implements GlobalFilter, Ordered {
         }
         BlacklistService bl = blacklistProvider.getIfAvailable();
 
-        if (bl != null && bl.isWhitelisted(identity.getIp(), identity.getDevice(),
-                identity.getUserId(), identity.getClientId(), identity.getUserAgent(), identity.getReferer())) {
+        if (matches(bl, identity, true)) {
             exchange.getAttributes().put(ATTR_WHITELISTED, Boolean.TRUE);
             return chain.filter(exchange);
         }
@@ -93,9 +93,7 @@ public class BlacklistFilter implements GlobalFilter, Ordered {
                     boolean blockedByTemp = Boolean.TRUE.equals(t.getT1())
                             || Boolean.TRUE.equals(t.getT2())
                             || Boolean.TRUE.equals(t.getT3());
-                    boolean blockedByStatic = bl != null && bl.isBlocked(identity.getIp(),
-                            identity.getDevice(), identity.getUserId(), identity.getClientId(),
-                            identity.getUserAgent(), identity.getReferer());
+                    boolean blockedByStatic = matches(bl, identity, false);
                     if (blockedByTemp || blockedByStatic) {
                         log.info("[BlacklistFilter] blocked ip={} device={} reason={}",
                                 identity.getIp(), identity.getDevice(),
@@ -106,6 +104,19 @@ public class BlacklistFilter implements GlobalFilter, Ordered {
                     }
                     return chain.filter(exchange);
                 });
+    }
+
+    private boolean matches(BlacklistService service, ClientIdentity identity, boolean white) {
+        if (service == null) return false;
+        try {
+            return white
+                    ? service.isWhitelisted(identity.getIp(), identity.getDevice(), identity.getUserId(),
+                            identity.getClientId(), identity.getUserAgent(), identity.getReferer())
+                    : service.isBlocked(identity.getIp(), identity.getDevice(), identity.getUserId(),
+                            identity.getClientId(), identity.getUserAgent(), identity.getReferer());
+        } catch (RuntimeException unavailable) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "名单策略不可用", unavailable);
+        }
     }
 
     @Override

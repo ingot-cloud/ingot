@@ -47,6 +47,11 @@ public class RemoteChallengePolicyService implements ChallengePolicyService {
 
     /** 按路径 + 方法 + 触发类型匹配策略。 */
     @Override
+    public FileRules uploadRules(String uploadPath, String preflightPath) {
+        return strict().uploadRules(uploadPath, preflightPath);
+    }
+
+    @Override
     public ChallengePolicy match(String requestPath, HttpMethod method, ChallengeTrigger trigger) {
         return resolve().compiled.match(requestPath, method, trigger);
     }
@@ -90,7 +95,13 @@ public class RemoteChallengePolicyService implements ChallengePolicyService {
                 GroupPatternResolver.fromGroups(groups));
         log.info("[Challenge] remote policies compiled, size={} version={}",
                 c.all().size(), snap.getVersion());
-        return new Compiled(snap, c);
+        // 远端普通查询会跳过不支持的策略，预检不得把过滤后的空集当作无策略。
+        boolean complete = vo != null && vo.getChallengePolicies() != null
+                && rawList.stream().filter(ChallengePolicyVO::isEnabled).count() == policies.size()
+                && rawList.stream().filter(ChallengePolicyVO::isEnabled).allMatch(v ->
+                        ChallengeTrigger.VALUE_ALWAYS.equalsIgnoreCase(v.getTrigger())
+                                || ChallengeTrigger.VALUE_ON_RATE_LIMIT.equalsIgnoreCase(v.getTrigger()));
+        return new Compiled(snap, c, complete);
     }
 
     private static ChallengePolicy toPolicy(ChallengePolicyVO v) {
@@ -129,6 +140,17 @@ public class RemoteChallengePolicyService implements ChallengePolicyService {
     }
 
     /** 缓存条目：原始快照 + 编译后的策略索引。 */
-    private record Compiled(ChallengeSnapshot snapshot, CompiledChallengePolicy compiled) {
+    private record Compiled(ChallengeSnapshot snapshot, CompiledChallengePolicy compiled, boolean complete) {
+    }
+
+    private CompiledChallengePolicy strict() {
+        var current = cache.get(fetcher.fetchForFile());
+        if (!current.complete) throw new IllegalStateException("Incomplete remote challenge snapshot");
+        return current.compiled;
+    }
+
+    @Override
+    public FileRules fileRules(String path, HttpMethod method) {
+        return strict().fileRules(path, method);
     }
 }

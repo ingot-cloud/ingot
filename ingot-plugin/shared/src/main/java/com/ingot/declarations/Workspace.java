@@ -15,7 +15,7 @@ public final class Workspace {
     public static final String LOCAL = "local.gradle", FILE = "env.gradle";
     public static final String OPTION = "--env-root", PROPERTY = "ingotEnvRoot", VARIABLE = "INGOT_ENV_ROOT";
     public static final String DEFAULT_ROOT = "../ingot-env", DEFAULT_OUTPUT = "output/releases";
-    public static final List<String> SERVICES = List.of("auth", "bff", "gateway", "iam", "member", "security");
+    public static final List<String> SERVICES = List.of("auth", "bff", "gateway", "iam", "member", "security", "file");
     public static final List<String> MIDDLEWARE = List.of("mysql", "redis", "minio", "nacos", "xxl-job");
     public static final List<String> PLATFORMS = List.of("linux/amd64", "linux/arm64");
     private static final String ROOT_FIELD = "ingotLocal.environmentRoot", OUTPUT_FIELD = "ingotLocal.releaseOutput";
