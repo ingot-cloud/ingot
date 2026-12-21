@@ -1,0 +1,4285 @@
+{
+  "before": {
+    "time": 1797692168.057287,
+    "topology": {
+      "business": [
+        0,
+        1,
+        2
+      ],
+      "authority": [
+        3,
+        6
+      ],
+      "files": [
+        4,
+        5
+      ],
+      "filedb": [
+        7
+      ],
+      "storage": [
+        8
+      ],
+      "fileLoad": [
+        9
+      ],
+      "businessLoad": [
+        10
+      ],
+      "background": [
+        11
+      ]
+    },
+    "services": {
+      "auth": {
+        "cpuWaitUs": 19469510,
+        "instance": "2b08fb613457d10b1c8f6c60731b23c1b0d7c8ca350648f9d273d5a86bb945c2",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 1091035136,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 48070962,
+        "throttled_usec": 0
+      },
+      "iam": {
+        "cpuWaitUs": 18486276,
+        "instance": "0ec9432d93940f562db891f58d9d35afab77934800e965b8191292824d1829d8",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 960344064,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 69320374,
+        "throttled_usec": 0
+      },
+      "member": {
+        "cpuWaitUs": 13701792,
+        "instance": "8c2282bdef6b748649f22c8c97da1c29e188731ac1e64ad95ee01cfb60f97693",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 770637824,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 21146223,
+        "throttled_usec": 0
+      },
+      "gateway": {
+        "cpuWaitUs": 13342739,
+        "instance": "272c295adc6b37d9058b85916484c79446ab375aeae1a603fd04371729a0fbfc",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 687775744,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 18539882,
+        "throttled_usec": 0
+      },
+      "security": {
+        "cpuWaitUs": 13892646,
+        "instance": "2188670b53b2e59ce1b68ef5f2fdb8938cbc11f7bd9a85fceb4faafeaa23db9c",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 700768256,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 16901843,
+        "throttled_usec": 0
+      },
+      "bff": {
+        "cpuWaitUs": 14669249,
+        "instance": "c12780b4d1400ac93628212d7dc892bbecb391221423820c05922b4897279fc8",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 640794624,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 15387245,
+        "throttled_usec": 0
+      },
+      "file": {
+        "cpuWaitUs": 4096346,
+        "instance": "b3163d7f938bff08343f3247364309cc75d96de492068423d7b37bb3152f9d0d",
+        "restarts": 0,
+        "effective": [
+          4,
+          5
+        ],
+        "memory": 936886272,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 32250106,
+        "throttled_usec": 0
+      },
+      "edge": {
+        "cpuWaitUs": 202316,
+        "instance": "d67c3e13da3213fd8054243b3aa2d9d696d27d67eefeee8e624838ee237c8972",
+        "restarts": 0,
+        "effective": [
+          4,
+          5
+        ],
+        "memory": 23851008,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 1165297,
+        "throttled_usec": 0
+      },
+      "minio": {
+        "cpuWaitUs": 916779,
+        "instance": "7fc221e5ead2a0826366d62436a6caa1c6d61a39f699198538a7d3da9b818996",
+        "restarts": 0,
+        "effective": [
+          8
+        ],
+        "memory": 415555584,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 1766250,
+        "throttled_usec": 0
+      },
+      "redis": {
+        "cpuWaitUs": 44529,
+        "instance": "e53f1f823ef73b81ce69e8d7634ca8e017a1bf8c8aae49ce6b5efa18753339dc",
+        "restarts": 0,
+        "effective": [
+          3,
+          6
+        ],
+        "memory": 29593600,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 2225895,
+        "throttled_usec": 0
+      },
+      "mysql": {
+        "cpuWaitUs": 1176095,
+        "instance": "ebe37fcd775cf30f16d5a4fbdf6a7c86c943f8bdc9d0fd699583004518cfbd31",
+        "restarts": 0,
+        "effective": [
+          3,
+          6
+        ],
+        "memory": 646348800,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 13190934,
+        "throttled_usec": 0
+      },
+      "bg": {
+        "cpuWaitUs": 117377,
+        "instance": "1311b1f2daa23df3febb4d39d4f4ed4f84943433e0bd1733499c2801131c3eef",
+        "restarts": 0,
+        "effective": [
+          11
+        ],
+        "memory": 25403392,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 286642464,
+        "throttled_usec": 0
+      },
+      "load": {
+        "cpuWaitUs": 20677,
+        "instance": "554c0079e749b7c98f10d402a8e23ba167d9916c4b997b2359263fb33140993f",
+        "restarts": 0,
+        "effective": [
+          9,
+          10
+        ],
+        "memory": 17354752,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 1723516,
+        "throttled_usec": 0
+      },
+      "filedb": {
+        "cpuWaitUs": 2062902,
+        "instance": "fa6c040a7d1e491cf65a65c9c613b08744d97287e6372a021018edaec4e054d1",
+        "restarts": 0,
+        "effective": [
+          7
+        ],
+        "memory": 509018112,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 4809414,
+        "throttled_usec": 0
+      }
+    },
+    "deployment": "enhanced"
+  },
+  "after": {
+    "time": 1797692906.7438731,
+    "topology": {
+      "business": [
+        0,
+        1,
+        2
+      ],
+      "authority": [
+        3,
+        6
+      ],
+      "files": [
+        4,
+        5
+      ],
+      "filedb": [
+        7
+      ],
+      "storage": [
+        8
+      ],
+      "fileLoad": [
+        9
+      ],
+      "businessLoad": [
+        10
+      ],
+      "background": [
+        11
+      ]
+    },
+    "services": {
+      "auth": {
+        "cpuWaitUs": 21876697,
+        "instance": "2b08fb613457d10b1c8f6c60731b23c1b0d7c8ca350648f9d273d5a86bb945c2",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 1111601152,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 182419781,
+        "throttled_usec": 0
+      },
+      "iam": {
+        "cpuWaitUs": 20613535,
+        "instance": "0ec9432d93940f562db891f58d9d35afab77934800e965b8191292824d1829d8",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 982249472,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 156009209,
+        "throttled_usec": 0
+      },
+      "member": {
+        "cpuWaitUs": 14076430,
+        "instance": "8c2282bdef6b748649f22c8c97da1c29e188731ac1e64ad95ee01cfb60f97693",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 766197760,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 24103223,
+        "throttled_usec": 0
+      },
+      "gateway": {
+        "cpuWaitUs": 14899594,
+        "instance": "272c295adc6b37d9058b85916484c79446ab375aeae1a603fd04371729a0fbfc",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 721014784,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 58081334,
+        "throttled_usec": 0
+      },
+      "security": {
+        "cpuWaitUs": 14175137,
+        "instance": "2188670b53b2e59ce1b68ef5f2fdb8938cbc11f7bd9a85fceb4faafeaa23db9c",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 694030336,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 18705826,
+        "throttled_usec": 0
+      },
+      "bff": {
+        "cpuWaitUs": 14980923,
+        "instance": "c12780b4d1400ac93628212d7dc892bbecb391221423820c05922b4897279fc8",
+        "restarts": 0,
+        "effective": [
+          0,
+          1,
+          2
+        ],
+        "memory": 637313024,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 17061744,
+        "throttled_usec": 0
+      },
+      "file": {
+        "cpuWaitUs": 4640702,
+        "instance": "b3163d7f938bff08343f3247364309cc75d96de492068423d7b37bb3152f9d0d",
+        "restarts": 0,
+        "effective": [
+          4,
+          5
+        ],
+        "memory": 938135552,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 35037993,
+        "throttled_usec": 0
+      },
+      "edge": {
+        "cpuWaitUs": 318487,
+        "instance": "d67c3e13da3213fd8054243b3aa2d9d696d27d67eefeee8e624838ee237c8972",
+        "restarts": 0,
+        "effective": [
+          4,
+          5
+        ],
+        "memory": 20938752,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 4794095,
+        "throttled_usec": 0
+      },
+      "minio": {
+        "cpuWaitUs": 1054780,
+        "instance": "7fc221e5ead2a0826366d62436a6caa1c6d61a39f699198538a7d3da9b818996",
+        "restarts": 0,
+        "effective": [
+          8
+        ],
+        "memory": 397754368,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 2386701,
+        "throttled_usec": 0
+      },
+      "redis": {
+        "cpuWaitUs": 264994,
+        "instance": "e53f1f823ef73b81ce69e8d7634ca8e017a1bf8c8aae49ce6b5efa18753339dc",
+        "restarts": 0,
+        "effective": [
+          3,
+          6
+        ],
+        "memory": 29868032,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 5397375,
+        "throttled_usec": 0
+      },
+      "mysql": {
+        "cpuWaitUs": 2523790,
+        "instance": "ebe37fcd775cf30f16d5a4fbdf6a7c86c943f8bdc9d0fd699583004518cfbd31",
+        "restarts": 0,
+        "effective": [
+          3,
+          6
+        ],
+        "memory": 668368896,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 56229009,
+        "throttled_usec": 0
+      },
+      "bg": {
+        "cpuWaitUs": 578333,
+        "instance": "1311b1f2daa23df3febb4d39d4f4ed4f84943433e0bd1733499c2801131c3eef",
+        "restarts": 0,
+        "effective": [
+          11
+        ],
+        "memory": 24477696,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 1022893621,
+        "throttled_usec": 0
+      },
+      "load": {
+        "cpuWaitUs": 385147,
+        "instance": "554c0079e749b7c98f10d402a8e23ba167d9916c4b997b2359263fb33140993f",
+        "restarts": 0,
+        "effective": [
+          9,
+          10
+        ],
+        "memory": 20926464,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 15375818,
+        "throttled_usec": 0
+      },
+      "filedb": {
+        "cpuWaitUs": 2593968,
+        "instance": "fa6c040a7d1e491cf65a65c9c613b08744d97287e6372a021018edaec4e054d1",
+        "restarts": 0,
+        "effective": [
+          7
+        ],
+        "memory": 505118720,
+        "swap": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "usage_usec": 5669583,
+        "throttled_usec": 0
+      }
+    },
+    "deployment": "enhanced"
+  },
+  "samples": [
+    {
+      "gc": {
+        "auth": [
+          134,
+          1055
+        ],
+        "iam": [
+          104,
+          556
+        ],
+        "member": [
+          15,
+          159
+        ],
+        "file": [
+          38,
+          357
+        ],
+        "gateway": [
+          24,
+          161
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 24856,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 150,
+        "Innodb_row_lock_waits": 30,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 10278,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 48088664,
+        "throttled_usec": 0,
+        "cpuWaitUs": 19473185,
+        "rbytes": 28991488,
+        "wbytes": 745472,
+        "rx": 156271201,
+        "rxDrop": 0,
+        "tx": 31383234,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 69341843,
+        "throttled_usec": 0,
+        "cpuWaitUs": 18490642,
+        "rbytes": 823296,
+        "wbytes": 720896,
+        "rx": 58681573,
+        "rxDrop": 0,
+        "tx": 31682604,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 21165624,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13708387,
+        "rbytes": 2420736,
+        "wbytes": 610304,
+        "rx": 718755,
+        "rxDrop": 0,
+        "tx": 639497,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 32264932,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4099976,
+        "rbytes": 55173120,
+        "wbytes": 548864,
+        "rx": 155116718,
+        "rxDrop": 0,
+        "tx": 94974058,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 18555058,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13348782,
+        "rbytes": 3960832,
+        "wbytes": 39067648,
+        "rx": 4345157,
+        "rxDrop": 0,
+        "tx": 4563725,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 15406265,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14672217,
+        "rbytes": 163840,
+        "wbytes": 450560,
+        "rx": 801129,
+        "rxDrop": 0,
+        "tx": 887355,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 16917869,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13896008,
+        "rbytes": 81920,
+        "wbytes": 1273856,
+        "rx": 292704,
+        "rxDrop": 0,
+        "tx": 156535,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 1176099,
+        "throttled_usec": 0,
+        "cpuWaitUs": 204299,
+        "rbytes": 1347584,
+        "wbytes": 32768,
+        "rxLoop": 143362645,
+        "rxDropLoop": 0,
+        "txLoop": 143362645,
+        "txDropLoop": 0,
+        "rx": 145429023,
+        "rxDrop": 0,
+        "tx": 167095305,
+        "txDrop": 0,
+        "ListenDrops": 5,
+        "ListenOverflows": 5
+      },
+      "minio": {
+        "usage_usec": 1781014,
+        "throttled_usec": 0,
+        "cpuWaitUs": 922421,
+        "rbytes": 39649280,
+        "wbytes": 80961536,
+        "rx": 79782095,
+        "rxDrop": 0,
+        "tx": 137946599,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 13219984,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1181638,
+        "rbytes": 67715072,
+        "wbytes": 602615808,
+        "rx": 42657885,
+        "rxDrop": 0,
+        "tx": 184767788,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 4820732,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2067379,
+        "rbytes": 67420160,
+        "wbytes": 532922368,
+        "rx": 5231504,
+        "rxDrop": 0,
+        "tx": 6719834,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 2255909,
+        "throttled_usec": 0,
+        "cpuWaitUs": 49680,
+        "rbytes": 15708160,
+        "wbytes": 40960,
+        "rx": 1915246,
+        "rxDrop": 0,
+        "tx": 12774432,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 286970623,
+        "throttled_usec": 0,
+        "cpuWaitUs": 139961,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 1877955,
+        "throttled_usec": 0,
+        "cpuWaitUs": 26712,
+        "rbytes": 4780032,
+        "wbytes": 0,
+        "ListenDrops": 5,
+        "ListenOverflows": 5
+      },
+      "start": 1797692168.0788631,
+      "end": 1797692168.302845
+    },
+    {
+      "gc": {
+        "auth": [
+          361,
+          1759
+        ],
+        "iam": [
+          264,
+          1067
+        ],
+        "member": [
+          16,
+          172
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          60,
+          328
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 25638,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 25281,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 74142712,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20415587,
+        "rbytes": 31846400,
+        "wbytes": 798720,
+        "rx": 375506286,
+        "rxDrop": 0,
+        "tx": 69408497,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 87429657,
+        "throttled_usec": 0,
+        "cpuWaitUs": 19373121,
+        "rbytes": 823296,
+        "wbytes": 774144,
+        "rx": 142421836,
+        "rxDrop": 0,
+        "tx": 137519213,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 21464058,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13779464,
+        "rbytes": 2420736,
+        "wbytes": 643072,
+        "rx": 752426,
+        "rxDrop": 0,
+        "tx": 700056,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 32606030,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4182183,
+        "rbytes": 55173120,
+        "wbytes": 581632,
+        "rx": 155192896,
+        "rxDrop": 0,
+        "tx": 95103473,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 29516226,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14010870,
+        "rbytes": 3960832,
+        "wbytes": 39120896,
+        "rx": 93088181,
+        "rxDrop": 0,
+        "tx": 86766641,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 15614976,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14732294,
+        "rbytes": 163840,
+        "wbytes": 475136,
+        "rx": 803957,
+        "rxDrop": 0,
+        "tx": 891772,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17101148,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13958669,
+        "rbytes": 81920,
+        "wbytes": 1306624,
+        "rx": 296250,
+        "rxDrop": 0,
+        "tx": 162114,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 1760266,
+        "throttled_usec": 0,
+        "cpuWaitUs": 218700,
+        "rbytes": 1843200,
+        "wbytes": 114688,
+        "rxLoop": 216705137,
+        "rxDropLoop": 0,
+        "txLoop": 216705137,
+        "txDropLoop": 0,
+        "rx": 217334651,
+        "rxDrop": 0,
+        "tx": 170136899,
+        "txDrop": 0,
+        "ListenDrops": 6,
+        "ListenOverflows": 6
+      },
+      "minio": {
+        "usage_usec": 1855513,
+        "throttled_usec": 0,
+        "cpuWaitUs": 931622,
+        "rbytes": 41132032,
+        "wbytes": 81080320,
+        "rx": 79782413,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 19971287,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1367615,
+        "rbytes": 67715072,
+        "wbytes": 607490048,
+        "rx": 87143737,
+        "rxDrop": 0,
+        "tx": 449389750,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 4912524,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2121103,
+        "rbytes": 67420160,
+        "wbytes": 533299200,
+        "rx": 5239889,
+        "rxDrop": 0,
+        "tx": 6738952,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 2712541,
+        "throttled_usec": 0,
+        "cpuWaitUs": 86655,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 4287826,
+        "rxDrop": 0,
+        "tx": 29443874,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 356862358,
+        "throttled_usec": 0,
+        "cpuWaitUs": 175679,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 4368045,
+        "throttled_usec": 0,
+        "cpuWaitUs": 143767,
+        "rbytes": 9101312,
+        "wbytes": 0,
+        "ListenDrops": 6,
+        "ListenOverflows": 6
+      },
+      "start": 1797692238.175099,
+      "end": 1797692238.4801931
+    },
+    {
+      "gc": {
+        "auth": [
+          583,
+          2124
+        ],
+        "iam": [
+          424,
+          1347
+        ],
+        "member": [
+          16,
+          172
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          94,
+          381
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 26412,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 40283,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 93997938,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20732964,
+        "rbytes": 31846400,
+        "wbytes": 864256,
+        "rx": 594668317,
+        "rxDrop": 0,
+        "tx": 107195867,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 101498970,
+        "throttled_usec": 0,
+        "cpuWaitUs": 19668962,
+        "rbytes": 872448,
+        "wbytes": 827392,
+        "rx": 227475822,
+        "rxDrop": 0,
+        "tx": 242709657,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 21732479,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13811766,
+        "rbytes": 2420736,
+        "wbytes": 675840,
+        "rx": 784103,
+        "rxDrop": 0,
+        "tx": 756213,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 32844196,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4224566,
+        "rbytes": 55173120,
+        "wbytes": 614400,
+        "rx": 155249882,
+        "rxDrop": 0,
+        "tx": 95185664,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 36061386,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14227504,
+        "rbytes": 3960832,
+        "wbytes": 39186432,
+        "rx": 181093233,
+        "rxDrop": 0,
+        "tx": 170363327,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 15764814,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14760651,
+        "rbytes": 163840,
+        "wbytes": 499712,
+        "rx": 806492,
+        "rxDrop": 0,
+        "tx": 895055,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17265816,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13984280,
+        "rbytes": 81920,
+        "wbytes": 1339392,
+        "rx": 299931,
+        "rxDrop": 0,
+        "tx": 167302,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 2285115,
+        "throttled_usec": 0,
+        "cpuWaitUs": 232750,
+        "rbytes": 1843200,
+        "wbytes": 270336,
+        "rxLoop": 289559475,
+        "rxDropLoop": 0,
+        "txLoop": 289559475,
+        "txDropLoop": 0,
+        "rx": 289143227,
+        "rxDrop": 0,
+        "tx": 173061866,
+        "txDrop": 0,
+        "ListenDrops": 9,
+        "ListenOverflows": 9
+      },
+      "minio": {
+        "usage_usec": 1877936,
+        "throttled_usec": 0,
+        "cpuWaitUs": 934407,
+        "rbytes": 42016768,
+        "wbytes": 81145856,
+        "rx": 79782497,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 26255558,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1527514,
+        "rbytes": 67715072,
+        "wbytes": 612290560,
+        "rx": 131578369,
+        "rxDrop": 0,
+        "tx": 713958012,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 4996285,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2171413,
+        "rbytes": 67420160,
+        "wbytes": 533340160,
+        "rx": 5250955,
+        "rxDrop": 0,
+        "tx": 6761979,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 3123492,
+        "throttled_usec": 0,
+        "cpuWaitUs": 104999,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 6619228,
+        "rxDrop": 0,
+        "tx": 46112606,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 424592929,
+        "throttled_usec": 0,
+        "cpuWaitUs": 213462,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 6070846,
+        "throttled_usec": 0,
+        "cpuWaitUs": 171942,
+        "rbytes": 9506816,
+        "wbytes": 0,
+        "ListenDrops": 9,
+        "ListenOverflows": 9
+      },
+      "start": 1797692306.183181,
+      "end": 1797692306.440265
+    },
+    {
+      "gc": {
+        "auth": [
+          805,
+          2467
+        ],
+        "iam": [
+          585,
+          1612
+        ],
+        "member": [
+          16,
+          172
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          128,
+          422
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 27189,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 55285,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 112634468,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20979888,
+        "rbytes": 31846400,
+        "wbytes": 958464,
+        "rx": 813789393,
+        "rxDrop": 0,
+        "tx": 145019258,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 113458083,
+        "throttled_usec": 0,
+        "cpuWaitUs": 19876122,
+        "rbytes": 872448,
+        "wbytes": 921600,
+        "rx": 310770304,
+        "rxDrop": 0,
+        "tx": 348499203,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 22050552,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13840072,
+        "rbytes": 2420736,
+        "wbytes": 724992,
+        "rx": 816745,
+        "rxDrop": 0,
+        "tx": 814242,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 33111280,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4277988,
+        "rbytes": 55173120,
+        "wbytes": 663552,
+        "rx": 155301789,
+        "rxDrop": 0,
+        "tx": 95264369,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 41080986,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14369548,
+        "rbytes": 3960832,
+        "wbytes": 39268352,
+        "rx": 269764789,
+        "rxDrop": 0,
+        "tx": 252212177,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 15917044,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14782808,
+        "rbytes": 163840,
+        "wbytes": 536576,
+        "rx": 808835,
+        "rxDrop": 0,
+        "tx": 898188,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17413820,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14005716,
+        "rbytes": 81920,
+        "wbytes": 1388544,
+        "rx": 302501,
+        "rxDrop": 0,
+        "tx": 170859,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 2803046,
+        "throttled_usec": 0,
+        "cpuWaitUs": 244602,
+        "rbytes": 1843200,
+        "wbytes": 499712,
+        "rxLoop": 362415573,
+        "rxDropLoop": 0,
+        "txLoop": 362415573,
+        "txDropLoop": 0,
+        "rx": 361026467,
+        "rxDrop": 0,
+        "tx": 176031605,
+        "txDrop": 0,
+        "ListenDrops": 12,
+        "ListenOverflows": 12
+      },
+      "minio": {
+        "usage_usec": 1937562,
+        "throttled_usec": 0,
+        "cpuWaitUs": 946269,
+        "rbytes": 42016768,
+        "wbytes": 81215488,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 32363594,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1683247,
+        "rbytes": 67715072,
+        "wbytes": 617095168,
+        "rx": 176013964,
+        "rxDrop": 0,
+        "tx": 978530294,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5077736,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2217573,
+        "rbytes": 67420160,
+        "wbytes": 533381120,
+        "rx": 5258643,
+        "rxDrop": 0,
+        "tx": 6780185,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 3517954,
+        "throttled_usec": 0,
+        "cpuWaitUs": 121494,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 8943982,
+        "rxDrop": 0,
+        "tx": 62780714,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 492588697,
+        "throttled_usec": 0,
+        "cpuWaitUs": 250356,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 7722039,
+        "throttled_usec": 0,
+        "cpuWaitUs": 194329,
+        "rbytes": 9506816,
+        "wbytes": 0,
+        "ListenDrops": 12,
+        "ListenOverflows": 12
+      },
+      "start": 1797692374.419828,
+      "end": 1797692374.680703
+    },
+    {
+      "gc": {
+        "auth": [
+          1027,
+          2813
+        ],
+        "iam": [
+          745,
+          1896
+        ],
+        "member": [
+          16,
+          172
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          162,
+          456
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 27962,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 70287,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 131119836,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21209718,
+        "rbytes": 31846400,
+        "wbytes": 1011712,
+        "rx": 1032912142,
+        "rxDrop": 0,
+        "tx": 182850401,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 125044022,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20062844,
+        "rbytes": 872448,
+        "wbytes": 987136,
+        "rx": 394119222,
+        "rxDrop": 0,
+        "tx": 454296220,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 22331727,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13861702,
+        "rbytes": 2420736,
+        "wbytes": 757760,
+        "rx": 848262,
+        "rxDrop": 0,
+        "tx": 871275,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 33411198,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4332308,
+        "rbytes": 55173120,
+        "wbytes": 696320,
+        "rx": 155355786,
+        "rxDrop": 0,
+        "tx": 95346379,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 45909258,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14511922,
+        "rbytes": 3960832,
+        "wbytes": 39325696,
+        "rx": 358466210,
+        "rxDrop": 0,
+        "tx": 334138324,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16051146,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14802163,
+        "rbytes": 163840,
+        "wbytes": 561152,
+        "rx": 810991,
+        "rxDrop": 0,
+        "tx": 901973,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17558357,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14024601,
+        "rbytes": 81920,
+        "wbytes": 1421312,
+        "rx": 306033,
+        "rxDrop": 0,
+        "tx": 176626,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3282955,
+        "throttled_usec": 0,
+        "cpuWaitUs": 257936,
+        "rbytes": 1843200,
+        "wbytes": 643072,
+        "rxLoop": 435273221,
+        "rxDropLoop": 0,
+        "txLoop": 435273221,
+        "txDropLoop": 0,
+        "rx": 432932442,
+        "rxDrop": 0,
+        "tx": 179026036,
+        "txDrop": 0,
+        "ListenDrops": 15,
+        "ListenOverflows": 15
+      },
+      "minio": {
+        "usage_usec": 1959972,
+        "throttled_usec": 0,
+        "cpuWaitUs": 954032,
+        "rbytes": 42020864,
+        "wbytes": 81281024,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 38448013,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1841341,
+        "rbytes": 67715072,
+        "wbytes": 621887488,
+        "rx": 220458660,
+        "rxDrop": 0,
+        "tx": 1243105929,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5157759,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2264741,
+        "rbytes": 67420160,
+        "wbytes": 533422080,
+        "rx": 5268370,
+        "rxDrop": 0,
+        "tx": 6800275,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 3914094,
+        "throttled_usec": 0,
+        "cpuWaitUs": 142895,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 11269018,
+        "rxDrop": 0,
+        "tx": 79449038,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 560424598,
+        "throttled_usec": 0,
+        "cpuWaitUs": 287676,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 9359210,
+        "throttled_usec": 0,
+        "cpuWaitUs": 222868,
+        "rbytes": 9506816,
+        "wbytes": 0,
+        "ListenDrops": 15,
+        "ListenOverflows": 15
+      },
+      "start": 1797692442.493736,
+      "end": 1797692442.745079
+    },
+    {
+      "gc": {
+        "auth": [
+          1045,
+          2844
+        ],
+        "iam": [
+          759,
+          1922
+        ],
+        "member": [
+          17,
+          178
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          165,
+          459
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 28418,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 71490,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 132986392,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21255776,
+        "rbytes": 31846400,
+        "wbytes": 1085440,
+        "rx": 1050572455,
+        "rxDrop": 0,
+        "tx": 185985023,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 126248743,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20112222,
+        "rbytes": 872448,
+        "wbytes": 1040384,
+        "rx": 401064621,
+        "rxDrop": 0,
+        "tx": 462897491,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 22527954,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13888874,
+        "rbytes": 2420736,
+        "wbytes": 790528,
+        "rx": 880862,
+        "rxDrop": 0,
+        "tx": 929302,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 33577710,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4369098,
+        "rbytes": 55173120,
+        "wbytes": 729088,
+        "rx": 155408761,
+        "rxDrop": 0,
+        "tx": 95425409,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 46552021,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14543770,
+        "rbytes": 3960832,
+        "wbytes": 39370752,
+        "rx": 365570695,
+        "rxDrop": 0,
+        "tx": 340919185,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16168141,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14826439,
+        "rbytes": 163840,
+        "wbytes": 585728,
+        "rx": 813442,
+        "rxDrop": 0,
+        "tx": 905256,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17673770,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14041726,
+        "rbytes": 81920,
+        "wbytes": 1454080,
+        "rx": 308561,
+        "rxDrop": 0,
+        "tx": 180183,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3367163,
+        "throttled_usec": 0,
+        "cpuWaitUs": 271002,
+        "rbytes": 2007040,
+        "wbytes": 684032,
+        "rxLoop": 441306968,
+        "rxDropLoop": 0,
+        "txLoop": 441306968,
+        "txDropLoop": 0,
+        "rx": 438817701,
+        "rxDrop": 0,
+        "tx": 179368507,
+        "txDrop": 0,
+        "ListenDrops": 18,
+        "ListenOverflows": 18
+      },
+      "minio": {
+        "usage_usec": 2017242,
+        "throttled_usec": 0,
+        "cpuWaitUs": 959963,
+        "rbytes": 42020864,
+        "wbytes": 81346560,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 39208982,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1895766,
+        "rbytes": 67743744,
+        "wbytes": 625405952,
+        "rx": 224265827,
+        "rxDrop": 0,
+        "tx": 1264471887,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5224007,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2304239,
+        "rbytes": 67420160,
+        "wbytes": 533463040,
+        "rx": 5276342,
+        "rxDrop": 0,
+        "tx": 6819327,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4025431,
+        "throttled_usec": 0,
+        "cpuWaitUs": 152833,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 11485774,
+        "rxDrop": 0,
+        "tx": 80784596,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 628333414,
+        "throttled_usec": 0,
+        "cpuWaitUs": 324628,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 9705554,
+        "throttled_usec": 0,
+        "cpuWaitUs": 240884,
+        "rbytes": 9531392,
+        "wbytes": 0,
+        "ListenDrops": 18,
+        "ListenOverflows": 18
+      },
+      "start": 1797692510.60851,
+      "end": 1797692510.872364
+    },
+    {
+      "gc": {
+        "auth": [
+          1064,
+          2877
+        ],
+        "iam": [
+          772,
+          1942
+        ],
+        "member": [
+          17,
+          178
+        ],
+        "file": [
+          39,
+          367
+        ],
+        "gateway": [
+          168,
+          463
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 28838,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 72692,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 134756366,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21302280,
+        "rbytes": 31846400,
+        "wbytes": 1155072,
+        "rx": 1068229802,
+        "rxDrop": 0,
+        "tx": 189120683,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 127463184,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20149599,
+        "rbytes": 872448,
+        "wbytes": 1110016,
+        "rx": 408014476,
+        "rxDrop": 0,
+        "tx": 471540241,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 22781514,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13916125,
+        "rbytes": 2420736,
+        "wbytes": 823296,
+        "rx": 912022,
+        "rxDrop": 0,
+        "tx": 985589,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 33776497,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4416147,
+        "rbytes": 55173120,
+        "wbytes": 761856,
+        "rx": 155466099,
+        "rxDrop": 0,
+        "tx": 95509021,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 47029960,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14572203,
+        "rbytes": 3960832,
+        "wbytes": 39428096,
+        "rx": 372718668,
+        "rxDrop": 0,
+        "tx": 347710450,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16277703,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14849396,
+        "rbytes": 163840,
+        "wbytes": 610304,
+        "rx": 815952,
+        "rxDrop": 0,
+        "tx": 909523,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17791029,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14064592,
+        "rbytes": 81920,
+        "wbytes": 1486848,
+        "rx": 312016,
+        "rxDrop": 0,
+        "tx": 185941,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3424306,
+        "throttled_usec": 0,
+        "cpuWaitUs": 274383,
+        "rbytes": 2007040,
+        "wbytes": 700416,
+        "rxLoop": 447340485,
+        "rxDropLoop": 0,
+        "txLoop": 447340485,
+        "txDropLoop": 0,
+        "rx": 444708279,
+        "rxDrop": 0,
+        "tx": 179715994,
+        "txDrop": 0,
+        "ListenDrops": 21,
+        "ListenOverflows": 21
+      },
+      "minio": {
+        "usage_usec": 2074133,
+        "throttled_usec": 0,
+        "cpuWaitUs": 976722,
+        "rbytes": 43286528,
+        "wbytes": 81420288,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 39970144,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1954639,
+        "rbytes": 67743744,
+        "wbytes": 628781056,
+        "rx": 228079509,
+        "rxDrop": 0,
+        "tx": 1285840911,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5292494,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2343661,
+        "rbytes": 67481600,
+        "wbytes": 533544960,
+        "rx": 5287896,
+        "rxDrop": 0,
+        "tx": 6842842,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4143497,
+        "throttled_usec": 0,
+        "cpuWaitUs": 167826,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 11702272,
+        "rxDrop": 0,
+        "tx": 82118036,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 695958847,
+        "throttled_usec": 0,
+        "cpuWaitUs": 360240,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 10079396,
+        "throttled_usec": 0,
+        "cpuWaitUs": 256765,
+        "rbytes": 9621504,
+        "wbytes": 0,
+        "ListenDrops": 21,
+        "ListenOverflows": 21
+      },
+      "start": 1797692578.4157598,
+      "end": 1797692578.678103
+    },
+    {
+      "gc": {
+        "auth": [
+          1082,
+          2906
+        ],
+        "iam": [
+          785,
+          1966
+        ],
+        "member": [
+          17,
+          178
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          171,
+          467
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 29286,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 73894,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 136522393,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21342036,
+        "rbytes": 33447936,
+        "wbytes": 1204224,
+        "rx": 1085899025,
+        "rxDrop": 0,
+        "tx": 192266968,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 128651944,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20193927,
+        "rbytes": 872448,
+        "wbytes": 1155072,
+        "rx": 414981793,
+        "rxDrop": 0,
+        "tx": 480182658,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23072339,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13948168,
+        "rbytes": 2420736,
+        "wbytes": 856064,
+        "rx": 947406,
+        "rxDrop": 0,
+        "tx": 1045255,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34004728,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4457976,
+        "rbytes": 55173120,
+        "wbytes": 794624,
+        "rx": 155520130,
+        "rxDrop": 0,
+        "tx": 95589956,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 47512911,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14596207,
+        "rbytes": 3960832,
+        "wbytes": 39469056,
+        "rx": 379866608,
+        "rxDrop": 0,
+        "tx": 354515379,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16408606,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14863929,
+        "rbytes": 163840,
+        "wbytes": 634880,
+        "rx": 818226,
+        "rxDrop": 0,
+        "tx": 912565,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 17927229,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14080578,
+        "rbytes": 81920,
+        "wbytes": 1519616,
+        "rx": 316539,
+        "rxDrop": 0,
+        "tx": 192610,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3476516,
+        "throttled_usec": 0,
+        "cpuWaitUs": 276989,
+        "rbytes": 2007040,
+        "wbytes": 720896,
+        "rxLoop": 453373183,
+        "rxDropLoop": 0,
+        "txLoop": 453373183,
+        "txDropLoop": 0,
+        "rx": 450599150,
+        "rxDrop": 0,
+        "tx": 180064207,
+        "txDrop": 0,
+        "ListenDrops": 24,
+        "ListenOverflows": 24
+      },
+      "minio": {
+        "usage_usec": 2133738,
+        "throttled_usec": 0,
+        "cpuWaitUs": 987767,
+        "rbytes": 43286528,
+        "wbytes": 81502208,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 40740174,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2025949,
+        "rbytes": 67743744,
+        "wbytes": 632270848,
+        "rx": 231903009,
+        "rxDrop": 0,
+        "tx": 1307222623,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5356409,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2387142,
+        "rbytes": 67481600,
+        "wbytes": 533585920,
+        "rx": 5297623,
+        "rxDrop": 0,
+        "tx": 6862932,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4257697,
+        "throttled_usec": 0,
+        "cpuWaitUs": 178140,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 11919370,
+        "rxDrop": 0,
+        "tx": 83452208,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 763906840,
+        "throttled_usec": 0,
+        "cpuWaitUs": 386172,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 10443164,
+        "throttled_usec": 0,
+        "cpuWaitUs": 268051,
+        "rbytes": 9621504,
+        "wbytes": 0,
+        "ListenDrops": 24,
+        "ListenOverflows": 24
+      },
+      "start": 1797692646.565272,
+      "end": 1797692646.825313
+    },
+    {
+      "gc": {
+        "auth": [
+          1134,
+          3000
+        ],
+        "iam": [
+          823,
+          2027
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          179,
+          475
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 29741,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 77396,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 140978700,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21390591,
+        "rbytes": 33447936,
+        "wbytes": 1257472,
+        "rx": 1137168785,
+        "rxDrop": 0,
+        "tx": 201198668,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 131329736,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20233155,
+        "rbytes": 872448,
+        "wbytes": 1208320,
+        "rx": 434567917,
+        "rxDrop": 0,
+        "tx": 505027352,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23264491,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13970682,
+        "rbytes": 2420736,
+        "wbytes": 888832,
+        "rx": 966513,
+        "rxDrop": 0,
+        "tx": 1081858,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34154224,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4487635,
+        "rbytes": 55173120,
+        "wbytes": 827392,
+        "rx": 155562873,
+        "rxDrop": 0,
+        "tx": 95663740,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 48664930,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14622311,
+        "rbytes": 3960832,
+        "wbytes": 39514112,
+        "rx": 400581242,
+        "rxDrop": 0,
+        "tx": 373868065,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16528112,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14886172,
+        "rbytes": 163840,
+        "wbytes": 659456,
+        "rx": 819819,
+        "rxDrop": 0,
+        "tx": 914734,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18016168,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14093972,
+        "rbytes": 81920,
+        "wbytes": 1552384,
+        "rx": 318039,
+        "rxDrop": 0,
+        "tx": 194622,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3605810,
+        "throttled_usec": 0,
+        "cpuWaitUs": 281991,
+        "rbytes": 2007040,
+        "wbytes": 765952,
+        "rxLoop": 470530960,
+        "rxDropLoop": 0,
+        "txLoop": 470530960,
+        "txDropLoop": 0,
+        "rx": 467492425,
+        "rxDrop": 0,
+        "tx": 180824918,
+        "txDrop": 0,
+        "ListenDrops": 27,
+        "ListenOverflows": 27
+      },
+      "minio": {
+        "usage_usec": 2165201,
+        "throttled_usec": 0,
+        "cpuWaitUs": 998819,
+        "rbytes": 43622400,
+        "wbytes": 81580032,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 42323116,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2097136,
+        "rbytes": 67743744,
+        "wbytes": 635158528,
+        "rx": 242457500,
+        "rxDrop": 0,
+        "tx": 1369040306,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5403884,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2416925,
+        "rbytes": 67481600,
+        "wbytes": 533585920,
+        "rx": 5301486,
+        "rxDrop": 0,
+        "tx": 6872637,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4391495,
+        "throttled_usec": 0,
+        "cpuWaitUs": 187021,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 12550340,
+        "rxDrop": 0,
+        "tx": 87341690,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 806754974,
+        "throttled_usec": 0,
+        "cpuWaitUs": 412020,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 11000210,
+        "throttled_usec": 0,
+        "cpuWaitUs": 280592,
+        "rbytes": 9621504,
+        "wbytes": 0,
+        "ListenDrops": 27,
+        "ListenOverflows": 27
+      },
+      "start": 1797692689.551255,
+      "end": 1797692689.806818
+    },
+    {
+      "gc": {
+        "auth": [
+          1186,
+          3089
+        ],
+        "iam": [
+          860,
+          2100
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          187,
+          485
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 30198,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 80898,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 145902219,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21437125,
+        "rbytes": 33447936,
+        "wbytes": 1294336,
+        "rx": 1188435981,
+        "rxDrop": 0,
+        "tx": 210122714,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 134164750,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20274165,
+        "rbytes": 872448,
+        "wbytes": 1241088,
+        "rx": 454124143,
+        "rxDrop": 0,
+        "tx": 529872576,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23407458,
+        "throttled_usec": 0,
+        "cpuWaitUs": 13987782,
+        "rbytes": 2420736,
+        "wbytes": 905216,
+        "rx": 990368,
+        "rxDrop": 0,
+        "tx": 1123656,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34317854,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4523922,
+        "rbytes": 55173120,
+        "wbytes": 843776,
+        "rx": 155610730,
+        "rxDrop": 0,
+        "tx": 95740262,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 49722419,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14656439,
+        "rbytes": 3960832,
+        "wbytes": 39542784,
+        "rx": 421304198,
+        "rxDrop": 0,
+        "tx": 393205104,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16627589,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14903595,
+        "rbytes": 163840,
+        "wbytes": 671744,
+        "rx": 821235,
+        "rxDrop": 0,
+        "tx": 916662,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18117453,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14112853,
+        "rbytes": 81920,
+        "wbytes": 1568768,
+        "rx": 320500,
+        "rxDrop": 0,
+        "tx": 198252,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3740964,
+        "throttled_usec": 0,
+        "cpuWaitUs": 288034,
+        "rbytes": 2007040,
+        "wbytes": 790528,
+        "rxLoop": 487688911,
+        "rxDropLoop": 0,
+        "txLoop": 487688911,
+        "txDropLoop": 0,
+        "rx": 484406911,
+        "rxDrop": 0,
+        "tx": 181595331,
+        "txDrop": 0,
+        "ListenDrops": 30,
+        "ListenOverflows": 30
+      },
+      "minio": {
+        "usage_usec": 2243974,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1013061,
+        "rbytes": 43622400,
+        "wbytes": 81657856,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 43976115,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2164369,
+        "rbytes": 67743744,
+        "wbytes": 638066688,
+        "rx": 253011927,
+        "rxDrop": 0,
+        "tx": 1430862921,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5448838,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2445751,
+        "rbytes": 67481600,
+        "wbytes": 533626880,
+        "rx": 5307828,
+        "rxDrop": 0,
+        "tx": 6887459,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4532438,
+        "throttled_usec": 0,
+        "cpuWaitUs": 203021,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 13176294,
+        "rxDrop": 0,
+        "tx": 91231040,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 849789860,
+        "throttled_usec": 0,
+        "cpuWaitUs": 437200,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 11577711,
+        "throttled_usec": 0,
+        "cpuWaitUs": 291364,
+        "rbytes": 9621504,
+        "wbytes": 0,
+        "ListenDrops": 30,
+        "ListenOverflows": 30
+      },
+      "start": 1797692732.7381299,
+      "end": 1797692732.9824462
+    },
+    {
+      "gc": {
+        "auth": [
+          1238,
+          3170
+        ],
+        "iam": [
+          898,
+          2167
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          195,
+          494
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 30658,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 84400,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 150395007,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21488656,
+        "rbytes": 33447936,
+        "wbytes": 1339392,
+        "rx": 1239699789,
+        "rxDrop": 0,
+        "tx": 219050965,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 136828281,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20309496,
+        "rbytes": 872448,
+        "wbytes": 1290240,
+        "rx": 473664508,
+        "rxDrop": 0,
+        "tx": 554717923,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23542633,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14009358,
+        "rbytes": 2420736,
+        "wbytes": 937984,
+        "rx": 1011998,
+        "rxDrop": 0,
+        "tx": 1162304,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34495817,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4557674,
+        "rbytes": 55173120,
+        "wbytes": 876544,
+        "rx": 155656501,
+        "rxDrop": 0,
+        "tx": 95818001,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 50772747,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14682109,
+        "rbytes": 3960832,
+        "wbytes": 39583744,
+        "rx": 442016045,
+        "rxDrop": 0,
+        "tx": 412500394,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16731372,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14923801,
+        "rbytes": 163840,
+        "wbytes": 696320,
+        "rx": 822683,
+        "rxDrop": 0,
+        "tx": 919483,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18293036,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14134474,
+        "rbytes": 81920,
+        "wbytes": 1601536,
+        "rx": 323104,
+        "rxDrop": 0,
+        "tx": 202706,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 3872655,
+        "throttled_usec": 0,
+        "cpuWaitUs": 291883,
+        "rbytes": 2007040,
+        "wbytes": 819200,
+        "rxLoop": 504848948,
+        "rxDropLoop": 0,
+        "txLoop": 504848948,
+        "txDropLoop": 0,
+        "rx": 501291308,
+        "rxDrop": 0,
+        "tx": 182357794,
+        "txDrop": 0,
+        "ListenDrops": 33,
+        "ListenOverflows": 33
+      },
+      "minio": {
+        "usage_usec": 2264575,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1021994,
+        "rbytes": 43622400,
+        "wbytes": 81735680,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 45575198,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2232201,
+        "rbytes": 67743744,
+        "wbytes": 640983040,
+        "rx": 263569054,
+        "rxDrop": 0,
+        "tx": 1492681067,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5497300,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2479871,
+        "rbytes": 67481600,
+        "wbytes": 533667840,
+        "rx": 5314670,
+        "rxDrop": 0,
+        "tx": 6900382,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4667774,
+        "throttled_usec": 0,
+        "cpuWaitUs": 214919,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 13806058,
+        "rxDrop": 0,
+        "tx": 95120240,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 892753948,
+        "throttled_usec": 0,
+        "cpuWaitUs": 467045,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 12135866,
+        "throttled_usec": 0,
+        "cpuWaitUs": 319304,
+        "rbytes": 12673024,
+        "wbytes": 0,
+        "ListenDrops": 33,
+        "ListenOverflows": 33
+      },
+      "start": 1797692775.810327,
+      "end": 1797692776.0695171
+    },
+    {
+      "gc": {
+        "auth": [
+          1367,
+          3378
+        ],
+        "iam": [
+          992,
+          2323
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          215,
+          515
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 31128,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 93153,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 161112250,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21615446,
+        "rbytes": 33447936,
+        "wbytes": 1376256,
+        "rx": 1367511145,
+        "rxDrop": 0,
+        "tx": 241121455,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 143238508,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20409183,
+        "rbytes": 872448,
+        "wbytes": 1339392,
+        "rx": 522318104,
+        "rxDrop": 0,
+        "tx": 616453117,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23689812,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14032834,
+        "rbytes": 2420736,
+        "wbytes": 954368,
+        "rx": 1031274,
+        "rxDrop": 0,
+        "tx": 1199105,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34657919,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4586014,
+        "rbytes": 55173120,
+        "wbytes": 892928,
+        "rx": 155703557,
+        "rxDrop": 0,
+        "tx": 95893914,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 53285678,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14755174,
+        "rbytes": 3960832,
+        "wbytes": 39628800,
+        "rx": 493781035,
+        "rxDrop": 0,
+        "tx": 460357637,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16827572,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14941479,
+        "rbytes": 163840,
+        "wbytes": 708608,
+        "rx": 824249,
+        "rxDrop": 0,
+        "tx": 921561,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18460744,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14148617,
+        "rbytes": 81920,
+        "wbytes": 1617920,
+        "rx": 324520,
+        "rxDrop": 0,
+        "tx": 204634,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 4182988,
+        "throttled_usec": 0,
+        "cpuWaitUs": 300864,
+        "rbytes": 2007040,
+        "wbytes": 929792,
+        "rxLoop": 547430925,
+        "rxDropLoop": 0,
+        "txLoop": 547430925,
+        "txDropLoop": 0,
+        "rx": 543334286,
+        "rxDrop": 0,
+        "tx": 184147220,
+        "txDrop": 0,
+        "ListenDrops": 36,
+        "ListenOverflows": 36
+      },
+      "minio": {
+        "usage_usec": 2276688,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1024800,
+        "rbytes": 43622400,
+        "wbytes": 81747968,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 49125186,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2325566,
+        "rbytes": 67743744,
+        "wbytes": 643936256,
+        "rx": 289495198,
+        "rxDrop": 0,
+        "tx": 1647006315,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5549854,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2512691,
+        "rbytes": 67481600,
+        "wbytes": 533708800,
+        "rx": 5320686,
+        "rxDrop": 0,
+        "tx": 6914358,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 4908767,
+        "throttled_usec": 0,
+        "cpuWaitUs": 230231,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 15162200,
+        "rxDrop": 0,
+        "tx": 104845358,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 935944249,
+        "throttled_usec": 0,
+        "cpuWaitUs": 490223,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 13157626,
+        "throttled_usec": 0,
+        "cpuWaitUs": 335900,
+        "rbytes": 12804096,
+        "wbytes": 0,
+        "ListenDrops": 36,
+        "ListenOverflows": 36
+      },
+      "start": 1797692819.153746,
+      "end": 1797692819.420171
+    },
+    {
+      "gc": {
+        "auth": [
+          1497,
+          3587
+        ],
+        "iam": [
+          1085,
+          2485
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          235,
+          535
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 31593,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 101905,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 171807451,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21751364,
+        "rbytes": 33447936,
+        "wbytes": 1413120,
+        "rx": 1495348599,
+        "rxDrop": 0,
+        "tx": 263206149,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 149638680,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20515587,
+        "rbytes": 872448,
+        "wbytes": 1359872,
+        "rx": 570985580,
+        "rxDrop": 0,
+        "tx": 678194363,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 23884262,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14050383,
+        "rbytes": 2420736,
+        "wbytes": 970752,
+        "rx": 1053844,
+        "rxDrop": 0,
+        "tx": 1238407,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 34890592,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4616761,
+        "rbytes": 55173120,
+        "wbytes": 909312,
+        "rx": 155746924,
+        "rxDrop": 0,
+        "tx": 95967998,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 55750591,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14830274,
+        "rbytes": 3960832,
+        "wbytes": 39641088,
+        "rx": 545555004,
+        "rxDrop": 0,
+        "tx": 508230664,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 16923751,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14959112,
+        "rbytes": 163840,
+        "wbytes": 720896,
+        "rx": 825665,
+        "rxDrop": 0,
+        "tx": 923489,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18568493,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14160673,
+        "rbytes": 81920,
+        "wbytes": 1634304,
+        "rx": 326992,
+        "rxDrop": 0,
+        "tx": 208198,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 4498804,
+        "throttled_usec": 0,
+        "cpuWaitUs": 308176,
+        "rbytes": 2007040,
+        "wbytes": 991232,
+        "rxLoop": 590012714,
+        "rxDropLoop": 0,
+        "txLoop": 590012714,
+        "txDropLoop": 0,
+        "rx": 585382398,
+        "rxDrop": 0,
+        "tx": 185942726,
+        "txDrop": 0,
+        "ListenDrops": 39,
+        "ListenOverflows": 39
+      },
+      "minio": {
+        "usage_usec": 2355929,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1034122,
+        "rbytes": 43622400,
+        "wbytes": 81821696,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 52690132,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2425676,
+        "rbytes": 67743744,
+        "wbytes": 646877184,
+        "rx": 315430323,
+        "rxDrop": 0,
+        "tx": 1801355628,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5606242,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2546483,
+        "rbytes": 67481600,
+        "wbytes": 533708800,
+        "rx": 5324875,
+        "rxDrop": 0,
+        "tx": 6924909,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 5153540,
+        "throttled_usec": 0,
+        "cpuWaitUs": 243038,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 16518018,
+        "rxDrop": 0,
+        "tx": 114568358,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 978929591,
+        "throttled_usec": 0,
+        "cpuWaitUs": 520000,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 14212779,
+        "throttled_usec": 0,
+        "cpuWaitUs": 362854,
+        "rbytes": 13533184,
+        "wbytes": 0,
+        "ListenDrops": 39,
+        "ListenOverflows": 39
+      },
+      "start": 1797692862.277764,
+      "end": 1797692862.54812
+    },
+    {
+      "gc": {
+        "auth": [
+          1627,
+          3789
+        ],
+        "iam": [
+          1179,
+          2643
+        ],
+        "member": [
+          18,
+          184
+        ],
+        "file": [
+          40,
+          375
+        ],
+        "gateway": [
+          255,
+          555
+        ]
+      },
+      "db": {
+        "Innodb_buffer_pool_reads": 1071,
+        "Innodb_data_reads": 1095,
+        "Innodb_data_writes": 32063,
+        "Innodb_log_waits": 0,
+        "Innodb_row_lock_time": 177,
+        "Innodb_row_lock_waits": 45,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Threads_running": 2
+      },
+      "rd": {
+        "total_commands_processed": 110657,
+        "rejected_connections": 0,
+        "evicted_keys": 0,
+        "total_error_replies": 1
+      },
+      "auth": {
+        "usage_usec": 182400957,
+        "throttled_usec": 0,
+        "cpuWaitUs": 21871930,
+        "rbytes": 33447936,
+        "wbytes": 1466368,
+        "rx": 1623182950,
+        "rxDrop": 0,
+        "tx": 285284190,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam": {
+        "usage_usec": 155984023,
+        "throttled_usec": 0,
+        "cpuWaitUs": 20609197,
+        "rbytes": 872448,
+        "wbytes": 1413120,
+        "rx": 619645684,
+        "rxDrop": 0,
+        "tx": 739932696,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "member": {
+        "usage_usec": 24078066,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14071728,
+        "rbytes": 2420736,
+        "wbytes": 1003520,
+        "rx": 1075696,
+        "rxDrop": 0,
+        "tx": 1276534,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "file": {
+        "usage_usec": 35019815,
+        "throttled_usec": 0,
+        "cpuWaitUs": 4636349,
+        "rbytes": 55173120,
+        "wbytes": 942080,
+        "rx": 155792633,
+        "rxDrop": 0,
+        "tx": 96036510,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "gateway": {
+        "usage_usec": 58065948,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14895636,
+        "rbytes": 3960832,
+        "wbytes": 39686144,
+        "rx": 597322615,
+        "rxDrop": 0,
+        "tx": 556079317,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bff": {
+        "usage_usec": 17047937,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14977931,
+        "rbytes": 163840,
+        "wbytes": 745472,
+        "rx": 827081,
+        "rxDrop": 0,
+        "tx": 925417,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "security": {
+        "usage_usec": 18693385,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14173979,
+        "rbytes": 81920,
+        "wbytes": 1667072,
+        "rx": 328878,
+        "rxDrop": 0,
+        "tx": 210994,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "edge": {
+        "usage_usec": 4788441,
+        "throttled_usec": 0,
+        "cpuWaitUs": 316566,
+        "rbytes": 2007040,
+        "wbytes": 1130496,
+        "rxLoop": 632563197,
+        "rxDropLoop": 0,
+        "txLoop": 632563197,
+        "txDropLoop": 0,
+        "rx": 627391367,
+        "rxDrop": 0,
+        "tx": 187724282,
+        "txDrop": 0,
+        "ListenDrops": 42,
+        "ListenOverflows": 42
+      },
+      "minio": {
+        "usage_usec": 2379473,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1040675,
+        "rbytes": 43622400,
+        "wbytes": 81899520,
+        "rx": 79782539,
+        "rxDrop": 0,
+        "tx": 137946737,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "mysql": {
+        "usage_usec": 56216486,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2520590,
+        "rbytes": 67743744,
+        "wbytes": 649854976,
+        "rx": 341372220,
+        "rxDrop": 0,
+        "tx": 1955710437,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "filedb": {
+        "usage_usec": 5660387,
+        "throttled_usec": 0,
+        "cpuWaitUs": 2583448,
+        "rbytes": 67481600,
+        "wbytes": 533757952,
+        "rx": 5333104,
+        "rxDrop": 0,
+        "tx": 6940747,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "redis": {
+        "usage_usec": 5390063,
+        "throttled_usec": 0,
+        "cpuWaitUs": 264283,
+        "rbytes": 16015360,
+        "wbytes": 40960,
+        "rx": 17873770,
+        "rxDrop": 0,
+        "tx": 124291358,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "bg": {
+        "usage_usec": 1022038925,
+        "throttled_usec": 0,
+        "cpuWaitUs": 555589,
+        "rbytes": 778240,
+        "wbytes": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "load": {
+        "usage_usec": 15323033,
+        "throttled_usec": 0,
+        "cpuWaitUs": 380462,
+        "rbytes": 13533184,
+        "wbytes": 0,
+        "ListenDrops": 42,
+        "ListenOverflows": 42
+      },
+      "start": 1797692905.550335,
+      "end": 1797692905.814173
+    }
+  ],
+  "proxyMsP95P99": [
+    {
+      "members": {
+        "n": 1500,
+        "total": [
+          27,
+          179
+        ],
+        "upstream": [
+          27,
+          178
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          26,
+          177
+        ]
+      },
+      "bootstrap": {
+        "n": 1500,
+        "total": [
+          22,
+          156
+        ],
+        "upstream": [
+          23,
+          155
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          22,
+          155
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 1500,
+        "total": [
+          20,
+          24
+        ],
+        "upstream": [
+          20,
+          24
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          20,
+          23
+        ]
+      },
+      "bootstrap": {
+        "n": 1500,
+        "total": [
+          17,
+          19
+        ],
+        "upstream": [
+          17,
+          19
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          17,
+          19
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 1500,
+        "total": [
+          19,
+          23
+        ],
+        "upstream": [
+          19,
+          23
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          22
+        ]
+      },
+      "bootstrap": {
+        "n": 1500,
+        "total": [
+          15,
+          17
+        ],
+        "upstream": [
+          15,
+          17
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          17
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 1500,
+        "total": [
+          18,
+          22
+        ],
+        "upstream": [
+          18,
+          22
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          21
+        ]
+      },
+      "bootstrap": {
+        "n": 1500,
+        "total": [
+          15,
+          17
+        ],
+        "upstream": [
+          15,
+          17
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          17
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 120,
+        "total": [
+          21,
+          24
+        ],
+        "upstream": [
+          21,
+          24
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          21,
+          23
+        ]
+      },
+      "bootstrap": {
+        "n": 120,
+        "total": [
+          16,
+          18
+        ],
+        "upstream": [
+          16,
+          18
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          18
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 120,
+        "total": [
+          18,
+          24
+        ],
+        "upstream": [
+          18,
+          24
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          24
+        ]
+      },
+      "bootstrap": {
+        "n": 120,
+        "total": [
+          16,
+          19
+        ],
+        "upstream": [
+          16,
+          19
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          16,
+          19
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 120,
+        "total": [
+          19,
+          23
+        ],
+        "upstream": [
+          19,
+          23
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          19,
+          23
+        ]
+      },
+      "bootstrap": {
+        "n": 120,
+        "total": [
+          16,
+          17
+        ],
+        "upstream": [
+          16,
+          17
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          16,
+          17
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 350,
+        "total": [
+          18,
+          21
+        ],
+        "upstream": [
+          19,
+          21
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          20
+        ]
+      },
+      "bootstrap": {
+        "n": 350,
+        "total": [
+          15,
+          17
+        ],
+        "upstream": [
+          15,
+          17
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          17
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 350,
+        "total": [
+          21,
+          24
+        ],
+        "upstream": [
+          21,
+          24
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          20,
+          23
+        ]
+      },
+      "bootstrap": {
+        "n": 350,
+        "total": [
+          17,
+          19
+        ],
+        "upstream": [
+          17,
+          19
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          17,
+          19
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 350,
+        "total": [
+          19,
+          23
+        ],
+        "upstream": [
+          19,
+          22
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          22
+        ]
+      },
+      "bootstrap": {
+        "n": 350,
+        "total": [
+          15,
+          19
+        ],
+        "upstream": [
+          15,
+          19
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          18
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 875,
+        "total": [
+          19,
+          23
+        ],
+        "upstream": [
+          19,
+          22
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          22
+        ]
+      },
+      "bootstrap": {
+        "n": 875,
+        "total": [
+          15,
+          18
+        ],
+        "upstream": [
+          15,
+          18
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          18
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 875,
+        "total": [
+          18,
+          22
+        ],
+        "upstream": [
+          18,
+          22
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          18,
+          22
+        ]
+      },
+      "bootstrap": {
+        "n": 875,
+        "total": [
+          15,
+          18
+        ],
+        "upstream": [
+          15,
+          18
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          15,
+          18
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 875,
+        "total": [
+          18,
+          21
+        ],
+        "upstream": [
+          18,
+          21
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          17,
+          21
+        ]
+      },
+      "bootstrap": {
+        "n": 875,
+        "total": [
+          14,
+          16
+        ],
+        "upstream": [
+          14,
+          17
+        ],
+        "connect": [
+          0,
+          0
+        ],
+        "headers": [
+          14,
+          17
+        ]
+      }
+    }
+  ],
+  "frozen": {
+    "images": {
+      "auth": {
+        "jar": "f191b3788617d3f33cd25780f6e8243b755c1e52a2ddb65f58835c0faf1569ec",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "iam": {
+        "jar": "9097ed0bcc46620952b1224529bd67c4f891376f1ed67babdb8ac940d66c0b1a",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "member": {
+        "jar": "25460d84f09e1b8b934d7fdbea6544cc65d05a61ac75b2d4822e5df12d2933ab",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "file": {
+        "jar": "c9c14ac7fcc8e76a93ac04288734e3fb27c7399b117c39e7cc834aa22a6fa723",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "gateway": {
+        "jar": "dc4f27e3374eceb1e3d97cfb1dd4db6111c8f08dae59af66813d01ca5bc6d4be",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "bff": {
+        "jar": "8ce011d5b09f2e7f80d49ba2896da99e470fbe996964190eb38c28221112d03c",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "security": {
+        "jar": "ca7832c623cff50e6df093058bcce5441c31d65b1cc3b9d3b38fa55f006e3e2b",
+        "image": "sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
+      },
+      "edge": {
+        "image": "sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
+      },
+      "minio": {
+        "image": "sha256:541b563ddff2c5ed0307c98df15451d75835fe28def5e22b21f1477ee3b2c1cc"
+      },
+      "mysql": {
+        "image": "sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00"
+      },
+      "filedb": {
+        "image": "sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00"
+      },
+      "redis": {
+        "image": "sha256:e7d6b261beaa22b1dc001f438b677f1c691ac7805607d8979bae65fe0615c2e6"
+      },
+      "nacos": {
+        "image": "sha256:e5590276eb855e6b04ec4f23194aacf0508f0d0d95b659c3989bf6dd6f549fa2"
+      },
+      "load": {
+        "image": "sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
+      },
+      "bg": {
+        "image": "sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
+      },
+      "counter-file": {
+        "image": "sha256:2443f596b9f49110a2c7de7d55cf64f5398caa1943b9552ff11469afab3137ed"
+      }
+    },
+    "client": {
+      "direct_pilot.py": "15914e4bdf2790d2f4977489ae0747f9cafb7af4d50992102e2e4d5e472c7df2",
+      "direct_load.py": "116bddddeb4488bae0c9b583181e74f71af132c40362f744ddf1f6e735a2b5a2",
+      "context.py": "99a525cd5335e4131ec6982d77f13153fad1b7fd93463f996089435c38bf0eee",
+      "direct_affinity.py": "35d335b86b7848888ea67962b3b51698996cc525c4ff715893ec7b63dc182967",
+      "direct_campaign.py": "58cad665ee97d8af37ccb95ceecc212820cf89859533d0f277473f95e3e5930f",
+      "direct_measure.py": "cabb506bfe25c65bdf9bb12df910f43e6cc035237a94cfd0916f241fac0fe610",
+      "direct_cold.py": "5184c22f514beaabfafb439f077d4e9e998ba4f4ee17a567f50649eebcd9c67d",
+      "affinity.py": "a898c6896274e98098317941e0e695c4776fc92ebb89e08c3115e4e604eb2873",
+      "avatars.py": "b97220920db7041cd64987aa7c0599b0a37988cfffa03d4a8a4fb9c64135fcfb"
+    },
+    "files": {
+      "avatar.json": "1c3d59ee9de399effe36443b4339813661105bad21a836294ccad30affb3b711",
+      "public.png": "32482612d13b7c11484c74d6a29e4a7cf0b4c79b56145f52ce424a77a6780884",
+      "budget.json": "25f602cec4978d1e6c3a03a19539fa4c92e578851f03665d3a8448d37ab86030"
+    },
+    "original": "4cea0280e55aba3bd2144561ce7c425941f1018e4f56d97dae9a5e48d5668d3f",
+    "edge": {
+      "file-entry.js": "53de84e0c2e3907e00415f73f4e743af64040246d209a55365e75da618be94ce",
+      "file.h1.conf": "12b47441f6414fcd7355964486554be774cc925b1536aad0a397956d6095d1cc",
+      "file.locations.conf": "aa005a5e4d3c2006379f6a9b39d63d5adbb255d961a2bf597977e6f8941f1455"
+    },
+    "proxy": "491afe8539193b7174c1611e9df8979a55189e7be82667f348ba665d312e3d67",
+    "observer": "5824029c15beefabf22acb6d40b4cee094274646def7cd4498f57a51bbecba1d"
+  }
+}

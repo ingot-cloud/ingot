@@ -1,0 +1,288 @@
+{
+  "h1": {
+    "queue6": {
+      "count": 6,
+      "protocol": [
+        "http/1.1"
+      ],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 52
+      },
+      "fileMs": [
+        2006,
+        2006,
+        2006,
+        2007,
+        9,
+        9
+      ],
+      "businessMs": [
+        55,
+        21,
+        25,
+        21,
+        21,
+        17,
+        22,
+        18,
+        26,
+        18,
+        20,
+        15,
+        20,
+        16,
+        21,
+        16,
+        20,
+        19,
+        21,
+        22
+      ],
+      "slowMs": [
+        2006,
+        2006,
+        2006,
+        2007
+      ],
+      "busyMs": [
+        9,
+        9
+      ],
+      "beforeFirstSlow": 20,
+      "beforeFirstFile": 0
+    },
+    "tabs4": {
+      "protocol": "http/1.1",
+      "lists": [
+        288,
+        356,
+        329,
+        545
+      ],
+      "busy": {
+        "held": 2,
+        "pending": 6
+      },
+      "after": {
+        "held": 0,
+        "pending": 0
+      },
+      "peak": 2,
+      "sent": 8,
+      "active": 0
+    },
+    "ui1": {
+      "protocol": [
+        "http/1.1"
+      ],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 659,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 441,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1208,
+      "batches": [
+        1,
+        20,
+        50,
+        20
+      ]
+    }
+  },
+  "h2": {
+    "queue6": {
+      "count": 6,
+      "protocol": [
+        "h2"
+      ],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 49
+      },
+      "fileMs": [
+        2007,
+        2007,
+        2008,
+        2008,
+        2008,
+        2008
+      ],
+      "businessMs": [
+        52,
+        20,
+        26,
+        23,
+        20,
+        18,
+        18,
+        15,
+        18,
+        17,
+        24,
+        14,
+        17,
+        15,
+        18,
+        14,
+        20,
+        14,
+        23,
+        16
+      ],
+      "slowMs": [
+        2007,
+        2007,
+        2008,
+        2008,
+        2008,
+        2008
+      ],
+      "busyMs": [],
+      "beforeFirstSlow": 20,
+      "beforeFirstFile": 20
+    },
+    "tabs4": {
+      "protocol": "h2",
+      "lists": [
+        255,
+        338,
+        297,
+        550
+      ],
+      "busy": {
+        "held": 2,
+        "pending": 5
+      },
+      "after": {
+        "held": 0,
+        "pending": 0
+      },
+      "peak": 2,
+      "sent": 8,
+      "active": 0
+    },
+    "ui1": {
+      "protocol": [
+        "h2"
+      ],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 653,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 392,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1151,
+      "batches": [
+        1,
+        20,
+        50,
+        20
+      ]
+    }
+  },
+  "platform": {
+    "protocol": "http/1.1",
+    "downloads": 5,
+    "busy": "FileThrottled",
+    "rejectionMs": 2,
+    "businessMs": 14,
+    "range": 206
+  },
+  "healthy": [
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 173,
+      "lastMs": 174,
+      "listMs": 43,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 150,
+      "lastMs": 150,
+      "listMs": 21,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 152,
+      "lastMs": 152,
+      "listMs": 53,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "beforeLogout": 200,
+      "afterLogout": 401
+    }
+  ],
+  "writer": {
+    "start": 1797565545126,
+    "loginReady": 1797565545693,
+    "end": 1797565547934,
+    "rounds": 12,
+    "cycleMs": [
+      269,
+      187,
+      176,
+      170,
+      176,
+      192,
+      189,
+      185,
+      168,
+      177,
+      176,
+      176
+    ]
+  },
+  "crossTenant": {
+    "requested": 50,
+    "unavailable": 50,
+    "files": 0
+  },
+  "postBinding": {
+    "tenantCount": 2,
+    "parallelPairs": 25,
+    "firstBound": 50,
+    "references": 250,
+    "confirmedGenerationOne": 250,
+    "outboxUnconfirmed": 0,
+    "read": {
+      "case": "healthy",
+      "start": 1797571606.2975864,
+      "end": 1797571606.342907,
+      "elapsedMs": 45.316,
+      "fileStatus": 200,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    }
+  }
+}

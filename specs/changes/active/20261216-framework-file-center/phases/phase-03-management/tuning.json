@@ -1,0 +1,6328 @@
+{
+  "quick2": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": true,
+      "elapsed": 9.214618499856442,
+      "server": {
+        "members": {
+          "count": 51.0,
+          "totalMs": 96586.22
+        },
+        "bootstrap": {
+          "count": 48.0,
+          "totalMs": 84080.7
+        },
+        "authority": {
+          "count": 173.0,
+          "totalMs": 284664.35
+        }
+      },
+      "downloadMiBps": null,
+      "duration": 16,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 46,
+          "503": 47
+        },
+        "bootstrap": {
+          "200": 44,
+          "503": 48
+        },
+        "photos": {
+          "200": 28,
+          "429": 47,
+          "503": 17
+        },
+        "download": {
+          "200": 10
+        },
+        "directory": {
+          "200": 16,
+          "503": 3
+        },
+        "public": {
+          "200": 46
+        }
+      },
+      "errors": {
+        "photos-429": 47,
+        "members-503": 47,
+        "bootstrap-503": 48,
+        "photos-503": 17,
+        "directory-503": 3
+      },
+      "metrics": {
+        "auth": 173.0,
+        "bffCommand": 185.0,
+        "iam": 29.0,
+        "transfer": 84.0,
+        "in-service-iam": 99.0,
+        "gets": 199.0,
+        "hits": 1201.0,
+        "cached": 199.0,
+        "fileAuth": 309.0,
+        "fileBff": 74.0,
+        "fileGateway": 74.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          3007.06,
+          5772.0,
+          5895.27,
+          5895.27
+        ],
+        "bootstrap": [
+          3005.86,
+          5264.58,
+          5940.28,
+          5940.28
+        ],
+        "photos": [
+          6.94,
+          2971.99,
+          3170.71,
+          3170.71
+        ],
+        "download": [
+          8657.45,
+          10398.22,
+          10398.22,
+          10398.22
+        ],
+        "directory": [
+          2342.79,
+          3224.07,
+          3224.07,
+          3224.07
+        ],
+        "public": [
+          22.72,
+          85.5,
+          101.18,
+          101.18
+        ]
+      }
+    }
+  ],
+  "quick3": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 12,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 17025.05
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 15720.71
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 24690.6
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 12,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "in-service-iam": 240.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          246.88,
+          383.77,
+          403.34,
+          467.84
+        ],
+        "bootstrap": [
+          232.52,
+          358.76,
+          401.93,
+          420.31
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "photos",
+      "stoppedEarly": true,
+      "elapsed": 13.707482958678156,
+      "server": {
+        "members": {
+          "count": 111.0,
+          "totalMs": 141575.64
+        },
+        "bootstrap": {
+          "count": 111.0,
+          "totalMs": 159453.84
+        },
+        "authority": {
+          "count": 302.0,
+          "totalMs": 376719.8
+        }
+      },
+      "downloadMiBps": null,
+      "duration": 14,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 110,
+          "503": 28
+        },
+        "bootstrap": {
+          "200": 111,
+          "503": 26
+        },
+        "photos": {
+          "200": 64,
+          "429": 57,
+          "503": 16
+        },
+        "download": {}
+      },
+      "errors": {
+        "photos-429": 57,
+        "members-503": 28,
+        "bootstrap-503": 26,
+        "photos-503": 16
+      },
+      "metrics": {
+        "auth": 302.0,
+        "bffCommand": 275.0,
+        "iam": 66.0,
+        "transfer": 64.0,
+        "in-service-iam": 222.0,
+        "hits": 3200.0,
+        "fileAuth": 146.0,
+        "fileBff": 80.0,
+        "fileGateway": 80.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          3014.1,
+          5068.18,
+          5308.61,
+          5429.36
+        ],
+        "bootstrap": [
+          3051.67,
+          4834.6,
+          5367.66,
+          5560.19
+        ],
+        "photos": [
+          350.46,
+          2233.33,
+          2700.52,
+          2928.02
+        ],
+        "download": []
+      }
+    }
+  ],
+  "quick4": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 15,
+      "server": {
+        "members": {
+          "count": 30.0,
+          "totalMs": 1039.87
+        },
+        "bootstrap": {
+          "count": 30.0,
+          "totalMs": 678.47
+        },
+        "authority": {
+          "count": 60.0,
+          "totalMs": 564.85
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 15,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 30
+        },
+        "bootstrap": {
+          "200": 30
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 60.0,
+        "bffCommand": 60.0,
+        "in-service-iam": 60.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          64.85,
+          92.41,
+          100.23,
+          100.23
+        ],
+        "bootstrap": [
+          49.17,
+          64.64,
+          66.45,
+          66.45
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "photos",
+      "stoppedEarly": false,
+      "elapsed": 18,
+      "server": {
+        "members": {
+          "count": 36.0,
+          "totalMs": 1192.58
+        },
+        "bootstrap": {
+          "count": 36.0,
+          "totalMs": 754.84
+        },
+        "authority": {
+          "count": 72.0,
+          "totalMs": 508.39
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 18,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 36
+        },
+        "bootstrap": {
+          "200": 36
+        },
+        "photos": {
+          "200": 180
+        },
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 72.0,
+        "bffCommand": 72.0,
+        "iam": 180.0,
+        "transfer": 180.0,
+        "in-service-iam": 72.0,
+        "gets": 200.0,
+        "hits": 8800.0,
+        "cached": 200.0,
+        "fileAuth": 540.0,
+        "fileBff": 180.0,
+        "fileGateway": 180.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          48.97,
+          73.11,
+          74.02,
+          74.02
+        ],
+        "bootstrap": [
+          38.85,
+          52.06,
+          58.31,
+          58.31
+        ],
+        "photos": [
+          79.78,
+          129.64,
+          238.09,
+          291.32
+        ],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 20,
+      "server": {
+        "members": {
+          "count": 200.0,
+          "totalMs": 5142.19
+        },
+        "bootstrap": {
+          "count": 200.0,
+          "totalMs": 3004.95
+        },
+        "authority": {
+          "count": 400.0,
+          "totalMs": 1785.52
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 20,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 200
+        },
+        "bootstrap": {
+          "200": 200
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 400.0,
+        "bffCommand": 400.0,
+        "in-service-iam": 400.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          38.34,
+          49.01,
+          61.37,
+          181.88
+        ],
+        "bootstrap": [
+          27.51,
+          33.88,
+          38.87,
+          142.87
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 8868.82
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 5179.22
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 3170.71
+        }
+      },
+      "downloadMiBps": 39.774,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {
+          "200": 250
+        },
+        "download": {
+          "200": 20
+        },
+        "directory": {
+          "200": 50
+        },
+        "public": {
+          "200": 125
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "iam": 250.0,
+        "transfer": 395.0,
+        "in-service-iam": 500.0,
+        "hits": 12500.0,
+        "fileAuth": 1410.0,
+        "fileBff": 320.0,
+        "fileGateway": 320.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          50.18,
+          69.01,
+          77.53,
+          82.5
+        ],
+        "bootstrap": [
+          35.62,
+          46.73,
+          53.15,
+          61.34
+        ],
+        "photos": [
+          86.77,
+          121.3,
+          156.11,
+          235.46
+        ],
+        "download": [
+          8000.48,
+          8206.38,
+          8233.06,
+          8233.06
+        ],
+        "directory": [
+          182.36,
+          240.24,
+          330.3,
+          330.3
+        ],
+        "public": [
+          12.92,
+          23.94,
+          27.77,
+          28.0
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 20,
+      "server": {
+        "members": {
+          "count": 200.0,
+          "totalMs": 4914.5
+        },
+        "bootstrap": {
+          "count": 200.0,
+          "totalMs": 2823.31
+        },
+        "authority": {
+          "count": 400.0,
+          "totalMs": 1586.18
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 20,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 200
+        },
+        "bootstrap": {
+          "200": 200
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 400.0,
+        "bffCommand": 400.0,
+        "in-service-iam": 400.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          36.16,
+          46.37,
+          65.16,
+          134.49
+        ],
+        "bootstrap": [
+          25.09,
+          31.64,
+          44.22,
+          73.36
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "hot5": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 6477.26
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 3707.98
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 2068.24
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "in-service-iam": 500.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          35.96,
+          49.04,
+          53.51,
+          57.22
+        ],
+        "bootstrap": [
+          25.42,
+          34.68,
+          39.26,
+          43.47
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 9292.82
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 5295.65
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 3177.27
+        }
+      },
+      "downloadMiBps": 39.562,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {
+          "200": 250
+        },
+        "download": {
+          "200": 20
+        },
+        "directory": {
+          "200": 50
+        },
+        "public": {
+          "200": 125
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "iam": 250.0,
+        "transfer": 395.0,
+        "in-service-iam": 500.0,
+        "hits": 12500.0,
+        "fileAuth": 1410.0,
+        "fileBff": 320.0,
+        "fileGateway": 320.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          52.82,
+          65.27,
+          78.81,
+          94.81
+        ],
+        "bootstrap": [
+          35.48,
+          45.58,
+          57.63,
+          62.84
+        ],
+        "photos": [
+          88.42,
+          110.19,
+          132.81,
+          151.57
+        ],
+        "download": [
+          8059.63,
+          8283.06,
+          8301.97,
+          8301.97
+        ],
+        "directory": [
+          169.1,
+          226.42,
+          261.72,
+          261.72
+        ],
+        "public": [
+          12.12,
+          19.46,
+          24.1,
+          26.32
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 6502.08
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 3710.97
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 2047.44
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "in-service-iam": 500.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          35.65,
+          48.4,
+          59.33,
+          61.81
+        ],
+        "bootstrap": [
+          25.27,
+          33.14,
+          36.39,
+          36.72
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 625.0,
+          "totalMs": 17586.84
+        },
+        "bootstrap": {
+          "count": 625.0,
+          "totalMs": 10267.73
+        },
+        "authority": {
+          "count": 1250.0,
+          "totalMs": 5686.62
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 625
+        },
+        "bootstrap": {
+          "200": 625
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1250.0,
+        "bffCommand": 1250.0,
+        "in-service-iam": 1250.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          37.76,
+          51.26,
+          58.18,
+          66.39
+        ],
+        "bootstrap": [
+          27.46,
+          35.79,
+          40.88,
+          48.16
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 625.0,
+          "totalMs": 31454.65
+        },
+        "bootstrap": {
+          "count": 625.0,
+          "totalMs": 17655.52
+        },
+        "authority": {
+          "count": 1250.0,
+          "totalMs": 9557.54
+        }
+      },
+      "downloadMiBps": 39.712,
+      "duration": 25,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 625
+        },
+        "bootstrap": {
+          "200": 625
+        },
+        "photos": {
+          "200": 250
+        },
+        "download": {
+          "200": 20
+        },
+        "directory": {
+          "200": 50
+        },
+        "public": {
+          "200": 125
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1250.0,
+        "bffCommand": 1250.0,
+        "iam": 250.0,
+        "transfer": 395.0,
+        "in-service-iam": 1250.0,
+        "hits": 12500.0,
+        "fileAuth": 1410.0,
+        "fileBff": 320.0,
+        "fileGateway": 320.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          57.58,
+          77.13,
+          495.51,
+          796.28
+        ],
+        "bootstrap": [
+          38.44,
+          55.71,
+          334.65,
+          430.08
+        ],
+        "photos": [
+          100.38,
+          133.81,
+          199.13,
+          326.77
+        ],
+        "download": [
+          8025.33,
+          8188.17,
+          8201.1,
+          8201.1
+        ],
+        "directory": [
+          192.36,
+          270.42,
+          324.74,
+          324.74
+        ],
+        "public": [
+          13.69,
+          25.12,
+          27.65,
+          28.24
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 625.0,
+          "totalMs": 16943.31
+        },
+        "bootstrap": {
+          "count": 625.0,
+          "totalMs": 9883.31
+        },
+        "authority": {
+          "count": 1250.0,
+          "totalMs": 5512.54
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 625
+        },
+        "bootstrap": {
+          "200": 625
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1250.0,
+        "bffCommand": 1250.0,
+        "in-service-iam": 1250.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          36.15,
+          49.35,
+          54.64,
+          58.71
+        ],
+        "bootstrap": [
+          26.23,
+          35.33,
+          38.7,
+          42.87
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "pin6": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 13605.31
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 8555.76
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 6767.43
+        }
+      },
+      "downloadMiBps": 39.203,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          60.0,
+          101.9,
+          219.12,
+          472.28
+        ],
+        "bootstrap": [
+          42.78,
+          78.9,
+          209.49,
+          421.52
+        ],
+        "photos": [
+          101.21,
+          164.85,
+          266.6,
+          304.94
+        ],
+        "download": [
+          8138.1,
+          8410.99,
+          8659.86,
+          8659.86
+        ],
+        "directory": [
+          206.49,
+          307.25,
+          491.84,
+          491.84
+        ],
+        "public": [
+          12.93,
+          24.08,
+          35.59,
+          36.67
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 6234.85
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 3681.64
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 2151.79
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "in-service-iam": 500.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          35.09,
+          46.11,
+          53.05,
+          60.75
+        ],
+        "bootstrap": [
+          24.79,
+          33.17,
+          37.17,
+          40.66
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 8920.73
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 5157.28
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 3312.2
+        }
+      },
+      "downloadMiBps": 39.816,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {
+          "200": 250
+        },
+        "download": {
+          "200": 20
+        },
+        "directory": {
+          "200": 50
+        },
+        "public": {
+          "200": 125
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "iam": 250.0,
+        "transfer": 395.0,
+        "in-service-iam": 500.0,
+        "hits": 12500.0,
+        "fileAuth": 1410.0,
+        "fileBff": 320.0,
+        "fileGateway": 320.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          50.35,
+          61.74,
+          70.28,
+          100.84
+        ],
+        "bootstrap": [
+          33.73,
+          43.09,
+          48.84,
+          52.14
+        ],
+        "photos": [
+          84.95,
+          110.76,
+          130.1,
+          142.58
+        ],
+        "download": [
+          8000.21,
+          8207.17,
+          8251.71,
+          8251.71
+        ],
+        "directory": [
+          174.16,
+          223.7,
+          245.35,
+          245.35
+        ],
+        "public": [
+          12.21,
+          19.78,
+          22.25,
+          24.34
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 5943.16
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 3366.95
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 1913.32
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "in-service-iam": 500.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          33.28,
+          43.17,
+          45.32,
+          57.02
+        ],
+        "bootstrap": [
+          22.85,
+          28.3,
+          32.8,
+          41.47
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "host1": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 32,
+      "server": {
+        "members": {
+          "count": 320.0,
+          "totalMs": 15001.65
+        },
+        "bootstrap": {
+          "count": 320.0,
+          "totalMs": 8974.94
+        },
+        "authority": {
+          "count": 640.0,
+          "totalMs": 5872.91
+        }
+      },
+      "downloadMiBps": 31.412,
+      "duration": 32,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 320
+        },
+        "bootstrap": {
+          "200": 320
+        },
+        "photos": {
+          "200": 261,
+          "429": 59
+        },
+        "download": {
+          "200": 20
+        },
+        "directory": {
+          "200": 64
+        },
+        "public": {
+          "200": 160
+        }
+      },
+      "errors": {
+        "photos-429": 59
+      },
+      "metrics": {
+        "auth": 640.0,
+        "bffCommand": 640.0,
+        "iam": 261.0,
+        "transfer": 441.0,
+        "in-service-iam": 640.0,
+        "gets": 150.0,
+        "hits": 12900.0,
+        "cached": 150.0,
+        "fileAuth": 1555.0,
+        "fileBff": 345.0,
+        "fileGateway": 345.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          67.82,
+          110.5,
+          129.53,
+          145.48
+        ],
+        "bootstrap": [
+          49.65,
+          91.23,
+          102.97,
+          118.68
+        ],
+        "photos": [
+          782.86,
+          1201.18,
+          1418.85,
+          1487.06
+        ],
+        "download": [
+          10017.01,
+          11000.17,
+          11089.79,
+          11089.79
+        ],
+        "directory": [
+          1469.4,
+          1984.16,
+          2059.48,
+          2059.48
+        ],
+        "public": [
+          63.98,
+          158.73,
+          212.45,
+          228.09
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 25,
+      "server": {
+        "members": {
+          "count": 250.0,
+          "totalMs": 8782.64
+        },
+        "bootstrap": {
+          "count": 250.0,
+          "totalMs": 5366.71
+        },
+        "authority": {
+          "count": 500.0,
+          "totalMs": 3525.14
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 250
+        },
+        "bootstrap": {
+          "200": 250
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 500.0,
+        "bffCommand": 500.0,
+        "in-service-iam": 500.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          52.2,
+          65.27,
+          72.77,
+          74.61
+        ],
+        "bootstrap": [
+          38.2,
+          50.99,
+          56.62,
+          87.08
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": true,
+      "elapsed": 10.01545595889911,
+      "server": {
+        "members": {
+          "count": 101.0,
+          "totalMs": 7049.39
+        },
+        "bootstrap": {
+          "count": 100.0,
+          "totalMs": 3933.97
+        },
+        "authority": {
+          "count": 201.0,
+          "totalMs": 2425.89
+        }
+      },
+      "downloadMiBps": null,
+      "duration": 25,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 101
+        },
+        "bootstrap": {
+          "200": 100
+        },
+        "photos": {
+          "429": 60,
+          "503": 40
+        },
+        "download": {
+          "503": 11,
+          "200": 3
+        },
+        "directory": {
+          "503": 17,
+          "200": 3
+        },
+        "public": {
+          "200": 50
+        }
+      },
+      "errors": {
+        "download-503": 11,
+        "photos-429": 60,
+        "photos-503": 40,
+        "directory-503": 17
+      },
+      "metrics": {
+        "auth": 201.0,
+        "bffCommand": 201.0,
+        "iam": 36.0,
+        "transfer": 53.0,
+        "in-service-iam": 201.0,
+        "fileAuth": 390.0,
+        "fileBff": 74.0,
+        "fileGateway": 74.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          91.56,
+          133.0,
+          235.12,
+          281.99
+        ],
+        "bootstrap": [
+          63.36,
+          95.83,
+          145.5,
+          162.92
+        ],
+        "photos": [
+          5.77,
+          2043.42,
+          2088.71,
+          2104.6
+        ],
+        "download": [
+          12861.45,
+          14403.34,
+          14403.34,
+          14403.34
+        ],
+        "directory": [
+          3761.75,
+          4671.03,
+          4697.16,
+          4697.16
+        ],
+        "public": [
+          492.81,
+          951.22,
+          974.64,
+          974.64
+        ]
+      }
+    }
+  ],
+  "noMerge": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 5943.2
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 3976.29
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 2593.56
+        }
+      },
+      "downloadMiBps": 39.747,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "gets": 199.0,
+        "hits": 14801.0,
+        "cached": 199.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          26.65,
+          70.17,
+          89.24,
+          113.44
+        ],
+        "bootstrap": [
+          22.51,
+          60.37,
+          74.26,
+          105.89
+        ],
+        "photos": [
+          52.99,
+          101.32,
+          209.19,
+          282.76
+        ],
+        "download": [
+          8000.35,
+          8340.38,
+          8446.86,
+          8446.86
+        ],
+        "directory": [
+          106.63,
+          196.94,
+          366.27,
+          366.27
+        ],
+        "public": [
+          6.42,
+          15.29,
+          28.32,
+          28.65
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3630.73
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 2219.38
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 1491.83
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "in-service-iam": 600.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          21.9,
+          26.18,
+          31.75,
+          37.87
+        ],
+        "bootstrap": [
+          16.97,
+          20.41,
+          24.56,
+          32.18
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 4133.32
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 3131.89
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 1888.59
+        }
+      },
+      "downloadMiBps": 39.957,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          20.64,
+          27.82,
+          66.46,
+          70.41
+        ],
+        "bootstrap": [
+          18.9,
+          26.99,
+          59.19,
+          64.58
+        ],
+        "photos": [
+          43.01,
+          53.15,
+          87.7,
+          101.34
+        ],
+        "download": [
+          8000.42,
+          8109.16,
+          8294.1,
+          8294.1
+        ],
+        "directory": [
+          85.6,
+          123.67,
+          164.66,
+          164.66
+        ],
+        "public": [
+          5.1,
+          8.63,
+          11.85,
+          12.75
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3305.15
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 2007.47
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 1333.41
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "in-service-iam": 600.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          20.13,
+          25.31,
+          27.12,
+          31.6
+        ],
+        "bootstrap": [
+          15.71,
+          19.76,
+          22.13,
+          23.32
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "nq": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 18,
+      "server": {
+        "members": {
+          "count": 180.0,
+          "totalMs": 2030.37
+        },
+        "bootstrap": {
+          "count": 180.0,
+          "totalMs": 1208.34
+        },
+        "authority": {
+          "count": 360.0,
+          "totalMs": 805.83
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 18,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 180
+        },
+        "bootstrap": {
+          "200": 180
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 360.0,
+        "bffCommand": 360.0,
+        "in-service-iam": 360.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          20.67,
+          24.95,
+          27.82,
+          29.04
+        ],
+        "bootstrap": [
+          15.83,
+          18.91,
+          20.81,
+          21.9
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 20,
+      "server": {
+        "members": {
+          "count": 200.0,
+          "totalMs": 2504.85
+        },
+        "bootstrap": {
+          "count": 200.0,
+          "totalMs": 1473.88
+        },
+        "authority": {
+          "count": 400.0,
+          "totalMs": 939.45
+        }
+      },
+      "downloadMiBps": 39.795,
+      "duration": 20,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 200
+        },
+        "bootstrap": {
+          "200": 200
+        },
+        "photos": {
+          "200": 200
+        },
+        "download": {
+          "200": 17
+        },
+        "directory": {
+          "200": 40
+        },
+        "public": {
+          "200": 100
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 400.0,
+        "bffCommand": 400.0,
+        "iam": 200.0,
+        "transfer": 317.0,
+        "in-service-iam": 400.0,
+        "hits": 10000.0,
+        "fileAuth": 1141.0,
+        "fileBff": 257.0,
+        "fileGateway": 257.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          18.53,
+          24.5,
+          27.11,
+          60.8
+        ],
+        "bootstrap": [
+          13.35,
+          18.08,
+          20.85,
+          58.25
+        ],
+        "photos": [
+          66.41,
+          107.52,
+          127.65,
+          160.5
+        ],
+        "download": [
+          8021.56,
+          8310.14,
+          8310.14,
+          8310.14
+        ],
+        "directory": [
+          141.45,
+          189.1,
+          277.69,
+          277.69
+        ],
+        "public": [
+          7.75,
+          11.49,
+          17.54,
+          35.56
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 18,
+      "server": {
+        "members": {
+          "count": 180.0,
+          "totalMs": 1884.81
+        },
+        "bootstrap": {
+          "count": 180.0,
+          "totalMs": 1135.82
+        },
+        "authority": {
+          "count": 360.0,
+          "totalMs": 734.37
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 18,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 180
+        },
+        "bootstrap": {
+          "200": 180
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 360.0,
+        "bffCommand": 360.0,
+        "in-service-iam": 360.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          19.38,
+          23.43,
+          28.07,
+          69.16
+        ],
+        "bootstrap": [
+          14.98,
+          19.05,
+          24.32,
+          25.75
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "traces": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 11883.1
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 6676.99
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 4145.47
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          19.04,
+          40.19,
+          94.84,
+          201.9
+        ],
+        "bootstrap": [
+          13.11,
+          32.85,
+          72.26,
+          160.68
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 10237.93
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5850.61
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 3597.42
+        }
+      },
+      "downloadMiBps": 39.906,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          16.95,
+          36.24,
+          40.72,
+          45.87
+        ],
+        "bootstrap": [
+          11.88,
+          31.38,
+          35.21,
+          36.81
+        ],
+        "photos": [
+          49.9,
+          74.84,
+          100.09,
+          119.05
+        ],
+        "download": [
+          8000.3,
+          8159.3,
+          8269.5,
+          8269.5
+        ],
+        "directory": [
+          95.72,
+          136.14,
+          145.02,
+          145.02
+        ],
+        "public": [
+          5.89,
+          10.77,
+          21.1,
+          21.64
+        ]
+      }
+    }
+  ],
+  "tcp": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8044.33
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4501.47
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2693.98
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.04,
+          18.8,
+          21.78,
+          28.36
+        ],
+        "bootstrap": [
+          10.31,
+          13.34,
+          15.82,
+          24.13
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9875.75
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5635.33
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 3501.8
+        }
+      },
+      "downloadMiBps": 39.994,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          16.1,
+          21.86,
+          24.75,
+          29.72
+        ],
+        "bootstrap": [
+          11.32,
+          16.23,
+          19.1,
+          25.35
+        ],
+        "photos": [
+          51.17,
+          63.61,
+          69.98,
+          74.92
+        ],
+        "download": [
+          8000.25,
+          8210.31,
+          8342.56,
+          8342.56
+        ],
+        "directory": [
+          95.49,
+          119.44,
+          138.45,
+          138.45
+        ],
+        "public": [
+          5.83,
+          10.83,
+          15.87,
+          49.83
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7754.55
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4370.73
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2602.61
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.6,
+          18.45,
+          21.37,
+          26.31
+        ],
+        "bootstrap": [
+          10.11,
+          12.9,
+          14.97,
+          21.76
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 10048.31
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5752.32
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 3611.27
+        }
+      },
+      "downloadMiBps": 39.948,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          16.3,
+          22.3,
+          27.07,
+          35.76
+        ],
+        "bootstrap": [
+          11.42,
+          16.93,
+          20.41,
+          28.17
+        ],
+        "photos": [
+          50.54,
+          62.17,
+          78.35,
+          88.48
+        ],
+        "download": [
+          8000.3,
+          8116.39,
+          8260.97,
+          8260.97
+        ],
+        "directory": [
+          99.74,
+          118.77,
+          123.69,
+          123.69
+        ],
+        "public": [
+          5.86,
+          9.59,
+          18.43,
+          22.03
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7673.68
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4308.47
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2571.34
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.58,
+          17.46,
+          20.08,
+          27.3
+        ],
+        "bootstrap": [
+          10.14,
+          12.2,
+          15.27,
+          22.41
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "rd25": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7729.0
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4236.29
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2286.31
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.43,
+          16.29,
+          18.64,
+          27.58
+        ],
+        "bootstrap": [
+          9.7,
+          11.17,
+          13.04,
+          19.25
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8928.8
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5030.68
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2798.23
+        }
+      },
+      "downloadMiBps": 39.959,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.59,
+          17.22,
+          19.64,
+          37.01
+        ],
+        "bootstrap": [
+          9.97,
+          12.75,
+          14.36,
+          18.1
+        ],
+        "photos": [
+          53.52,
+          66.37,
+          72.56,
+          107.14
+        ],
+        "download": [
+          8000.31,
+          8269.69,
+          8322.66,
+          8322.66
+        ],
+        "directory": [
+          101.79,
+          118.11,
+          131.45,
+          131.45
+        ],
+        "public": [
+          6.09,
+          9.87,
+          11.71,
+          12.33
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7825.96
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4262.8
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2307.34
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.47,
+          16.62,
+          19.66,
+          51.96
+        ],
+        "bootstrap": [
+          9.71,
+          11.67,
+          14.76,
+          26.29
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9005.38
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5115.48
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2831.73
+        }
+      },
+      "downloadMiBps": 40.013,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.66,
+          17.56,
+          20.0,
+          38.08
+        ],
+        "bootstrap": [
+          10.04,
+          12.67,
+          16.84,
+          19.88
+        ],
+        "photos": [
+          52.85,
+          62.48,
+          73.18,
+          79.48
+        ],
+        "download": [
+          8000.25,
+          8278.21,
+          8285.03,
+          8285.03
+        ],
+        "directory": [
+          96.54,
+          116.57,
+          125.98,
+          125.98
+        ],
+        "public": [
+          5.99,
+          8.49,
+          11.26,
+          12.12
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7766.98
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4238.17
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2270.91
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.35,
+          16.73,
+          20.59,
+          51.4
+        ],
+        "bootstrap": [
+          9.75,
+          11.07,
+          13.74,
+          28.85
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "rh25": [
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7755.12
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4237.33
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2238.83
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.81,
+          17.13,
+          19.42,
+          24.01
+        ],
+        "bootstrap": [
+          9.53,
+          11.68,
+          14.81,
+          17.25
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9572.09
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5424.26
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 3025.81
+        }
+      },
+      "downloadMiBps": 39.998,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.15,
+          20.14,
+          23.06,
+          32.54
+        ],
+        "bootstrap": [
+          10.41,
+          14.95,
+          18.14,
+          31.37
+        ],
+        "photos": [
+          49.17,
+          59.09,
+          64.7,
+          67.18
+        ],
+        "download": [
+          8000.21,
+          8103.38,
+          8347.32,
+          8347.32
+        ],
+        "directory": [
+          90.46,
+          107.23,
+          111.76,
+          111.76
+        ],
+        "public": [
+          5.67,
+          9.9,
+          14.42,
+          20.79
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7738.09
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4209.06
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2238.26
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.77,
+          16.16,
+          19.86,
+          23.76
+        ],
+        "bootstrap": [
+          9.61,
+          11.06,
+          14.99,
+          20.39
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9513.39
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5389.53
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 3022.83
+        }
+      },
+      "downloadMiBps": 39.959,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.09,
+          20.05,
+          23.28,
+          32.92
+        ],
+        "bootstrap": [
+          10.26,
+          15.15,
+          17.61,
+          20.66
+        ],
+        "photos": [
+          48.65,
+          58.96,
+          64.72,
+          79.82
+        ],
+        "download": [
+          8000.12,
+          8139.69,
+          8334.67,
+          8334.67
+        ],
+        "directory": [
+          91.12,
+          110.19,
+          122.62,
+          122.62
+        ],
+        "public": [
+          5.71,
+          8.73,
+          9.41,
+          11.48
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7849.49
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4304.1
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2259.01
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.94,
+          18.35,
+          20.9,
+          27.27
+        ],
+        "bootstrap": [
+          9.66,
+          12.21,
+          14.39,
+          20.88
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "acceptance2": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3249.14
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 1863.44
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 1031.46
+        }
+      },
+      "downloadMiBps": 39.986,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.33,
+          20.93,
+          24.69,
+          28.03
+        ],
+        "bootstrap": [
+          10.66,
+          14.38,
+          16.0,
+          17.49
+        ],
+        "photos": [
+          58.19,
+          69.14,
+          76.62,
+          96.75
+        ],
+        "download": [
+          8000.24,
+          8000.95,
+          8068.16,
+          8068.16
+        ],
+        "directory": [
+          117.03,
+          140.91,
+          165.83,
+          165.83
+        ],
+        "public": [
+          6.92,
+          11.95,
+          19.0,
+          30.36
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7837.56
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4383.17
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2319.64
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.77,
+          16.92,
+          20.13,
+          25.84
+        ],
+        "bootstrap": [
+          9.03,
+          11.01,
+          13.64,
+          17.77
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9164.25
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5055.59
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2805.83
+        }
+      },
+      "downloadMiBps": 39.998,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.4,
+          19.37,
+          22.0,
+          26.82
+        ],
+        "bootstrap": [
+          9.7,
+          13.45,
+          15.31,
+          26.69
+        ],
+        "photos": [
+          53.94,
+          70.24,
+          84.43,
+          94.16
+        ],
+        "download": [
+          8000.21,
+          8021.33,
+          8045.69,
+          8045.69
+        ],
+        "directory": [
+          107.47,
+          131.12,
+          170.2,
+          170.2
+        ],
+        "public": [
+          6.74,
+          15.02,
+          21.23,
+          28.87
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7948.47
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4427.98
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2355.46
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.96,
+          17.19,
+          18.66,
+          20.77
+        ],
+        "bootstrap": [
+          9.13,
+          11.37,
+          13.28,
+          17.04
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 9459.3
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 5330.71
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2998.05
+        }
+      },
+      "downloadMiBps": 40.007,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.06,
+          19.8,
+          22.47,
+          25.06
+        ],
+        "bootstrap": [
+          10.18,
+          14.23,
+          16.31,
+          23.21
+        ],
+        "photos": [
+          54.69,
+          66.9,
+          77.33,
+          100.83
+        ],
+        "download": [
+          8000.14,
+          8121.66,
+          8177.06,
+          8177.06
+        ],
+        "directory": [
+          104.19,
+          128.27,
+          143.23,
+          143.23
+        ],
+        "public": [
+          6.38,
+          12.84,
+          16.85,
+          21.07
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7992.32
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4437.21
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2367.43
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.97,
+          17.01,
+          19.67,
+          23.84
+        ],
+        "bootstrap": [
+          9.22,
+          11.35,
+          12.88,
+          19.21
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "acceptance3": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3036.47
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 1780.06
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 985.38
+        }
+      },
+      "downloadMiBps": 39.983,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.58,
+          17.07,
+          19.43,
+          23.3
+        ],
+        "bootstrap": [
+          10.18,
+          12.31,
+          13.7,
+          18.75
+        ],
+        "photos": [
+          61.43,
+          71.05,
+          83.08,
+          89.96
+        ],
+        "download": [
+          8000.27,
+          8071.02,
+          8153.7,
+          8153.7
+        ],
+        "directory": [
+          121.77,
+          150.59,
+          168.21,
+          168.21
+        ],
+        "public": [
+          6.6,
+          11.11,
+          20.73,
+          21.1
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7927.48
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4420.14
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2347.78
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.86,
+          17.56,
+          20.03,
+          24.42
+        ],
+        "bootstrap": [
+          9.17,
+          11.16,
+          13.36,
+          15.91
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8587.45
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4798.68
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2639.3
+        }
+      },
+      "downloadMiBps": 39.991,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.73,
+          17.08,
+          18.94,
+          23.25
+        ],
+        "bootstrap": [
+          9.16,
+          11.99,
+          13.98,
+          16.31
+        ],
+        "photos": [
+          57.31,
+          69.84,
+          78.73,
+          83.49
+        ],
+        "download": [
+          8000.15,
+          8018.21,
+          8126.2,
+          8126.2
+        ],
+        "directory": [
+          101.57,
+          126.58,
+          135.69,
+          135.69
+        ],
+        "public": [
+          6.22,
+          9.31,
+          13.32,
+          15.65
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7900.36
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4368.53
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2336.46
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.79,
+          16.74,
+          19.99,
+          22.07
+        ],
+        "bootstrap": [
+          9.05,
+          10.72,
+          13.21,
+          14.99
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8616.67
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4823.67
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2675.94
+        }
+      },
+      "downloadMiBps": 40.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.75,
+          17.02,
+          18.75,
+          24.35
+        ],
+        "bootstrap": [
+          9.19,
+          11.9,
+          13.54,
+          16.81
+        ],
+        "photos": [
+          59.36,
+          72.06,
+          82.43,
+          126.1
+        ],
+        "download": [
+          8000.16,
+          8001.36,
+          8079.45,
+          8079.45
+        ],
+        "directory": [
+          102.93,
+          139.99,
+          149.53,
+          149.53
+        ],
+        "public": [
+          6.31,
+          10.0,
+          14.64,
+          15.77
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7800.95
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4331.52
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2315.49
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.75,
+          14.95,
+          17.97,
+          19.81
+        ],
+        "bootstrap": [
+          9.02,
+          9.94,
+          12.81,
+          14.69
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 1164.26
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 659.62
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 340.59
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 60,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "in-service-iam": 240.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          16.24,
+          17.69,
+          21.12,
+          21.42
+        ],
+        "bootstrap": [
+          11.79,
+          12.69,
+          13.42,
+          14.41
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "acceptance4": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3002.0
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 1711.16
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 960.37
+        }
+      },
+      "downloadMiBps": 39.977,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.33,
+          16.28,
+          18.72,
+          47.0
+        ],
+        "bootstrap": [
+          9.92,
+          11.3,
+          12.25,
+          16.62
+        ],
+        "photos": [
+          63.5,
+          76.2,
+          86.03,
+          107.38
+        ],
+        "download": [
+          8000.21,
+          8124.89,
+          8259.54,
+          8259.54
+        ],
+        "directory": [
+          127.94,
+          142.18,
+          165.71,
+          165.71
+        ],
+        "public": [
+          7.62,
+          12.35,
+          17.9,
+          18.5
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7649.53
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4260.06
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2280.14
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.78,
+          14.42,
+          16.73,
+          44.43
+        ],
+        "bootstrap": [
+          8.66,
+          9.68,
+          10.76,
+          21.17
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8183.51
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4548.96
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2546.98
+        }
+      },
+      "downloadMiBps": 39.999,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.12,
+          15.5,
+          17.46,
+          42.98
+        ],
+        "bootstrap": [
+          8.7,
+          10.78,
+          12.04,
+          22.5
+        ],
+        "photos": [
+          60.62,
+          71.83,
+          80.38,
+          90.61
+        ],
+        "download": [
+          8000.19,
+          8090.71,
+          8172.83,
+          8172.83
+        ],
+        "directory": [
+          108.1,
+          136.85,
+          149.07,
+          149.07
+        ],
+        "public": [
+          6.42,
+          10.06,
+          12.3,
+          20.92
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7696.16
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4266.23
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2294.56
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.85,
+          14.38,
+          16.51,
+          44.13
+        ],
+        "bootstrap": [
+          8.73,
+          9.86,
+          12.64,
+          23.65
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8194.42
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4552.0
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2549.19
+        }
+      },
+      "downloadMiBps": 40.008,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.18,
+          15.73,
+          17.87,
+          46.43
+        ],
+        "bootstrap": [
+          8.8,
+          10.83,
+          11.64,
+          22.97
+        ],
+        "photos": [
+          60.46,
+          71.5,
+          90.17,
+          103.65
+        ],
+        "download": [
+          8000.14,
+          8136.55,
+          8210.33,
+          8210.33
+        ],
+        "directory": [
+          109.22,
+          138.15,
+          159.79,
+          159.79
+        ],
+        "public": [
+          6.49,
+          11.74,
+          19.0,
+          37.11
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7694.34
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4260.61
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2289.69
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.84,
+          14.5,
+          16.91,
+          43.51
+        ],
+        "bootstrap": [
+          8.68,
+          9.77,
+          11.68,
+          20.44
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 2734.6
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 1668.75
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 910.72
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 60,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "in-service-iam": 240.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          38.54,
+          41.78,
+          42.87,
+          43.82
+        ],
+        "bootstrap": [
+          30.23,
+          32.6,
+          34.4,
+          34.61
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "photos",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 2714.43
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 1626.92
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 924.31
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 60,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {
+          "200": 600
+        },
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "iam": 600.0,
+        "transfer": 600.0,
+        "in-service-iam": 240.0,
+        "hits": 30000.0,
+        "fileAuth": 1800.0,
+        "fileBff": 600.0,
+        "fileGateway": 600.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          38.4,
+          43.9,
+          55.36,
+          56.4
+        ],
+        "bootstrap": [
+          28.84,
+          32.09,
+          32.97,
+          33.93
+        ],
+        "photos": [
+          73.36,
+          99.63,
+          105.71,
+          127.12
+        ],
+        "download": []
+      }
+    }
+  ],
+  "acceptance5": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 3003.47
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 1727.01
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 965.57
+        }
+      },
+      "downloadMiBps": 40.019,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.4,
+          16.17,
+          18.16,
+          42.33
+        ],
+        "bootstrap": [
+          9.92,
+          11.45,
+          14.51,
+          16.24
+        ],
+        "photos": [
+          64.57,
+          76.19,
+          87.4,
+          120.44
+        ],
+        "download": [
+          8000.2,
+          8056.12,
+          8243.71,
+          8243.71
+        ],
+        "directory": [
+          125.82,
+          145.41,
+          203.51,
+          203.51
+        ],
+        "public": [
+          7.56,
+          10.45,
+          16.0,
+          16.54
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7654.58
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4288.23
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2289.0
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.91,
+          14.53,
+          16.16,
+          43.45
+        ],
+        "bootstrap": [
+          8.66,
+          9.86,
+          11.54,
+          20.91
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8215.11
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4590.1
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2581.23
+        }
+      },
+      "downloadMiBps": 40.01,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.09,
+          15.5,
+          18.04,
+          45.86
+        ],
+        "bootstrap": [
+          8.66,
+          10.68,
+          11.62,
+          22.97
+        ],
+        "photos": [
+          60.8,
+          71.0,
+          79.0,
+          97.72
+        ],
+        "download": [
+          8000.11,
+          8160.74,
+          8200.68,
+          8200.68
+        ],
+        "directory": [
+          110.2,
+          136.75,
+          145.71,
+          145.71
+        ],
+        "public": [
+          6.72,
+          9.88,
+          15.84,
+          18.19
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7666.28
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4281.59
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2293.18
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.9,
+          14.44,
+          16.31,
+          44.8
+        ],
+        "bootstrap": [
+          8.76,
+          9.84,
+          11.1,
+          22.05
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8177.36
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4597.06
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2567.22
+        }
+      },
+      "downloadMiBps": 39.996,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.09,
+          15.45,
+          16.8,
+          45.0
+        ],
+        "bootstrap": [
+          8.7,
+          10.84,
+          12.31,
+          22.92
+        ],
+        "photos": [
+          61.16,
+          71.04,
+          78.71,
+          87.83
+        ],
+        "download": [
+          8000.09,
+          8243.77,
+          8261.24,
+          8261.24
+        ],
+        "directory": [
+          112.15,
+          135.87,
+          155.5,
+          155.5
+        ],
+        "public": [
+          6.48,
+          9.57,
+          12.3,
+          18.72
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7663.88
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4247.48
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2279.15
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.93,
+          14.32,
+          15.7,
+          44.58
+        ],
+        "bootstrap": [
+          8.64,
+          9.68,
+          10.83,
+          21.69
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 2710.97
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 1664.04
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 891.84
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 60,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "in-service-iam": 240.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          38.88,
+          41.67,
+          43.22,
+          43.68
+        ],
+        "bootstrap": [
+          29.95,
+          32.09,
+          33.51,
+          33.64
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "acceptance6": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 30,
+      "server": {
+        "members": {
+          "count": 300.0,
+          "totalMs": 2986.17
+        },
+        "bootstrap": {
+          "count": 300.0,
+          "totalMs": 1710.58
+        },
+        "authority": {
+          "count": 600.0,
+          "totalMs": 972.73
+        }
+      },
+      "downloadMiBps": 39.957,
+      "duration": 30,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 300
+        },
+        "bootstrap": {
+          "200": 300
+        },
+        "photos": {
+          "200": 300
+        },
+        "download": {
+          "200": 23
+        },
+        "directory": {
+          "200": 60
+        },
+        "public": {
+          "200": 150
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 600.0,
+        "bffCommand": 600.0,
+        "iam": 300.0,
+        "transfer": 473.0,
+        "in-service-iam": 600.0,
+        "hits": 15000.0,
+        "fileAuth": 1679.0,
+        "fileBff": 383.0,
+        "fileGateway": 383.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.22,
+          16.22,
+          19.01,
+          45.5
+        ],
+        "bootstrap": [
+          9.97,
+          10.95,
+          11.55,
+          17.52
+        ],
+        "photos": [
+          64.69,
+          79.14,
+          84.66,
+          100.4
+        ],
+        "download": [
+          8000.11,
+          8108.97,
+          8135.08,
+          8135.08
+        ],
+        "directory": [
+          129.22,
+          147.46,
+          157.11,
+          157.11
+        ],
+        "public": [
+          7.28,
+          13.25,
+          17.25,
+          19.39
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7692.28
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4300.88
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2294.01
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.91,
+          14.73,
+          17.0,
+          42.49
+        ],
+        "bootstrap": [
+          8.8,
+          9.99,
+          11.55,
+          21.94
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8176.46
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4587.67
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2559.47
+        }
+      },
+      "downloadMiBps": 39.993,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.1,
+          15.48,
+          16.78,
+          44.42
+        ],
+        "bootstrap": [
+          8.7,
+          10.85,
+          12.14,
+          22.09
+        ],
+        "photos": [
+          60.5,
+          70.82,
+          78.84,
+          84.94
+        ],
+        "download": [
+          8000.16,
+          8194.0,
+          8236.33,
+          8236.33
+        ],
+        "directory": [
+          109.47,
+          137.39,
+          143.67,
+          143.67
+        ],
+        "public": [
+          6.28,
+          9.62,
+          12.88,
+          15.5
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7654.45
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4274.08
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2297.03
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.84,
+          14.45,
+          16.45,
+          43.59
+        ],
+        "bootstrap": [
+          8.71,
+          9.74,
+          11.29,
+          22.98
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "mix",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 8164.98
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4541.0
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2554.97
+        }
+      },
+      "downloadMiBps": 39.922,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {
+          "200": 350
+        },
+        "download": {
+          "200": 26
+        },
+        "directory": {
+          "200": 70
+        },
+        "public": {
+          "200": 175
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "iam": 350.0,
+        "transfer": 551.0,
+        "in-service-iam": 1750.0,
+        "hits": 17500.0,
+        "fileAuth": 1948.0,
+        "fileBff": 446.0,
+        "fileGateway": 446.0,
+        "gets": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          13.04,
+          15.55,
+          17.02,
+          45.61
+        ],
+        "bootstrap": [
+          8.61,
+          10.81,
+          12.2,
+          21.81
+        ],
+        "photos": [
+          59.65,
+          69.61,
+          82.77,
+          88.44
+        ],
+        "download": [
+          8000.14,
+          8243.24,
+          8650.83,
+          8650.83
+        ],
+        "directory": [
+          107.12,
+          134.13,
+          145.51,
+          145.51
+        ],
+        "public": [
+          6.35,
+          10.2,
+          12.97,
+          19.81
+        ]
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 35,
+      "server": {
+        "members": {
+          "count": 875.0,
+          "totalMs": 7716.54
+        },
+        "bootstrap": {
+          "count": 875.0,
+          "totalMs": 4261.19
+        },
+        "authority": {
+          "count": 1750.0,
+          "totalMs": 2296.99
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 35,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 875
+        },
+        "bootstrap": {
+          "200": 875
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1750.0,
+        "bffCommand": 1750.0,
+        "in-service-iam": 1750.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          12.84,
+          14.7,
+          17.3,
+          43.0
+        ],
+        "bootstrap": [
+          8.72,
+          9.81,
+          11.76,
+          21.2
+        ],
+        "photos": [],
+        "download": []
+      }
+    },
+    {
+      "scenario": "base",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 120.0,
+          "totalMs": 2778.77
+        },
+        "bootstrap": {
+          "count": 120.0,
+          "totalMs": 1631.58
+        },
+        "authority": {
+          "count": 240.0,
+          "totalMs": 915.46
+        }
+      },
+      "downloadMiBps": 0.0,
+      "duration": 60,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 120
+        },
+        "bootstrap": {
+          "200": 120
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 240.0,
+        "bffCommand": 240.0,
+        "in-service-iam": 240.0,
+        "gets": 0.0,
+        "hits": 0.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          39.0,
+          41.83,
+          43.42,
+          46.39
+        ],
+        "bootstrap": [
+          29.79,
+          32.05,
+          33.87,
+          36.03
+        ],
+        "photos": [],
+        "download": []
+      }
+    }
+  ],
+  "prepare7": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 600.0,
+          "totalMs": 6523.5
+        },
+        "bootstrap": {
+          "count": 600.0,
+          "totalMs": 4429.85
+        },
+        "authority": {
+          "count": 1200.0,
+          "totalMs": 2531.33
+        }
+      },
+      "downloadMiBps": 40.002,
+      "duration": 60,
+      "rps": 10,
+      "results": {
+        "members": {
+          "200": 600
+        },
+        "bootstrap": {
+          "200": 600
+        },
+        "photos": {
+          "200": 600
+        },
+        "download": {
+          "200": 42
+        },
+        "directory": {
+          "200": 120
+        },
+        "public": {
+          "200": 300
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 1200.0,
+        "bffCommand": 1200.0,
+        "iam": 600.0,
+        "transfer": 942.0,
+        "in-service-iam": 1200.0,
+        "gets": 200.0,
+        "hits": 29800.0,
+        "cached": 200.0,
+        "fileAuth": 3306.0,
+        "fileBff": 762.0,
+        "fileGateway": 762.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          15.39,
+          19.25,
+          21.07,
+          50.78
+        ],
+        "bootstrap": [
+          12.85,
+          14.78,
+          16.32,
+          18.27
+        ],
+        "photos": [
+          35.33,
+          48.95,
+          65.32,
+          184.2
+        ],
+        "download": [
+          8000.17,
+          8008.63,
+          8262.58,
+          8262.58
+        ],
+        "directory": [
+          70.91,
+          109.74,
+          120.44,
+          175.95
+        ],
+        "public": [
+          4.91,
+          6.94,
+          9.59,
+          106.08
+        ]
+      }
+    }
+  ],
+  "prepare8": [
+    {
+      "scenario": "warm",
+      "stoppedEarly": false,
+      "elapsed": 60,
+      "server": {
+        "members": {
+          "count": 1500.0,
+          "totalMs": 15400.58
+        },
+        "bootstrap": {
+          "count": 1500.0,
+          "totalMs": 8692.41
+        },
+        "authority": {
+          "count": 3000.0,
+          "totalMs": 4788.58
+        }
+      },
+      "downloadMiBps": 39.994,
+      "duration": 60,
+      "rps": 25,
+      "results": {
+        "members": {
+          "200": 1500
+        },
+        "bootstrap": {
+          "200": 1500
+        },
+        "photos": {
+          "200": 600
+        },
+        "download": {
+          "200": 42
+        },
+        "directory": {
+          "200": 120
+        },
+        "public": {
+          "200": 300
+        }
+      },
+      "errors": {},
+      "metrics": {
+        "auth": 3000.0,
+        "bffCommand": 3000.0,
+        "iam": 600.0,
+        "transfer": 942.0,
+        "in-service-iam": 3000.0,
+        "gets": 199.0,
+        "hits": 29801.0,
+        "cached": 199.0,
+        "fileAuth": 3306.0,
+        "fileBff": 762.0,
+        "fileGateway": 762.0,
+        "failures": 0.0,
+        "original.gets": 0.0,
+        "generation.failures": 0.0,
+        "generated": 0.0
+      },
+      "latency": {
+        "members": [
+          14.43,
+          17.69,
+          20.92,
+          48.78
+        ],
+        "bootstrap": [
+          9.76,
+          12.46,
+          14.3,
+          25.02
+        ],
+        "photos": [
+          39.12,
+          44.93,
+          50.89,
+          100.9
+        ],
+        "download": [
+          8000.22,
+          8000.72,
+          8001.17,
+          8001.17
+        ],
+        "directory": [
+          61.53,
+          70.04,
+          75.17,
+          93.97
+        ],
+        "public": [
+          6.3,
+          8.62,
+          10.55,
+          36.38
+        ]
+      }
+    }
+  ]
+}

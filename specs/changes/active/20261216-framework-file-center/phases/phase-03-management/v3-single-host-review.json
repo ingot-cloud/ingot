@@ -1,0 +1,1200 @@
+{
+  "scope": "proposal-only",
+  "source": "enhanced-local",
+  "limits": {
+    "standard": {
+      "capMs": 40,
+      "ratePct": 25,
+      "floorMs": 5
+    },
+    "enhanced": {
+      "capMs": 30,
+      "ratePct": 20,
+      "floorMs": 3
+    }
+  },
+  "summarySha256": "0374bea5f0a6e10171125850e60bc5744006d0f79d80e5b11b2fdf3e718ed50a",
+  "main": {
+    "windows": 204,
+    "pressure": 152,
+    "comparisons": 1216,
+    "unstable": 37,
+    "byMetricNs": {
+      "bootstrap.http": {
+        "baselineMedian": 9776062.5,
+        "pressureMedian": 11396250.0,
+        "pressureMax": 15198625,
+        "increaseP95": 2993417,
+        "increaseMax": 4345625
+      },
+      "bootstrap.plan": {
+        "baselineMedian": 15161967.0,
+        "pressureMedian": 14155428.5,
+        "pressureMax": 17327190,
+        "increaseP95": 1333497,
+        "increaseMax": 2323376
+      },
+      "members.http": {
+        "baselineMedian": 13701083.0,
+        "pressureMedian": 15366833.5,
+        "pressureMax": 18897333,
+        "increaseP95": 3577084,
+        "increaseMax": 5202834
+      },
+      "members.plan": {
+        "baselineMedian": 17101713.0,
+        "pressureMedian": 17072928.5,
+        "pressureMax": 21571486,
+        "increaseP95": 2168086,
+        "increaseMax": 4166049
+      }
+    },
+    "original": {
+      "excess": 414,
+      "windowsWithExcess": 125,
+      "stableWithExcess": 90
+    },
+    "standard": {
+      "excess": 1,
+      "windowsWithExcess": 1,
+      "stableWithExcess": 0
+    },
+    "enhanced": {
+      "excess": 46,
+      "windowsWithExcess": 33,
+      "stableWithExcess": 18
+    }
+  },
+  "supplemental": {
+    "windows": 120,
+    "pressure": 96,
+    "comparisons": 768,
+    "unstable": 66,
+    "byMetricNs": {
+      "bootstrap.http": {
+        "baselineMedian": 10070354.5,
+        "pressureMedian": 11287874.5,
+        "pressureMax": 19517625,
+        "increaseP95": 2962291,
+        "increaseMax": 9461208
+      },
+      "bootstrap.plan": {
+        "baselineMedian": 15470937.0,
+        "pressureMedian": 15044084.0,
+        "pressureMax": 21208006,
+        "increaseP95": 2199375,
+        "increaseMax": 5600751
+      },
+      "members.http": {
+        "baselineMedian": 15582208.5,
+        "pressureMedian": 15832458.5,
+        "pressureMax": 23635208,
+        "increaseP95": 3388874,
+        "increaseMax": 7974333
+      },
+      "members.plan": {
+        "baselineMedian": 18548874.0,
+        "pressureMedian": 18174367.5,
+        "pressureMax": 29153882,
+        "increaseP95": 2318624,
+        "increaseMax": 9912037
+      }
+    },
+    "original": {
+      "excess": 196,
+      "windowsWithExcess": 76,
+      "stableWithExcess": 26
+    },
+    "standard": {
+      "excess": 8,
+      "windowsWithExcess": 1,
+      "stableWithExcess": 0
+    },
+    "enhanced": {
+      "excess": 31,
+      "windowsWithExcess": 20,
+      "stableWithExcess": 7
+    }
+  },
+  "groups": {
+    "hot": {
+      "windows": 51,
+      "pressure": 38,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 12000417,
+          "pressure": 13138375,
+          "increase": 3401625
+        },
+        "bootstrap.plan": {
+          "baseline": 16319018,
+          "pressure": 16982425,
+          "increase": 1542693
+        },
+        "members.http": {
+          "baseline": 15644334,
+          "pressure": 16898417,
+          "increase": 4182917
+        },
+        "members.plan": {
+          "baseline": 18195674,
+          "pressure": 20738683,
+          "increase": 3522618
+        }
+      },
+      "comparisons": 304,
+      "unstable": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        49
+      ],
+      "original": {
+        "excess": 121,
+        "windows": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          32,
+          33,
+          34,
+          36,
+          37,
+          39,
+          40,
+          42,
+          43,
+          44,
+          47,
+          49
+        ],
+        "stableWithExcess": 22,
+        "byMetric": {
+          "bootstrap.http": 56,
+          "members.http": 40,
+          "bootstrap.plan": 6,
+          "members.plan": 19
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 12,
+        "windows": [
+          7,
+          9,
+          10,
+          17,
+          18,
+          19,
+          29,
+          47,
+          49
+        ],
+        "stableWithExcess": 4,
+        "byMetric": {
+          "members.http": 8,
+          "bootstrap.http": 3,
+          "members.plan": 1
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "hotpair1": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 11170458,
+          "pressure": 12998875,
+          "increase": 2306584
+        },
+        "bootstrap.plan": {
+          "baseline": 17045799,
+          "pressure": 17465426,
+          "increase": 2147709
+        },
+        "members.http": {
+          "baseline": 17343792,
+          "pressure": 18038959,
+          "increase": 2838459
+        },
+        "members.plan": {
+          "baseline": 20006520,
+          "pressure": 20625586,
+          "increase": 3019530
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 15,
+        "windows": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9,
+          12,
+          13
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "bootstrap.http": 10,
+          "members.http": 2,
+          "members.plan": 2,
+          "bootstrap.plan": 1
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      }
+    },
+    "hotpair2": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 11225667,
+          "pressure": 12537250,
+          "increase": 1943625
+        },
+        "bootstrap.plan": {
+          "baseline": 15521682,
+          "pressure": 16989651,
+          "increase": 2488127
+        },
+        "members.http": {
+          "baseline": 16291458,
+          "pressure": 17401083,
+          "increase": 2763542
+        },
+        "members.plan": {
+          "baseline": 19569143,
+          "pressure": 21707381,
+          "increase": 2702280
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 15,
+        "windows": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9,
+          11,
+          12
+        ],
+        "stableWithExcess": 4,
+        "byMetric": {
+          "members.http": 6,
+          "members.plan": 3,
+          "bootstrap.http": 4,
+          "bootstrap.plan": 2
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      }
+    },
+    "low": {
+      "windows": 51,
+      "pressure": 38,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 11647167,
+          "pressure": 15198625,
+          "increase": 4345625
+        },
+        "bootstrap.plan": {
+          "baseline": 15957224,
+          "pressure": 16521422,
+          "increase": 2323376
+        },
+        "members.http": {
+          "baseline": 15291375,
+          "pressure": 18354917,
+          "increase": 5202834
+        },
+        "members.plan": {
+          "baseline": 19597138,
+          "pressure": 21571486,
+          "increase": 4166049
+        }
+      },
+      "comparisons": 304,
+      "unstable": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "original": {
+        "excess": 108,
+        "windows": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          12,
+          13,
+          14,
+          17,
+          18,
+          19,
+          21,
+          22,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          32,
+          33,
+          34,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          47,
+          49
+        ],
+        "stableWithExcess": 18,
+        "byMetric": {
+          "members.http": 40,
+          "bootstrap.http": 53,
+          "members.plan": 12,
+          "bootstrap.plan": 3
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 1,
+        "windows": [
+          21
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.http": 1
+        },
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 16,
+        "windows": [
+          17,
+          18,
+          21,
+          22,
+          24,
+          26,
+          36,
+          39,
+          44,
+          49
+        ],
+        "stableWithExcess": 3,
+        "byMetric": {
+          "members.plan": 1,
+          "members.http": 6,
+          "bootstrap.http": 9
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "lowpair1": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 11785583,
+          "pressure": 19517625,
+          "increase": 9461208
+        },
+        "bootstrap.plan": {
+          "baseline": 15611734,
+          "pressure": 21208006,
+          "increase": 5600751
+        },
+        "members.http": {
+          "baseline": 16516041,
+          "pressure": 23635208,
+          "increase": 7974333
+        },
+        "members.plan": {
+          "baseline": 19472898,
+          "pressure": 29153882,
+          "increase": 9912037
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 21,
+        "windows": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          8,
+          9,
+          12,
+          13
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.plan": 4,
+          "bootstrap.http": 13,
+          "members.http": 2,
+          "bootstrap.plan": 2
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 8,
+        "windows": [
+          3
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.plan": 2,
+          "members.http": 2,
+          "bootstrap.plan": 2,
+          "bootstrap.http": 2
+        },
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 9,
+        "windows": [
+          1,
+          3
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "bootstrap.http": 3,
+          "members.plan": 2,
+          "members.http": 2,
+          "bootstrap.plan": 2
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "lowpair2": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 11074250,
+          "pressure": 13977667,
+          "increase": 3581416
+        },
+        "bootstrap.plan": {
+          "baseline": 17686718,
+          "pressure": 19760601,
+          "increase": 4612014
+        },
+        "members.http": {
+          "baseline": 15841000,
+          "pressure": 15891584,
+          "increase": 1880332
+        },
+        "members.plan": {
+          "baseline": 20486063,
+          "pressure": 20539017,
+          "increase": 2077786
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 24,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          12,
+          13
+        ],
+        "stableWithExcess": 6,
+        "byMetric": {
+          "bootstrap.http": 18,
+          "bootstrap.plan": 3,
+          "members.http": 2,
+          "members.plan": 1
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 5,
+        "windows": [
+          2,
+          3,
+          5,
+          9
+        ],
+        "stableWithExcess": 3,
+        "byMetric": {
+          "bootstrap.http": 4,
+          "bootstrap.plan": 1
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "hotlinkagain": {
+      "windows": 51,
+      "pressure": 38,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 10011666,
+          "pressure": 12370375,
+          "increase": 2503792
+        },
+        "bootstrap.plan": {
+          "baseline": 16383974,
+          "pressure": 17001678,
+          "increase": 2006118
+        },
+        "members.http": {
+          "baseline": 15723208,
+          "pressure": 18897333,
+          "increase": 3652749
+        },
+        "members.plan": {
+          "baseline": 17937257,
+          "pressure": 19314946,
+          "increase": 2006673
+        }
+      },
+      "comparisons": 304,
+      "unstable": [],
+      "original": {
+        "excess": 97,
+        "windows": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          12,
+          13,
+          14,
+          18,
+          19,
+          21,
+          22,
+          24,
+          25,
+          28,
+          29,
+          32,
+          33,
+          36,
+          37,
+          39,
+          40,
+          41,
+          43,
+          44,
+          47,
+          49
+        ],
+        "stableWithExcess": 29,
+        "byMetric": {
+          "members.http": 41,
+          "bootstrap.http": 51,
+          "members.plan": 3,
+          "bootstrap.plan": 2
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 6,
+        "windows": [
+          9,
+          22,
+          37,
+          39
+        ],
+        "stableWithExcess": 4,
+        "byMetric": {
+          "members.http": 6
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "hotlinkagainpair1": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 10621000,
+          "pressure": 11643250,
+          "increase": 2675459
+        },
+        "bootstrap.plan": {
+          "baseline": 17626190,
+          "pressure": 16734444,
+          "increase": 2185469
+        },
+        "members.http": {
+          "baseline": 16583042,
+          "pressure": 18118167,
+          "increase": 4153709
+        },
+        "members.plan": {
+          "baseline": 18877189,
+          "pressure": 19029777,
+          "increase": 2318624
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 28,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          12,
+          13
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.http": 12,
+          "bootstrap.plan": 3,
+          "members.plan": 3,
+          "bootstrap.http": 10
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 6,
+        "windows": [
+          2,
+          5,
+          8,
+          9,
+          13
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.http": 6
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "hotlinkagainpair2": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 9721084,
+          "pressure": 11511291,
+          "increase": 2246208
+        },
+        "bootstrap.plan": {
+          "baseline": 15950642,
+          "pressure": 17921354,
+          "increase": 3341243
+        },
+        "members.http": {
+          "baseline": 15517042,
+          "pressure": 18530917,
+          "increase": 4281750
+        },
+        "members.plan": {
+          "baseline": 18258973,
+          "pressure": 18966023,
+          "increase": 1195585
+        }
+      },
+      "comparisons": 96,
+      "unstable": [],
+      "original": {
+        "excess": 35,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          12,
+          13
+        ],
+        "stableWithExcess": 11,
+        "byMetric": {
+          "members.http": 13,
+          "bootstrap.plan": 5,
+          "bootstrap.http": 17
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 4,
+        "windows": [
+          1,
+          2,
+          6,
+          9
+        ],
+        "stableWithExcess": 4,
+        "byMetric": {
+          "bootstrap.plan": 1,
+          "members.http": 3
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "lowlinkagain": {
+      "windows": 51,
+      "pressure": 38,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 10772416,
+          "pressure": 13612833,
+          "increase": 4192208
+        },
+        "bootstrap.plan": {
+          "baseline": 16330269,
+          "pressure": 17327190,
+          "increase": 2153275
+        },
+        "members.http": {
+          "baseline": 15575459,
+          "pressure": 18180542,
+          "increase": 4267667
+        },
+        "members.plan": {
+          "baseline": 17995729,
+          "pressure": 19165340,
+          "increase": 2063627
+        }
+      },
+      "comparisons": 304,
+      "unstable": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "original": {
+        "excess": 88,
+        "windows": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          14,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          24,
+          25,
+          29,
+          32,
+          33,
+          36,
+          37,
+          39,
+          40,
+          43,
+          44,
+          47,
+          49
+        ],
+        "stableWithExcess": 21,
+        "byMetric": {
+          "members.http": 39,
+          "bootstrap.http": 40,
+          "bootstrap.plan": 6,
+          "members.plan": 3
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 12,
+        "windows": [
+          7,
+          17,
+          21,
+          22,
+          24,
+          36,
+          37,
+          39,
+          40,
+          49
+        ],
+        "stableWithExcess": 7,
+        "byMetric": {
+          "members.http": 10,
+          "bootstrap.http": 2
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "lowlinkagainretrypair1": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 10687250,
+          "pressure": 13210542,
+          "increase": 3867251
+        },
+        "bootstrap.plan": {
+          "baseline": 17297045,
+          "pressure": 16844135,
+          "increase": 3934367
+        },
+        "members.http": {
+          "baseline": 16559917,
+          "pressure": 19948791,
+          "increase": 4992041
+        },
+        "members.plan": {
+          "baseline": 18388396,
+          "pressure": 20377515,
+          "increase": 2956748
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "original": {
+        "excess": 28,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          12,
+          13
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.http": 5,
+          "bootstrap.plan": 6,
+          "bootstrap.http": 15,
+          "members.plan": 2
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 6,
+        "windows": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "bootstrap.plan": 2,
+          "bootstrap.http": 2,
+          "members.http": 2
+        },
+        "overAbsoluteCap": 0
+      }
+    },
+    "lowlinkagainretrypair2": {
+      "windows": 15,
+      "pressure": 12,
+      "peakNs": {
+        "bootstrap.http": {
+          "baseline": 9675041,
+          "pressure": 11862792,
+          "increase": 2581625
+        },
+        "bootstrap.plan": {
+          "baseline": 15100297,
+          "pressure": 16868935,
+          "increase": 2191371
+        },
+        "members.http": {
+          "baseline": 16036000,
+          "pressure": 18405416,
+          "increase": 3251542
+        },
+        "members.plan": {
+          "baseline": 18709352,
+          "pressure": 19327522,
+          "increase": 1904425
+        }
+      },
+      "comparisons": 96,
+      "unstable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "original": {
+        "excess": 30,
+        "windows": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          8,
+          9,
+          10,
+          12,
+          13
+        ],
+        "stableWithExcess": 5,
+        "byMetric": {
+          "members.http": 8,
+          "bootstrap.http": 18,
+          "bootstrap.plan": 3,
+          "members.plan": 1
+        },
+        "overAbsoluteCap": null
+      },
+      "standard": {
+        "excess": 0,
+        "windows": [],
+        "stableWithExcess": 0,
+        "byMetric": {},
+        "overAbsoluteCap": 0
+      },
+      "enhanced": {
+        "excess": 1,
+        "windows": [
+          6
+        ],
+        "stableWithExcess": 0,
+        "byMetric": {
+          "members.http": 1
+        },
+        "overAbsoluteCap": 0
+      }
+    }
+  }
+}

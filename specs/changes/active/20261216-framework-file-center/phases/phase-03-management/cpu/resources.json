@@ -1,0 +1,1472 @@
+{
+  "hot": {
+    "cold": {
+      "metrics": {
+        "gets": 50.0,
+        "hits": 0.0,
+        "iam": 1.0,
+        "mainIamBatch": 0,
+        "fileGateway": 1.0,
+        "fileBff": 1.0,
+        "fileAuth": 3.0,
+        "transfer": 1.0,
+        "fc1-file": 0,
+        "failures": 0.0,
+        "generation.failures": 0.0,
+        "original.gets": 0.0,
+        "generated": 0.0
+      },
+      "wallMs": 136.139,
+      "profile": {
+        "driver": "MINIO",
+        "cache": "hot",
+        "fileBackground": false,
+        "topology": {
+          "business": [
+            0,
+            1,
+            2
+          ],
+          "authority": [
+            3
+          ],
+          "files": [
+            4,
+            5
+          ],
+          "filedb": [
+            7
+          ],
+          "storage": [
+            8
+          ],
+          "fileLoad": [
+            9
+          ],
+          "businessLoad": [
+            10
+          ],
+          "background": [
+            11
+          ]
+        },
+        "authHeapMiB": 448,
+        "clock": "CLOCK_MONOTONIC timerfd",
+        "fingerprint": "538d912e6fb91ee295020a5e85cc22b32785a9a366ca68d201bb93b83155d06a"
+      }
+    },
+    "before": {
+      "time": 1797521174.523811,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "services": {
+        "auth": {
+          "cpuWaitUs": 740009,
+          "instance": "b4c4a3ae3ccc59a983b75c32e8abc7cfe8924653b8bbf8ef8f094e856cdc2ea9",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 752877568,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 30846375,
+          "throttled_usec": 0
+        },
+        "iam": {
+          "cpuWaitUs": 15489103,
+          "instance": "91677f0b4c98ea11ccb894caffaee5b583e6eebe4148c7572b62d4666beec6eb",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 582852608,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 333499800,
+          "throttled_usec": 0
+        },
+        "gateway": {
+          "cpuWaitUs": 11608192,
+          "instance": "acc74f9ccafe82b4156e593615366888807e07e6a67b8aae03bdce198dc03950",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 374804480,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 117171366,
+          "throttled_usec": 0
+        },
+        "security": {
+          "cpuWaitUs": 8456020,
+          "instance": "7d6f4db810eee2c25ad4ead13abc02afb4be9af9176c6f5a221cbcced8341f5b",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 346669056,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 19310214,
+          "throttled_usec": 0
+        },
+        "bff": {
+          "cpuWaitUs": 8791085,
+          "instance": "a909f673298e19a30852a38127bf7d9502690dbe7c740ba99068091622cf030c",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 313790464,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 18292960,
+          "throttled_usec": 0
+        },
+        "19504": {
+          "cpuWaitUs": 3360218,
+          "instance": "83ad95a1877ed93f305e6f82a003d0d2ee49bf717084729ddc87b08e66dcb3ee",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 9834496,
+          "swap": 307200,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 23065787,
+          "throttled_usec": 0
+        },
+        "member": {
+          "cpuWaitUs": 14233082,
+          "instance": "183f3de73baedeb6257a9b652261a755b050edc6d6d0d1205ac03eb97987056d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 396685312,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 37140477,
+          "throttled_usec": 0
+        },
+        "file": {
+          "cpuWaitUs": 1324029,
+          "instance": "6e28bb0e4c594b46d9facb1173155ec6374dd82ee99b14b700190008aa366464",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 487878656,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 10135816,
+          "throttled_usec": 0
+        },
+        "fileGateway": {
+          "cpuWaitUs": 16239373,
+          "instance": "87259dfde752af69c179b9f85898d775b3d21ae2f0d70c10a022b46f5ba503e3",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 349425664,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 47368237,
+          "throttled_usec": 0
+        },
+        "fileAuth": {
+          "cpuWaitUs": 22052181,
+          "instance": "d0b9c4cf7635a542e919a34042b36d1d7f53a265e082d2e1698cb69fd8ecb1b4",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 429613056,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 130188894,
+          "throttled_usec": 0
+        },
+        "fileIam": {
+          "cpuWaitUs": 21853463,
+          "instance": "5ee0dc9966442074d9c630d7ee317e77370361c9c99c02b4a4cc388c142556e0",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 549105664,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 151546340,
+          "throttled_usec": 0
+        },
+        "edge": {
+          "cpuWaitUs": 8439003,
+          "instance": "40cfe5b5b18f55f9da0f2b563843e3a05c20c8240b5b9ed262a2c5bc3fc6993b",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 11677696,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 54359995,
+          "throttled_usec": 0
+        },
+        "19503": {
+          "cpuWaitUs": 7227454,
+          "instance": "140f29db3f22d150270863146403ae2ba743f77b3fb196b52f18587733edb21d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 9760768,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 57933100,
+          "throttled_usec": 0
+        },
+        "19640": {
+          "cpuWaitUs": 56129882,
+          "instance": "3b0cb1cb65cac6d92588034de20660ac37d950e39dee7ff28e6383d00b4353eb",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 352505856,
+          "swap": 146169856,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 298397399,
+          "throttled_usec": 0
+        },
+        "redis": {
+          "cpuWaitUs": 2518644,
+          "instance": "e94bb2b460d66d854831fe194f908efb7bf43b89237d0e5701913b527a837550",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 24592384,
+          "swap": 1327104,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 19022949,
+          "throttled_usec": 0
+        },
+        "19641": {
+          "cpuWaitUs": 17788520,
+          "instance": "311789e1192f04cfd6c4a420e1a32dd35e202d776da9dbfeb7f84e9d7ae10c05",
+          "restarts": 0,
+          "effective": [
+            7
+          ],
+          "memory": 172298240,
+          "swap": 70606848,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 44235532,
+          "throttled_usec": 0
+        },
+        "minio": {
+          "cpuWaitUs": 24879095,
+          "instance": "0d3ad31a8e4a153f035eb6d23d1d692f82e462b2c773a5c12d039a12b55831f8",
+          "restarts": 0,
+          "effective": [
+            8
+          ],
+          "memory": 420061184,
+          "swap": 19906560,
+          "max": 645,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 30416282,
+          "throttled_usec": 0
+        },
+        "bg": {
+          "cpuWaitUs": 1154250,
+          "instance": "0dafec0a6e592f9be302418428f6f2f39d592ef38ddbd0e88f2b4e727d396629",
+          "restarts": 0,
+          "effective": [
+            11
+          ],
+          "memory": 19492864,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 4204585486,
+          "throttled_usec": 0
+        },
+        "load": {
+          "cpuWaitUs": 106989,
+          "instance": "e08bc5d766a8546b1823485ff63572005282862238d9aecad61d31f6f6696723",
+          "restarts": 0,
+          "effective": [
+            9,
+            10
+          ],
+          "memory": 91680768,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 3789740,
+          "throttled_usec": 0
+        }
+      }
+    },
+    "after": {
+      "time": 1797524055.9959471,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "services": {
+        "auth": {
+          "cpuWaitUs": 5550213,
+          "instance": "b4c4a3ae3ccc59a983b75c32e8abc7cfe8924653b8bbf8ef8f094e856cdc2ea9",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 700903424,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 190869663,
+          "throttled_usec": 0
+        },
+        "iam": {
+          "cpuWaitUs": 19955771,
+          "instance": "91677f0b4c98ea11ccb894caffaee5b583e6eebe4148c7572b62d4666beec6eb",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 583413760,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 544361238,
+          "throttled_usec": 0
+        },
+        "gateway": {
+          "cpuWaitUs": 16851992,
+          "instance": "acc74f9ccafe82b4156e593615366888807e07e6a67b8aae03bdce198dc03950",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 373084160,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 181149098,
+          "throttled_usec": 0
+        },
+        "security": {
+          "cpuWaitUs": 13101751,
+          "instance": "7d6f4db810eee2c25ad4ead13abc02afb4be9af9176c6f5a221cbcced8341f5b",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 343965696,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 26763099,
+          "throttled_usec": 0
+        },
+        "bff": {
+          "cpuWaitUs": 13765481,
+          "instance": "a909f673298e19a30852a38127bf7d9502690dbe7c740ba99068091622cf030c",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 315088896,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 26775850,
+          "throttled_usec": 0
+        },
+        "19504": {
+          "cpuWaitUs": 3865178,
+          "instance": "83ad95a1877ed93f305e6f82a003d0d2ee49bf717084729ddc87b08e66dcb3ee",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 10387456,
+          "swap": 495616,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 37789838,
+          "throttled_usec": 0
+        },
+        "member": {
+          "cpuWaitUs": 22489406,
+          "instance": "183f3de73baedeb6257a9b652261a755b050edc6d6d0d1205ac03eb97987056d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 396767232,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 56900114,
+          "throttled_usec": 0
+        },
+        "file": {
+          "cpuWaitUs": 14009071,
+          "instance": "6e28bb0e4c594b46d9facb1173155ec6374dd82ee99b14b700190008aa366464",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 466743296,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 85060483,
+          "throttled_usec": 0
+        },
+        "fileGateway": {
+          "cpuWaitUs": 23814406,
+          "instance": "87259dfde752af69c179b9f85898d775b3d21ae2f0d70c10a022b46f5ba503e3",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 349585408,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 65779680,
+          "throttled_usec": 0
+        },
+        "fileAuth": {
+          "cpuWaitUs": 33352336,
+          "instance": "d0b9c4cf7635a542e919a34042b36d1d7f53a265e082d2e1698cb69fd8ecb1b4",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 430235648,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 204833633,
+          "throttled_usec": 0
+        },
+        "fileIam": {
+          "cpuWaitUs": 32617464,
+          "instance": "5ee0dc9966442074d9c630d7ee317e77370361c9c99c02b4a4cc388c142556e0",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 547246080,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 236214911,
+          "throttled_usec": 0
+        },
+        "edge": {
+          "cpuWaitUs": 10944780,
+          "instance": "40cfe5b5b18f55f9da0f2b563843e3a05c20c8240b5b9ed262a2c5bc3fc6993b",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 9039872,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 91100340,
+          "throttled_usec": 0
+        },
+        "19503": {
+          "cpuWaitUs": 10814493,
+          "instance": "140f29db3f22d150270863146403ae2ba743f77b3fb196b52f18587733edb21d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 9895936,
+          "swap": 262144,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 97922817,
+          "throttled_usec": 0
+        },
+        "19640": {
+          "cpuWaitUs": 82844605,
+          "instance": "3b0cb1cb65cac6d92588034de20660ac37d950e39dee7ff28e6383d00b4353eb",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 286945280,
+          "swap": 206336000,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 481766177,
+          "throttled_usec": 0
+        },
+        "redis": {
+          "cpuWaitUs": 3681972,
+          "instance": "e94bb2b460d66d854831fe194f908efb7bf43b89237d0e5701913b527a837550",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 17076224,
+          "swap": 1327104,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 28754709,
+          "throttled_usec": 0
+        },
+        "19641": {
+          "cpuWaitUs": 27391668,
+          "instance": "311789e1192f04cfd6c4a420e1a32dd35e202d776da9dbfeb7f84e9d7ae10c05",
+          "restarts": 0,
+          "effective": [
+            7
+          ],
+          "memory": 373669888,
+          "swap": 71004160,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 71327354,
+          "throttled_usec": 0
+        },
+        "minio": {
+          "cpuWaitUs": 40239362,
+          "instance": "0d3ad31a8e4a153f035eb6d23d1d692f82e462b2c773a5c12d039a12b55831f8",
+          "restarts": 0,
+          "effective": [
+            8
+          ],
+          "memory": 557490176,
+          "swap": 19546112,
+          "max": 645,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 47092821,
+          "throttled_usec": 0
+        },
+        "bg": {
+          "cpuWaitUs": 1478809,
+          "instance": "0dafec0a6e592f9be302418428f6f2f39d592ef38ddbd0e88f2b4e727d396629",
+          "restarts": 0,
+          "effective": [
+            11
+          ],
+          "memory": 19468288,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 7085749806,
+          "throttled_usec": 0
+        },
+        "load": {
+          "cpuWaitUs": 1428144,
+          "instance": "e08bc5d766a8546b1823485ff63572005282862238d9aecad61d31f6f6696723",
+          "restarts": 0,
+          "effective": [
+            9,
+            10
+          ],
+          "memory": 91815936,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 128460802,
+          "throttled_usec": 0
+        }
+      }
+    }
+  },
+  "low": {
+    "cold": {
+      "metrics": {
+        "gets": 50.0,
+        "hits": 0.0,
+        "iam": 1.0,
+        "mainIamBatch": 0,
+        "fileGateway": 1.0,
+        "fileBff": 1.0,
+        "fileAuth": 3.0,
+        "transfer": 1.0,
+        "fc1-file": 0,
+        "failures": 0.0,
+        "generation.failures": 0.0,
+        "original.gets": 0.0,
+        "generated": 0.0
+      },
+      "wallMs": 134.524,
+      "profile": {
+        "driver": "MINIO",
+        "cache": "low",
+        "fileBackground": false,
+        "topology": {
+          "business": [
+            0,
+            1,
+            2
+          ],
+          "authority": [
+            3
+          ],
+          "files": [
+            4,
+            5
+          ],
+          "filedb": [
+            7
+          ],
+          "storage": [
+            8
+          ],
+          "fileLoad": [
+            9
+          ],
+          "businessLoad": [
+            10
+          ],
+          "background": [
+            11
+          ]
+        },
+        "authHeapMiB": 448,
+        "clock": "CLOCK_MONOTONIC timerfd",
+        "fingerprint": "6cd732939bb3f644998716a6dc610779db1c5df4998a3fe1e57af25c50d91f30"
+      }
+    },
+    "before": {
+      "time": 1797524079.069906,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "services": {
+        "auth": {
+          "cpuWaitUs": 5553484,
+          "instance": "b4c4a3ae3ccc59a983b75c32e8abc7cfe8924653b8bbf8ef8f094e856cdc2ea9",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 700977152,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 190914686,
+          "throttled_usec": 0
+        },
+        "iam": {
+          "cpuWaitUs": 19959489,
+          "instance": "91677f0b4c98ea11ccb894caffaee5b583e6eebe4148c7572b62d4666beec6eb",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 582782976,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 544410785,
+          "throttled_usec": 0
+        },
+        "gateway": {
+          "cpuWaitUs": 16857568,
+          "instance": "acc74f9ccafe82b4156e593615366888807e07e6a67b8aae03bdce198dc03950",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 369659904,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 181193237,
+          "throttled_usec": 0
+        },
+        "security": {
+          "cpuWaitUs": 13103879,
+          "instance": "7d6f4db810eee2c25ad4ead13abc02afb4be9af9176c6f5a221cbcced8341f5b",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 343633920,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 26788332,
+          "throttled_usec": 0
+        },
+        "bff": {
+          "cpuWaitUs": 13767183,
+          "instance": "a909f673298e19a30852a38127bf7d9502690dbe7c740ba99068091622cf030c",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 314650624,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 26808504,
+          "throttled_usec": 0
+        },
+        "19504": {
+          "cpuWaitUs": 3865454,
+          "instance": "83ad95a1877ed93f305e6f82a003d0d2ee49bf717084729ddc87b08e66dcb3ee",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 10452992,
+          "swap": 495616,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 37803513,
+          "throttled_usec": 0
+        },
+        "member": {
+          "cpuWaitUs": 22511017,
+          "instance": "183f3de73baedeb6257a9b652261a755b050edc6d6d0d1205ac03eb97987056d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 396517376,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 56954307,
+          "throttled_usec": 0
+        },
+        "file": {
+          "cpuWaitUs": 1249790,
+          "instance": "9da562e99e4a90b01eec0982a149141148e4d5f17425548a5f3d3ad8c0ad535e",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 473243648,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 10205413,
+          "throttled_usec": 0
+        },
+        "fileGateway": {
+          "cpuWaitUs": 23823503,
+          "instance": "87259dfde752af69c179b9f85898d775b3d21ae2f0d70c10a022b46f5ba503e3",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 349601792,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 65811295,
+          "throttled_usec": 0
+        },
+        "fileAuth": {
+          "cpuWaitUs": 33372165,
+          "instance": "d0b9c4cf7635a542e919a34042b36d1d7f53a265e082d2e1698cb69fd8ecb1b4",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 430243840,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 204902026,
+          "throttled_usec": 0
+        },
+        "fileIam": {
+          "cpuWaitUs": 32663220,
+          "instance": "5ee0dc9966442074d9c630d7ee317e77370361c9c99c02b4a4cc388c142556e0",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 547266560,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 236300749,
+          "throttled_usec": 0
+        },
+        "edge": {
+          "cpuWaitUs": 10947508,
+          "instance": "40cfe5b5b18f55f9da0f2b563843e3a05c20c8240b5b9ed262a2c5bc3fc6993b",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 8663040,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 91112718,
+          "throttled_usec": 0
+        },
+        "19503": {
+          "cpuWaitUs": 10815627,
+          "instance": "140f29db3f22d150270863146403ae2ba743f77b3fb196b52f18587733edb21d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 9265152,
+          "swap": 262144,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 97934689,
+          "throttled_usec": 0
+        },
+        "19640": {
+          "cpuWaitUs": 82897817,
+          "instance": "3b0cb1cb65cac6d92588034de20660ac37d950e39dee7ff28e6383d00b4353eb",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 286998528,
+          "swap": 206327808,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 481869490,
+          "throttled_usec": 0
+        },
+        "redis": {
+          "cpuWaitUs": 3688754,
+          "instance": "e94bb2b460d66d854831fe194f908efb7bf43b89237d0e5701913b527a837550",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 17076224,
+          "swap": 1327104,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 28798503,
+          "throttled_usec": 0
+        },
+        "19641": {
+          "cpuWaitUs": 27413914,
+          "instance": "311789e1192f04cfd6c4a420e1a32dd35e202d776da9dbfeb7f84e9d7ae10c05",
+          "restarts": 0,
+          "effective": [
+            7
+          ],
+          "memory": 373596160,
+          "swap": 71000064,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 71363723,
+          "throttled_usec": 0
+        },
+        "minio": {
+          "cpuWaitUs": 40248978,
+          "instance": "0d3ad31a8e4a153f035eb6d23d1d692f82e462b2c773a5c12d039a12b55831f8",
+          "restarts": 0,
+          "effective": [
+            8
+          ],
+          "memory": 558903296,
+          "swap": 19546112,
+          "max": 645,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 47115945,
+          "throttled_usec": 0
+        },
+        "bg": {
+          "cpuWaitUs": 1500209,
+          "instance": "0dafec0a6e592f9be302418428f6f2f39d592ef38ddbd0e88f2b4e727d396629",
+          "restarts": 0,
+          "effective": [
+            11
+          ],
+          "memory": 19480576,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 7108828768,
+          "throttled_usec": 0
+        },
+        "load": {
+          "cpuWaitUs": 1429263,
+          "instance": "e08bc5d766a8546b1823485ff63572005282862238d9aecad61d31f6f6696723",
+          "restarts": 0,
+          "effective": [
+            9,
+            10
+          ],
+          "memory": 91717632,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 128769407,
+          "throttled_usec": 0
+        }
+      }
+    },
+    "after": {
+      "time": 1797526959.3653219,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "services": {
+        "auth": {
+          "cpuWaitUs": 9797685,
+          "instance": "b4c4a3ae3ccc59a983b75c32e8abc7cfe8924653b8bbf8ef8f094e856cdc2ea9",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 709963776,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 348190042,
+          "throttled_usec": 0
+        },
+        "iam": {
+          "cpuWaitUs": 24135054,
+          "instance": "91677f0b4c98ea11ccb894caffaee5b583e6eebe4148c7572b62d4666beec6eb",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 582967296,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 755494199,
+          "throttled_usec": 0
+        },
+        "gateway": {
+          "cpuWaitUs": 21834838,
+          "instance": "acc74f9ccafe82b4156e593615366888807e07e6a67b8aae03bdce198dc03950",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 373673984,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 245590843,
+          "throttled_usec": 0
+        },
+        "security": {
+          "cpuWaitUs": 17557166,
+          "instance": "7d6f4db810eee2c25ad4ead13abc02afb4be9af9176c6f5a221cbcced8341f5b",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 344133632,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 33849836,
+          "throttled_usec": 0
+        },
+        "bff": {
+          "cpuWaitUs": 18517986,
+          "instance": "a909f673298e19a30852a38127bf7d9502690dbe7c740ba99068091622cf030c",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 315031552,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 34972733,
+          "throttled_usec": 0
+        },
+        "19504": {
+          "cpuWaitUs": 4342675,
+          "instance": "83ad95a1877ed93f305e6f82a003d0d2ee49bf717084729ddc87b08e66dcb3ee",
+          "restarts": 0,
+          "effective": [
+            0,
+            1,
+            2
+          ],
+          "memory": 10067968,
+          "swap": 495616,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 52848466,
+          "throttled_usec": 0
+        },
+        "member": {
+          "cpuWaitUs": 30562701,
+          "instance": "183f3de73baedeb6257a9b652261a755b050edc6d6d0d1205ac03eb97987056d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 396734464,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 76131092,
+          "throttled_usec": 0
+        },
+        "file": {
+          "cpuWaitUs": 38710866,
+          "instance": "9da562e99e4a90b01eec0982a149141148e4d5f17425548a5f3d3ad8c0ad535e",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 496214016,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 150993010,
+          "throttled_usec": 0
+        },
+        "fileGateway": {
+          "cpuWaitUs": 31185828,
+          "instance": "87259dfde752af69c179b9f85898d775b3d21ae2f0d70c10a022b46f5ba503e3",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 349876224,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 83390500,
+          "throttled_usec": 0
+        },
+        "fileAuth": {
+          "cpuWaitUs": 44263883,
+          "instance": "d0b9c4cf7635a542e919a34042b36d1d7f53a265e082d2e1698cb69fd8ecb1b4",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 430682112,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 278722235,
+          "throttled_usec": 0
+        },
+        "fileIam": {
+          "cpuWaitUs": 43010313,
+          "instance": "5ee0dc9966442074d9c630d7ee317e77370361c9c99c02b4a4cc388c142556e0",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 547295232,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 319835397,
+          "throttled_usec": 0
+        },
+        "edge": {
+          "cpuWaitUs": 13564235,
+          "instance": "40cfe5b5b18f55f9da0f2b563843e3a05c20c8240b5b9ed262a2c5bc3fc6993b",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 8933376,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 128420225,
+          "throttled_usec": 0
+        },
+        "19503": {
+          "cpuWaitUs": 14878759,
+          "instance": "140f29db3f22d150270863146403ae2ba743f77b3fb196b52f18587733edb21d",
+          "restarts": 0,
+          "effective": [
+            4,
+            5
+          ],
+          "memory": 9981952,
+          "swap": 262144,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 138352331,
+          "throttled_usec": 0
+        },
+        "19640": {
+          "cpuWaitUs": 109681594,
+          "instance": "3b0cb1cb65cac6d92588034de20660ac37d950e39dee7ff28e6383d00b4353eb",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 338079744,
+          "swap": 198856704,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 667776041,
+          "throttled_usec": 0
+        },
+        "redis": {
+          "cpuWaitUs": 4865232,
+          "instance": "e94bb2b460d66d854831fe194f908efb7bf43b89237d0e5701913b527a837550",
+          "restarts": 0,
+          "effective": [
+            3
+          ],
+          "memory": 17104896,
+          "swap": 1327104,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 38598808,
+          "throttled_usec": 0
+        },
+        "19641": {
+          "cpuWaitUs": 37179296,
+          "instance": "311789e1192f04cfd6c4a420e1a32dd35e202d776da9dbfeb7f84e9d7ae10c05",
+          "restarts": 0,
+          "effective": [
+            7
+          ],
+          "memory": 227164160,
+          "swap": 70717440,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 98682711,
+          "throttled_usec": 0
+        },
+        "minio": {
+          "cpuWaitUs": 87837744,
+          "instance": "0d3ad31a8e4a153f035eb6d23d1d692f82e462b2c773a5c12d039a12b55831f8",
+          "restarts": 0,
+          "effective": [
+            8
+          ],
+          "memory": 549576704,
+          "swap": 19492864,
+          "max": 645,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 117170443,
+          "throttled_usec": 0
+        },
+        "bg": {
+          "cpuWaitUs": 1825218,
+          "instance": "0dafec0a6e592f9be302418428f6f2f39d592ef38ddbd0e88f2b4e727d396629",
+          "restarts": 0,
+          "effective": [
+            11
+          ],
+          "memory": 19480576,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 9988805723,
+          "throttled_usec": 0
+        },
+        "load": {
+          "cpuWaitUs": 2686027,
+          "instance": "e08bc5d766a8546b1823485ff63572005282862238d9aecad61d31f6f6696723",
+          "restarts": 0,
+          "effective": [
+            9,
+            10
+          ],
+          "memory": 91987968,
+          "swap": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "usage_usec": 253688130,
+          "throttled_usec": 0
+        }
+      }
+    }
+  }
+}

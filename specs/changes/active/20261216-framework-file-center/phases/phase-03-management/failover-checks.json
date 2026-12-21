@@ -1,0 +1,89 @@
+{
+  "artifactsSha256": {
+    "auth.jar": "b2165e2dd2cc301a33226e8192c443fee99b85c346c150db10c2d639ba41d095",
+    "bff.jar": "5de53b7dda688683b0695ab595ba5a86d422cce7ea07c7351fd4beac503f67e9",
+    "file.jar": "a05732b2266ef3ad4f815675ffdbe51308194ad9030333312415ea7b9bd021b1",
+    "gateway.jar": "ed82c6ed9d56f9a8cad76b31110f5394864cd97a49bd9f48c663335790abdc1b",
+    "iam.jar": "6817101d3e086ecc85febb95398b55a805de9d4b9c37c8259e653088c038da65",
+    "member.jar": "2a5c2a16725946772f18a43c24a2c6a7268cbd9108f3e4a702364d909573784b",
+    "security.jar": "9ee459b2592c0d162b35fd48279fd40964675c01f3176fdee99c53a3a0486c38"
+  },
+  "nginxSha256": {
+    "file.private.conf.template": "9fcb0b2f147ecfc03ebd40bd79c06c718ada5d7099fcda534a06bf1b1bb71a06",
+    "file.locations.conf": "8d55bd8619351e23f8db57455fa033c736caa0d4ffe058b283bdaee19e0b5cfd",
+    "file.h1.conf": "4e777e384cefa4e9882b1b1c63b17041b487082a8744ad1ca6664a5624f31d5f",
+    "edge.inc": "1405704d28d45b43b86d033d09cb84a45036b2d918165e2cf48d873025ee9def",
+    "file-entry.js": "53de84e0c2e3907e00415f73f4e743af64040246d209a55365e75da618be94ce"
+  },
+  "httpByScenario": {
+    "interruptedUpload": {
+      "200": 36,
+      "403": 2,
+      "429": 2,
+      "503": 3
+    },
+    "dualOutageAndEvent": {
+      "200": 33,
+      "403": 2,
+      "503": 10
+    },
+    "dualPermissions": {
+      "200": 49,
+      "403": 192,
+      "404": 2
+    },
+    "singlePermissions": {
+      "200": 49,
+      "403": 192,
+      "404": 2
+    },
+    "singleLifecycle": {
+      "200": 37,
+      "401": 2,
+      "403": 12,
+      "404": 7,
+      "409": 1
+    },
+    "iamRecovery": {
+      "200": 7,
+      "503": 2
+    }
+  },
+  "interruptedUpload": {
+    "windows": [
+      [
+        200,
+        503,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      [
+        200,
+        200,
+        503,
+        503,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    ],
+    "resumedAfterSeconds": 121,
+    "dataAfterRecovery": [
+      6,
+      4
+    ]
+  },
+  "outbox": {
+    "attempts": 2,
+    "secondsUntilAcknowledged": 31
+  }
+}

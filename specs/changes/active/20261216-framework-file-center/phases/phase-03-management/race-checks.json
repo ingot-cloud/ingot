@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-21",
+  "environment": "isolated DEV, standard, two nginx processes and two File JVMs",
+  "fileJarSha256": "3ae5d2af4f460ee406857648b27621b4e81bd56ae34260c3be564b6d178db2f5",
+  "preview": [
+    {
+      "grants": [],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "detail"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "detail"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "references"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "references"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "detail",
+        "references"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "detail",
+        "references"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "detail",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "detail",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "references",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "references",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "detail",
+        "references",
+        "preview"
+      ],
+      "entryA": 403,
+      "entryB": 403
+    },
+    {
+      "grants": [
+        "read",
+        "detail",
+        "references",
+        "preview"
+      ],
+      "entryA": 200,
+      "entryB": 200
+    }
+  ],
+  "selectedHttpStatusCounts": {
+    "grants": {
+      "200": 9,
+      "403": 34
+    },
+    "account": {
+      "200": 5,
+      "401": 4,
+      "403": 4
+    },
+    "multi2": {
+      "200": 16,
+      "409": 3,
+      "429": 1
+    },
+    "switch": {
+      "200": 3,
+      "401": 3
+    },
+    "loss": {
+      "200": 9,
+      "429": 2,
+      "503": 12
+    },
+    "logout": {
+      "401": 12,
+      "503": 2
+    }
+  },
+  "browserBefore": [
+    "observed statuses [ 200 ] visible stale rows 1"
+  ],
+  "browserAfter": [
+    "observed statuses [ 200, 403 ] visible stale rows 0",
+    "reauthorized OK [ 200, 403, 200 ]"
+  ]
+}

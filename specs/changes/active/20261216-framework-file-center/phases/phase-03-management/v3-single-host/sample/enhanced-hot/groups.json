@@ -1,0 +1,25 @@
+{
+  "auth-file/FC3_F/1": {
+    "0ms/50s": 5,
+    "1000ms/1s": 3
+  },
+  "auth/FC3_B/0": {
+    "0ms/50s": 5
+  },
+  "iam-file/FC3_F/1": {
+    "0ms/50s": 5,
+    "1000ms/1s": 2
+  },
+  "iam/FC3_B/0": {
+    "0ms/50s": 5
+  },
+  "member/FC3_B/0": {
+    "0ms/50s": 5
+  },
+  "member/FC3_F/1": {
+    "1000ms/1s": 1
+  },
+  "security/FC3_B/0": {
+    "0ms/50s": 5
+  }
+}

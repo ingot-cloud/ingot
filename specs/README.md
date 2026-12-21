@@ -190,6 +190,8 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [统一文件中心与文件资源治理](./changes/active/20261216-framework-file-center/README.md)（implementing，P3 功能复核通过，P4 未启动，正式发布待验）
+
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、JWT 换钥、前端容器交付、失败恢复与正式性能待验）
 
 已归档（2026）：

@@ -1,0 +1,1115 @@
+{
+  "crossTenant": {
+    "distinct": 50,
+    "unavailable": 50,
+    "files": 0
+  },
+  "faults": {
+    "gateway": {
+      "out": {
+        "case": "gateway",
+        "start": 1797564456.4125419,
+        "end": 1797564458.4145687,
+        "elapsedMs": 2002.024,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "writer": {
+        "start": 1797564456628,
+        "loginReady": 1797564457115,
+        "end": 1797564458614,
+        "rounds": 12,
+        "cycleMs": [
+          173,
+          132,
+          116,
+          122,
+          119,
+          118,
+          127,
+          114,
+          125,
+          115,
+          121,
+          117
+        ]
+      },
+      "restore": {
+        "case": "healthy",
+        "start": 1797564460.0006473,
+        "end": 1797564460.0401785,
+        "elapsedMs": 39.528,
+        "fileStatus": 200,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      }
+    },
+    "file": {
+      "out": {
+        "case": "file",
+        "start": 1797564460.2960627,
+        "end": 1797564462.298537,
+        "elapsedMs": 2002.471,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "writer": {
+        "start": 1797564460547,
+        "loginReady": 1797564461006,
+        "end": 1797564462390,
+        "rounds": 12,
+        "cycleMs": [
+          138,
+          109,
+          114,
+          111,
+          119,
+          112,
+          114,
+          118,
+          111,
+          111,
+          107,
+          120
+        ]
+      },
+      "restore": {
+        "case": "healthy",
+        "start": 1797564463.7687716,
+        "end": 1797564463.7995875,
+        "elapsedMs": 30.812,
+        "fileStatus": 200,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      }
+    },
+    "storage": {
+      "out": {
+        "case": "storage",
+        "start": 1797564464.1230867,
+        "end": 1797564464.3977783,
+        "elapsedMs": 274.686,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "writer": {
+        "start": 1797564464384,
+        "loginReady": 1797564464858,
+        "end": 1797564466235,
+        "rounds": 12,
+        "cycleMs": [
+          144,
+          116,
+          111,
+          111,
+          114,
+          113,
+          107,
+          111,
+          112,
+          109,
+          114,
+          115
+        ]
+      },
+      "restore": {
+        "case": "healthy",
+        "start": 1797564467.654188,
+        "end": 1797564467.68553,
+        "elapsedMs": 31.338,
+        "fileStatus": 200,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      }
+    }
+  },
+  "downloadLimits": "5 路下载、超限响应、匿名拒绝、业务隔离和取消后 Range 校验通过",
+  "mixed": {
+    "scenario": "mix",
+    "profile": {
+      "driver": "MINIO",
+      "cache": "low",
+      "fileBackground": false,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3,
+          6
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "authHeapMiB": 448,
+      "clock": "CLOCK_MONOTONIC timerfd",
+      "fingerprint": "8163aa840a3901a4873fc54c663583b9f94039f2248cbb6d8cb1e02362782bf8"
+    },
+    "affinity": {
+      "businessLoad": [
+        10
+      ],
+      "fileLoad": [
+        9
+      ]
+    },
+    "serviceTimes": {
+      "gateway": {
+        "members": {
+          "count": 1500,
+          "ms": [
+            12.0,
+            15.0,
+            20.0,
+            72.0
+          ]
+        },
+        "bootstrap": {
+          "count": 1531,
+          "ms": [
+            9.0,
+            11.0,
+            16.0,
+            62.0
+          ]
+        }
+      },
+      "iam": {
+        "members": {
+          "count": 1500,
+          "ms": [
+            8.758,
+            11.417,
+            14.573,
+            36.971
+          ]
+        },
+        "bootstrap": {
+          "count": 1531,
+          "ms": [
+            5.639,
+            7.287,
+            9.76,
+            13.071
+          ]
+        }
+      }
+    },
+    "actualMs": {
+      "members": [
+        11.947375,
+        15.79675,
+        20.88025,
+        72.052625
+      ],
+      "bootstrap": [
+        8.888625,
+        11.712375,
+        16.389959,
+        72.558667
+      ]
+    },
+    "actualCount": {
+      "members": 1500,
+      "bootstrap": 1500
+    },
+    "sampling": "actuator-heap-liveThreads-cpu",
+    "window": [
+      1797564294.088054,
+      1797564354.088054
+    ],
+    "stoppedEarly": false,
+    "elapsed": 60,
+    "connections": {
+      "opened": 4,
+      "reused": 2996
+    },
+    "stagesMs": {
+      "members": {
+        "dispatch": [
+          0.587734,
+          4.126071,
+          5.448979,
+          6.457057
+        ],
+        "headers": [
+          11.914792,
+          15.739458,
+          20.296583,
+          72.037167
+        ],
+        "read": [
+          0.047209,
+          0.129167,
+          0.239875,
+          1.359916
+        ],
+        "verify": [
+          0.153292,
+          0.212208,
+          0.239875,
+          0.541875
+        ]
+      },
+      "bootstrap": {
+        "dispatch": [
+          0.460345,
+          2.885599,
+          3.964852,
+          4.502839
+        ],
+        "headers": [
+          8.872666,
+          11.695458,
+          16.369375,
+          72.53825
+        ],
+        "read": [
+          0.012125,
+          0.018125,
+          0.025542,
+          0.03975
+        ],
+        "verify": [
+          0.035083,
+          0.049875,
+          0.058625,
+          0.106209
+        ]
+      },
+      "photos": {
+        "dispatch": [
+          0.248439,
+          0.905255,
+          1.463895,
+          2.438265
+        ],
+        "headers": [
+          31.218416,
+          39.895291,
+          52.081958,
+          107.300375
+        ],
+        "read": [
+          0.483542,
+          0.725458,
+          0.988333,
+          1.38775
+        ],
+        "verify": [
+          0.551041,
+          0.667792,
+          0.804,
+          1.344583
+        ]
+      },
+      "directory": {
+        "dispatch": [
+          0.299522,
+          1.015962,
+          1.502928,
+          1.651447
+        ],
+        "headers": [
+          52.087917,
+          69.877666,
+          84.284625,
+          87.288208
+        ],
+        "read": [
+          0.008834,
+          0.012791,
+          0.0185,
+          0.018583
+        ],
+        "verify": [
+          0.036459,
+          0.047709,
+          0.064417,
+          0.065542
+        ]
+      },
+      "public": {
+        "dispatch": [
+          0.300521,
+          1.087019,
+          1.615142,
+          2.606568
+        ],
+        "headers": [
+          3.31325,
+          5.326417,
+          8.181208,
+          15.246167
+        ],
+        "read": [
+          0.007792,
+          0.010833,
+          0.017,
+          0.020042
+        ],
+        "verify": [
+          0.00675,
+          0.009125,
+          0.012417,
+          0.017708
+        ]
+      }
+    },
+    "server": {
+      "members": {
+        "count": 1500.0,
+        "totalMs": 13433.29
+      },
+      "bootstrap": {
+        "count": 1531.0,
+        "totalMs": 8764.44
+      },
+      "authority": {
+        "count": 3212.0,
+        "totalMs": 4400.78
+      },
+      "authGc": {
+        "count": 35.0,
+        "totalMs": 45.0
+      },
+      "iamGc": {
+        "count": 180.0,
+        "totalMs": 255.0
+      },
+      "fileGc": {
+        "count": 213.0,
+        "totalMs": 335.0
+      },
+      "fileAuthGc": {
+        "count": 62.0,
+        "totalMs": 81.0
+      },
+      "fileIamGc": {
+        "count": 62.0,
+        "totalMs": 91.0
+      }
+    },
+    "networkBytes": {},
+    "avatarPages": 4,
+    "fileBytesPeak": {
+      "heap": 134002488.0,
+      "weight": 1034835.0,
+      "reserved": 2097152.0
+    },
+    "speedMiBps": 8,
+    "staggered": true,
+    "bytesPerFile": 67108864,
+    "downloadMiBps": 40.006,
+    "downloadFirstByteMs": [
+      87.259792,
+      100.774583,
+      161.209209,
+      161.209209
+    ],
+    "verifiedBySlot": [
+      8,
+      8,
+      8,
+      9,
+      9
+    ],
+    "streamSamples": {
+      "5": 56,
+      "4": 4
+    },
+    "duration": 60,
+    "rps": 25,
+    "results": {
+      "members": {
+        "200": 1500
+      },
+      "bootstrap": {
+        "200": 1500
+      },
+      "photos": {
+        "200": 600
+      },
+      "download": {
+        "200": 42
+      },
+      "directory": {
+        "200": 120
+      },
+      "public": {
+        "200": 300
+      }
+    },
+    "errors": {},
+    "traffic": {
+      "download": 2516958660,
+      "photos": 433440150,
+      "public": 55200,
+      "directory": 495600,
+      "members": 56407500,
+      "bootstrap": 8189988
+    },
+    "metrics": {
+      "auth": 3212.0,
+      "transfer": 942.0,
+      "failures": 0.0,
+      "fileAuth": 3306.0,
+      "check": 0,
+      "generated": 0.0,
+      "fc1-file": 0,
+      "iam": 600.0,
+      "bffCommand": 3230.0,
+      "original.gets": 0.0,
+      "fileBff": 762.0,
+      "fileGateway": 762.0,
+      "mainIamBatch": 0,
+      "hits": 8550.0,
+      "in-service-iam": 3212.0,
+      "generation.failures": 0.0,
+      "gets": 21450.0
+    },
+    "latency": {
+      "members": [
+        13.461808,
+        17.511592,
+        21.482511,
+        72.762175
+      ],
+      "bootstrap": [
+        9.878896,
+        13.233759,
+        17.221008,
+        72.998884
+      ],
+      "photos": [
+        32.647054,
+        41.204926,
+        53.599383,
+        108.884217
+      ],
+      "download": [
+        8000.979337,
+        8015.754254,
+        8109.257171,
+        8109.257171
+      ],
+      "directory": [
+        52.510981,
+        70.136509,
+        84.538425,
+        88.36055
+      ],
+      "public": [
+        3.698429,
+        5.657151,
+        8.363712,
+        15.736092
+      ]
+    },
+    "peaks": {
+      "auth": [
+        336.33,
+        74.0,
+        46.38
+      ],
+      "iam": [
+        168.46,
+        88.0,
+        62.65
+      ],
+      "bff": [
+        66.26,
+        51.0,
+        7.75
+      ],
+      "gateway": [
+        62.12,
+        39.0,
+        10.65
+      ],
+      "security": [
+        79.24,
+        56.0,
+        12.52
+      ],
+      "member": [
+        92.87,
+        74.0,
+        4.82
+      ],
+      "file": [
+        126.68,
+        153.0,
+        26.19
+      ],
+      "fileAuth": [
+        126.6,
+        64.0,
+        15.53
+      ],
+      "fileIam": [
+        169.16,
+        77.0,
+        15.43
+      ],
+      "fileGateway": [
+        60.21,
+        37.0,
+        2.92
+      ]
+    },
+    "queue": {
+      "active": 8.0,
+      "queued": 0.0,
+      "inflight": 6.0,
+      "cached": 73.0
+    },
+    "pressure": {
+      "peakRunnable": 13,
+      "cpuWaitUs": 875456,
+      "seconds": 59.52,
+      "samples": 60
+    }
+  },
+  "writer": {
+    "start": 1797564306034,
+    "loginReady": 1797564306794,
+    "end": 1797564311105,
+    "rounds": 30,
+    "cycleMs": [
+      207,
+      147,
+      156,
+      135,
+      139,
+      142,
+      178,
+      139,
+      141,
+      143,
+      150,
+      141,
+      147,
+      132,
+      132,
+      135,
+      153,
+      138,
+      131,
+      143,
+      140,
+      135,
+      130,
+      150,
+      134,
+      134,
+      156,
+      136,
+      129,
+      137
+    ]
+  },
+  "interfered": {
+    "scenario": "mix",
+    "profile": {
+      "driver": "MINIO",
+      "cache": "hot",
+      "fileBackground": false,
+      "topology": {
+        "business": [
+          0,
+          1,
+          2
+        ],
+        "authority": [
+          3,
+          6
+        ],
+        "files": [
+          4,
+          5
+        ],
+        "filedb": [
+          7
+        ],
+        "storage": [
+          8
+        ],
+        "fileLoad": [
+          9
+        ],
+        "businessLoad": [
+          10
+        ],
+        "background": [
+          11
+        ]
+      },
+      "authHeapMiB": 448,
+      "clock": "CLOCK_MONOTONIC timerfd",
+      "fingerprint": "b4b4a5a3339da916f068424745c6053268fe8e05ffb2f29bec737059e39aa8de"
+    },
+    "affinity": {
+      "businessLoad": [
+        10
+      ],
+      "fileLoad": [
+        9
+      ]
+    },
+    "serviceTimes": {
+      "gateway": {
+        "members": {
+          "count": 1501,
+          "ms": [
+            14.0,
+            22.0,
+            39.0,
+            391.0
+          ]
+        },
+        "bootstrap": {
+          "count": 1532,
+          "ms": [
+            11.0,
+            17.0,
+            33.0,
+            354.0
+          ]
+        }
+      },
+      "iam": {
+        "members": {
+          "count": 1501,
+          "ms": [
+            10.09,
+            14.747,
+            28.074,
+            82.771
+          ]
+        },
+        "bootstrap": {
+          "count": 1532,
+          "ms": [
+            6.568,
+            9.56,
+            22.671,
+            64.149
+          ]
+        }
+      }
+    },
+    "actualMs": {
+      "members": [
+        14.316209,
+        22.199458,
+        39.408584,
+        391.897667
+      ],
+      "bootstrap": [
+        10.931708,
+        17.319333,
+        33.705042,
+        354.46
+      ]
+    },
+    "actualCount": {
+      "members": 1500,
+      "bootstrap": 1500
+    },
+    "sampling": "actuator-heap-liveThreads-cpu",
+    "window": [
+      1797558444.2683792,
+      1797558504.2683792
+    ],
+    "stoppedEarly": false,
+    "elapsed": 60,
+    "connections": {
+      "opened": 18,
+      "reused": 2982
+    },
+    "stagesMs": {
+      "members": {
+        "dispatch": [
+          0.283314,
+          2.007229,
+          2.534361,
+          2.813104
+        ],
+        "headers": [
+          14.262792,
+          22.13675,
+          39.385334,
+          391.888458
+        ],
+        "read": [
+          0.051167,
+          0.111541,
+          0.8055,
+          3.211834
+        ],
+        "verify": [
+          0.164125,
+          0.218292,
+          0.303875,
+          0.485333
+        ]
+      },
+      "bootstrap": {
+        "dispatch": [
+          0.264545,
+          1.306472,
+          1.80153,
+          2.06261
+        ],
+        "headers": [
+          10.919417,
+          17.302583,
+          33.686792,
+          354.435875
+        ],
+        "read": [
+          0.013375,
+          0.018666,
+          0.025875,
+          0.051625
+        ],
+        "verify": [
+          0.0375,
+          0.051708,
+          0.061667,
+          0.127875
+        ]
+      },
+      "photos": {
+        "dispatch": [
+          0.169226,
+          0.653685,
+          1.264887,
+          2.982103
+        ],
+        "headers": [
+          31.627125,
+          51.386375,
+          72.429875,
+          149.10875
+        ],
+        "read": [
+          0.57075,
+          1.003375,
+          1.517,
+          2.11075
+        ],
+        "verify": [
+          0.54175,
+          0.680208,
+          0.888,
+          2.155834
+        ]
+      },
+      "directory": {
+        "dispatch": [
+          0.159181,
+          0.766799,
+          1.879265,
+          2.196112
+        ],
+        "headers": [
+          71.813125,
+          110.649417,
+          126.604625,
+          182.41325
+        ],
+        "read": [
+          0.009167,
+          0.012875,
+          0.019333,
+          0.021167
+        ],
+        "verify": [
+          0.037584,
+          0.050584,
+          0.078083,
+          0.081584
+        ]
+      },
+      "public": {
+        "dispatch": [
+          0.167275,
+          1.051943,
+          1.585931,
+          3.5278
+        ],
+        "headers": [
+          4.320667,
+          8.458667,
+          14.75125,
+          20.669709
+        ],
+        "read": [
+          0.008458,
+          0.01325,
+          0.016417,
+          0.024333
+        ],
+        "verify": [
+          0.007125,
+          0.009708,
+          0.015,
+          0.048
+        ]
+      }
+    },
+    "server": {
+      "members": {
+        "count": 1501.0,
+        "totalMs": 16163.52
+      },
+      "bootstrap": {
+        "count": 1532.0,
+        "totalMs": 10801.62
+      },
+      "authority": {
+        "count": 3214.0,
+        "totalMs": 5763.81
+      },
+      "authGc": {
+        "count": 36.0,
+        "totalMs": 382.0
+      },
+      "iamGc": {
+        "count": 180.0,
+        "totalMs": 299.0
+      },
+      "fileGc": {
+        "count": 20.0,
+        "totalMs": 57.0
+      },
+      "fileAuthGc": {
+        "count": 63.0,
+        "totalMs": 85.0
+      },
+      "fileIamGc": {
+        "count": 64.0,
+        "totalMs": 120.0
+      }
+    },
+    "networkBytes": {},
+    "avatarPages": 4,
+    "fileBytesPeak": {
+      "heap": 151504320.0,
+      "weight": 8506887.0,
+      "reserved": 0.0
+    },
+    "speedMiBps": 8,
+    "staggered": true,
+    "bytesPerFile": 67108864,
+    "downloadMiBps": 40.076,
+    "downloadFirstByteMs": [
+      113.487875,
+      488.480792,
+      795.179417,
+      795.179417
+    ],
+    "verifiedBySlot": [
+      8,
+      8,
+      8,
+      9,
+      9
+    ],
+    "streamSamples": {
+      "5": 54,
+      "4": 5
+    },
+    "duration": 60,
+    "rps": 25,
+    "results": {
+      "members": {
+        "200": 1500
+      },
+      "bootstrap": {
+        "200": 1500
+      },
+      "photos": {
+        "200": 600
+      },
+      "download": {
+        "429": 1,
+        "200": 42
+      },
+      "directory": {
+        "200": 120
+      },
+      "public": {
+        "200": 300
+      }
+    },
+    "errors": {
+      "download-429": 1
+    },
+    "traffic": {
+      "download": 2521382340,
+      "photos": 433440150,
+      "public": 55200,
+      "directory": 495600,
+      "members": 56407500,
+      "bootstrap": 8189985
+    },
+    "metrics": {
+      "in-service-iam": 3214.0,
+      "gets": 0.0,
+      "check": 0.0,
+      "fileBff": 768.0,
+      "mainIamBatch": 0,
+      "hits": 30050.0,
+      "generation.failures": 0.0,
+      "fileAuth": 3374.0,
+      "original.gets": 0.0,
+      "bffCommand": 3232.0,
+      "fc1-file": 0,
+      "auth": 3214.0,
+      "transfer": 946.0,
+      "fileGateway": 769.0,
+      "iam": 601.0,
+      "failures": 0.0,
+      "generated": 0.0
+    },
+    "latency": {
+      "members": [
+        15.13077,
+        22.923469,
+        40.718008,
+        394.628925
+      ],
+      "bootstrap": [
+        11.413133,
+        17.719716,
+        34.262425,
+        354.721967
+      ],
+      "photos": [
+        33.204897,
+        53.586972,
+        73.788171,
+        151.339592
+      ],
+      "download": [
+        8000.941378,
+        8004.30992,
+        8536.960628,
+        8536.960628
+      ],
+      "directory": [
+        72.015311,
+        110.898588,
+        126.785216,
+        182.795173
+      ],
+      "public": [
+        4.577257,
+        8.802888,
+        16.154106,
+        21.15705
+      ]
+    },
+    "peaks": {
+      "auth": [
+        318.92,
+        77.0,
+        88.36
+      ],
+      "iam": [
+        151.41,
+        93.0,
+        77.82
+      ],
+      "bff": [
+        65.58,
+        52.0,
+        3.83
+      ],
+      "gateway": [
+        60.57,
+        39.0,
+        36.97
+      ],
+      "security": [
+        99.51,
+        57.0,
+        16.88
+      ],
+      "member": [
+        94.2,
+        74.0,
+        10.53
+      ],
+      "file": [
+        144.87,
+        75.0,
+        22.86
+      ],
+      "fileAuth": [
+        105.88,
+        61.0,
+        47.73
+      ],
+      "fileIam": [
+        159.13,
+        77.0,
+        33.83
+      ],
+      "fileGateway": [
+        74.46,
+        39.0,
+        16.81
+      ]
+    },
+    "queue": {
+      "active": 0.0,
+      "queued": 0.0,
+      "inflight": 0.0,
+      "cached": 606.0
+    },
+    "pressure": {
+      "peakRunnable": 11,
+      "cpuWaitUs": 2128040,
+      "seconds": 59.37,
+      "samples": 59
+    }
+  }
+}

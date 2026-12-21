@@ -1,0 +1,267 @@
+{
+  "standard-file": [
+    {
+      "stage": "before",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2
+    },
+    {
+      "stage": "offline",
+      "businessOK": 8,
+      "statuses": [
+        503,
+        503
+      ],
+      "verified": 2
+    },
+    {
+      "stage": "restored",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2
+    }
+  ],
+  "auth-file": [
+    {
+      "stage": "before",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2,
+      "authFile": true,
+      "delta": {
+        "control": 2,
+        "transfer": 2,
+        "batch": 2,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 2,
+        "businessBff": 8,
+        "fileAccess": 6,
+        "businessAccess": 8,
+        "businessBatch": 0,
+        "fileMembers": 0,
+        "fileBootstrap": 0,
+        "businessSession": 0,
+        "fileBff": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 100,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0,
+        "authorityTotal": 14
+      }
+    },
+    {
+      "stage": "offline",
+      "businessOK": 8,
+      "statuses": [
+        503,
+        503
+      ],
+      "verified": 2,
+      "authFile": true,
+      "delta": {
+        "control": 0,
+        "transfer": 0,
+        "batch": 0,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 0,
+        "authorityTotal": 8,
+        "businessBff": 8,
+        "businessBatch": 0,
+        "fileMembers": 0,
+        "fileBootstrap": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 0,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0
+      }
+    },
+    {
+      "stage": "prime",
+      "businessOK": 0,
+      "statuses": [
+        200
+      ],
+      "verified": 1,
+      "authFile": true,
+      "sessionAfterRestart": 1,
+      "accessAfterRestart": 3,
+      "businessDelta": 0
+    },
+    {
+      "stage": "restored",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2,
+      "authFile": true,
+      "delta": {
+        "control": 2,
+        "transfer": 2,
+        "batch": 2,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 2,
+        "businessBff": 8,
+        "fileAccess": 6,
+        "businessAccess": 8,
+        "businessBatch": 0,
+        "fileMembers": 0,
+        "fileBootstrap": 0,
+        "businessSession": 0,
+        "fileBff": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 100,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0,
+        "authorityTotal": 14
+      }
+    }
+  ],
+  "iam-file": [
+    {
+      "stage": "before",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2,
+      "dualIam": true,
+      "delta": {
+        "control": 2,
+        "transfer": 2,
+        "batch": 2,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 2,
+        "businessBff": 8,
+        "fileAccess": 6,
+        "businessAccess": 8,
+        "businessBatch": 0,
+        "fileMembers": 0,
+        "fileBootstrap": 0,
+        "businessSession": 0,
+        "fileBff": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 100,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0,
+        "authorityTotal": 14
+      }
+    },
+    {
+      "stage": "offline",
+      "businessOK": 8,
+      "statuses": [
+        503,
+        503
+      ],
+      "verified": 2,
+      "dualIam": true,
+      "delta": {
+        "control": 2,
+        "transfer": 0,
+        "batch": 0,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 2,
+        "businessBff": 8,
+        "fileAccess": 2,
+        "businessAccess": 8,
+        "businessSession": 0,
+        "fileBff": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 0,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0,
+        "authorityTotal": 10
+      }
+    },
+    {
+      "stage": "prime",
+      "businessOK": 0,
+      "statuses": [
+        200
+      ],
+      "verified": 1,
+      "dualIam": true,
+      "batchAfterRestart": 1,
+      "businessDelta": 0
+    },
+    {
+      "stage": "restored",
+      "businessOK": 8,
+      "statuses": [
+        200,
+        200
+      ],
+      "verified": 2,
+      "dualIam": true,
+      "delta": {
+        "control": 2,
+        "transfer": 2,
+        "batch": 2,
+        "members": 4,
+        "bootstrap": 4,
+        "session": 2,
+        "businessBff": 8,
+        "fileAccess": 6,
+        "businessAccess": 8,
+        "businessBatch": 0,
+        "fileMembers": 0,
+        "fileBootstrap": 0,
+        "businessSession": 0,
+        "fileBff": 0,
+        "gateway": 0,
+        "businessGateway": 8,
+        "gets": 0,
+        "hits": 100,
+        "cached": 0,
+        "failures": 0,
+        "original.gets": 0,
+        "generation.failures": 0,
+        "generated": 0,
+        "authorityTotal": 14
+      }
+    }
+  ]
+}

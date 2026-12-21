@@ -1,0 +1,184 @@
+{
+  "browser": [
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 218,
+      "lastMs": 218,
+      "listMs": 40,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 210,
+      "lastMs": 210,
+      "listMs": 46,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 203,
+      "lastMs": 203,
+      "listMs": 38,
+      "matched": 50,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "beforeLogout": 200,
+      "afterLogout": 401
+    }
+  ],
+  "mixed": [
+    {
+      "protocol": "http/1.1",
+      "downloads": 5,
+      "busy": "FileThrottled",
+      "rejectionMs": 3,
+      "businessMs": 24,
+      "range": 206
+    }
+  ],
+  "writer": [
+    {
+      "start": 1797575837675,
+      "loginReady": 1797575838408,
+      "end": 1797575841682,
+      "rounds": 12,
+      "cycleMs": [
+        450,
+        279,
+        256,
+        243,
+        239,
+        206,
+        226,
+        230,
+        327,
+        214,
+        214,
+        390
+      ]
+    }
+  ],
+  "qlog": [
+    {
+      "count": 6,
+      "protocol": [
+        "http/1.1"
+      ],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 24
+      },
+      "fileMs": [
+        2007,
+        2007,
+        2007,
+        2007,
+        2,
+        2
+      ],
+      "businessMs": [
+        27,
+        20,
+        26,
+        20,
+        22,
+        20,
+        29,
+        19,
+        26,
+        19,
+        22,
+        17,
+        20,
+        18,
+        20,
+        22,
+        26,
+        19,
+        21,
+        19
+      ],
+      "slowMs": [
+        2007,
+        2007,
+        2007,
+        2007
+      ],
+      "busyMs": [
+        2,
+        2
+      ],
+      "beforeFirstSlow": 20,
+      "beforeFirstFile": 0
+    }
+  ],
+  "regress": [
+    {
+      "case": "healthy",
+      "start": 1797575856.6675127,
+      "end": 1797575856.729987,
+      "elapsedMs": 62.47,
+      "fileStatus": 200,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    },
+    {
+      "case": "gateway",
+      "start": 1797575863.0187097,
+      "end": 1797575865.0215023,
+      "elapsedMs": 2002.789,
+      "fileStatus": 503,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    },
+    {
+      "case": "healthy",
+      "start": 1797575866.3070252,
+      "end": 1797575866.36354,
+      "elapsedMs": 56.511,
+      "fileStatus": 200,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    },
+    {
+      "case": "file",
+      "start": 1797575866.6417024,
+      "end": 1797575868.644389,
+      "elapsedMs": 2002.682,
+      "fileStatus": 503,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    },
+    {
+      "case": "healthy",
+      "start": 1797575869.9185836,
+      "end": 1797575869.9735425,
+      "elapsedMs": 54.955,
+      "fileStatus": 200,
+      "members": 200,
+      "bootstrap": 200,
+      "distinctRefs": 50,
+      "fallback": 0
+    }
+  ]
+}

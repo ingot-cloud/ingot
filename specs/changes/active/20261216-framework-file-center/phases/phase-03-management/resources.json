@@ -1,0 +1,321 @@
+{
+  "isolation": {
+    "samples": 84,
+    "elapsedSeconds": 1248.47,
+    "mysqlDelta": {
+      "ingot_iam": [
+        602688.0,
+        35368.364
+      ],
+      "ingot_auth": [
+        1024114.0,
+        22166.114
+      ],
+      "ingot_member": [
+        4655.0,
+        582.234
+      ],
+      "ingot_security": [
+        52.0,
+        0.89
+      ],
+      "ingot_file": [
+        59706.0,
+        11968.192
+      ],
+      "Innodb_row_lock_time": [
+        0.0
+      ],
+      "Innodb_row_lock_waits": [
+        3.0
+      ]
+    },
+    "gcPauseSeconds": {
+      "auth": {
+        "total": 0.165,
+        "maxSampled": 0.005
+      },
+      "iam": {
+        "total": 0.306,
+        "maxSampled": 0.003
+      },
+      "gateway": {
+        "total": 0.053,
+        "maxSampled": 0.005
+      },
+      "member": {
+        "total": 0.264,
+        "maxSampled": 0.038
+      },
+      "file": {
+        "total": 0.66,
+        "maxSampled": 0.029
+      },
+      "fileAuth": {
+        "total": 0.621,
+        "maxSampled": 0.031
+      },
+      "fileIam": {
+        "total": 0.72,
+        "maxSampled": 0.018
+      },
+      "fileGateway": {
+        "total": 0.208,
+        "maxSampled": 0.027
+      }
+    }
+  },
+  "shared-db": {
+    "samples": 85,
+    "elapsedSeconds": 1264.98,
+    "mysqlDelta": {
+      "ingot_iam": [
+        418520.0,
+        28009.585
+      ],
+      "ingot_auth": [
+        902630.0,
+        26557.844
+      ],
+      "ingot_member": [
+        103.0,
+        6.725
+      ],
+      "ingot_security": [
+        40.0,
+        1.504
+      ],
+      "ingot_file": [
+        21093.0,
+        1765.017
+      ],
+      "Com_stmt_execute": [
+        390584.0
+      ],
+      "Com_stmt_prepare": [
+        1239.0
+      ],
+      "Innodb_row_lock_time": [
+        4.0
+      ],
+      "Innodb_row_lock_waits": [
+        5.0
+      ],
+      "Prepared_stmt_count": [
+        429.0
+      ]
+    },
+    "gcPauseSeconds": {
+      "auth": {
+        "total": 0.197,
+        "maxSampled": 0.009
+      },
+      "iam": {
+        "total": 0.436,
+        "maxSampled": 0.012
+      },
+      "gateway": {
+        "total": 0.042,
+        "maxSampled": 0.004
+      },
+      "member": {
+        "total": 0.356,
+        "maxSampled": 0.045
+      },
+      "file": {
+        "total": 0.676,
+        "maxSampled": 0.028
+      },
+      "fileAuth": {
+        "total": 0.749,
+        "maxSampled": 0.022
+      },
+      "fileIam": {
+        "total": 0.924,
+        "maxSampled": 0.022
+      },
+      "fileGateway": {
+        "total": 0.18,
+        "maxSampled": 0.029
+      }
+    }
+  },
+  "dedicated": {
+    "samples": 94,
+    "elapsedSeconds": 1402.74,
+    "mysqlDelta": {
+      "ingot_iam": [
+        547694.0,
+        34207.336
+      ],
+      "ingot_auth": [
+        1148558.0,
+        31493.045
+      ],
+      "ingot_member": [
+        117.0,
+        9.148
+      ],
+      "ingot_security": [
+        48.0,
+        1.992
+      ],
+      "ingot_file": [
+        0.0,
+        0.0
+      ],
+      "Com_stmt_execute": [
+        388022.0
+      ],
+      "Com_stmt_prepare": [
+        864.0
+      ],
+      "Innodb_row_lock_time": [
+        1.0
+      ],
+      "Innodb_row_lock_waits": [
+        3.0
+      ],
+      "Prepared_stmt_count": [
+        24.0
+      ],
+      "isolated.ingot_file": [
+        23525.0,
+        4556.391
+      ],
+      "isolated.Com_stmt_execute": [
+        47284.0
+      ],
+      "isolated.Com_stmt_prepare": [
+        306.0
+      ],
+      "isolated.Innodb_row_lock_time": [
+        0.0
+      ],
+      "isolated.Innodb_row_lock_waits": [
+        0.0
+      ],
+      "isolated.Prepared_stmt_count": [
+        98.0
+      ]
+    },
+    "gcPauseSeconds": {
+      "auth": {
+        "total": 0.22,
+        "maxSampled": 0.004
+      },
+      "iam": {
+        "total": 0.526,
+        "maxSampled": 0.005
+      },
+      "gateway": {
+        "total": 0.068,
+        "maxSampled": 0.01
+      },
+      "member": {
+        "total": 0.175,
+        "maxSampled": 0.025
+      },
+      "file": {
+        "total": 0.728,
+        "maxSampled": 0.019
+      },
+      "fileAuth": {
+        "total": 0.483,
+        "maxSampled": 0.008
+      },
+      "fileIam": {
+        "total": 0.561,
+        "maxSampled": 0.013
+      },
+      "fileGateway": {
+        "total": 0.162,
+        "maxSampled": 0.021
+      }
+    }
+  },
+  "browser": {
+    "tenant": [
+      {
+        "rows": 20,
+        "round": 0,
+        "urls": 21,
+        "heapBytes": 18689724,
+        "nodes": 5677
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 125,
+        "lastMs": 125,
+        "listMs": 24,
+        "matched": 50,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 128,
+        "lastMs": 128,
+        "listMs": 24,
+        "matched": 50,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 139,
+        "lastMs": 155,
+        "listMs": 22,
+        "matched": 50,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "rows": 50,
+        "round": 3,
+        "urls": 51,
+        "heapBytes": 26566920,
+        "nodes": 10257
+      },
+      {
+        "rows": 20,
+        "round": 3,
+        "urls": 21,
+        "heapBytes": 20855296,
+        "nodes": 5674
+      },
+      {
+        "rows": 0,
+        "round": 3,
+        "urls": 1,
+        "heapBytes": 20995592,
+        "nodes": 5667
+      },
+      {
+        "beforeLogout": 200,
+        "afterLogout": 401
+      }
+    ],
+    "platform": [
+      {
+        "count": 50,
+        "sizes": [
+          50
+        ]
+      },
+      {
+        "count": 51,
+        "sizes": [
+          50,
+          1
+        ]
+      }
+    ]
+  }
+}

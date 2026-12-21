@@ -1,0 +1,1429 @@
+{
+  "scope": "single-host-sample-only",
+  "components": false,
+  "recovery": false,
+  "baseline": false,
+  "partitioned": true,
+  "linked": true,
+  "cache": "hot",
+  "errors": {},
+  "complete": true,
+  "deployment": "enhanced",
+  "resourceDeltas": [
+    {
+      "db": {
+        "Innodb_row_lock_waits": 157,
+        "Innodb_row_lock_time": 9,
+        "Innodb_buffer_pool_reads": 0,
+        "Innodb_log_waits": 0,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Innodb_data_reads": 0,
+        "Innodb_data_writes": 369
+      },
+      "rd": {
+        "rejected_connections": 0,
+        "total_commands_processed": 6002,
+        "evicted_keys": 0,
+        "total_error_replies": 0
+      },
+      "auth": {
+        "usage_usec": 8426030,
+        "throttled_usec": 0,
+        "cpuWaitUs": 846226,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 87410275,
+        "rxDrop": 0,
+        "tx": 15102823,
+        "txDrop": 0
+      },
+      "iam": {
+        "usage_usec": 9689558,
+        "throttled_usec": 0,
+        "cpuWaitUs": 929517,
+        "rbytes": 8192,
+        "wbytes": 24576,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 35041303,
+        "rxDrop": 0,
+        "tx": 46627729,
+        "txDrop": 0
+      },
+      "member": {
+        "usage_usec": 287262,
+        "throttled_usec": 0,
+        "cpuWaitUs": 101194,
+        "rbytes": 0,
+        "wbytes": 24576,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 30784,
+        "rxDrop": 0,
+        "tx": 55747,
+        "txDrop": 0
+      },
+      "gateway": {
+        "usage_usec": 4353217,
+        "throttled_usec": 0,
+        "cpuWaitUs": 477210,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 39648413,
+        "rxDrop": 0,
+        "tx": 36642077,
+        "txDrop": 0
+      },
+      "security": {
+        "usage_usec": 131143,
+        "throttled_usec": 0,
+        "cpuWaitUs": 60659,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1062,
+        "rxDrop": 0,
+        "tx": 1446,
+        "txDrop": 0
+      },
+      "bff": {
+        "usage_usec": 119866,
+        "throttled_usec": 0,
+        "cpuWaitUs": 52441,
+        "rbytes": 0,
+        "wbytes": 12288,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1062,
+        "rxDrop": 0,
+        "tx": 1446,
+        "txDrop": 0
+      },
+      "file": {
+        "usage_usec": 173562,
+        "throttled_usec": 0,
+        "cpuWaitUs": 50099,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 25936,
+        "rxDrop": 0,
+        "tx": 43950,
+        "txDrop": 0
+      },
+      "edge": {
+        "usage_usec": 271981,
+        "throttled_usec": 0,
+        "cpuWaitUs": 12351,
+        "rbytes": 0,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 32535788,
+        "rxDrop": 0,
+        "tx": 1360450,
+        "txDrop": 0,
+        "rxLoop": 33034709,
+        "rxDropLoop": 0,
+        "txLoop": 33034709,
+        "txDropLoop": 0
+      },
+      "minio": {
+        "usage_usec": 18969,
+        "throttled_usec": 0,
+        "cpuWaitUs": 8701,
+        "rbytes": 0,
+        "wbytes": 8192,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0
+      },
+      "redis": {
+        "usage_usec": 223365,
+        "throttled_usec": 0,
+        "cpuWaitUs": 56220,
+        "rbytes": 81920,
+        "wbytes": 12288,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 942318,
+        "rxDrop": 0,
+        "tx": 6665298,
+        "txDrop": 0
+      },
+      "mysql": {
+        "usage_usec": 3053675,
+        "throttled_usec": 0,
+        "cpuWaitUs": 509222,
+        "rbytes": 0,
+        "wbytes": 56676352,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 18001918,
+        "rxDrop": 0,
+        "tx": 107067332,
+        "txDrop": 0
+      },
+      "bg": {
+        "usage_usec": 31034448,
+        "throttled_usec": 0,
+        "cpuWaitUs": 22808,
+        "rbytes": 0,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0
+      },
+      "load": {
+        "usage_usec": 1663228,
+        "throttled_usec": 0,
+        "cpuWaitUs": 122334,
+        "rbytes": 20480,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam-file": {
+        "usage_usec": 301528,
+        "throttled_usec": 0,
+        "cpuWaitUs": 63817,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 62534,
+        "rxDrop": 0,
+        "tx": 98288,
+        "txDrop": 0
+      },
+      "auth-file": {
+        "usage_usec": 254860,
+        "throttled_usec": 0,
+        "cpuWaitUs": 62848,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 42374,
+        "rxDrop": 0,
+        "tx": 63656,
+        "txDrop": 0
+      },
+      "filedb": {
+        "usage_usec": 51124,
+        "throttled_usec": 0,
+        "cpuWaitUs": 40007,
+        "rbytes": 12288,
+        "wbytes": 1589248,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 3211,
+        "rxDrop": 0,
+        "tx": 8013,
+        "txDrop": 0
+      },
+      "mysqlRoles": {
+        "auth": {
+          "count": 32472,
+          "ns": 1125581241,
+          "lockNs": 14538000,
+          "selects": 18024,
+          "selectNs": 852047978,
+          "rows": 22816,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "auth-file": {
+          "count": 99,
+          "ns": 4952087,
+          "lockNs": 13000,
+          "selects": 33,
+          "selectNs": 3412292,
+          "rows": 22,
+          "connections": [
+            8,
+            8
+          ]
+        },
+        "iam": {
+          "count": 17276,
+          "ns": 1444461800,
+          "lockNs": 6906000,
+          "selects": 17028,
+          "selectNs": 1436938713,
+          "rows": 713062,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "iam-file": {
+          "count": 375,
+          "ns": 22199373,
+          "lockNs": 79000,
+          "selects": 127,
+          "selectNs": 6465914,
+          "rows": 70,
+          "connections": [
+            7,
+            7
+          ]
+        },
+        "member": {
+          "count": 94,
+          "ns": 7633369,
+          "lockNs": 45000,
+          "selects": 32,
+          "selectNs": 3465207,
+          "rows": 0,
+          "connections": [
+            7,
+            7
+          ]
+        },
+        "security": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "gateway": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        },
+        "bff": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        }
+      },
+      "gc": {
+        "auth": [
+          11,
+          62
+        ],
+        "iam": [
+          21,
+          80
+        ],
+        "member": [
+          0,
+          0
+        ],
+        "file": [
+          1,
+          4
+        ],
+        "gateway": [
+          8,
+          22
+        ],
+        "iam-file": [
+          0,
+          0
+        ],
+        "auth-file": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "db": {
+        "Innodb_row_lock_waits": 178,
+        "Innodb_row_lock_time": 74,
+        "Innodb_buffer_pool_reads": 0,
+        "Innodb_log_waits": 0,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Innodb_data_reads": 0,
+        "Innodb_data_writes": 1894
+      },
+      "rd": {
+        "rejected_connections": 0,
+        "total_commands_processed": 9007,
+        "evicted_keys": 0,
+        "total_error_replies": 0
+      },
+      "auth": {
+        "usage_usec": 9665978,
+        "throttled_usec": 0,
+        "cpuWaitUs": 873772,
+        "rbytes": 4755456,
+        "wbytes": 36864,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 87438520,
+        "rxDrop": 0,
+        "tx": 15096767,
+        "txDrop": 0
+      },
+      "iam": {
+        "usage_usec": 9129116,
+        "throttled_usec": 0,
+        "cpuWaitUs": 749578,
+        "rbytes": 4096,
+        "wbytes": 32768,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 34938075,
+        "rxDrop": 0,
+        "tx": 46608112,
+        "txDrop": 0
+      },
+      "member": {
+        "usage_usec": 1774577,
+        "throttled_usec": 0,
+        "cpuWaitUs": 233385,
+        "rbytes": 8192,
+        "wbytes": 36864,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1352235,
+        "rxDrop": 0,
+        "tx": 578278,
+        "txDrop": 0
+      },
+      "gateway": {
+        "usage_usec": 4255023,
+        "throttled_usec": 0,
+        "cpuWaitUs": 454286,
+        "rbytes": 0,
+        "wbytes": 32768,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 39548511,
+        "rxDrop": 0,
+        "tx": 36534995,
+        "txDrop": 0
+      },
+      "security": {
+        "usage_usec": 636740,
+        "throttled_usec": 0,
+        "cpuWaitUs": 141598,
+        "rbytes": 12288,
+        "wbytes": 253952,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 109866,
+        "rxDrop": 0,
+        "tx": 49262,
+        "txDrop": 0
+      },
+      "bff": {
+        "usage_usec": 126242,
+        "throttled_usec": 0,
+        "cpuWaitUs": 31938,
+        "rbytes": 0,
+        "wbytes": 12288,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1239,
+        "rxDrop": 0,
+        "tx": 1687,
+        "txDrop": 0
+      },
+      "file": {
+        "usage_usec": 4776022,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1215075,
+        "rbytes": 0,
+        "wbytes": 1847296,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 31159103,
+        "rxDrop": 0,
+        "tx": 155650292,
+        "txDrop": 0
+      },
+      "edge": {
+        "usage_usec": 2809157,
+        "throttled_usec": 0,
+        "cpuWaitUs": 668789,
+        "rbytes": 0,
+        "wbytes": 73728,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1321889085,
+        "rxDrop": 0,
+        "tx": 3513351,
+        "txDrop": 0,
+        "rxLoop": 2629603581,
+        "rxDropLoop": 0,
+        "txLoop": 2629603581,
+        "txDropLoop": 0
+      },
+      "minio": {
+        "usage_usec": 671757,
+        "throttled_usec": 0,
+        "cpuWaitUs": 564721,
+        "rbytes": 667648,
+        "wbytes": 1335296,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 992505,
+        "rxDrop": 0,
+        "tx": 1142529000,
+        "txDrop": 0
+      },
+      "redis": {
+        "usage_usec": 315309,
+        "throttled_usec": 0,
+        "cpuWaitUs": 24828,
+        "rbytes": 0,
+        "wbytes": 28672,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1452628,
+        "rxDrop": 0,
+        "tx": 10518253,
+        "txDrop": 0
+      },
+      "mysql": {
+        "usage_usec": 5178039,
+        "throttled_usec": 0,
+        "cpuWaitUs": 493040,
+        "rbytes": 372736,
+        "wbytes": 76414976,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 27797172,
+        "rxDrop": 0,
+        "tx": 163879752,
+        "txDrop": 0
+      },
+      "bg": {
+        "usage_usec": 35530590,
+        "throttled_usec": 0,
+        "cpuWaitUs": 34251,
+        "rbytes": 0,
+        "wbytes": 208896,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0
+      },
+      "load": {
+        "usage_usec": 3565691,
+        "throttled_usec": 0,
+        "cpuWaitUs": 97132,
+        "rbytes": 2547712,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam-file": {
+        "usage_usec": 5894842,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1579682,
+        "rbytes": 1716224,
+        "wbytes": 24576,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 22972965,
+        "rxDrop": 0,
+        "tx": 9126396,
+        "txDrop": 0
+      },
+      "auth-file": {
+        "usage_usec": 6122740,
+        "throttled_usec": 0,
+        "cpuWaitUs": 1783457,
+        "rbytes": 806912,
+        "wbytes": 1179648,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 47015861,
+        "rxDrop": 0,
+        "tx": 11019810,
+        "txDrop": 0
+      },
+      "filedb": {
+        "usage_usec": 922117,
+        "throttled_usec": 0,
+        "cpuWaitUs": 471911,
+        "rbytes": 28672,
+        "wbytes": 52498432,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 4479529,
+        "rxDrop": 0,
+        "tx": 26057050,
+        "txDrop": 0
+      },
+      "mysqlRoles": {
+        "auth": {
+          "count": 32576,
+          "ns": 1243365526,
+          "lockNs": 79290000,
+          "selects": 18068,
+          "selectNs": 950926990,
+          "rows": 22850,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "auth-file": {
+          "count": 17335,
+          "ns": 656337508,
+          "lockNs": 2740000,
+          "selects": 8851,
+          "selectNs": 479579329,
+          "rows": 11631,
+          "connections": [
+            8,
+            8
+          ]
+        },
+        "iam": {
+          "count": 17339,
+          "ns": 1587068870,
+          "lockNs": 8051000,
+          "selects": 17049,
+          "selectNs": 1574323626,
+          "rows": 713075,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "iam-file": {
+          "count": 10752,
+          "ns": 1271450320,
+          "lockNs": 4164000,
+          "selects": 8102,
+          "selectNs": 836259029,
+          "rows": 426546,
+          "connections": [
+            7,
+            8
+          ]
+        },
+        "member": {
+          "count": 187,
+          "ns": 100866166,
+          "lockNs": 156000,
+          "selects": 39,
+          "selectNs": 2998997,
+          "rows": 6,
+          "connections": [
+            7,
+            7
+          ]
+        },
+        "security": {
+          "count": 120,
+          "ns": 7572869,
+          "lockNs": 69000,
+          "selects": 60,
+          "selectNs": 5658542,
+          "rows": 132,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "gateway": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        },
+        "bff": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        }
+      },
+      "gc": {
+        "auth": [
+          10,
+          37
+        ],
+        "iam": [
+          22,
+          58
+        ],
+        "member": [
+          2,
+          18
+        ],
+        "file": [
+          13,
+          53
+        ],
+        "gateway": [
+          9,
+          22
+        ],
+        "iam-file": [
+          7,
+          158
+        ],
+        "auth-file": [
+          8,
+          93
+        ]
+      }
+    },
+    {
+      "db": {
+        "Innodb_row_lock_waits": 157,
+        "Innodb_row_lock_time": 10,
+        "Innodb_buffer_pool_reads": 0,
+        "Innodb_log_waits": 0,
+        "Slow_queries": 0,
+        "Table_locks_waited": 0,
+        "Innodb_data_reads": 0,
+        "Innodb_data_writes": 719
+      },
+      "rd": {
+        "rejected_connections": 0,
+        "total_commands_processed": 6002,
+        "evicted_keys": 0,
+        "total_error_replies": 0
+      },
+      "auth": {
+        "usage_usec": 4045882,
+        "throttled_usec": 0,
+        "cpuWaitUs": 143817,
+        "rbytes": 4096,
+        "wbytes": 28672,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 87382153,
+        "rxDrop": 0,
+        "tx": 15074455,
+        "txDrop": 0
+      },
+      "iam": {
+        "usage_usec": 5507802,
+        "throttled_usec": 0,
+        "cpuWaitUs": 174266,
+        "rbytes": 4096,
+        "wbytes": 28672,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 34876554,
+        "rxDrop": 0,
+        "tx": 46602060,
+        "txDrop": 0
+      },
+      "member": {
+        "usage_usec": 158464,
+        "throttled_usec": 0,
+        "cpuWaitUs": 12659,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 23176,
+        "rxDrop": 0,
+        "tx": 41981,
+        "txDrop": 0
+      },
+      "gateway": {
+        "usage_usec": 2036174,
+        "throttled_usec": 0,
+        "cpuWaitUs": 109965,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 39607969,
+        "rxDrop": 0,
+        "tx": 36455771,
+        "txDrop": 0
+      },
+      "security": {
+        "usage_usec": 91887,
+        "throttled_usec": 0,
+        "cpuWaitUs": 14122,
+        "rbytes": 0,
+        "wbytes": 24576,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 1194,
+        "rxDrop": 0,
+        "tx": 1578,
+        "txDrop": 0
+      },
+      "bff": {
+        "usage_usec": 76874,
+        "throttled_usec": 0,
+        "cpuWaitUs": 10957,
+        "rbytes": 0,
+        "wbytes": 12288,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 885,
+        "rxDrop": 0,
+        "tx": 1205,
+        "txDrop": 0
+      },
+      "file": {
+        "usage_usec": 128174,
+        "throttled_usec": 0,
+        "cpuWaitUs": 36286,
+        "rbytes": 0,
+        "wbytes": 16384,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 24462,
+        "rxDrop": 0,
+        "tx": 37558,
+        "txDrop": 0
+      },
+      "edge": {
+        "usage_usec": 210101,
+        "throttled_usec": 0,
+        "cpuWaitUs": 5264,
+        "rbytes": 0,
+        "wbytes": 53248,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 32428115,
+        "rxDrop": 0,
+        "tx": 1298337,
+        "txDrop": 0,
+        "rxLoop": 32859331,
+        "rxDropLoop": 0,
+        "txLoop": 32859331,
+        "txDropLoop": 0
+      },
+      "minio": {
+        "usage_usec": 12748,
+        "throttled_usec": 0,
+        "cpuWaitUs": 3319,
+        "rbytes": 0,
+        "wbytes": 4096,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0
+      },
+      "redis": {
+        "usage_usec": 166888,
+        "throttled_usec": 0,
+        "cpuWaitUs": 10365,
+        "rbytes": 0,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 931416,
+        "rxDrop": 0,
+        "tx": 6661194,
+        "txDrop": 0
+      },
+      "mysql": {
+        "usage_usec": 2448482,
+        "throttled_usec": 0,
+        "cpuWaitUs": 325301,
+        "rbytes": 831488,
+        "wbytes": 10559488,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 17983371,
+        "rxDrop": 0,
+        "tx": 107044006,
+        "txDrop": 0
+      },
+      "bg": {
+        "usage_usec": 28095831,
+        "throttled_usec": 0,
+        "cpuWaitUs": 22107,
+        "rbytes": 0,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 0,
+        "rxDrop": 0,
+        "tx": 0,
+        "txDrop": 0
+      },
+      "load": {
+        "usage_usec": 917019,
+        "throttled_usec": 0,
+        "cpuWaitUs": 24431,
+        "rbytes": 798720,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0
+      },
+      "iam-file": {
+        "usage_usec": 196532,
+        "throttled_usec": 0,
+        "cpuWaitUs": 28383,
+        "rbytes": 0,
+        "wbytes": 36864,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 50450,
+        "rxDrop": 0,
+        "tx": 78887,
+        "txDrop": 0
+      },
+      "auth-file": {
+        "usage_usec": 125182,
+        "throttled_usec": 0,
+        "cpuWaitUs": 30860,
+        "rbytes": 0,
+        "wbytes": 32768,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 29387,
+        "rxDrop": 0,
+        "tx": 41848,
+        "txDrop": 0
+      },
+      "filedb": {
+        "usage_usec": 41667,
+        "throttled_usec": 0,
+        "cpuWaitUs": 22128,
+        "rbytes": 4096,
+        "wbytes": 0,
+        "ListenDrops": 0,
+        "ListenOverflows": 0,
+        "rx": 4900,
+        "rxDrop": 0,
+        "tx": 9062,
+        "txDrop": 0
+      },
+      "mysqlRoles": {
+        "auth": {
+          "count": 32472,
+          "ns": 868035345,
+          "lockNs": 13474000,
+          "selects": 18024,
+          "selectNs": 659452831,
+          "rows": 22816,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "auth-file": {
+          "count": 72,
+          "ns": 3422545,
+          "lockNs": 9000,
+          "selects": 24,
+          "selectNs": 2064751,
+          "rows": 16,
+          "connections": [
+            8,
+            8
+          ]
+        },
+        "iam": {
+          "count": 17239,
+          "ns": 1170207011,
+          "lockNs": 5566000,
+          "selects": 17015,
+          "selectNs": 1148525085,
+          "rows": 713074,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "iam-file": {
+          "count": 338,
+          "ns": 33376478,
+          "lockNs": 56000,
+          "selects": 114,
+          "selectNs": 4338177,
+          "rows": 361,
+          "connections": [
+            8,
+            8
+          ]
+        },
+        "member": {
+          "count": 89,
+          "ns": 27150957,
+          "lockNs": 43000,
+          "selects": 28,
+          "selectNs": 1625248,
+          "rows": 68,
+          "connections": [
+            7,
+            8
+          ]
+        },
+        "security": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            6,
+            6
+          ]
+        },
+        "gateway": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        },
+        "bff": {
+          "count": 0,
+          "ns": 0,
+          "lockNs": 0,
+          "selects": 0,
+          "selectNs": 0,
+          "rows": 0,
+          "connections": [
+            0,
+            0
+          ]
+        }
+      },
+      "gc": {
+        "auth": [
+          10,
+          22
+        ],
+        "iam": [
+          21,
+          35
+        ],
+        "member": [
+          0,
+          0
+        ],
+        "file": [
+          0,
+          0
+        ],
+        "gateway": [
+          8,
+          10
+        ],
+        "iam-file": [
+          0,
+          0
+        ],
+        "auth-file": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "timingPassed": false,
+  "checks": [
+    {
+      "index": 1,
+      "baselines": [
+        0,
+        2
+      ],
+      "stability": {
+        "members.plan": {
+          "deltaMs": -25.672746,
+          "growthPct": -58.56482213368405,
+          "spreadPct": 141.34082475193952,
+          "over": false,
+          "band": "unstable"
+        },
+        "members.http": {
+          "deltaMs": -25.701,
+          "growthPct": -60.74259111619102,
+          "spreadPct": 154.72898707087933,
+          "over": false,
+          "band": "unstable"
+        },
+        "bootstrap.plan": {
+          "deltaMs": -24.213045,
+          "growthPct": -64.03702763060502,
+          "spreadPct": 178.06377896923084,
+          "over": false,
+          "band": "unstable"
+        },
+        "bootstrap.http": {
+          "deltaMs": -24.886708,
+          "growthPct": -66.38875026799768,
+          "spreadPct": 197.51943411014216,
+          "over": false,
+          "band": "unstable"
+        }
+      },
+      "sides": [
+        {
+          "members.plan": {
+            "deltaMs": -8.113583,
+            "growthPct": -18.508754196449523,
+            "spreadPct": 22.712567483712608,
+            "over": true,
+            "band": "unstable",
+            "alert10": false,
+            "absoluteOver": true,
+            "allowedDeltaMs": 8.7672924,
+            "growth95": [
+              -62.90998639257403,
+              88.26463434471854
+            ]
+          },
+          "members.http": {
+            "deltaMs": -6.991792,
+            "growthPct": -16.524631828545793,
+            "spreadPct": 19.795817844858178,
+            "over": true,
+            "band": "unstable",
+            "alert10": false,
+            "absoluteOver": true,
+            "allowedDeltaMs": 8.4622666,
+            "growth95": [
+              -62.94282522868582,
+              97.66098415798646
+            ]
+          },
+          "bootstrap.plan": {
+            "deltaMs": -6.960002,
+            "growthPct": -18.40734366053779,
+            "spreadPct": 22.560049502439224,
+            "over": true,
+            "band": "unstable",
+            "alert10": false,
+            "absoluteOver": true,
+            "allowedDeltaMs": 7.5622014,
+            "growth95": [
+              -58.95127331730328,
+              69.927821132497
+            ]
+          },
+          "bootstrap.http": {
+            "deltaMs": -7.116917,
+            "growthPct": -18.985364612751,
+            "spreadPct": 23.43448751204172,
+            "over": true,
+            "band": "unstable",
+            "alert10": false,
+            "absoluteOver": true,
+            "allowedDeltaMs": 7.4972666,
+            "growth95": [
+              -59.273377410587,
+              74.89275389465404
+            ]
+          }
+        },
+        {
+          "members.plan": {
+            "deltaMs": 17.559163,
+            "growthPct": 96.67164472291903,
+            "spreadPct": 96.67164472291903,
+            "over": true,
+            "band": "unstable",
+            "alert10": true,
+            "absoluteOver": true,
+            "allowedDeltaMs": 3.6327432,
+            "growth95": [
+              34.0356680062138,
+              202.40351784283015
+            ]
+          },
+          "members.http": {
+            "deltaMs": 18.709208,
+            "growthPct": 112.6359597968325,
+            "spreadPct": 112.6359597968325,
+            "over": true,
+            "band": "unstable",
+            "alert10": true,
+            "absoluteOver": true,
+            "allowedDeltaMs": 3.3220666,
+            "growth95": [
+              44.91345013136667,
+              222.28897626818403
+            ]
+          },
+          "bootstrap.plan": {
+            "deltaMs": 17.253043,
+            "growthPct": 126.87962357888631,
+            "spreadPct": 126.87962357888631,
+            "over": true,
+            "band": "unstable",
+            "alert10": true,
+            "absoluteOver": true,
+            "allowedDeltaMs": 3.0,
+            "growth95": [
+              43.81725954758107,
+              205.8349353791725
+            ]
+          },
+          "bootstrap.http": {
+            "deltaMs": 17.769791,
+            "growthPct": 141.0342847505382,
+            "spreadPct": 141.0342847505382,
+            "over": true,
+            "band": "unstable",
+            "alert10": true,
+            "absoluteOver": true,
+            "allowedDeltaMs": 3.0,
+            "growth95": [
+              49.449710917934624,
+              227.81286839241127
+            ]
+          }
+        }
+      ],
+      "passed": false
+    }
+  ],
+  "windows": [
+    {
+      "members": {
+        "n": 500,
+        "plan": [
+          43.836462,
+          133.223504
+        ],
+        "http": [
+          42.311333,
+          132.240084
+        ],
+        "dispatch": [
+          2.743385,
+          3.77001
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          41.836917,
+          128.480875
+        ],
+        "body": [
+          0.743959,
+          3.5195
+        ],
+        "verify": [
+          0.296,
+          0.473166
+        ]
+      },
+      "bootstrap": {
+        "n": 500,
+        "plan": [
+          37.811007,
+          92.942176
+        ],
+        "http": [
+          37.486333,
+          92.647125
+        ],
+        "dispatch": [
+          2.052215,
+          2.85334
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          37.461875,
+          92.631167
+        ],
+        "body": [
+          0.019542,
+          0.035125
+        ],
+        "verify": [
+          0.0725,
+          0.128625
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 500,
+        "plan": [
+          35.722879,
+          66.052795
+        ],
+        "http": [
+          35.319541,
+          63.828
+        ],
+        "dispatch": [
+          1.383887,
+          2.229508
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          35.012542,
+          63.786709
+        ],
+        "body": [
+          0.672917,
+          2.056959
+        ],
+        "verify": [
+          0.314291,
+          0.498792
+        ]
+      },
+      "bootstrap": {
+        "n": 500,
+        "plan": [
+          30.851005,
+          60.842046
+        ],
+        "http": [
+          30.369416,
+          60.581125
+        ],
+        "dispatch": [
+          1.208379,
+          2.324426
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          30.354166,
+          60.559084
+        ],
+        "body": [
+          0.022041,
+          0.031
+        ],
+        "verify": [
+          0.0765,
+          0.097292
+        ]
+      }
+    },
+    {
+      "members": {
+        "n": 500,
+        "plan": [
+          18.163716,
+          21.160717
+        ],
+        "http": [
+          16.610333,
+          19.886167
+        ],
+        "dispatch": [
+          3.776052,
+          5.20634
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          16.424,
+          19.337792
+        ],
+        "body": [
+          0.201292,
+          0.355542
+        ],
+        "verify": [
+          0.244125,
+          0.275791
+        ]
+      },
+      "bootstrap": {
+        "n": 500,
+        "plan": [
+          13.597962,
+          15.592839
+        ],
+        "http": [
+          12.599625,
+          14.569875
+        ],
+        "dispatch": [
+          2.797924,
+          3.690797
+        ],
+        "queue": [
+          0.0,
+          0.0
+        ],
+        "headers": [
+          12.585583,
+          14.559
+        ],
+        "body": [
+          0.015041,
+          0.019375
+        ],
+        "verify": [
+          0.057542,
+          0.065375
+        ]
+      }
+    }
+  ]
+}

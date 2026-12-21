@@ -1,0 +1,654 @@
+{
+  "hot": [
+    {
+      "seconds": 59.764,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3272.62,
+      "MiBPerCpuSecond": 3272.94
+    },
+    {
+      "seconds": 59.629,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3365.88,
+      "MiBPerCpuSecond": 3366.21
+    },
+    {
+      "seconds": 59.576,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3317.32,
+      "MiBPerCpuSecond": 3317.62
+    },
+    {
+      "seconds": 59.763,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3341.19,
+      "MiBPerCpuSecond": 3341.5
+    },
+    {
+      "seconds": 59.865,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3352.59,
+      "MiBPerCpuSecond": 3352.9
+    },
+    {
+      "seconds": 59.691,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3362.39,
+      "MiBPerCpuSecond": 3362.69
+    },
+    {
+      "seconds": 59.61,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3298.24,
+      "MiBPerCpuSecond": 3298.54
+    },
+    {
+      "seconds": 59.828,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3286.2,
+      "MiBPerCpuSecond": 3286.5
+    },
+    {
+      "seconds": 59.502,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3373.08,
+      "MiBPerCpuSecond": 3373.38
+    },
+    {
+      "seconds": 59.814,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3286.98,
+      "MiBPerCpuSecond": 3287.27
+    },
+    {
+      "seconds": 59.718,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3309.43,
+      "MiBPerCpuSecond": 3309.74
+    },
+    {
+      "seconds": 59.696,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3362.08,
+      "MiBPerCpuSecond": 3362.38
+    },
+    {
+      "seconds": 59.815,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3355.43,
+      "MiBPerCpuSecond": 3355.74
+    },
+    {
+      "seconds": 59.737,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3342.68,
+      "MiBPerCpuSecond": 3342.98
+    },
+    {
+      "seconds": 59.969,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3329.71,
+      "MiBPerCpuSecond": 3330.0
+    },
+    {
+      "seconds": 59.505,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3372.9,
+      "MiBPerCpuSecond": 3373.19
+    },
+    {
+      "seconds": 59.651,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3467.66,
+      "MiBPerCpuSecond": 3467.9
+    },
+    {
+      "seconds": 59.966,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3398.17,
+      "MiBPerCpuSecond": 3398.46
+    },
+    {
+      "seconds": 59.535,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3422.82,
+      "MiBPerCpuSecond": 3423.11
+    },
+    {
+      "seconds": 59.715,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3446.78,
+      "MiBPerCpuSecond": 3447.04
+    },
+    {
+      "seconds": 59.82,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3457.83,
+      "MiBPerCpuSecond": 3458.08
+    },
+    {
+      "seconds": 59.8,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3373.37,
+      "MiBPerCpuSecond": 3373.66
+    },
+    {
+      "seconds": 59.713,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3344.01,
+      "MiBPerCpuSecond": 3344.32
+    },
+    {
+      "seconds": 59.659,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3467.17,
+      "MiBPerCpuSecond": 3467.41
+    },
+    {
+      "seconds": 59.774,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3340.57,
+      "MiBPerCpuSecond": 3340.87
+    },
+    {
+      "seconds": 59.704,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3361.66,
+      "MiBPerCpuSecond": 3361.98
+    },
+    {
+      "seconds": 59.562,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3438.45,
+      "MiBPerCpuSecond": 3438.73
+    },
+    {
+      "seconds": 59.728,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3446.04,
+      "MiBPerCpuSecond": 3446.3
+    },
+    {
+      "seconds": 59.883,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3420.0,
+      "MiBPerCpuSecond": 3420.29
+    },
+    {
+      "seconds": 59.84,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3405.32,
+      "MiBPerCpuSecond": 3405.62
+    },
+    {
+      "seconds": 59.92,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3469.14,
+      "MiBPerCpuSecond": 3469.37
+    },
+    {
+      "seconds": 34.742,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3419.01,
+      "MiBPerCpuSecond": 3419.42
+    },
+    {
+      "seconds": 34.845,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3379.51,
+      "MiBPerCpuSecond": 3379.69
+    },
+    {
+      "seconds": 34.714,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3392.33,
+      "MiBPerCpuSecond": 3392.72
+    },
+    {
+      "seconds": 34.801,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3413.26,
+      "MiBPerCpuSecond": 3413.44
+    },
+    {
+      "seconds": 34.732,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3420.06,
+      "MiBPerCpuSecond": 3420.45
+    },
+    {
+      "seconds": 34.584,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3345.79,
+      "MiBPerCpuSecond": 3346.19
+    },
+    {
+      "seconds": 34.745,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3330.3,
+      "MiBPerCpuSecond": 3330.68
+    },
+    {
+      "seconds": 34.61,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3432.09,
+      "MiBPerCpuSecond": 3432.26
+    },
+    {
+      "seconds": 34.72,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3332.71,
+      "MiBPerCpuSecond": 3333.1
+    },
+    {
+      "seconds": 34.826,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3352.0,
+      "MiBPerCpuSecond": 3352.39
+    },
+    {
+      "seconds": 34.704,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3422.77,
+      "MiBPerCpuSecond": 3422.95
+    },
+    {
+      "seconds": 34.457,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3417.55,
+      "MiBPerCpuSecond": 3417.96
+    },
+    {
+      "seconds": 34.693,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3394.34,
+      "MiBPerCpuSecond": 3394.73
+    },
+    {
+      "seconds": 34.844,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3379.6,
+      "MiBPerCpuSecond": 3379.78
+    },
+    {
+      "seconds": 34.588,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3434.29,
+      "MiBPerCpuSecond": 3434.68
+    }
+  ],
+  "hot-repeat": [
+    {
+      "seconds": 34.598,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3374.09,
+      "MiBPerCpuSecond": 3374.27
+    },
+    {
+      "seconds": 34.808,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3294.85,
+      "MiBPerCpuSecond": 3295.03
+    },
+    {
+      "seconds": 34.616,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3372.32,
+      "MiBPerCpuSecond": 3372.71
+    },
+    {
+      "seconds": 34.787,
+      "cpuPct": 100.0,
+      "MiBPerWallSecond": 3296.82,
+      "MiBPerCpuSecond": 3296.98
+    },
+    {
+      "seconds": 34.596,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3374.28,
+      "MiBPerCpuSecond": 3374.45
+    }
+  ],
+  "low": [
+    {
+      "seconds": 59.44,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3273.24,
+      "MiBPerCpuSecond": 3273.53
+    },
+    {
+      "seconds": 59.812,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3372.7,
+      "MiBPerCpuSecond": 3373.02
+    },
+    {
+      "seconds": 59.871,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3318.05,
+      "MiBPerCpuSecond": 3318.34
+    },
+    {
+      "seconds": 59.662,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3346.88,
+      "MiBPerCpuSecond": 3347.17
+    },
+    {
+      "seconds": 59.703,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3361.7,
+      "MiBPerCpuSecond": 3362.01
+    },
+    {
+      "seconds": 59.635,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3365.55,
+      "MiBPerCpuSecond": 3365.86
+    },
+    {
+      "seconds": 59.646,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3296.23,
+      "MiBPerCpuSecond": 3296.52
+    },
+    {
+      "seconds": 59.528,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3285.61,
+      "MiBPerCpuSecond": 3285.91
+    },
+    {
+      "seconds": 59.785,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3374.23,
+      "MiBPerCpuSecond": 3374.53
+    },
+    {
+      "seconds": 59.819,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3286.72,
+      "MiBPerCpuSecond": 3286.99
+    },
+    {
+      "seconds": 59.87,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3301.02,
+      "MiBPerCpuSecond": 3301.32
+    },
+    {
+      "seconds": 59.637,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3365.43,
+      "MiBPerCpuSecond": 3365.73
+    },
+    {
+      "seconds": 59.451,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3358.74,
+      "MiBPerCpuSecond": 3359.05
+    },
+    {
+      "seconds": 59.423,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3343.1,
+      "MiBPerCpuSecond": 3343.41
+    },
+    {
+      "seconds": 59.476,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3322.87,
+      "MiBPerCpuSecond": 3323.17
+    },
+    {
+      "seconds": 59.58,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3368.67,
+      "MiBPerCpuSecond": 3368.98
+    },
+    {
+      "seconds": 59.567,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3455.32,
+      "MiBPerCpuSecond": 3455.58
+    },
+    {
+      "seconds": 59.631,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3382.92,
+      "MiBPerCpuSecond": 3383.24
+    },
+    {
+      "seconds": 59.584,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3419.98,
+      "MiBPerCpuSecond": 3420.28
+    },
+    {
+      "seconds": 59.843,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3439.43,
+      "MiBPerCpuSecond": 3439.7
+    },
+    {
+      "seconds": 59.72,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3446.48,
+      "MiBPerCpuSecond": 3446.74
+    },
+    {
+      "seconds": 59.775,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3357.64,
+      "MiBPerCpuSecond": 3357.95
+    },
+    {
+      "seconds": 59.554,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3335.72,
+      "MiBPerCpuSecond": 3336.06
+    },
+    {
+      "seconds": 59.913,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3469.56,
+      "MiBPerCpuSecond": 3469.79
+    },
+    {
+      "seconds": 59.918,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3332.58,
+      "MiBPerCpuSecond": 3332.88
+    },
+    {
+      "seconds": 59.791,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3356.77,
+      "MiBPerCpuSecond": 3357.08
+    },
+    {
+      "seconds": 59.841,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3456.65,
+      "MiBPerCpuSecond": 3456.9
+    },
+    {
+      "seconds": 59.968,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3449.33,
+      "MiBPerCpuSecond": 3449.6
+    },
+    {
+      "seconds": 59.754,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3427.38,
+      "MiBPerCpuSecond": 3427.67
+    },
+    {
+      "seconds": 59.752,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3393.23,
+      "MiBPerCpuSecond": 3393.52
+    },
+    {
+      "seconds": 59.628,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3469.0,
+      "MiBPerCpuSecond": 3469.24
+    },
+    {
+      "seconds": 34.587,
+      "cpuPct": 100.0,
+      "MiBPerWallSecond": 3434.33,
+      "MiBPerCpuSecond": 3434.5
+    },
+    {
+      "seconds": 34.598,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3374.1,
+      "MiBPerCpuSecond": 3374.49
+    },
+    {
+      "seconds": 34.457,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3387.91,
+      "MiBPerCpuSecond": 3388.31
+    },
+    {
+      "seconds": 34.769,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3416.35,
+      "MiBPerCpuSecond": 3416.54
+    },
+    {
+      "seconds": 34.465,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3416.83,
+      "MiBPerCpuSecond": 3417.22
+    },
+    {
+      "seconds": 34.66,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3338.44,
+      "MiBPerCpuSecond": 3338.88
+    },
+    {
+      "seconds": 34.495,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3324.73,
+      "MiBPerCpuSecond": 3324.91
+    },
+    {
+      "seconds": 34.603,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3432.77,
+      "MiBPerCpuSecond": 3432.95
+    },
+    {
+      "seconds": 34.818,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3323.31,
+      "MiBPerCpuSecond": 3323.7
+    },
+    {
+      "seconds": 34.624,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3341.95,
+      "MiBPerCpuSecond": 3342.32
+    },
+    {
+      "seconds": 34.984,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3424.63,
+      "MiBPerCpuSecond": 3424.8
+    },
+    {
+      "seconds": 34.772,
+      "cpuPct": 99.98,
+      "MiBPerWallSecond": 3416.09,
+      "MiBPerCpuSecond": 3416.63
+    },
+    {
+      "seconds": 34.71,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3392.71,
+      "MiBPerCpuSecond": 3393.11
+    },
+    {
+      "seconds": 34.604,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3373.51,
+      "MiBPerCpuSecond": 3373.73
+    },
+    {
+      "seconds": 34.601,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3432.96,
+      "MiBPerCpuSecond": 3433.35
+    }
+  ],
+  "low-repeat": [
+    {
+      "seconds": 34.573,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3376.51,
+      "MiBPerCpuSecond": 3376.77
+    },
+    {
+      "seconds": 34.595,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3285.54,
+      "MiBPerCpuSecond": 3285.72
+    },
+    {
+      "seconds": 34.911,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3343.84,
+      "MiBPerCpuSecond": 3344.26
+    },
+    {
+      "seconds": 34.765,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3122.24,
+      "MiBPerCpuSecond": 3122.48
+    },
+    {
+      "seconds": 34.694,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3364.78,
+      "MiBPerCpuSecond": 3365.08
+    }
+  ],
+  "extra": [
+    {
+      "seconds": 34.659,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3368.12,
+      "MiBPerCpuSecond": 3368.55
+    },
+    {
+      "seconds": 34.864,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3260.25,
+      "MiBPerCpuSecond": 3260.7
+    },
+    {
+      "seconds": 34.712,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3333.46,
+      "MiBPerCpuSecond": 3333.73
+    },
+    {
+      "seconds": 34.868,
+      "cpuPct": 99.99,
+      "MiBPerWallSecond": 3259.86,
+      "MiBPerCpuSecond": 3260.31
+    },
+    {
+      "seconds": 34.651,
+      "cpuPct": 99.98,
+      "MiBPerWallSecond": 3368.94,
+      "MiBPerCpuSecond": 3369.53
+    }
+  ]
+}

@@ -1,0 +1,1473 @@
+{
+  "protocol": "FC1",
+  "cacheMiB": 1,
+  "latencyQuantilesMs": [
+    "p50",
+    "p95",
+    "p99",
+    "max"
+  ],
+  "networkBytesWindow": "including drain",
+  "peaksUnits": [
+    "RSS MiB",
+    "threads",
+    "CPU percent"
+  ],
+  "display": {
+    "browser": [
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 259,
+        "lastMs": 260,
+        "listMs": 105,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 252,
+        "lastMs": 252,
+        "listMs": 83,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 228,
+        "lastMs": 228,
+        "listMs": 88,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 242,
+        "lastMs": 242,
+        "listMs": 74,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 232,
+        "lastMs": 232,
+        "listMs": 85,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 239,
+        "lastMs": 255,
+        "listMs": 79,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 249,
+        "lastMs": 249,
+        "listMs": 100,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 235,
+        "lastMs": 235,
+        "listMs": 97,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 226,
+        "lastMs": 226,
+        "listMs": 89,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 244,
+        "lastMs": 244,
+        "listMs": 73,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 239,
+        "lastMs": 239,
+        "listMs": 77,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 225,
+        "lastMs": 226,
+        "listMs": 73,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 226,
+        "lastMs": 242,
+        "listMs": 107,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 212,
+        "lastMs": 213,
+        "listMs": 105,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 230,
+        "lastMs": 246,
+        "listMs": 104,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 242,
+        "lastMs": 242,
+        "listMs": 107,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 235,
+        "lastMs": 235,
+        "listMs": 81,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 208,
+        "lastMs": 208,
+        "listMs": 90,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 226,
+        "lastMs": 226,
+        "listMs": 90,
+        "batches": [
+          50
+        ]
+      },
+      {
+        "count": 50,
+        "colors": 50,
+        "firstMs": 223,
+        "lastMs": 224,
+        "listMs": 74,
+        "batches": [
+          50
+        ]
+      }
+    ],
+    "background": {
+      "scenario": "mix",
+      "networkBytes": {
+        "edgeRx": 4171920787,
+        "edgeTx": 4224992850,
+        "minioRx": 22511858,
+        "minioTx": 4074351663
+      },
+      "avatarPages": 4,
+      "fileBytesPeak": {
+        "heap": 185688328.0,
+        "weight": 1034882.0,
+        "reserved": 2097152.0
+      },
+      "speedMiBps": 8,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 39.493,
+      "downloadFirstByteMs": [
+        165.37,
+        1692.33,
+        2186.82,
+        2186.82
+      ],
+      "verifiedBySlot": [
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "streamSamples": {
+        "2": 1,
+        "4": 4,
+        "5": 75
+      },
+      "duration": 80,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 160
+        },
+        "bootstrap": {
+          "200": 160
+        },
+        "photos": {
+          "200": 800
+        },
+        "download": {
+          "200": 35
+        }
+      },
+      "errors": {},
+      "traffic": {
+        "members": 6744800,
+        "download": 3312878467,
+        "photos": 577931600,
+        "bootstrap": 872960
+      },
+      "metrics": {
+        "auth": 4245.0,
+        "iam": 878.0,
+        "transfer": 878.0,
+        "fc1-file": 878.0,
+        "in-service-iam": 368.0,
+        "gets": 30649.0,
+        "hits": 10764.0,
+        "cached": 73.0
+      },
+      "latency": {
+        "members": [
+          79.7,
+          110.94,
+          127.83,
+          168.39
+        ],
+        "bootstrap": [
+          56.16,
+          80.77,
+          82.55,
+          90.76
+        ],
+        "photos": [
+          132.17,
+          177.01,
+          210.13,
+          325.81
+        ],
+        "download": [
+          12000.72,
+          13512.29,
+          13981.79,
+          13981.79
+        ]
+      },
+      "peaks": {
+        "auth": [
+          651.8,
+          84,
+          135.0
+        ],
+        "iam": [
+          668.28,
+          102,
+          78.1
+        ],
+        "bff": [
+          140.31,
+          71,
+          2.4
+        ],
+        "gateway": [
+          360.2,
+          55,
+          21.3
+        ],
+        "security": [
+          308.08,
+          77,
+          0.6
+        ],
+        "member": [
+          447.61,
+          92,
+          9.7
+        ],
+        "file": [
+          532.59,
+          168,
+          189.6
+        ]
+      },
+      "queue": {
+        "active": 8.0,
+        "queued": 3.0,
+        "inflight": 8.0,
+        "cached": 73.0
+      },
+      "sampleCount": 80,
+      "meanCpuPercent": {
+        "auth": 78.24,
+        "iam": 42.69,
+        "bff": 0.18,
+        "gateway": 6.9,
+        "security": 0.16,
+        "member": 0.94,
+        "file": 39.51
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034815.0,
+        "heap": 169192232.0,
+        "reserved": 0.0
+      }
+    }
+  },
+  "trials": [
+    {
+      "scenario": "warm",
+      "networkBytes": {
+        "edgeRx": 14923366772,
+        "edgeTx": 15122683986,
+        "minioRx": 76744457,
+        "minioTx": 14554288902
+      },
+      "avatarPages": 4,
+      "fileBytesPeak": {
+        "heap": 189208784.0,
+        "weight": 1034900.0,
+        "reserved": 2097152.0
+      },
+      "speedMiBps": 8,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 39.869,
+      "downloadFirstByteMs": [
+        120.02,
+        174.81,
+        1658.81,
+        2158.91
+      ],
+      "verifiedBySlot": [
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "streamSamples": {
+        "2": 1,
+        "4": 14,
+        "5": 284,
+        "3": 1
+      },
+      "duration": 300,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 600
+        },
+        "bootstrap": {
+          "200": 600
+        },
+        "photos": {
+          "200": 3000
+        },
+        "download": {
+          "200": 125
+        }
+      },
+      "errors": {},
+      "traffic": {
+        "members": 25293000,
+        "download": 12541768363,
+        "photos": 2167243500,
+        "bootstrap": 3273600
+      },
+      "metrics": {
+        "auth": 14900.0,
+        "iam": 3125.0,
+        "transfer": 3125.0,
+        "fc1-file": 3125.0,
+        "in-service-iam": 1200.0,
+        "gets": 107249.0,
+        "hits": 42751.0
+      },
+      "latency": {
+        "members": [
+          70.09,
+          84.6,
+          91.4,
+          107.31
+        ],
+        "bootstrap": [
+          48.24,
+          60.1,
+          86.67,
+          103.84
+        ],
+        "photos": [
+          117.09,
+          139.62,
+          154.82,
+          200.85
+        ],
+        "download": [
+          12000.6,
+          12019.49,
+          13214.64,
+          13998.61
+        ]
+      },
+      "peaks": {
+        "auth": [
+          654.31,
+          97,
+          81.7
+        ],
+        "iam": [
+          556.44,
+          100,
+          78.8
+        ],
+        "bff": [
+          279.09,
+          71,
+          15.0
+        ],
+        "gateway": [
+          392.41,
+          55,
+          22.7
+        ],
+        "security": [
+          162.64,
+          78,
+          2.1
+        ],
+        "member": [
+          534.72,
+          93,
+          15.3
+        ],
+        "file": [
+          495.36,
+          168,
+          39.6
+        ]
+      },
+      "queue": {
+        "active": 8.0,
+        "queued": 7.0,
+        "inflight": 8.0,
+        "cached": 73.0
+      },
+      "sampleCount": 300,
+      "meanCpuPercent": {
+        "auth": 58.82,
+        "iam": 32.05,
+        "bff": 0.16,
+        "gateway": 3.66,
+        "security": 0.15,
+        "member": 0.78,
+        "file": 19.52
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034880.0,
+        "heap": 74696560.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "base",
+      "networkBytes": {
+        "edgeRx": 91441122,
+        "edgeTx": 91186960,
+        "minioRx": 1463898,
+        "minioTx": 1276038579
+      },
+      "avatarPages": 0,
+      "fileBytesPeak": {
+        "heap": 126952576.0,
+        "weight": 1034880.0,
+        "reserved": 0.0
+      },
+      "speedMiBps": 0,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 0.0,
+      "downloadFirstByteMs": [],
+      "verifiedBySlot": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "streamSamples": {
+        "0": 894
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "bootstrap": 9820794
+      },
+      "metrics": {
+        "auth": 7200.0,
+        "in-service-iam": 3600.0
+      },
+      "latency": {
+        "members": [
+          169.14,
+          190.3,
+          196.03,
+          208.92
+        ],
+        "bootstrap": [
+          136.38,
+          153.23,
+          159.01,
+          170.4
+        ],
+        "photos": [],
+        "download": []
+      },
+      "peaks": {
+        "auth": [
+          647.25,
+          88,
+          43.7
+        ],
+        "iam": [
+          534.45,
+          100,
+          26.1
+        ],
+        "bff": [
+          278.66,
+          68,
+          4.2
+        ],
+        "gateway": [
+          387.62,
+          55,
+          12.9
+        ],
+        "security": [
+          162.39,
+          76,
+          2.2
+        ],
+        "member": [
+          511.06,
+          91,
+          12.6
+        ],
+        "file": [
+          465.59,
+          167,
+          12.2
+        ]
+      },
+      "queue": {
+        "active": 0.0,
+        "queued": 0.0,
+        "inflight": 0.0,
+        "cached": 73.0
+      },
+      "sampleCount": 894,
+      "meanCpuPercent": {
+        "auth": 29.85,
+        "iam": 17.5,
+        "bff": 0.24,
+        "gateway": 1.98,
+        "security": 0.26,
+        "member": 1.43,
+        "file": 0.88
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034880.0,
+        "heap": 93809528.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "mix",
+      "networkBytes": {
+        "edgeRx": 44764166812,
+        "edgeTx": 45408199864,
+        "minioRx": 313884408,
+        "minioTx": 45482917941
+      },
+      "avatarPages": 4,
+      "fileBytesPeak": {
+        "heap": 189571912.0,
+        "weight": 1034968.0,
+        "reserved": 2097152.0
+      },
+      "speedMiBps": 8,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 39.945,
+      "downloadFirstByteMs": [
+        122.54,
+        182.06,
+        665.82,
+        2165.66
+      ],
+      "verifiedBySlot": [
+        75,
+        75,
+        75,
+        75,
+        75
+      ],
+      "streamSamples": {
+        "2": 1,
+        "4": 46,
+        "5": 851
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {
+          "200": 9000
+        },
+        "download": {
+          "200": 375
+        }
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "download": 37697093715,
+        "photos": 6501730500,
+        "bootstrap": 9820794
+      },
+      "metrics": {
+        "auth": 44700.0,
+        "iam": 9375.0,
+        "transfer": 9375.0,
+        "fc1-file": 9375.0,
+        "in-service-iam": 3600.0,
+        "gets": 450000.0
+      },
+      "latency": {
+        "members": [
+          70.14,
+          83.17,
+          89.51,
+          121.83
+        ],
+        "bootstrap": [
+          47.33,
+          57.47,
+          64.15,
+          91.5
+        ],
+        "photos": [
+          115.62,
+          133.75,
+          149.35,
+          197.6
+        ],
+        "download": [
+          12000.59,
+          12005.97,
+          12611.23,
+          13858.37
+        ]
+      },
+      "peaks": {
+        "auth": [
+          605.8,
+          85,
+          74.7
+        ],
+        "iam": [
+          673.69,
+          99,
+          53.2
+        ],
+        "bff": [
+          244.23,
+          68,
+          6.0
+        ],
+        "gateway": [
+          384.83,
+          55,
+          12.8
+        ],
+        "security": [
+          177.22,
+          75,
+          4.4
+        ],
+        "member": [
+          484.02,
+          91,
+          9.1
+        ],
+        "file": [
+          521.41,
+          168,
+          50.8
+        ]
+      },
+      "queue": {
+        "active": 8.0,
+        "queued": 2.0,
+        "inflight": 8.0,
+        "cached": 73.0
+      },
+      "sampleCount": 898,
+      "meanCpuPercent": {
+        "auth": 58.11,
+        "iam": 29.4,
+        "bff": 0.11,
+        "gateway": 2.18,
+        "security": 0.11,
+        "member": 0.56,
+        "file": 19.98
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034958.0,
+        "heap": 120875400.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "base",
+      "networkBytes": {
+        "edgeRx": 91444034,
+        "edgeTx": 91101011,
+        "minioRx": 1492872,
+        "minioTx": 1278979711
+      },
+      "avatarPages": 0,
+      "fileBytesPeak": {
+        "heap": 187984264.0,
+        "weight": 1034958.0,
+        "reserved": 0.0
+      },
+      "speedMiBps": 0,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 0.0,
+      "downloadFirstByteMs": [],
+      "verifiedBySlot": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "streamSamples": {
+        "0": 894
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "bootstrap": 9820797
+      },
+      "metrics": {
+        "auth": 7200.0,
+        "in-service-iam": 3600.0
+      },
+      "latency": {
+        "members": [
+          170.68,
+          190.34,
+          196.92,
+          210.38
+        ],
+        "bootstrap": [
+          135.61,
+          152.41,
+          159.49,
+          177.29
+        ],
+        "photos": [],
+        "download": []
+      },
+      "peaks": {
+        "auth": [
+          632.31,
+          85,
+          44.5
+        ],
+        "iam": [
+          581.33,
+          99,
+          25.8
+        ],
+        "bff": [
+          159.14,
+          68,
+          2.6
+        ],
+        "gateway": [
+          284.7,
+          55,
+          12.0
+        ],
+        "security": [
+          130.47,
+          75,
+          2.6
+        ],
+        "member": [
+          344.69,
+          92,
+          10.7
+        ],
+        "file": [
+          439.95,
+          168,
+          9.1
+        ]
+      },
+      "queue": {
+        "active": 0.0,
+        "queued": 0.0,
+        "inflight": 0.0,
+        "cached": 73.0
+      },
+      "sampleCount": 894,
+      "meanCpuPercent": {
+        "auth": 30.31,
+        "iam": 17.31,
+        "bff": 0.23,
+        "gateway": 1.84,
+        "security": 0.24,
+        "member": 1.19,
+        "file": 0.77
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034958.0,
+        "heap": 85958368.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "mix",
+      "networkBytes": {
+        "edgeRx": 44772360942,
+        "edgeTx": 45401011768,
+        "minioRx": 314111388,
+        "minioTx": 45516681363
+      },
+      "avatarPages": 4,
+      "fileBytesPeak": {
+        "heap": 189098864.0,
+        "weight": 1034979.0,
+        "reserved": 2097152.0
+      },
+      "speedMiBps": 8,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 39.951,
+      "downloadFirstByteMs": [
+        109.67,
+        263.19,
+        671.55,
+        2173.93
+      ],
+      "verifiedBySlot": [
+        75,
+        75,
+        75,
+        75,
+        75
+      ],
+      "streamSamples": {
+        "2": 1,
+        "4": 53,
+        "5": 844
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {
+          "200": 9000
+        },
+        "download": {
+          "200": 375
+        }
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "download": 37702418515,
+        "photos": 6501730500,
+        "bootstrap": 9820791
+      },
+      "metrics": {
+        "auth": 44700.0,
+        "iam": 9375.0,
+        "transfer": 9375.0,
+        "fc1-file": 9375.0,
+        "in-service-iam": 3600.0,
+        "gets": 450000.0
+      },
+      "latency": {
+        "members": [
+          70.42,
+          85.44,
+          99.54,
+          153.59
+        ],
+        "bootstrap": [
+          47.99,
+          68.44,
+          78.24,
+          87.33
+        ],
+        "photos": [
+          115.52,
+          133.21,
+          148.29,
+          224.76
+        ],
+        "download": [
+          12000.57,
+          12001.09,
+          12647.43,
+          13878.17
+        ]
+      },
+      "peaks": {
+        "auth": [
+          626.92,
+          85,
+          85.5
+        ],
+        "iam": [
+          582.44,
+          101,
+          44.9
+        ],
+        "bff": [
+          280.2,
+          67,
+          15.3
+        ],
+        "gateway": [
+          268.39,
+          55,
+          7.0
+        ],
+        "security": [
+          122.97,
+          75,
+          2.4
+        ],
+        "member": [
+          331.03,
+          91,
+          5.8
+        ],
+        "file": [
+          426.92,
+          169,
+          29.0
+        ]
+      },
+      "queue": {
+        "active": 8.0,
+        "queued": 7.0,
+        "inflight": 8.0,
+        "cached": 73.0
+      },
+      "sampleCount": 898,
+      "meanCpuPercent": {
+        "auth": 58.1,
+        "iam": 29.37,
+        "bff": 0.12,
+        "gateway": 2.09,
+        "security": 0.11,
+        "member": 0.48,
+        "file": 19.56
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034953.0,
+        "heap": 165846048.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "base",
+      "networkBytes": {
+        "edgeRx": 91408163,
+        "edgeTx": 91200070,
+        "minioRx": 1418202,
+        "minioTx": 1253555113
+      },
+      "avatarPages": 0,
+      "fileBytesPeak": {
+        "heap": 183671840.0,
+        "weight": 1034953.0,
+        "reserved": 0.0
+      },
+      "speedMiBps": 0,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 0.0,
+      "downloadFirstByteMs": [],
+      "verifiedBySlot": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "streamSamples": {
+        "0": 894
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {},
+        "download": {}
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "bootstrap": 9820794
+      },
+      "metrics": {
+        "auth": 7200.0,
+        "in-service-iam": 3600.0
+      },
+      "latency": {
+        "members": [
+          169.8,
+          189.75,
+          195.46,
+          208.49
+        ],
+        "bootstrap": [
+          135.59,
+          152.59,
+          159.34,
+          164.96
+        ],
+        "photos": [],
+        "download": []
+      },
+      "peaks": {
+        "auth": [
+          551.73,
+          84,
+          45.3
+        ],
+        "iam": [
+          526.36,
+          99,
+          25.0
+        ],
+        "bff": [
+          113.03,
+          67,
+          5.9
+        ],
+        "gateway": [
+          254.02,
+          54,
+          9.7
+        ],
+        "security": [
+          90.73,
+          74,
+          3.1
+        ],
+        "member": [
+          330.05,
+          90,
+          10.4
+        ],
+        "file": [
+          346.64,
+          164,
+          7.9
+        ]
+      },
+      "queue": {
+        "active": 0.0,
+        "queued": 0.0,
+        "inflight": 0.0,
+        "cached": 73.0
+      },
+      "sampleCount": 894,
+      "meanCpuPercent": {
+        "auth": 30.09,
+        "iam": 17.27,
+        "bff": 0.23,
+        "gateway": 1.81,
+        "security": 0.24,
+        "member": 1.16,
+        "file": 0.75
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034953.0,
+        "heap": 95160504.0,
+        "reserved": 0.0
+      }
+    },
+    {
+      "scenario": "mix",
+      "networkBytes": {
+        "edgeRx": 44762434010,
+        "edgeTx": 45369439036,
+        "minioRx": 312970554,
+        "minioTx": 45537403568
+      },
+      "avatarPages": 4,
+      "fileBytesPeak": {
+        "heap": 187912680.0,
+        "weight": 1034968.0,
+        "reserved": 2097152.0
+      },
+      "speedMiBps": 8,
+      "staggered": false,
+      "bytesPerFile": 100666980,
+      "downloadMiBps": 39.948,
+      "downloadFirstByteMs": [
+        106.53,
+        186.99,
+        679.5,
+        2183.83
+      ],
+      "verifiedBySlot": [
+        75,
+        75,
+        75,
+        75,
+        75
+      ],
+      "streamSamples": {
+        "2": 1,
+        "4": 50,
+        "5": 847
+      },
+      "duration": 900,
+      "rps": 2,
+      "results": {
+        "members": {
+          "200": 1800
+        },
+        "bootstrap": {
+          "200": 1800
+        },
+        "photos": {
+          "200": 9000
+        },
+        "download": {
+          "200": 375
+        }
+      },
+      "errors": {},
+      "traffic": {
+        "members": 75879000,
+        "download": 37699666003,
+        "photos": 6501730500,
+        "bootstrap": 9820794
+      },
+      "metrics": {
+        "auth": 44700.0,
+        "iam": 9375.0,
+        "transfer": 9375.0,
+        "fc1-file": 9375.0,
+        "in-service-iam": 3600.0,
+        "gets": 450000.0
+      },
+      "latency": {
+        "members": [
+          69.07,
+          82.2,
+          89.6,
+          118.63
+        ],
+        "bootstrap": [
+          47.51,
+          69.44,
+          83.38,
+          104.31
+        ],
+        "photos": [
+          114.54,
+          133.92,
+          149.98,
+          188.69
+        ],
+        "download": [
+          12000.58,
+          12001.15,
+          12438.98,
+          14169.58
+        ]
+      },
+      "peaks": {
+        "auth": [
+          524.17,
+          86,
+          89.0
+        ],
+        "iam": [
+          628.45,
+          100,
+          48.3
+        ],
+        "bff": [
+          137.97,
+          67,
+          3.1
+        ],
+        "gateway": [
+          253.17,
+          54,
+          7.4
+        ],
+        "security": [
+          97.92,
+          74,
+          1.8
+        ],
+        "member": [
+          329.81,
+          90,
+          4.5
+        ],
+        "file": [
+          379.11,
+          168,
+          27.9
+        ]
+      },
+      "queue": {
+        "active": 8.0,
+        "queued": 0.0,
+        "inflight": 8.0,
+        "cached": 73.0
+      },
+      "sampleCount": 898,
+      "meanCpuPercent": {
+        "auth": 57.69,
+        "iam": 29.3,
+        "bff": 0.11,
+        "gateway": 2.09,
+        "security": 0.11,
+        "member": 0.39,
+        "file": 19.58
+      },
+      "last": {
+        "queued": 0.0,
+        "active": 0.0,
+        "inflight": 0.0,
+        "weight": 1034953.0,
+        "heap": 78846176.0,
+        "reserved": 0.0
+      }
+    }
+  ],
+  "ipBrowserDefaultCache": [
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 244,
+      "lastMs": 244,
+      "listMs": 121,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 226,
+      "lastMs": 227,
+      "listMs": 128,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 197,
+      "lastMs": 197,
+      "listMs": 106,
+      "batches": [
+        50
+      ]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 221,
+      "lastMs": 222,
+      "listMs": 117,
+      "batches": [
+        50
+      ]
+    }
+  ],
+  "abortedWarmupWithBuilds": {
+    "sample": 30,
+    "membersP95Ms": 2647.08,
+    "bootstrapP95Ms": 2277.35,
+    "photos429": 51,
+    "photos503": 10,
+    "incomplete": 6,
+    "errorThreshold": 100
+  },
+  "ipStorageFault": {
+    "default": {
+      "batches": 24,
+      "throttled": 16,
+      "active": 64,
+      "reservedBytes": 16777216
+    },
+    "limited": {
+      "threads": 2,
+      "queue": 4,
+      "parallel": 2,
+      "throttledByConcurrentBatches": {
+        "20": [
+          17,
+          17,
+          17
+        ],
+        "80": [
+          74,
+          73
+        ],
+        "128": [
+          120
+        ]
+      },
+      "unavailable503": 0,
+      "peakActive": 2,
+      "peakQueued": 4,
+      "peakInflight": 6,
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "recoveredItemsPerGroup": 8
+    }
+  }
+}

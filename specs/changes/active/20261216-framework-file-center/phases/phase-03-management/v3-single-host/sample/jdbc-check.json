@@ -1,0 +1,10 @@
+{
+  "gateway": {
+    "manifestMatched": true,
+    "actual": "dc4f27e3374eceb1e3d97cfb1dd4db6111c8f08dae59af66813d01ca5bc6d4be"
+  },
+  "bff": {
+    "manifestMatched": false,
+    "actual": "5de53b7dda688683b0695ab595ba5a86d422cce7ea07c7351fd4beac503f67e9"
+  }
+}

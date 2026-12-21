@@ -1,0 +1,224 @@
+{
+  "writer": {
+    "baseline": {
+      "start": 1797554792021,
+      "loginReady": 1797554792761,
+      "end": 1797554793679,
+      "rounds": 5,
+      "cycleMs": [
+        406,
+        138,
+        121,
+        131,
+        122
+      ]
+    },
+    "continuity": {
+      "start": 1797554811716,
+      "loginReady": 1797554812355,
+      "end": 1797554816872,
+      "rounds": 30,
+      "cycleMs": [
+        198,
+        155,
+        168,
+        164,
+        156,
+        165,
+        167,
+        143,
+        144,
+        138,
+        143,
+        137,
+        139,
+        153,
+        140,
+        137,
+        141,
+        177,
+        177,
+        157,
+        141,
+        146,
+        136,
+        144,
+        131,
+        132,
+        150,
+        158,
+        147,
+        133
+      ]
+    },
+    "gateway": {
+      "start": 1797554874537,
+      "loginReady": 1797554875167,
+      "end": 1797554876766,
+      "rounds": 12,
+      "cycleMs": [
+        160,
+        117,
+        123,
+        122,
+        128,
+        131,
+        125,
+        124,
+        173,
+        153,
+        122,
+        121
+      ]
+    },
+    "filedown": {
+      "start": 1797554905199,
+      "loginReady": 1797554905723,
+      "end": 1797554907117,
+      "rounds": 12,
+      "cycleMs": [
+        142,
+        116,
+        118,
+        116,
+        113,
+        118,
+        114,
+        110,
+        111,
+        112,
+        114,
+        110
+      ]
+    },
+    "mindown": {
+      "start": 1797554936181,
+      "loginReady": 1797554936698,
+      "end": 1797554938098,
+      "rounds": 12,
+      "cycleMs": [
+        141,
+        116,
+        132,
+        124,
+        119,
+        112,
+        110,
+        113,
+        108,
+        109,
+        103,
+        113
+      ]
+    },
+    "up": {
+      "start": 1797554946380,
+      "loginReady": 1797554947243,
+      "end": 1797554949703,
+      "rounds": 20,
+      "cycleMs": [
+        192,
+        161,
+        118,
+        126,
+        113,
+        113,
+        118,
+        108,
+        109,
+        110,
+        111,
+        118,
+        124,
+        123,
+        111,
+        111,
+        111,
+        112,
+        121,
+        149
+      ]
+    },
+    "post": {
+      "start": 1797555476198,
+      "loginReady": 1797555476672,
+      "end": 1797555476829,
+      "rounds": 1,
+      "cycleMs": [
+        157
+      ]
+    }
+  },
+  "faults": {
+    "gateway": {
+      "tests": {
+        "case": "gateway",
+        "start": 1797554873.0715816,
+        "end": 1797554903.0986276,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "isolatedAtAndLastCheck": [
+        "Fri Dec 18 08:47:52 CST 2026",
+        "Fri Dec 18 08:48:23 CST 2026"
+      ]
+    },
+    "filedown": {
+      "tests": {
+        "case": "file",
+        "start": 1797554904.0319846,
+        "end": 1797554934.0613441,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "isolatedAtAndLastCheck": [
+        "Fri Dec 18 08:48:23 CST 2026",
+        "Fri Dec 18 08:48:54 CST 2026"
+      ]
+    },
+    "mindown": {
+      "tests": {
+        "case": "storage",
+        "start": 1797554935.03064,
+        "end": 1797554935.19778,
+        "fileStatus": 503,
+        "members": 200,
+        "bootstrap": 200,
+        "distinctRefs": 50,
+        "fallback": 0
+      },
+      "isolatedAtAndLastCheck": [
+        "Fri Dec 18 08:48:54 CST 2026",
+        "Fri Dec 18 08:48:58 CST 2026"
+      ]
+    }
+  },
+  "restored": [
+    "{\"case\": \"healthy\", \"start\": 1797554940.064262, \"end\": 1797554940.0923994, \"fileStatus\": 200, \"members\": 200, \"bootstrap\": 200, \"distinctRefs\": 50, \"fallback\": 0}",
+    "5 路下载、超限响应、匿名拒绝、业务隔离和取消后 Range 校验通过"
+  ],
+  "upload": {
+    "mgmt2": [
+      "PUT 4 throttled 2",
+      "BOUND 4",
+      "PUT 1 throttled 0",
+      "BOUND 1",
+      "expired versions rejected",
+      "same-key receipt verified"
+    ],
+    "up.log": [
+      "PUT 4 throttled 2",
+      "BOUND 4",
+      "PUT 1 throttled 0",
+      "BOUND 1",
+      "expired versions rejected",
+      "same-key receipt verified"
+    ]
+  }
+}
