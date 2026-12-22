@@ -111,7 +111,14 @@ class IdentitySchemaTest(unittest.TestCase):
         import xml.etree.ElementTree as ET
         mapper = (SCHEMA_DIRECTORY.parents[1] / "ingot-service/ingot-iam/ingot-iam-provider/src/main/resources/"
                   "mapper/IamIdentityMapper.xml")
-        select = ET.parse(mapper).getroot().find("select[@id='" + domain.lower() + "']")
+        root = ET.parse(mapper).getroot()
+        select = root.find("select[@id='" + domain.lower() + "']")
+        # ElementTree 不解析 MyBatis include。展开实际的成员关系片段，保留其后的条件。
+        for include in select.findall("include"):
+            fragment = root.find("sql[@id='" + include.attrib["refid"] + "']")
+            self.assertIsNotNone(fragment, include.attrib["refid"])
+            self.assertEqual(0, len(fragment), "成员关系片段包含动态 SQL，需同步调整测试")
+            include.text = fragment.text
         query = "".join(select.itertext())
         # Synthetic fixtures only. Includes the memberId condition and executes production mapper SQL.
         for key, value in {"accountId": str(account_id), "memberId": str(member_id),
