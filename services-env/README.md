@@ -1,5 +1,7 @@
 # Ingot 环境准备与配置
 
+涉及 File 时先核对五库初始化选择。服务启动后还须按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)验证来源、私有入口与双站代理，Setup 不会自动开放文件通道。
+
 Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
 
 **有 IDEA 时，在右侧 Gradle 面板双击任务。只用终端时，从仓库根目录执行对应脚本。** 两种入口使用相同的环境配置和验证逻辑。每个环境只有一个配置文件：DEV 是 `services-env/env.gradle`，TEST、PROD 是[环境根目录](#test-和-prod)下的 `test/env.gradle` 和 `prod/env.gradle`。环境接入、初始化和镜像交付选项都写在这一个文件里。
@@ -305,7 +307,7 @@ release {
 
 ```groovy
 initialize {
-    databases = ['iam', 'auth', 'member', 'security']
+    databases = ['iam', 'auth', 'member', 'security', 'file']
     nacos = true
     ledger = true
     apply = false

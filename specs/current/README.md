@@ -33,7 +33,6 @@
 - [security / session-safety](./security/session-safety/README.md)：账本权威sid、AT/RT撤销、强制下线与安全中心会话/并发策略。
 - [gateway / header-conventions](./gateway/header-conventions/README.md)：网关自定义 Header 命名与内部头安全约定。
 - [framework / oss](./framework/oss/README.md)：对象访问 URL 预签名与失败回退原始路径。
-- [framework / download-center](./framework/download-center/README.md)：导出任务异步生成、按人隔离保存，并在保留期内签发下载链接。
 
 
 - [framework / field-access-control](./framework/field-access-control/README.md)：集中字段目录、注解绑定、逐对象可见性、编辑/筛选门禁与缓存。

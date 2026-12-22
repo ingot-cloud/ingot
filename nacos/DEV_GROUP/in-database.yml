@@ -80,7 +80,7 @@ spring:
       async-init: true
 
     # MyBatis配置优化
-    # 仅四个数据库消费者提供账号；BFF/Gateway 不需要 MYSQL_* 凭据。
+    # 仅五个数据库消费者提供账号；BFF/Gateway 不需要 MYSQL_* 凭据。
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
 mybatis-plus:

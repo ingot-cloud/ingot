@@ -22,7 +22,7 @@
 
 **唯一绑定类**：`com.ingot.framework.security.recording.config.SecurityEventProperties`（`ingot-security-recording` 模块）
 
-各服务 Nacos：L3（`enabled` / `target` / `source-module` / `categories` / `retention`）在对应 `in-service-*.yml`；六服务的 `delivery` / `mysql` 默认值在 `in-common.yml`。完整字段说明与三场景样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。落点地图见 [config-governance](../../security/config-governance/SPEC.md)。
+各服务 Nacos：L3（`enabled` / `target` / `source-module` / `categories` / `retention`）在对应 `in-service-*.yml`；七服务的 `delivery` / `mysql` 默认值在 `in-common.yml`。完整字段说明与三场景样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml)。落点地图见 [config-governance](../../security/config-governance/SPEC.md)。
 
 | 键 | 说明 |
 |---|---|

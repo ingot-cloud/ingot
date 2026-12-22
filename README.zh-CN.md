@@ -38,6 +38,7 @@ Ingot 是一个面向 SaaS 与多租户应用的企业级微服务平台。项�
 | `ingot-iam-provider` | 权限、角色、应用、组织和租户管理 |
 | `ingot-member-provider` | 会员与用户领域能力 |
 | `ingot-security-provider` | 集中的安全策略与安全事件能力 |
+| `ingot-file-provider` | 文件引用、授权传输、空间治理与分享 · [文件中心部署与回退](./deploy/services/FILE-CENTER.md) |
 
 ## 技术栈
 
@@ -82,13 +83,13 @@ cd ingot
 
 ### 本地运行
 
-六个服务依赖 MySQL、Redis、Nacos 和 MinIO，并需要准备相应的数据库与配置数据：
+七个服务依赖 MySQL、Redis、Nacos 和 MinIO，并需要准备相应的数据库与配置数据：
 
 - 中间件定义：[`deploy/middleware/standalone`](./deploy/middleware/standalone/)
 - 数据库结构与迁移：[`databases`](./databases/)
 - Nacos 配置集：[`nacos`](./nacos/)
 
-从仓库根目录运行以下命令，按[首次准备六服务环境](./services-env/README.md)接入团队环境或初始化独立 DEV，核对 Nacos 和数据库后在 IDEA 启动。
+从仓库根目录运行以下命令，按[首次准备七服务环境](./services-env/README.md)接入团队环境或初始化独立 DEV，核对 Nacos 和数据库后在 IDEA 启动。
 
 ```bash
 ./services-env/setup.sh
@@ -102,7 +103,7 @@ cd ingot
 ./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
-使用 Docker Compose 或 Swarm 直接部署时，请查看[六服务部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
+使用 Docker Compose 或 Swarm 直接部署时，请查看[七服务部署指南](./deploy/services/README.md)。在本地环境之外使用仓库提供的配置前，请检查并替换其中的示例凭证、密钥、网络配置和存储路径。
 
 ### 打包、发布与交付
 
@@ -112,7 +113,7 @@ cd ingot
 
 ## 文档导航
 
-- [首次准备六服务环境](./services-env/README.md)
+- [首次准备七服务环境](./services-env/README.md)
 - [服务器交付手册](./docs/guides/deployment/SERVER-DELIVERY.md)：从填写 `env.gradle` 到服务器运行的完整步骤
 - [构建与交付指南](./deploy/release/README.md)涵盖在线与离线包、客户配置、目标机部署和 CI
 - [文档中心](./docs/README.md)：产品方向、模块文档、部署、性能和故障排查

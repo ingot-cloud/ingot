@@ -1,5 +1,7 @@
 # 服务器交付手册（TEST / PROD）
 
+交付 File 前按[文件中心部署与回退](../../../deploy/services/FILE-CENTER.md)核对服务范围、私有桶、受信入口和两个站点。仅交付前端 dist 或启动七服务不会启用 FC1。
+
 **从一台准备机生成交付包，传到服务器，用包内脚本部署。** TEST 和 PROD 的步骤完全相同，本页用 TEST 举例。做 PROD 时把任务名里的 `Test` 换成 `Prod`，把目录 `test` 换成 `prod`。
 
 本机开发环境（DEV）不走这条路，见[环境准备手册](../../../services-env/README.md)。
@@ -74,9 +76,9 @@ ingotEnvironment {
 | 材料 | 用途 |
 |---|---|
 | `compose.env` | 服务器编排使用的变量 |
-| `runtime/` | 六个服务的运行变量 |
+| `runtime/` | 七个服务的运行变量 |
 | `field-keys/` | IAM、Member 的私有文件。加密随包按服务自动选取，普通包初装另行投递 |
-| `nacos/TEST_GROUP/` | 13 份要发布到 Nacos 的配置 |
+| `nacos/TEST_GROUP/` | 14 份要发布到 Nacos 的配置 |
 
 同一目录的 `secrets.json` 和 `field-keys/` 都要纳入[成套备份](./SECRETS-RECOVERY.md)。丢失后无法重新生成同一套密钥。
 
@@ -158,7 +160,7 @@ cd /srv/incoming/ingot-…/
 
 | 场景 | `delivery` 写法 | 包里有什么 |
 |---|---|---|
-| 首次交付 | 不写 `services`；`middleware = ['mysql', 'redis', 'minio', 'nacos']` | 六个服务、四个中间件、初装 SQL |
+| 首次交付 | 不写 `services`；`middleware = ['mysql', 'redis', 'minio', 'nacos']` | 七个服务、四个中间件、初装 SQL |
 | 只更新 IAM | `services = ['iam']`；去掉 `middleware` | 一个服务镜像 |
 | 更新 IAM 和 Gateway | `services = ['iam', 'gateway']` | 两个服务镜像 |
 | 只更新 MySQL | `services = []`；`middleware = ['mysql']` | 一个中间件，不构建任何服务 |

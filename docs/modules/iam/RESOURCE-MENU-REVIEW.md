@@ -1,5 +1,7 @@
 # IAM 功能资源、操作与菜单盘点
 
+> 历史评审，保留当时的菜单和接口。现行权限与文件读取请查阅[新库授权目录](../../../databases/iam/README.md)、[文件中心](../../../specs/current/framework/file-center/SPEC.md)和[下载中心](../../../specs/current/framework/download-center/README.md)。
+
 2026-11-06 · 评审稿
 
 本次以 `ingot@014af921` 的正式 IAM 初始化数据为基线，以 `ingot-admin@d17ff4d` 的平台端和组织端为主入口，并核对 Auth、IAM、Member、Security 的后台接口。微信小程序单列为用户侧接入。统计对应新建库，现有库可能保留自定义应用、菜单、资源和角色配置，实际差异待只读比对。[初始化清单](../../../databases/iam/manifest.json) · [正式种子](../../../databases/iam/006_bootstrap.sql) · [部署入口](../../../deploy/services/SAME-ORIGIN-LOGIN.md)
@@ -29,7 +31,7 @@
 | 初始化文档计数陈旧 | `databases/iam/README.md` 的正式种子摘要仍写 4 个应用、155 项操作、38 个菜单和 70 条关联。 | 按初始化生成结果更新文档与计数断言。 |
 | 小程序仍使用旧接口前缀 | 本机小程序源代码的注册、个人资料请求仍指向 `/pms/v1/app/…`，当前 Member 控制器位于 `/v1/app/…`，仓库网关路由使用 `/member/**`。 | 用目标环境验证 OAuth 入口、代理重写和小程序兼容要求后统一路径。自助资料只允许本人的 App 用户身份，注册继续由注册协议校验。 |
 
-上传证据见 IAM 与 Member 的 `OSSCommonAPI`、`AbstractS3OssService.uploadFile` 及管理台 `packages/admin-core/src/api/common/oss.ts`。工作台与诊断的权限关联见种子生成源。小程序路径是本机代码现状，目标环境是否另有代理重写需核实。[IAM 控制器](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/web/v1) · [网关路由](../../../nacos/PROD_GROUP/in-service-gateway.yml)
+上传证据见 IAM 与 Member 的 `OSSCommonAPI`、`AbstractS3OssService.uploadFile` 及管理台 `packages/admin-core/src/api/common/oss.ts`。工作台与诊断的权限关联见种子生成源。小程序路径是本机代码现状，目标环境是否另有代理重写需核实。[现行 IAM HTTP 接口](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/interfaces/http/) · [网关路由](../../../nacos/PROD_GROUP/in-service-gateway.yml)
 
 ## 命名与授权口径
 

@@ -87,7 +87,7 @@ Feign/HTTP 上报 → 校验 → `SecurityEventEnqueue` → 异步 Store；HTTP 
 
 ## 8. 配置
 
-唯一 `@ConfigurationProperties`：`com.ingot.framework.security.recording.config.SecurityEventProperties`（前缀 `ingot.security.event`）。六服务从 `in-common.yml` 读取 `delivery` 和 `mysql` 默认值。MySQL 写入参数仅在选用本地 MySQL Store 时生效。各 `in-service-*.yml` 控制事件开关、来源、类别、目标、保留和优先级覆盖。Auth、BFF、Gateway 投递到中心，IAM、Member、Security 在本地写入。Recording 队列与 Auth 身份账本 outbox 各自维护。字段说明与样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml) 与 [README](./README.md)。落点见 [config-governance](../../security/config-governance/SPEC.md)。
+唯一 `@ConfigurationProperties`：`com.ingot.framework.security.recording.config.SecurityEventProperties`（前缀 `ingot.security.event`）。七服务从 `in-common.yml` 读取 `delivery` 和 `mysql` 默认值。MySQL 写入参数仅在选用本地 MySQL Store 时生效。各 `in-service-*.yml` 控制事件开关、来源、类别、目标、保留和优先级覆盖。Auth、BFF、Gateway、File 投递到中心，IAM、Member、Security 在本地写入。Recording 队列与 Auth 身份账本 outbox 各自维护。字段说明与样例见 [example.yml](../../../../ingot-framework/ingot-security/ingot-security-recording/example.yml) 与 [README](./README.md)。落点见 [config-governance](../../security/config-governance/SPEC.md)。
 
 ## 9. 稳定态
 

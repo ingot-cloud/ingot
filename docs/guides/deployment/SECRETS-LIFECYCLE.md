@@ -80,7 +80,7 @@ python3 -B services-env/secrets_ops.py sync --env test
 | 用途 | 操作与退出证据 |
 |---|---|
 | JWT | `new` 使用全新小写 UUID。已签发的 RS256 令牌保留至实际过期及宽限。调用账本维护的 `jwt-rotate` 或 `jwt-revoke`，`LEDGER_JWT_KID` 为被替换或被吊销的真实 kid，`LEDGER_JWT_LIFETIME` 与 `LEDGER_JWT_GRACE` 按站点原配置填写 ISO Duration。到期轮换抢先完成时读取实际 kid 重新规划。检查签发、缓存验签、JWKS、网关及资源服务 |
-| HMAC | bff、gateway、iam、member、security 到 Auth 各有一把密钥。`auth-mutation` 为 Auth 到 IAM，`iam-mutation` 反向。新版本分别用 `INGOT_MAC_<调用方 UTF-8 小写十六进制>_<版本 UTF-8 小写十六进制>` 注入两端，值为独立随机密钥的 Base64，至少 32 字节。先装接收能力及材料，确认后改发 `HS256-v2`。`until` 规定上一版的绝对截止时间，不得晚于计划过期。泄露时按方向立即吊销 |
+| HMAC | bff、gateway、iam、member、security、file 到 Auth 各有一把常规密钥。file-entry 另按[文件入口清单](./SECRETS-INVENTORY.md)单独核对，不能复用 file 的密钥。`auth-mutation` 为 Auth 到 IAM，`iam-mutation` 反向。新版本分别用 `INGOT_MAC_<调用方 UTF-8 小写十六进制>_<版本 UTF-8 小写十六进制>` 注入两端，值为独立随机密钥的 Base64，至少 32 字节。先装接收能力及材料，确认后改发 `HS256-v2`。`until` 规定上一版的绝对截止时间，不得晚于计划过期。泄露时按方向立即吊销 |
 | 数据库字段 | `field-iam` 与 `field-member` 使用 AES256GCM 或 SM4GCM。先用 [Setup 预装](./FIELD-CRYPTO.md#密钥策略与轮换)，按服务重新生成[加密交付包](./FIELD-CRYPTO.md#test-和-prod-加密交付)并升级。[独立部署](../../../deploy/services/README.md#加密交付)也要先预装、确认所有副本就绪，再单独激活。外置部署按节点分发后重建容器，核验新旧密文同读。受管节点收齐准备回执后按用途签发新版本。吊销后验证拒绝，密钥留存与在线解密许可分开 |
 | 字段索引 | `fieldindex-iam` 与 `fieldindex-member` 使用 HMAC-SHA256。禁止普通轮换。索引材料被吊销时先停用相关服务并核查恢复条件 |
 | 账本 | 新版加入 Auth 加密密钥环并保留旧版。轮换填写 `limit`。`ledgerMaintain` 的 `references` 统计每个物理表的封装版本。`rewrap` 每次只处理 `LEDGER_TABLE` 指定表的 `LEDGER_BATCH` 条旧密文。逐批记录 changed、conflicts、invalid，暂停即停止调用。冲突重新读。损坏行先隔离，必要时用 `LEDGER_SKIPPED` 跳过已记录的故障数量继续排查，最后归零全量复核。对备份副本独立运行统计。被吊销的历史钥匙只可在隔离换写进程中读取。在线和备份、未决交易、审计、损坏行未全部销账前不得销毁 |

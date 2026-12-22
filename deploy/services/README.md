@@ -1,5 +1,7 @@
 # 七服务部署入口
 
+新装、升级或启用文件能力前先读[文件中心部署与回退](./FILE-CENTER.md)。普通七服务编排默认关闭 FC1。文件入口使用下方的接收端隔离清单，旧实例池仅供核对历史环境。
+
 本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
 
 TEST 和 PROD 可以直接使用带有[受保护配置](../release/README.md#受保护的客户配置)的客户包。独立 Compose 或 Swarm 入口自动安装本次服务的运行配置和字段密钥。仅需单独持有 age 解密凭据，Worker 无需接收任何字段密钥文件。需要由工具编排数据库、Nacos 或中间件安装时，选择包根的 `deploy.sh` 流程。
@@ -128,9 +130,9 @@ Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保�
 
 ## 外置模式的准备和部署
 
-1. 构建并选择匹配 test/prod profile 的七服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。
-2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。七服务资源总量和并发容量按目标规格验证。
-3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 13 文件中核对。
+1. 构建并选择匹配 test/prod profile 的七服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。File 使用 ingot/file、FILE_VERSION、ingot-file 和 in-service-file。
+2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member、File 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。七服务资源总量和并发容量按目标规格验证。
+3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 14 份配置文件中核对。
 4. 在本Group的in-database.yml显式设置ingot.security.ledger.storage-mode=standalone或group-replication，DEV/TEST/PROD均支持两者；编排的standalone/Swarm不决定数据库拓扑。核对Auth/IAM的表、控制实例、落盘/UTC/时钟与秘密；GR模式另核对集群条件。配置整理不执行迁移/初始化，既有增量脚本及独立维护步骤见Nacos总入口。
 5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3、PyYAML、cryptography 和 OpenSSL。使用 SM2 时，PATH 中的 openssl 必须能从 SM2 私钥导出公钥，否则预检拒绝放行。预检不会证明远端服务已就绪。
 

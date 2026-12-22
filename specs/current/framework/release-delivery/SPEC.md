@@ -12,8 +12,8 @@ TEST 与 PROD 可以构建全部七个服务，按 `delivery.services` 或 `-Pin
 
 `setup.sh init --env <环境>` 和 `ingotInitDev/Test/Prod` 先校验已生成的环境文件和配置快照，再处理 `initialize` 选择的目标。NEW 显式设置 `apply = true` 后可由 Setup 接续执行。IMPORT 必须另行调用 init。单库初始化不连接未选服务或 Nacos。
 
-- 按服务合并公共与专属连接变量。空库使用与全量包相同的四份 [初装 SQL](../../../../databases/init/) 和对应增量。表集合和最终结构指纹一致则跳过，未知结构拒绝执行。环境 CLI 不登记交付历史。
-- IAM 仅创建要求改密的平台账号，只有 DEV 可使用缺省口令。Auth 注册本环境的两端 BFF 客户端，Member 保留内置角色，Security 写入正式策略。
+- 按服务合并公共与专属连接变量。空库使用与全量包相同的五份 [初装 SQL](../../../../databases/init/) 和对应增量。表集合和最终结构指纹一致则跳过，未知结构拒绝执行。环境 CLI 不登记交付历史。
+- IAM 仅创建要求改密的平台账号，只有 DEV 可使用缺省口令。Auth 注册本环境的两端 BFF 客户端，Member 保留内置角色，Security 写入正式策略。File 初始化独立文件库，文件通道另按[部署手册](../../../../deploy/services/FILE-CENTER.md)接入。
 - 发布对应 Group 的已校验快照。创建缺失的业务 namespace 和 Data ID，相同内容跳过。环境 CLI 需要显式 overwrite 才可覆盖差异。签名清单与密钥引用属于公开配置，匹配的传输私钥只进入 BFF、IAM 和 Member 的运行环境。
 - Auth 九张账本表全空时先初始化再提升。只有 PREPARE 控制行时续办提升，REQUIRED 跳过，其他未识别状态拒绝自动接管。账本维护与 Auth 使用相同的存储模式。
 
@@ -41,6 +41,8 @@ TEST 与 PROD 可以构建全部七个服务，按 `delivery.services` 或 `-Pin
 
 - 原有静态目录搭配 `proxyDir` 和分端版本。
 - `webBundle` 搭配独立核准的 `webSha256`。第 3 版 `web.json` 登记所选应用、代理模板、站点工具和镜像。OFFLINE 接收 pack，ONLINE 接收 push。组装时核对环境、架构、h2、文件摘要、镜像索引和镜像身份，在线包保留仓库摘要并移除镜像 TAR。
+
+启用 FC1 时使用同版 Web 包。文件准入脚本与规则、私有代理模板、离线生成器及其依赖受 nginx 目录摘要约束。旧版普通同源模板不启用文件通道。
 
 Gradle 将核验后的前端包放入 `frontend/`，在 `components.proxy.web` 记录清单和入口脚本摘要。站点核验后单独运行 `frontend/deploy.sh`。证书与入口状态由前端部署工具管理，后端交付不会自动执行前端脚本或发布入口注册。
 

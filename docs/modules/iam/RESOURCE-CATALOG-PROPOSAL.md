@@ -1,5 +1,7 @@
 # IAM 功能目录与授权补齐 SDD 方案
 
+> 历史评审，保留当时的菜单和接口。现行权限与文件读取请查阅[新库授权目录](../../../databases/iam/README.md)、[文件中心](../../../specs/current/framework/file-center/SPEC.md)和[下载中心](../../../specs/current/framework/download-center/README.md)。
+
 2026-11-06 · 方案评审
 
 本方案覆盖两个管理端的五个 IAM 应用，定义资源、操作、菜单和显示名称，重点补齐上传、用户组、组织工作台及权限诊断。系统尚未上线，新目录可直接启用规范后的编码。开发验证使用新建隔离库和重新创建的测试角色。现有业务页面 URL、routeName 和 viewPath 继续作为前端契约。现状及证据见 [功能目录评审稿](RESOURCE-MENU-REVIEW.md)。

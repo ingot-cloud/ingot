@@ -62,6 +62,8 @@
 | IAM | iam | RESOURCE | IAM、Auth：IAM_AUTHORITY_HMAC_KEY |
 | Member | member | RESOURCE | Member、Auth：MEMBER_AUTHORITY_HMAC_KEY |
 | Security | security | RESOURCE | Security、Auth：SECURITY_AUTHORITY_HMAC_KEY |
+| File | file | RESOURCE | File 与 Auth 共享 FILE_AUTHORITY_HMAC_KEY |
+| 文件专用入口 | file-entry | FILE_ENTRY | File 与 Auth 单独配置 FILE_ENTRY_AUTHORITY_HMAC_KEY |
 
 这些 HMAC 密钥为 Base64，解码后至少 32 字节；不同服务、不同环境分别管理。同名变量不会在两个进程之间自动同步。Auth 还会检查实际 Cookie/AT；服务认证成功不能代替用户身份。权威故障仍为 503，不回退 Redis 或 JWT-only。
 
@@ -182,6 +184,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | BFF | 5400 / 6400 | /actuator/health |
 | Gateway | 7980 / 8798 | /actuator/health |
 | Security | 5050 / 6050 | /actuator/health |
+| File | 5500 / 6500 | /actuator/health |
 
 端口可通过实例环境覆盖，覆盖后探针也要匹配；管理地址继续绑定回环。环境文件改动要重建容器/更新任务，`docker restart` 不会重新读取 env_file。真实验证还要覆盖登录/退出、资源鉴权、依赖失败 503、敏感日志、上传/下载与事件投递。
 
@@ -213,6 +216,8 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 现有实际环境文件需要按新清单逐项迁移，但保留本地原内容作为核对依据；不要为补齐新变量随机替换在用密钥。三组升级应协调应用、Nacos、环境和部署模板，不先给旧实例推送尚缺变量的新配置。回退使用成套且兼容持久账本的已验收版本，不恢复已撤销身份或回退 Redis 权威。
 
 ## 新项目文件接入
+
+先按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)核对交付范围、五库初始化、入口与回退条件。以下开关分能力启用。
 
 平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含文件管理、文件策略、存储管理、文件回收站、文件操作日志和分享管理的平台前端及配套入口。分享管理另受分享开关控制。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
 

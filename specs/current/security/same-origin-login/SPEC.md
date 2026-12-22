@@ -61,6 +61,6 @@ HTTPS 使用 `__Host-IN_PLATFORM_SESSION/BINDING` 与 `__Host-IN_TENANT_SESSION/
 
 BFF 和 Gateway 共用 `in-bff-apps.yml`。核对目标环境的两个 origin、HTTPS、OAuth 回调与 Auth 注册和 issuer。Auth 的 `in-service-auth.yml` 保留退出与错误处理，移除旧登录页模板、资源映射及 `/static/**`、`/favicon.ico` 放行项。
 
-两前端、反代与六服务（Gateway、BFF、Auth、IAM、Member、Security）按[配置地图](../config-governance/SPEC.md)协调发布。回退时核对匹配的制品、配置、账本实例、密钥及撤销记录，不恢复作废身份或旧 Redis 权威协议。旧前端缺 contextVersion 时拒绝租户业务转发并要求刷新。
+两前端、反代与七服务（Gateway、BFF、Auth、IAM、Member、Security、File）按[配置地图](../config-governance/SPEC.md)协调发布。文件请求另走[专用入口](../../../../deploy/services/FILE-CENTER.md)。回退时核对匹配的制品、配置、账本实例、密钥及撤销记录，不恢复作废身份或旧 Redis 权威协议。旧前端缺 contextVersion 时拒绝租户业务转发并要求刷新。
 
 [实际 PROD 发布验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#nacos-prod)核对远端配置、CA/SAN、双端业务与恢复。真实休眠和[性能验收](../../../changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)仍按各自任务执行，正式发布门禁保留。

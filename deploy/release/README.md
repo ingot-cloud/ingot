@@ -1,5 +1,7 @@
 # Ingot 构建、发版与交付
 
+全量包包含七服务及五库初装材料。使用 `-PingotServices=file` 或 CI 的 `INGOT_SERVICES=file` 仅生成 File 更新包。已有实例先核对来源基线。FC1 需要同版全量编排、私有入口与两宿主，参见[文件中心部署与回退](../services/FILE-CENTER.md)。
+
 第一次交付请先看[服务器交付手册](../../docs/guides/deployment/SERVER-DELIVERY.md)，它按步骤覆盖从填写配置到服务器安装的全过程。本页是参数、包结构和高级用法的参考。开发到部署的完整路径见[开发与离线发布操作手册](../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
 
 GitLab 发布人和目标机运维人员可按[CI 发布与运维交接](./ci/README.md)配置 Runner、交接制品、单独补传或续办 SSH 部署。
@@ -117,6 +119,8 @@ Docker Desktop 使用 containerd 镜像存储时，`docker image inspect` 返回
   -PingotServices=none -PingotWebBundle="${WEB_DIR:?}" \
   -PingotWebSha256="${WEB_SHA256:?}" -PingotFrontendTrust="${POLICY:?}"
 ```
+
+文件中心启用时使用同版 Web 包，核对 `frontend/nginx/` 内的 file.h1.conf、file-entry.js、file.locations.conf、edge.inc、file.private.conf.template 与 tools 下的生成器和 site_profile.py。旧包不补拷本机文件，应使用匹配的整包和独立核准的摘要。文件代理证书和 proof.inc 由站点提供。
 
 webBundle 指向含 web.json 的绝对目录，webSha256 来自独立核准渠道。OFFLINE 接受 pack，ONLINE 接受 push，目标架构须匹配。使用 ingot-admin 的第 3 版 web.json，入口脚本、镜像索引、运维镜像、样例和手册均由前端提供，按清单校验并组装到 frontend/。Gradle 不执行随包脚本。核验整包后按 `frontend/README.md` 操作，在该目录运行 `bash deploy.sh`。`components.proxy.web` 登记清单摘要 sha256 和入口摘要 launcherSha256。单独发布前端可直接使用其 pack，无需联合组装。入口独立启用和回退，原有后端部署不会自动替换客户的证书、代理或 Nacos。
 
@@ -236,4 +240,4 @@ python3 deploy/release/frontend-trust.py "${POLICY:?}" > "${FRONTEND:?}/packages
 
 工具默认按平台从 [Dockerfile](./tool/Dockerfile) 构建。已有同版本工具时，可用前文的 `ingotToolImage` 参数指定。目标方核对整包摘要并解包，在冷机上先运行 `./deploy.sh prepare-tools`，再执行 `./deploy.sh check`。离线读取已校验的 TAR，在线按固定摘要拉取。工具运行于临时只读容器。
 
-Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。四库初装、增量、Nacos 发布、账本交接、空实例 `--bootstrap` 与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。
+Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。五库初装、增量、Nacos 发布、账本交接、空实例 `--bootstrap` 与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。

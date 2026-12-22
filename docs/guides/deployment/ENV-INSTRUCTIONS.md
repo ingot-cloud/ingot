@@ -32,7 +32,7 @@ Setup 统一准备两个服务的字段密钥环。Init 先检查，开启自动
 | `mode = 'NEW'` | 准备全新、独立的 DEV 和数据库。先确认 MySQL、Redis、Nacos 与 MinIO 的地址和凭据。仓库的 [单机中间件编排](../../../deploy/middleware/standalone/docker-compose.standalone.yml) 可供本地准备时参考。 |
 | `nacos` | `serverAddr` 填实际可达的地址，例如单节点的 `localhost:8848`。`namespace` 使用实际 namespace ID。`username`、`password` 使用获授权的账号。 |
 | `mysql`、`redis`、`minio` | NEW 填 MySQL 用户名和密码、Redis 密码，以及 MinIO 的 `accessKey` 和 `secretKey`。IMPORT 按需补齐来源缺项。连接地址或端口与模板不同时显式填写。比如单机编排的 MinIO API 默认暴露 9000，此时填 `endpoint = 'http://localhost:9000'`。 |
-| `mysql.iamDatabase`、`authDatabase`、`memberDatabase`、`securityDatabase` | 分别设置各服务的库名。NEW 省略字段时使用 `ingot_iam`、`ingot_auth`、`ingot_member`、`ingot_security`。已有环境省略时沿用原库名。 |
+| `mysql.iamDatabase`、`authDatabase`、`memberDatabase`、`securityDatabase`、`fileDatabase` | 分别设置各服务的库名。NEW 省略字段时使用 `ingot_iam`、`ingot_auth`、`ingot_member`、`ingot_security`、`ingot_file`。已有环境省略时沿用原库名。 |
 | `idea`、`overrides` | 默认生成 Spring Boot 运行项，可切为 `APPLICATION` 或置 `enabled = false`。允许的额外变量放入 `overrides`，例如 `IAM__SERVER_PORT = 5200`。 |
 | `confirmSource` | 仅在 Setup 提示已导入来源变化时，核对新来源后填入提示的摘要，再运行 Setup。 |
 | `fieldCrypto` | [可选配置](../../../services-env/README.md#fieldcrypto)。已有独立密钥时用原 scope 和 sourceDir 接管，重复执行不会换钥。 |
@@ -55,9 +55,9 @@ ingotEnvironment {
 
 1. **接入团队环境**时，向负责人确认实际 Nacos namespace、`DEV_GROUP`、数据库、Redis、MinIO 和账本已准备。已有环境直接使用已就绪的设施。
 2. **全新独立 DEV** 先运行 Setup 生成快照和运行文件，再按 `initialize` 执行 `ingotInitDev`。它读取已生成的运行文件，初装所选空库、发布缺失或相同的 Nacos Data ID，并对空账本执行 initialize 和 promote。结构或配置不一致时停止，不删除已有库。账本拓扑读取 `in-database.yml` 的 `storage-mode`，三个环境都可以选择 `standalone` 或 `group-replication`。TEST 和 PROD 初装 IAM 必须填写 `initialize.platformPassword`。空库脚本位于 `databases/init/`。不要手工执行会删除重建的 `ingot_iam.sql`。 [数据库初始化](../../../databases/README.md) · [环境参数](../../../services-env/README.md#initialize) · [Nacos 配置](../../../nacos/README.md) · [Auth 账本](../../../databases/auth/README.md)
-3. 在 IDEA 刷新项目，进入 **Services → Spring Boot**，选择生成的 `Ingot DEV auth`、`iam`、`member`、`security`、`bff` 和 `gateway`，按需 Run 或 Debug。若选择了 `APPLICATION`，在 Services 中使用 Application 分组。
+3. 在 IDEA 刷新项目，进入 **Services → Spring Boot**，选择生成的 `Ingot DEV auth`、`iam`、`member`、`security`、`file`、`bff` 和 `gateway`，按需 Run 或 Debug。若选择了 `APPLICATION`，在 Services 中使用 Application 分组。
 
-终端也可以启动单个服务。以下示例在 macOS/Linux 从仓库根执行，需要 Python 3，用项目的 dotenv 解析器读取 common 和 gateway 文件。六服务联调时为每个服务传入对应的服务名和 `bootRun` 任务全路径，分别启动。Gateway、BFF 的任务位于各自项目，Auth、IAM、Member、Security 位于各自的 `ingot-<服务>-provider` 子项目。
+终端也可以启动单个服务。以下示例在 macOS/Linux 从仓库根执行，需要 Python 3，用项目的 dotenv 解析器读取 common 和 gateway 文件。七服务联调时为每个服务传入对应的服务名和 `bootRun` 任务全路径，分别启动。Gateway、BFF 的任务位于各自项目，Auth、IAM、Member、Security、File 位于各自的 `ingot-<服务>-provider` 子项目。
 
 ```bash
 python3 - gateway :ingot-service:ingot-gateway:bootRun <<'PY'
@@ -87,10 +87,11 @@ Windows 用 Git Bash 可运行同一示例。dotenv 文件按字面量读取，�
 | IAM | 5200 | 6200 `/actuator/health/readiness` |
 | Member | 5300 | 6300 `/actuator/health` |
 | Security | 5050 | 6050 `/actuator/health` |
+| File | 5500 | 6500 `/actuator/health` |
 | BFF | 5400 | 6400 `/actuator/health` |
 | Gateway | 7980 | 8798 `/actuator/health` |
 
-例如使用默认端口时，运行 `curl -fsS http://localhost:8798/actuator/health` 可检查 Gateway。
+File 进程健康后仍须按[文件中心部署与回退](../../../deploy/services/FILE-CENTER.md)配置私有文件通道。使用默认端口时，运行 `curl -fsS http://localhost:8798/actuator/health` 可检查 Gateway。
 
 ## 构建离线包
 
@@ -101,7 +102,7 @@ Windows 用 Git Bash 可运行同一示例。dotenv 文件按字面量读取，�
 | 任务 | 用途 |
 |---|---|
 | `ingotSetupTest` / `ingotCheckTest` | 准备或只读检查 TEST 运行配置。普通离线标准包可以先构建。实际部署前仍须备好目标环境的配置。PROD 使用对应的 `Prod` 任务。 |
-| `ingotPackageTest` | 生成离线标准包，包含六服务或所选服务及部署工具的镜像 TAR、清单和部署脚本。首次安装使用全量包。 |
+| `ingotPackageTest` | 生成离线标准包，包含七服务或所选服务及部署工具的镜像 TAR、清单和部署脚本。首次安装使用全量包。 |
 | `ingotDeliverTest` | 生成交付包，内容取 TEST `env.gradle` 的 `release.delivery`。`OFFLINE` 在本次构建标准包后组装。`REUSE` 从已核验的标准包组装。可附加前端、中间件或受保护配置，也可以只交付个别服务或只交付中间件。 |
 | `ingotPublishTest` | 推送到镜像仓库并生成在线标准包。离线目标选择 `Package` 或走离线标准包的 `Deliver`。 |
 

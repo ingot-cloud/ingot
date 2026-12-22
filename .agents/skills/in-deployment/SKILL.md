@@ -9,7 +9,7 @@ description: 核查或变更 Ingot 站点环境、数据库与 Nacos，管理密
 
 | 用户意图 | 参考与边界 |
 | --- | --- |
-| 文件中心与独立传输入口 | 核对[文件池](../../../deploy/services/README.md#fc1-接收端隔离和布局清单)、[配置开关](../../../nacos/README.md)及[交付顺序](../../../specs/current/framework/file-center/SPEC.md)。正式发布需另验。 |
+| 文件中心与独立传输入口 | 先读[部署与回退](../../../deploy/services/FILE-CENTER.md)，核对[文件池](../../../deploy/services/README.md#fc1-接收端隔离和布局清单)、[配置开关](../../../nacos/README.md)及[交付顺序](../../../specs/current/framework/file-center/SPEC.md)。正式发布需另验。 |
 | 复查配置、准备材料或初始化 Nacos | [环境](references/environment.md)。只读用 Check，缺件不自动转 Setup 或 Init。 |
 | 空库、账本初始化、存量迁移或重建 | [数据库](references/database.md)。区分空库与存量库，重建须明确授权清空目标库。 |
 | 健康报告、盘点、轮换、吊销或恢复 | [密钥](references/secrets.md)。终端只读报告显式加 `--report`。 |
