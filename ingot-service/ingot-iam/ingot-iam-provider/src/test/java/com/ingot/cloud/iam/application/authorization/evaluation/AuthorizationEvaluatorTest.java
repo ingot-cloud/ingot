@@ -68,6 +68,8 @@ class AuthorizationEvaluatorTest {
     void database() {
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("DROP ALL OBJECTS");
+        jdbc.execute("CREATE TABLE iam_assignment_provenance(assignment_id BIGINT PRIMARY KEY,"
+                + "creator_member_id BIGINT,self_assigned BOOLEAN NOT NULL)");
         jdbc.execute("CREATE TABLE iam_authorization_audit(domain VARCHAR(16), target_type VARCHAR(64), target_id VARCHAR(128), actor_member_id BIGINT)");
         jdbc.execute("CREATE TABLE iam_application(id BIGINT PRIMARY KEY, domain VARCHAR(16), enabled BOOLEAN)");
         jdbc.execute(
@@ -287,9 +289,12 @@ class AuthorizationEvaluatorTest {
         assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
         jdbc.update("UPDATE iam_role_assignment SET subject_type='MEMBER',platform_member_id=1001,platform_group_id=NULL WHERE id=41");
         assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().contains(IamAction.VALUE_PLATFORM_TENANT_CREATE));
+        jdbc.update("INSERT INTO iam_assignment_provenance VALUES(41,1001,TRUE)");
         jdbc.update("INSERT INTO iam_authorization_audit VALUES('PLATFORM','assignment','41',1001)");
         assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
         jdbc.update("DELETE FROM iam_authorization_audit");
+        assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
+        jdbc.update("DELETE FROM iam_assignment_provenance");
         jdbc.update("UPDATE iam_role_assignment SET valid_until=TIMESTAMP '2001-01-01 00:00:00' WHERE id=41");
         assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
         jdbc.update("UPDATE iam_role_assignment SET valid_until=NULL,delegation_grant_id=100 WHERE id=41");

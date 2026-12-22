@@ -270,7 +270,7 @@ PLATFORM_MENUS = [
         ('平台成员与用户组', 'platform.iam.personnel', ['iam-platform:member:read', 'iam-platform:group:read']),
         ('角色与授权', 'platform.iam.authorization',
          ['iam-platform:role:read', 'iam-platform:role-assignment:read', 'iam-platform:delegation:read', 'iam-platform:authorization-diagnosis:run']),
-        ('平台授权审计', 'platform.iam.authorization.audit', ['iam-platform:authorization-audit:read']),
+        ('平台操作审计', 'platform.iam.authorization.audit', ['iam-platform:authorization-audit:read']),
     ]),
     ('系统设置', 'platform.settings', 'ep:setting', [
         ('字典管理', 'platform.settings.dictionaries', ['iam-platform:dictionary:read']),

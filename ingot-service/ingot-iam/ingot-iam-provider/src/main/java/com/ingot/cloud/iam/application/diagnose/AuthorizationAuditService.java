@@ -21,6 +21,7 @@ import com.ingot.cloud.iam.application.shared.ResourceDetailFactory;
 import com.ingot.cloud.iam.domain.shared.IamIds;
 import com.ingot.framework.commons.error.BizException;
 import com.ingot.cloud.iam.application.audit.model.AuditActor;
+import com.ingot.cloud.iam.application.audit.model.PlatformAuditRetention;
 import com.ingot.cloud.iam.application.audit.model.AuditCursorPage;
 import com.ingot.cloud.iam.application.audit.model.AuditEntry;
 import com.ingot.cloud.iam.application.audit.model.AuditReference;
@@ -52,6 +53,7 @@ public class AuthorizationAuditService {
     private final AuthorizationEvaluator evaluator;
     private final IamAuthorizationAuditMapper audits;
     private final AuditReferenceResolver resolver;
+    private final PlatformAuditRetention retention;
 
     /**
      * 在可信域与租户边界内按筛选条件和游标取一页审计；筛选、游标与排序在同一条 SQL 中生效。
@@ -87,7 +89,8 @@ public class AuthorizationAuditService {
                 .map(entry -> ResourceDetailFactory.of(withActorName(entry, references), entry.id()))
                 .toList();
         String next = hasMore ? new AuditCursor(page.getLast().getOccurredAt(), page.getLast().getId()).encode() : null;
-        return new AuditCursorPage(items, next, hasMore, references);
+        return new AuditCursorPage(items, next, hasMore, references,
+                domain == AuthorizationDomain.PLATFORM ? retention : null);
     }
 
     private static LambdaQueryWrapper<IamAuthorizationAuditEntity> condition(AuthorizationDomain domain,

@@ -25,6 +25,7 @@ class GovernanceQueries {
     private final ManagementGate gate;
     private final FileData data;
     private final FileDirectory directory;
+    private final FileAuditRetention retention;
     Object job(Actor actor,String job) {
         if (job.startsWith("m-")) {
             return FileMigrations.status(data,job,directory,gate.check(actor,STORAGE));
@@ -85,7 +86,7 @@ class GovernanceQueries {
             args.put("cursor",cursor.split("_")[1]);
             sql.append(" AND (a.occurred_at<:stamp OR (a.occurred_at=:stamp AND a.audit_id<:cursor))");
         }
-        if (scope.empty() && allowed.isEmpty()) return Map.of("items",List.of());
+        if (scope.empty() && allowed.isEmpty()) return Map.of("retention",retention,"items",List.of());
         sql.append(" ORDER BY a.occurred_at DESC,a.audit_id DESC LIMIT ").append(limit+1);
         var rows=new NamedParameterJdbcTemplate(data.db).query(sql.toString(),args,(r,n)->{
             var v=new LinkedHashMap<String,Object>();
@@ -99,9 +100,42 @@ class GovernanceQueries {
             if (r.getString("reason_text")!=null && actor.member().equals(r.getString("actor_id"))) v.put("reason",r.getString("reason_text"));
             return v;
         });
+        var page=rows.subList(0,Math.min(rows.size(),limit));
+        enrich(actor,page,POLICY);
+        enrich(actor,page,STORAGE);
         scope.check(data.fileClock);
-        if (rows.size()<=limit) return Map.of("items",rows);
+        if (rows.size()<=limit) return Map.of("retention",retention,"items",rows);
         var last=rows.get(limit-1);
-        return Map.of("items",rows.subList(0,limit),"nextCursor",time((String)last.get("occurredAt"))+"_"+last.get("id"));
+        return Map.of("retention",retention,"items",rows.subList(0,limit),"nextCursor",time((String)last.get("occurredAt"))+"_"+last.get("id"));
+    }
+
+    /** 明细沿用所属资源的全局读取权限。每类至多一次鉴权，仅补充本页已授权的记录。 */
+    private void enrich(Actor actor,List<LinkedHashMap<String,Object>> page,String resource) {
+        boolean policy=POLICY.equals(resource);
+        var targets=new HashMap<String,Map<String,Object>>();
+        for (var row:page) {
+            String action=(String)row.get("action");
+            if (policy ? "UPDATE_POLICY".equals(action) : action.startsWith("STORAGE_")) {
+                targets.put((String)row.get("id"),row);
+            }
+        }
+        if (targets.isEmpty()) return;
+        ManagementGate.Rights rights;
+        try {
+            rights=gate.check(actor,resource);
+        } catch (FileFailure failure) {
+            if (failure.status==403) return;
+            throw failure;
+        }
+        if (!rights.permits("read",null)) return;
+        var sql=policy ? "SELECT audit_id,policy_id,changes_json FROM file_policy_audit WHERE audit_id IN (:ids)"
+                : "SELECT audit_id,storage_id FROM file_storage_audit WHERE audit_id IN (:ids)";
+        new NamedParameterJdbcTemplate(data.db).query(sql,Map.of("ids",targets.keySet()),
+                (org.springframework.jdbc.core.RowCallbackHandler)r->{
+                    var target=targets.get(r.getString(1));
+                    target.put("targetId",r.getString(2));
+                    if (policy) target.put("changes",data.decode(r.getString(3),Object.class));
+                });
+        access(rights.until().isAfter(data.fileClock.instant()));
     }
 }

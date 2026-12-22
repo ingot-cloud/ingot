@@ -199,6 +199,25 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | Crypto 的配置源 | h2 清单刷新时校验并原子替换，失败保留上一份有效快照。私钥环境值改变仍要重建进程，回退不能恢复已作废的 kid |
 | 其他策略、缓存、路由、事件参数 | 按其已有重建/刷新机制；未验证支持的项按重启生效操作 |
 
+## 平台操作审计与文件日志
+
+在对应环境的 Nacos Group 中调整下表配置，发布后重启对应服务的全部实例。列表显示该实例实际使用的值，前端不提供修改入口。安全事件及租户授权审计另行管理。
+
+| Data ID | 配置项 | 默认天数 | 范围 |
+| --- | --- | ---: | --- |
+| in-service-file.yml | `ingot.file.audit-retention.read-days` | 90 | 预览、下载授权 |
+| in-service-file.yml | `ingot.file.audit-retention.operation-days` | 180 | 上传、启停、文件配置、回收、恢复、分享和公开发布等 |
+| in-service-file.yml | `ingot.file.audit-retention.critical-days` | 365 | 模板修改、存储、迁移、永久删除及未分类操作 |
+| in-service-file.yml | `ingot.file.audit-retention.archive-days` | 180 | 文件日志归档期 |
+| in-service-iam.yml | `ingot.iam.audit-retention.online-days` | 0 | 平台域授权、成员、目录等操作 |
+| in-service-iam.yml | `ingot.iam.audit-retention.archive-days` | 180 | 平台域操作归档期 |
+
+- 各自配置块下的 `enabled: false` 暂停归档和清理。仓库配置启用，未提供开关的旧环境默认暂停。天数填非负整数，0 表示在对应阶段永久保留。在线改为 0 不会恢复已归档数据，已有归档仍按归档期处理。
+- 在线期从操作时间计算，每天按 24 小时计。归档期从实际移入归档表时开始计算。缩短期限也会影响历史记录，先核对存量并备份，再发布。归档后不在在线列表中显示。清理不可撤销。
+- File 每小时 UTC 第 15 分钟执行，IAM 第 25 分钟执行。每实例每阶段每轮最多 10 批，每批 200 条。到期量超过处理能力会积压，需监控各库到期行数和调度错误。批次失败回滚，下轮重试。
+- 新装使用初始化脚本。已有环境先停止旧节点写入并备份，在各自业务库执行 [文件 001](../databases/file/migrations/001_audit_retention.sql) 和 [IAM 041](../databases/iam/migrations/041_platform_audit_retention.sql)。后者回填平台分配创建人和本人操作标记。禁止旧实例在回填后继续写入。核对后发布服务、Nacos 配置及前端。
+- 降级需先停写和调度，使用遇错即停的客户端依次在对应库执行 [文件恢复](../databases/file/migrations/001_audit_retention.rollback.sql) 和 [IAM 恢复](../databases/iam/migrations/041_platform_audit_retention.rollback.sql)。脚本恢复尚未清理的归档并保留新增表。若 IAM 检查发现旧版依赖的本人授权证据缺失，先从备份补齐并复核权限，禁止直接降级。
+
 ## 旧配置迁移
 
 | 旧项 | 本次处理 |

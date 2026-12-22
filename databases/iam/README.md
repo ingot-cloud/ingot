@@ -1,6 +1,6 @@
 # IAM 数据库初始化
 
-环境工具和交付包的空库初装执行 [init/iam.sql](../init/iam.sql)。它在已经选定的库中建立 65 张运行表和正式种子，不删除、不创建、不切换数据库，也不另外导入应用、角色和菜单。平台账号为 `platform`，口令由执行器写入。DEV 未填写口令时使用 `11111111`，首次登录必须改密。
+环境工具和交付包的空库初装执行 [init/iam.sql](../init/iam.sql)。它在已经选定的库中建立 67 张运行表和正式种子，不删除、不创建、不切换数据库，也不另外导入应用、角色和菜单。平台账号为 `platform`，口令由执行器写入。DEV 未填写口令时使用 `11111111`，首次登录必须改密。
 
 [ingot_iam.sql](../ingot_iam.sql) 会删除并重建固定库名 `ingot_iam`。重新执行也会清空该库全部表及数据，历史表和其他遗留表随之清除。其他数据库不受影响。只在明确要清空这个固定库时手工执行，执行账号须具备建库、删库、建表及写入权限。
 
@@ -52,7 +52,7 @@ python3 databases/iam/test_bootstrap_seed.py
 mysql --default-character-set=utf8mb4 --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.sql
 ```
 
-连接地址和执行账号按环境调整，密码通过客户端提示输入。这个文件自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立 65 张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL 自动提交。它不能保留或升级已有业务数据。环境工具的 init 不执行这个文件。
+连接地址和执行账号按环境调整，密码通过客户端提示输入。这个文件自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立 67 张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL 自动提交。它不能保留或升级已有业务数据。环境工具的 init 不执行这个文件。
 
 001–007及框架 DDL 是内部维护和测试来源，空库初装文件和手工重建文件都由它们生成。分片适用于明确选定的空库，按 manifest 的 001–005、框架 CREATE、006、007 顺序使用；框架 SQL 只投影 CREATE 段。验证应用启动器或历史人工夹具时，分片导入到 006 即可。
 
@@ -131,7 +131,7 @@ IAM 文件只初始化 IAM 及其共库框架表。Auth、Member、Security 使�
 
 ## 字段字典与主键评估
 
-正式运行清单包含 65 张表。字段说明只在权威DDL维护，完整初始化与[数据字典](../../docs/modules/iam/DATA-DICTIONARY.md)由`generate_database.py`同步生成；[逐表主键索引评估](../../docs/modules/iam/DATABASE-REVIEW.md)由`generate_database_review.py`生成。接收成员表新增Leaf显式主键；密码历史精简重复索引，公共API保持原样。已有库见[027/028升级说明](./migrations/README.md#027028-接收成员主键与密码历史索引)。
+正式运行清单包含 67 张表。字段说明只在权威DDL维护，完整初始化与[数据字典](../../docs/modules/iam/DATA-DICTIONARY.md)由`generate_database.py`同步生成；[逐表主键索引评估](../../docs/modules/iam/DATABASE-REVIEW.md)由`generate_database_review.py`生成。接收成员表新增Leaf显式主键；密码历史精简重复索引，公共API保持原样。已有库见[027/028升级说明](./migrations/README.md#027028-接收成员主键与密码历史索引)。
 
 已有库只补注释时，先阅读[026升级说明](./migrations/README.md#026-字段说明升级)。不要导入完整初始化文件，也不要直接绕过预检导入026。注释工具不连接任何默认库，必须显式选择目标并提供mysql配置文件；默认仅只读核对全部表，`--apply`才修改注释。
 

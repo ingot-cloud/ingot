@@ -16,6 +16,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAuthorizationAud
 import com.ingot.cloud.iam.domain.audit.AuditChangeType;
 import com.ingot.cloud.iam.domain.audit.AuditField;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
+import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -86,6 +87,10 @@ public class AuthorizationAuditWriter {
         row.setTraceId(currentTraceId());
         row.setOccurredAt(LocalDateTime.ofInstant(Instant.now(), ZoneOffset.UTC));
         mapper.insert(row);
+        if (actor.domain() == AuthorizationDomain.PLATFORM && "assignment".equals(targetType)) {
+            mapper.recordAssignmentOrigin(BigInteger.valueOf(IamIds.require(targetId)), row.getActorMemberId(),
+                    changeType == AuditChangeType.CREATE ? row.getActorMemberId() : null);
+        }
     }
 
     private static BigInteger optionalId(String value) {

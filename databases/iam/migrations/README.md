@@ -203,3 +203,7 @@ python3 tools/iam/schema_key_upgrade.py --database ingot_iam --defaults-file /ab
 ## 039 安全变更持久结果
 
 [039_security_mutation_result.sql](039_security_mutation_result.sql) 为幂等增量建表，不修改账号数据。上线前先迁移，再协调部署IAM/Auth安全账本协议；结果不确定时保留阻断和重试。兼容回滚保留该表与Auth操作记录，不提供删除表或清除阻断的回退SQL。一次性重新登录及完整验收要求见[组织切换归档变更F08-C02](../../../specs/changes/archive/2026/20261112-security-tenant-organization-switch/IAM-MUTATION-FENCE-REVIEW.md)。
+
+## 041 平台操作审计
+
+[升级脚本](041_platform_audit_retention.sql) 在暂停所有旧版写入时执行。脚本新建归档表和分配来源表，按旧审计回填，并更新平台审计菜单名称。请核对平台分配与来源记录的覆盖率，检查原有本人授权排除和创建人显示。已有操作记录不在升级期间删除。使用 [恢复脚本](041_platform_audit_retention.rollback.sql) 前请阅读[保留与回滚说明](../../../nacos/README.md#平台操作审计与文件日志)。

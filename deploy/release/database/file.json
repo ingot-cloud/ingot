@@ -2,6 +2,7 @@
   "base": {
     "file_artifact": "f2d8530bee3d50ff06b575f76b238508f5f9c230fba3d38c9499986a1093bcca",
     "file_audit": "e8e187d39fdd5f9217ea6efdc690890150ade45582f8c7b918c231f02bcf7e41",
+    "file_audit_archive": "c53d29b6c852923d19f2f87afb66a6331a70b62f6895b4210df5ecabf02bb112",
     "file_bucket_binding": "c83cdd3d87ddaefd9f0146e81c47fe95886db86e6982b591618e5a803eeb4de5",
     "file_catalog": "29fd5013974e945ca0f5f2e8d4fe617c5914960c6b7f5053b657395198e059cb",
     "file_cleanup": "267fd2bd915c8059223183d1903ba0b871372ce9c8c31e6f4bf6a21f8896881c",
@@ -16,6 +17,7 @@
     "file_object": "dcad4018b07cc52b999d73d50c1f61273a451ef9397925ded7aeb50d6ec0c0a2",
     "file_operation": "041b12061def4cd31257910a0502d8e44a054e5e99daf03d83641bf30edd2bfa",
     "file_policy": "f0b93efb55108017f4fa76d2d43cf80d69bb787a164d62344091b66cb3dbdbac",
+    "file_policy_audit": "37b81036130b25cd31f017fc03399eb314df4b79995857232b519ac21ded50cd",
     "file_policy_preview": "98c4ce25aaa0af09bf4741b426e881503a85c4b802fc94164b2da43af4b4790e",
     "file_private_workbook": "0652ef5989d478e8de02ae8450c503fba5ac9360d8dfeaccd91a8eba0f6b2cca",
     "file_put": "fc298ccb02a5a8abe84cda4f4413a2437c1e5eafe4ddadc62dda59acb6db1c18",
@@ -37,6 +39,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/file.sql": "1688427b05ba5aaa58ebe7421ab68efa727a93312de60e37c129e1de6a9f6b9a"
+    "databases/init/file.sql": "758bf311af3837dac868f540598824e012f0bff64444bad03ae18faeb28349ab"
   }
 }

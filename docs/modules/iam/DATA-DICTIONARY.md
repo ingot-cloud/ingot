@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 65 张表、550 个字段。
+manifest 管理 67 张表、571 个字段。
 
 ## 阅读约定
 
@@ -1410,6 +1410,60 @@ KEY idx_iam_audit_actor (actor_account_id, occurred_at, id)
 KEY idx_iam_audit_assignment_create (assignment_id, change_type, occurred_at, id)
 KEY idx_iam_audit_delivery (delivered_at, id)
 CONSTRAINT ck_iam_audit_context CHECK ((domain = 'PLATFORM' AND tenant_id IS NULL) OR (domain = 'TENANT' AND tenant_id IS NOT NULL))
+```
+
+## iam_assignment_provenance
+
+平台分配来源事实，独立于日志保留期限
+
+权威来源：[databases/iam/004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `assignment_id` | ``assignment_id BIGINT UNSIGNED NOT NULL`` | 平台分配标识，随分配保留 |
+| `creator_member_id` | ``creator_member_id BIGINT UNSIGNED NULL`` | 首次创建分配的平台成员ID，历史无证据时留空 |
+| `self_assigned` | ``self_assigned BOOLEAN NOT NULL DEFAULT FALSE`` | 平台成员曾对自身分配执行写操作，命中后保持为真 |
+
+约束与索引：
+
+```sql
+PRIMARY KEY (assignment_id)
+```
+
+## iam_authorization_audit_archive
+
+平台操作审计归档
+
+权威来源：[databases/iam/004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `id` | ``id BIGINT UNSIGNED NOT NULL`` | 授权与组织操作脱敏审计及投递状态记录标识 |
+| `event_id` | ``event_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL`` | 业务事件幂等标识，用于防止重复投递或重复保存 |
+| `actor_account_id` | ``actor_account_id BIGINT UNSIGNED NOT NULL`` | 发起操作的全局账号ID |
+| `actor_member_id` | ``actor_member_id BIGINT UNSIGNED NOT NULL`` | 发起操作的当前域成员ID |
+| `domain` | ``domain VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 授权管理域：PLATFORM平台、TENANT租户 |
+| `tenant_id` | ``tenant_id BIGINT UNSIGNED NULL`` | 审计所属租户ID；平台域为空，租户域必填 |
+| `target_type` | ``target_type VARCHAR(64) COLLATE utf8mb4_bin NOT NULL`` | 审计或迁移目标的业务类型 |
+| `target_id` | ``target_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL`` | 目标业务标识，具体类型由target_type或entity_type解释 |
+| `change_type` | ``change_type VARCHAR(64) COLLATE utf8mb4_bin NOT NULL`` | 审计变更类型，对应AuditChangeType稳定字面量 |
+| `safe_before` | ``safe_before JSON NOT NULL`` | 变更前脱敏摘要JSON对象，不保存凭证或敏感原值 |
+| `safe_after` | ``safe_after JSON NOT NULL`` | 变更后脱敏摘要JSON对象，不保存凭证或敏感原值 |
+| `revisions` | ``revisions JSON NOT NULL`` | 本次变更涉及的对象版本JSON对象 |
+| `delegation_id` | ``delegation_id BIGINT UNSIGNED NULL`` | 委派标识；引用归属由本表外键及业务事务共同校验 |
+| `assignment_id` | ``assignment_id BIGINT UNSIGNED NULL`` | 角色分配标识；引用归属由本表外键及业务事务共同校验 |
+| `trace_id` | ``trace_id VARCHAR(128) NULL`` | 请求链路追踪标识，可空 |
+| `occurred_at` | ``occurred_at DATETIME(6) NOT NULL`` | 业务发生时间点，UTC |
+| `delivered_at` | ``delivered_at DATETIME(6) NULL`` | 审计投递完成时间点，UTC；NULL表示尚未确认投递 |
+| `archived_at` | ``archived_at DATETIME(6) NOT NULL`` | 实际移入归档的时间点，UTC |
+
+约束与索引：
+
+```sql
+PRIMARY KEY (id)
+UNIQUE KEY uk_iam_archive_event (event_id)
+KEY idx_iam_archive_expiry (archived_at, id)
+CONSTRAINT ck_iam_archive_platform CHECK (domain = 'PLATFORM' AND tenant_id IS NULL)
 ```
 
 ## iam_role_application_task

@@ -63,7 +63,8 @@ class AuthorizationAuditPageTest {
         resolver = mock(AuditReferenceResolver.class);
         when(resolver.resolve(any(), any(), any())).thenReturn(Map.of());
         service = new AuthorizationAuditService(access, evaluator,
-                IamMybatisTestAccess.mapper(source, IamAuthorizationAuditMapper.class), resolver);
+                IamMybatisTestAccess.mapper(source, IamAuthorizationAuditMapper.class), resolver,
+                new com.ingot.cloud.iam.application.audit.model.PlatformAuditRetention(true, 0, 180));
     }
 
     @Test
@@ -96,6 +97,7 @@ class AuthorizationAuditPageTest {
         var query = AuthorizationAuditQuery.of("101", "resource", "88", "UPDATE",
                 Instant.parse("2026-10-11T09:00:00+08:00"), START.plusSeconds(2));
         AuditCursorPage first = service.list(AuthorizationDomain.TENANT, 1, null, query);
+        assertNull(first.retention());
         assertEquals("2", first.items().getFirst().record().id());
         assertEquals("[]", first.items().getFirst().record().after().get(AuditField.FIELD_CAPABILITIES));
         assertTrue(first.hasMore());
@@ -105,6 +107,8 @@ class AuthorizationAuditPageTest {
         AuditCursorPage reused = service.list(AuthorizationDomain.PLATFORM, 20, first.nextCursor(), query);
         assertEquals(List.of("6"), reused.items().stream().map(item -> item.record().id()).toList());
         AuditCursorPage platformAll = service.list(AuthorizationDomain.PLATFORM, 20, null, query);
+        assertEquals(0, platformAll.retention().onlineDays());
+        assertEquals(180, platformAll.retention().archiveDays());
         assertEquals("6", platformAll.items().getFirst().record().id());
         assertNull(platformAll.items().getFirst().record().context().tenantId());
     }

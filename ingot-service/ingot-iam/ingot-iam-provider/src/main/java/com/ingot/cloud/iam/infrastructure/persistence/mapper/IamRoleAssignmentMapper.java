@@ -25,11 +25,10 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 @InterceptorIgnore(tenantLine = IamPersistence.EXPLICIT_BOUNDARY, dataPermission = IamPersistence.EXPLICIT_BOUNDARY)
 public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEntity> {
-    /** 以权威写审计排除给本人新建或修改过的分配，不影响正常 IAM 求值。 */
+    /** 以分配来源事实排除给本人新建或修改过的分配，不影响正常 IAM 求值。 */
     @Select("""
             SELECT DISTINCT a.id FROM iam_role_assignment a
-              JOIN iam_authorization_audit e ON e.domain='PLATFORM' AND e.target_type='assignment'
-               AND e.target_id=CAST(a.id AS CHAR(24)) AND e.actor_member_id=a.platform_member_id
+              JOIN iam_assignment_provenance e ON e.assignment_id=a.id AND e.self_assigned=TRUE
              WHERE a.domain='PLATFORM' AND a.platform_member_id=#{memberId} AND a.status='ACTIVE'
             """)
     List<BigInteger> selfAssigned(@Param("memberId") BigInteger memberId);
@@ -270,13 +269,13 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
                                        @Param("tenantId") BigInteger tenantId);
 
     /**
-     * 一次批量关联平台分配标签及最早创建审计，避免逐行读取授权人。
+     * 一次批量关联平台分配标签及首次创建人，避免逐行读取授权人。
      * @param ids 当前可披露页 ID
      * @return 显示信息
      */
     @Select("""
             <script>SELECT ra.id,COALESCE(m.display_name,g.name) AS subject_name,
-                   d.name AS role_name,r.revision AS revision_number,au.actor_member_id AS author_id,
+                   d.name AS role_name,r.revision AS revision_number,au.creator_member_id AS author_id,
                    author.display_name AS author_name,
             """ + PlatformAssignmentStateSql.SOURCE_VALID + """
                    AS source_valid,r.version_name
@@ -284,11 +283,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
               JOIN iam_role_definition d ON d.id=r.role_id
               LEFT JOIN iam_platform_member m ON m.id=ra.platform_member_id
               LEFT JOIN iam_platform_group g ON g.id=ra.platform_group_id
-              LEFT JOIN iam_authorization_audit au ON au.assignment_id=ra.id AND au.change_type='CREATE'
-               AND NOT EXISTS(SELECT 1 FROM iam_authorization_audit older WHERE older.assignment_id=ra.id
-                    AND older.change_type='CREATE' AND (older.occurred_at&lt;au.occurred_at
-                    OR (older.occurred_at=au.occurred_at AND older.id&lt;au.id)))
-              LEFT JOIN iam_platform_member author ON author.id=au.actor_member_id
+              LEFT JOIN iam_assignment_provenance au ON au.assignment_id=ra.id
+              LEFT JOIN iam_platform_member author ON author.id=au.creator_member_id
              WHERE ra.domain='PLATFORM' AND ra.tenant_id IS NULL
                AND ra.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
             </script>

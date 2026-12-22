@@ -9,6 +9,12 @@ spring:
 
 # 业务配置
 ingot:
+  iam:
+    # 仅平台操作审计。默认永久在线，归档期从实际归档起算，0 表示永久。
+    audit-retention:
+      enabled: true
+      online-days: 0
+      archive-days: 180
   file-isolation:
     enabled: ${FC1_ISOLATION_ENABLED:false}
     member-peer-sha256: ${FC1_MEMBER_PEER_SHA256:}

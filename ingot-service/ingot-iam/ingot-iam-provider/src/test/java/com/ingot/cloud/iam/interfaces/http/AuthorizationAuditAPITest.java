@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @since 1.0.0
  */
 class AuthorizationAuditAPITest {
-    private static final AuditCursorPage EMPTY = new AuditCursorPage(List.of(), null, false, Map.of());
+    private static final AuditCursorPage EMPTY = new AuditCursorPage(List.of(), null, false, Map.of(), null);
 
     @Test
     void optionalFiltersCursorAndOffsetTimeReachBothDomains() throws Exception {

@@ -51,6 +51,8 @@ class AssignmentStatusRepositoryTest {
                 + "tenant_group_id BIGINT,revision_id BIGINT,revision_kind VARCHAR(32),scope_bindings VARCHAR(100),"
                 + "delegation_grant_id BIGINT,valid_from TIMESTAMP,valid_until TIMESTAMP,status VARCHAR(16),"
                 + "source VARCHAR(16),version BIGINT,created_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE iam_assignment_provenance(assignment_id BIGINT PRIMARY KEY,"
+                + "creator_member_id BIGINT,self_assigned BOOLEAN NOT NULL)");
         jdbc.execute("CREATE TABLE iam_authorization_audit(id BIGINT PRIMARY KEY,assignment_id BIGINT,"
                 + "change_type VARCHAR(16),actor_member_id BIGINT,occurred_at TIMESTAMP)");
         jdbc.update("INSERT INTO iam_platform_member VALUES(1,'张三'),(2,'李四'),(3,'名单外成员'),(90,'管理员'),(91,'其他管理员')");

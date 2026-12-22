@@ -822,6 +822,8 @@ class RoleWorkspaceMySqlHttpTest {
                 "CREATE TABLE iam_delegation_action_ceiling(delegation_id BIGINT,action_id BIGINT,scopes JSON,scope_bindings JSON)");
         jdbc.execute(
                 "CREATE TABLE iam_application(id BIGINT PRIMARY KEY,name VARCHAR(100),domain VARCHAR(16),enabled BOOLEAN DEFAULT TRUE,code VARCHAR(100))");
+        jdbc.execute("CREATE TABLE iam_assignment_provenance(assignment_id BIGINT PRIMARY KEY,"
+                + "creator_member_id BIGINT,self_assigned BOOLEAN NOT NULL)");
         jdbc.execute(
                 "CREATE TABLE iam_authorization_audit(id BIGINT,assignment_id BIGINT,change_type VARCHAR(20),actor_member_id BIGINT,occurred_at DATETIME)");
         jdbc.execute(

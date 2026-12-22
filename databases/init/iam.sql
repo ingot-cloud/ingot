@@ -905,6 +905,38 @@ CREATE TABLE iam_authorization_audit (
     CONSTRAINT ck_iam_audit_context CHECK ((domain = 'PLATFORM' AND tenant_id IS NULL) OR (domain = 'TENANT' AND tenant_id IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='授权与组织操作脱敏审计及投递状态';
 
+CREATE TABLE IF NOT EXISTS iam_assignment_provenance (
+    assignment_id BIGINT UNSIGNED NOT NULL COMMENT '平台分配标识，随分配保留',
+    creator_member_id BIGINT UNSIGNED NULL COMMENT '首次创建分配的平台成员ID，历史无证据时留空',
+    self_assigned BOOLEAN NOT NULL DEFAULT FALSE COMMENT '平台成员曾对自身分配执行写操作，命中后保持为真',
+    PRIMARY KEY (assignment_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台分配来源事实，独立于日志保留期限';
+
+CREATE TABLE IF NOT EXISTS iam_authorization_audit_archive (
+    id BIGINT UNSIGNED NOT NULL COMMENT '授权与组织操作脱敏审计及投递状态记录标识',
+    event_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL COMMENT '业务事件幂等标识，用于防止重复投递或重复保存',
+    actor_account_id BIGINT UNSIGNED NOT NULL COMMENT '发起操作的全局账号ID',
+    actor_member_id BIGINT UNSIGNED NOT NULL COMMENT '发起操作的当前域成员ID',
+    domain VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '授权管理域：PLATFORM平台、TENANT租户',
+    tenant_id BIGINT UNSIGNED NULL COMMENT '审计所属租户ID；平台域为空，租户域必填',
+    target_type VARCHAR(64) COLLATE utf8mb4_bin NOT NULL COMMENT '审计或迁移目标的业务类型',
+    target_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL COMMENT '目标业务标识，具体类型由target_type或entity_type解释',
+    change_type VARCHAR(64) COLLATE utf8mb4_bin NOT NULL COMMENT '审计变更类型，对应AuditChangeType稳定字面量',
+    safe_before JSON NOT NULL COMMENT '变更前脱敏摘要JSON对象，不保存凭证或敏感原值',
+    safe_after JSON NOT NULL COMMENT '变更后脱敏摘要JSON对象，不保存凭证或敏感原值',
+    revisions JSON NOT NULL COMMENT '本次变更涉及的对象版本JSON对象',
+    delegation_id BIGINT UNSIGNED NULL COMMENT '委派标识；引用归属由本表外键及业务事务共同校验',
+    assignment_id BIGINT UNSIGNED NULL COMMENT '角色分配标识；引用归属由本表外键及业务事务共同校验',
+    trace_id VARCHAR(128) NULL COMMENT '请求链路追踪标识，可空',
+    occurred_at DATETIME(6) NOT NULL COMMENT '业务发生时间点，UTC',
+    delivered_at DATETIME(6) NULL COMMENT '审计投递完成时间点，UTC；NULL表示尚未确认投递',
+    archived_at DATETIME(6) NOT NULL COMMENT '实际移入归档的时间点，UTC',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_iam_archive_event (event_id),
+    KEY idx_iam_archive_expiry (archived_at, id),
+    CONSTRAINT ck_iam_archive_platform CHECK (domain = 'PLATFORM' AND tenant_id IS NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台操作审计归档';
+
 -- 持久角色版本应用：平台域，明细不展开组成员。
 CREATE TABLE IF NOT EXISTS iam_role_application_task (
     id BIGINT UNSIGNED NOT NULL PRIMARY KEY COMMENT '平台角色固定版本批量应用任务记录标识',
@@ -2337,7 +2369,7 @@ SELECT COALESCE((SELECT 130010 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM iam_men
 WHERE app.code = 'iam-platform' AND parent.route_name = 'platform.iam.manage' AND NOT EXISTS (SELECT 1 FROM iam_menu WHERE application_id = parent.application_id AND route_name = 'platform.iam.authorization');
 
 INSERT INTO iam_menu (id, application_id, parent_id, name, path, view_path, route_name, kind, match_mode, access_mode, sort_order, enabled)
-SELECT COALESCE((SELECT 130011 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM iam_menu taken WHERE taken.id = 130011)), (SELECT COALESCE(MAX(taken.id), 130000) + 1 FROM iam_menu taken WHERE taken.id >= 130000 AND taken.id < 140000)), parent.application_id, parent.id, '平台授权审计', '/platform/authorization-audit', 'platform.iam.authorization.audit', 'platform.iam.authorization.audit', 'PAGE', 'ANY', 'ACTION', 4, TRUE FROM iam_menu parent JOIN iam_application app ON app.id = parent.application_id
+SELECT COALESCE((SELECT 130011 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM iam_menu taken WHERE taken.id = 130011)), (SELECT COALESCE(MAX(taken.id), 130000) + 1 FROM iam_menu taken WHERE taken.id >= 130000 AND taken.id < 140000)), parent.application_id, parent.id, '平台操作审计', '/platform/authorization-audit', 'platform.iam.authorization.audit', 'platform.iam.authorization.audit', 'PAGE', 'ANY', 'ACTION', 4, TRUE FROM iam_menu parent JOIN iam_application app ON app.id = parent.application_id
 WHERE app.code = 'iam-platform' AND parent.route_name = 'platform.iam.manage' AND NOT EXISTS (SELECT 1 FROM iam_menu WHERE application_id = parent.application_id AND route_name = 'platform.iam.authorization.audit');
 
 INSERT INTO iam_menu (id, application_id, parent_id, name, path, view_path, route_name, icon, kind, match_mode, access_mode, sort_order, enabled)

@@ -28,6 +28,26 @@ class FrameworkSchemasMysqlTest(unittest.TestCase):
                 self.assertEqual('1', self.mysql.sql('SELECT COUNT(*) FROM unrelated.sentinel', database).strip())
                 self.assertEqual('1', self.mysql.sql('SELECT @@FOREIGN_KEY_CHECKS', database).strip())
 
+    def test_file_audit_upgrade_and_restore_including_extensions(self):
+        database = 'file_retention'
+        self.mysql.sql('CREATE DATABASE ' + database + ' CHARACTER SET utf8mb4')
+        self.mysql.sql((ROOT / 'databases/init/file.sql').read_text(), database)
+        self.mysql.sql('DROP TABLE file_audit_archive, file_policy_audit', database)
+        migration = ROOT / 'databases/file/migrations/001_audit_retention.sql'
+        self.mysql.sql(migration.read_text() * 2, database)
+        self.mysql.sql("""
+            INSERT INTO file_audit_archive VALUES
+            ('a',1,'req','1',NULL,'UPDATE_POLICY','COMMITTED','调整',NULL,NULL,'MEMBER_AVATAR','{}',2),
+            ('b',1,'req','1',NULL,'STORAGE_UPDATE','COMMITTED',NULL,'space','42',NULL,NULL,2);
+        """, database)
+        self.mysql.sql(migration.with_suffix('.rollback.sql').read_text(), database)
+        self.assertEqual('2\t1\t1\t0', self.mysql.sql("""
+            SELECT (SELECT COUNT(*) FROM file_audit),
+                   (SELECT COUNT(*) FROM file_policy_audit WHERE policy_id='MEMBER_AVATAR'),
+                   (SELECT COUNT(*) FROM file_storage_audit WHERE tenant_id='42'),
+                   (SELECT COUNT(*) FROM file_audit_archive)
+        """, database).strip())
+
     def test_file_seed_preserves_chinese_labels_on_latin1_connection(self):
         database = 'file_seed_labels'
         self.mysql.sql('CREATE DATABASE ' + database + ' CHARACTER SET utf8mb4')

@@ -65,6 +65,8 @@ NOTES = {
     'iam_member_workbook': '任务按ID定位，操作者与状态索引支持历史和过期清理；原件和错误报告由 File 私有保存，IAM 仅记引用，初始密码文件由 IAM 加密、一次性领取，保留期均为24小时。',
     'iam_department_workbook': '任务按ID定位，操作者与状态索引支持历史和过期清理；原件和错误报告由 File 私有保存，IAM 仅记引用，保留24小时。',
     'iam_download_task': '任务按ID定位，租户/成员/创建时间支持我的下载分页，状态/到期索引支持清理；任务操作号唯一，来源提交绑定和到期事件，文件服务独占物理清理。',
+'iam_assignment_provenance': '按平台分配主键保留创建人和本人操作标记，权限判断与在线日志、归档相互独立。',
+'iam_authorization_audit_archive': '按原审计主键保留脱敏内容。到期清理依赖实际归档时间与主键的复合索引，容量和吞吐量待目标环境验证。',
 'iam_authorization_audit': '审计按租户时间、操作者、分配创建及待投递分别检索；event_id唯一承担幂等。需实际保留量、写入速率和执行计划才能判断索引增删。',
 'iam_role_application_task': '按角色/准备键幂等；running_role_id唯一限制同角色一个RUNNING；状态/租约/id服务多实例领取。状态变化触发辅助索引维护是必要成本。',
 'iam_role_application_item': 'task_id/assignment_id唯一去重，task_id/status/id支持批执行；独立ID承载明细状态和配置，不能按纯关联表处理。',
@@ -77,7 +79,7 @@ NOTES = {
 'fw_security_password_history': '保留原自增主键及user_id/sequence_number业务唯一键；经隔离MySQL三态对照后删除重叠idx_user_id。实际PasswordHistoryServiceImpl按用户查询/覆盖槽位/删除；最近历史仍按created_at排序，本轮不改变环形历史行为。',
 'fw_security_password_expiration': '自增ID，user_id唯一，expires_at和next_warning_at服务到期和提醒扫描；宽时效扫描成本需实际用户量及调度统计。',
 }
-RUNTIME = {'iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','fw_security_event','fw_security_password_expiration','iam_account_social_binding'}
+RUNTIME = {'iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','iam_authorization_audit_archive','fw_security_event','fw_security_password_expiration','iam_account_social_binding'}
 CANDIDATES = set()
 REWRITES = {'iam_member_department':'已改为共享差量写入', 'iam_department_leader':'已为差量；本轮跳过不变主标记',
  'iam_platform_group_member':'已改为差量写入','iam_tenant_group_member':'已改为差量写入','iam_tenant_group_department':'已改为差量写入及属性UPDATE',

@@ -42,6 +42,13 @@ ingot:
       client-id: file
       client-secret: ${FILE_AUTHORITY_HMAC_KEY}
   file:
+    # 在线期满后归档，归档期从实际归档起算。0 表示对应阶段永久保留。升级前先完成建表。
+    audit-retention:
+      enabled: true
+      read-days: 90
+      operation-days: 180
+      critical-days: 365
+      archive-days: 180
     app-clients: ${FC1_APP_CLIENTS:}
     management-enabled: ${FC1_MANAGEMENT_ENABLED:true}
     spaces:

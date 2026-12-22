@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部65张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部67张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -715,13 +715,43 @@
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[IamAuthorizationAuditEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamAuthorizationAuditEntity.java), [IamRoleAssignmentMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamRoleAssignmentMapper.java)。
+- 主要访问/写入：[IamAuthorizationAuditEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamAuthorizationAuditEntity.java), [IamAuthorizationAuditMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAuthorizationAuditMapper.java)。
 - 有效二级索引/业务唯一键：``KEY `idx_iam_audit_actor` (`actor_account_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_assignment_create` (`assignment_id`,`change_type`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_delivery` (`delivered_at`,`id`)``；``KEY `idx_iam_audit_tenant_actor_time` (`tenant_id`,`actor_member_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_target_time` (`tenant_id`,`target_type`,`target_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_time` (`tenant_id`,`occurred_at`,`id`)``；``UNIQUE KEY `uk_iam_audit_event` (`event_id`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
 - 判断：审计按租户时间、操作者、分配创建及待投递分别检索；event_id唯一承担幂等。需实际保留量、写入速率和执行计划才能判断索引增删。
 - DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_authorization_audit)。
+
+后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
+
+### iam_assignment_provenance — 保留（P3）
+
+平台分配来源事实，独立于日志保留期限
+
+- 主键：`assignment_id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[IamAuthorizationAuditMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAuthorizationAuditMapper.java), [IamRoleAssignmentMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamRoleAssignmentMapper.java)。
+- 有效二级索引/业务唯一键：无。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：按平台分配主键保留创建人和本人操作标记，权限判断与在线日志、归档相互独立。
+- DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_assignment_provenance)。
+
+### iam_authorization_audit_archive — 需要运行数据验证（P2）
+
+平台操作审计归档
+
+- 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
+- 主要访问/写入：[IamAuthorizationAuditMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAuthorizationAuditMapper.java)。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_archive_expiry` (`archived_at`,`id`)``；``UNIQUE KEY `uk_iam_archive_event` (`event_id`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：按原审计主键保留脱敏内容。到期清理依赖实际归档时间与主键的复合索引，容量和吞吐量待目标环境验证。
+- DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_authorization_audit_archive)。
 
 后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
 

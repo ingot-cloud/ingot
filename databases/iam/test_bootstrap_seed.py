@@ -318,6 +318,30 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(before, self.sql(unchanged_columns))
         self.assertEqual(bindings, self.sql('SELECT * FROM iam_menu_action ORDER BY menu_id, action_id'))
 
+    def test_platform_audit_upgrade_keeps_provenance_and_protects_rollback(self):
+        self.initialize()
+        self.sql("""
+            DROP TABLE iam_authorization_audit_archive, iam_assignment_provenance;
+            UPDATE iam_menu SET name='平台授权审计' WHERE route_name='platform.iam.authorization.audit';
+            INSERT INTO iam_authorization_audit (id,event_id,actor_account_id,actor_member_id,domain,target_type,
+                target_id,change_type,safe_before,safe_after,revisions,assignment_id,occurred_at)
+            VALUES (1,'created',1,42,'PLATFORM','assignment','940001','CREATE','{}','{}','{}',940001,'2025-01-01'),
+                   (2,'updated',2,910001,'PLATFORM','assignment','940001','UPDATE','{}','{}','{}',940001,'2025-01-02');
+        """)
+        upgrade = (SCHEMA_DIRECTORY / 'migrations/041_platform_audit_retention.sql').read_text()
+        rollback = (SCHEMA_DIRECTORY / 'migrations/041_platform_audit_retention.rollback.sql').read_text()
+        self.sql(upgrade)
+        self.sql("INSERT INTO iam_authorization_audit_archive SELECT a.*,UTC_TIMESTAMP(6) FROM iam_authorization_audit a;"
+                 "DELETE FROM iam_authorization_audit")
+        self.sql(upgrade)
+        self.assertEqual('42\t1', self.sql("SELECT creator_member_id,self_assigned FROM iam_assignment_provenance WHERE assignment_id=940001"))
+        self.assertEqual('平台操作审计', self.sql("SELECT name FROM iam_menu WHERE route_name='platform.iam.authorization.audit'"))
+        self.sql(rollback)
+        self.assertEqual(2, self.count("iam_authorization_audit"))
+        self.assertEqual(0, self.count("iam_authorization_audit_archive"))
+        self.sql("DELETE FROM iam_authorization_audit WHERE id=2")
+        self.sql(rollback, error=3819)
+
     def test_authorization_audit_name_migration_is_scoped_and_repeatable(self):
         self.bootstrap()
         self.sql("UPDATE iam_menu SET route_name='security.iam.authorization.audit' WHERE view_path IN ('platform.iam.authorization.audit','org.iam.authorization.audit')")
@@ -349,7 +373,7 @@ class BootstrapSeedTest(unittest.TestCase):
             self.assertEqual(definitions[table], self.sql(f'SHOW CREATE TABLE `{table}`'), table)
             self.assertEqual(counts[table], self.count(table), table)
         self.assertIn('iam_security_mutation', tables)
-        self.assertEqual(65, len(tables))
+        self.assertEqual(67, len(tables))
         self.assertEqual(212, self.count('iam_action'))
         self.assertEqual(49, self.count('iam_menu'))
         for table in ['iam_tenant', 'iam_tenant_member', 'iam_authorization_audit',
@@ -476,10 +500,10 @@ class BootstrapSeedTest(unittest.TestCase):
                  'INSERT INTO iam_field_access_016_legacy_rule VALUES(1); '
                  'CREATE TABLE iam_unmanaged_fixture (id INT PRIMARY KEY); '
                  'INSERT INTO iam_unmanaged_fixture VALUES(1);')
-        self.assertEqual(73, len(self.sql('SHOW TABLES').splitlines()))
+        self.assertEqual(len(expected_tables) + 8, len(self.sql('SHOW TABLES').splitlines()))
         self.initialize()
         self.assertEqual(expected_tables, self.sql('SHOW TABLES').splitlines())
-        self.assertEqual(65, len(expected_tables))
+        self.assertEqual(67, len(expected_tables))
         self.assertEqual(1, self.count('iam_account'))
         self.assertEqual(0, self.count('iam_tenant'))
 

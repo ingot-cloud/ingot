@@ -73,7 +73,7 @@ class PlatformAssignmentFacadeTest {
 
     @BeforeAll
     static void source() {
-        dataSource = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        dataSource = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
     }
 
     @BeforeEach
@@ -134,6 +134,8 @@ class PlatformAssignmentFacadeTest {
                 + " department_id BIGINT, include_descendants BOOLEAN DEFAULT FALSE)");
         jdbc.execute("CREATE TABLE iam_delegation_action_ceiling(delegation_id BIGINT, action_id BIGINT,"
                 + " scopes VARCHAR(512), scope_bindings VARCHAR(1024))");
+        jdbc.execute("CREATE TABLE iam_assignment_provenance(assignment_id BIGINT PRIMARY KEY,"
+                + "creator_member_id BIGINT,self_assigned BOOLEAN NOT NULL)");
         jdbc.execute("CREATE TABLE iam_authorization_audit(id BIGINT PRIMARY KEY,event_id VARCHAR(64),"
                 + "actor_account_id BIGINT,actor_member_id BIGINT,domain VARCHAR(16),tenant_id BIGINT,"
                 + "target_type VARCHAR(64),target_id VARCHAR(128),change_type VARCHAR(64),safe_before VARCHAR(4096),"

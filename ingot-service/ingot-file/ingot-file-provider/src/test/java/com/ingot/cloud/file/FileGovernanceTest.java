@@ -58,6 +58,7 @@ class FileGovernanceTest {
     private FileManagementWrites writes;
     private ManagedContent content;
     private GovernanceQueries queries;
+    private final FileAuditRetention retention=new FileAuditRetention(true,90,180,365,180);
     private FileStorages spaces;
     private JdbcTemplate admin;
     private String schema;
@@ -110,7 +111,7 @@ class FileGovernanceTest {
         spaces=new FileStorages(data,dir,gate,config);
         writes=new FileManagementWrites(data,dir,gate,new FilePolicies(data),spaces);
         content=new ManagedContent(dir,data,business,transfers,gate);
-        queries=new GovernanceQueries(gate,data,dir);
+        queries=new GovernanceQueries(gate,data,dir,retention);
     }
     private String uuid() { return UUID.randomUUID().toString(); }
     private JsonNode json(Object value) { return data.json.valueToTree(value); }
@@ -250,6 +251,18 @@ class FileGovernanceTest {
         change.put("previewId",json(writes.preview(actor,policy,draft)).required("previewId").asText());
         writes.change(actor,"policy",policy,uuid(),change);
         assertEquals(2,FilePolicies.find(data,policy,false).version());
+        var logs=json(queries.audit(actor,Map.of("action","UPDATE_POLICY")));
+        var event=logs.at("/items/0");
+        assertEquals(180,logs.at("/retention/archiveDays").intValue());
+        assertEquals(policy,event.required("targetId").asText());
+        assertEquals(7,event.at("/changes/before/trashDays").intValue());
+        assertEquals(10,event.at("/changes/after/trashDays").intValue());
+        assertEquals(2,event.at("/changes/after").size());
+        ranges.put("read",new FileManagement.Range("PLATFORM",null));
+        var limited=json(queries.audit(actor,Map.of("action","UPDATE_POLICY"))).at("/items/0");
+        assertEquals(event.required("id"),limited.required("id"));
+        assertFalse(limited.has("changes"));
+        assertFalse(limited.has("targetId"));
     }
 
     @Test void configurationProofIsRecheckedAtSaveAndNeverReplacesTenantScope() throws Exception {
@@ -1076,7 +1089,7 @@ class FileGovernanceTest {
             var paused=new FileData(data.db,data.tx,data.json,clock,
                     new FileConfiguration.Spaces(true,FileCapacity.MAX_BYTES,data.spaces.aliases(),data.spaces.buckets(),false,true,true));
             new FileMigrations(paused,cfg,store).run();
-            assertEquals("QUEUED",json(new GovernanceQueries(gate,paused,dir).job(actor,job)).get("state").asText());
+            assertEquals("QUEUED",json(new GovernanceQueries(gate,paused,dir,retention).job(actor,job)).get("state").asText());
             assertEquals(0,new FileCapacity(data).discrepancies());
             assertEquals(409,assertThrows(FileFailure.class,()->writes.change(actor,"storageUpdate",id,uuid(),
                     change("2").put("status","DISABLED"))).status);
@@ -1364,5 +1377,42 @@ class FileGovernanceTest {
         assertEquals(0,data.db.queryForObject("SELECT reserved_bytes FROM file_storage",Long.class));
         assertEquals(0,new FileCapacity(data).discrepancies());
         tickets.stopHeartbeats();
+    }
+
+    @Test void auditRetentionSeparatesOnlineAndArchiveClocksAndPreservesDetails() {
+        long day=86_400_000L;
+        long now=clock.millis();
+        Map.of("PREVIEW",90,"DOWNLOAD",89,"UPLOAD",179,"SHARE_DOWNLOAD",180,
+                "UPDATE_POLICY",550,"STORAGE_MIGRATE",365,"PURGE",364,"FUTURE",200).forEach((action,age)->
+                data.db.update("INSERT INTO file_audit VALUES(?,?,?,?,?,?,?,?)",
+                        action,now-age*day,uuid(),"1",null,action,"COMMITTED","测试"));
+        data.db.update("INSERT INTO file_storage_audit VALUES('STORAGE_MIGRATE','space-1','42')");
+        data.db.update("INSERT INTO file_policy_audit VALUES('UPDATE_POLICY','MEMBER_AVATAR','{}')");
+        new FileAuditMaintenance(data,new FileAuditRetention(false,1,1,1,1)).maintain();
+        new FileAuditMaintenance(data,new FileAuditRetention(true,0,0,0,0)).maintain();
+        assertEquals(8,data.db.queryForObject("SELECT COUNT(*) FROM file_audit",Integer.class));
+        var task=new FileAuditMaintenance(data,retention);
+        task.maintain();
+        task.maintain();
+        assertEquals(List.of("DOWNLOAD","FUTURE","PURGE","UPLOAD"),
+                data.db.queryForList("SELECT audit_id FROM file_audit ORDER BY audit_id",String.class));
+        assertEquals("42",data.db.queryForObject("SELECT tenant_id FROM file_audit_archive WHERE storage_id='space-1'",String.class));
+        assertEquals("{}",data.db.queryForObject("SELECT changes_json FROM file_audit_archive WHERE policy_id='MEMBER_AVATAR'",String.class));
+        assertEquals(0,data.db.queryForObject("SELECT COUNT(*) FROM file_policy_audit",Integer.class));
+        assertEquals(0,data.db.queryForObject("SELECT COUNT(*) FROM file_storage_audit",Integer.class));
+        data.db.update("UPDATE file_audit_archive SET archived_at=? WHERE audit_id='PREVIEW'",now-180*day);
+        new FileAuditMaintenance(data,new FileAuditRetention(true,0,0,0,0)).maintain();
+        assertEquals(4,data.db.queryForObject("SELECT COUNT(*) FROM file_audit_archive",Integer.class));
+        task.maintain();
+        assertEquals(3,data.db.queryForObject("SELECT COUNT(*) FROM file_audit_archive",Integer.class));
+    }
+
+    @Test void auditArchiveFailureRollsBackAllDetails() {
+        data.db.update("INSERT INTO file_audit VALUES('old',1,'request','1',null,'UPDATE_POLICY','COMMITTED',null)");
+        data.db.update("INSERT INTO file_policy_audit VALUES('old','MEMBER_AVATAR','{}')");
+        data.db.execute("ALTER TABLE file_audit_archive ADD CONSTRAINT reject_archive CHECK (audit_id<>'old')");
+        assertThrows(org.springframework.dao.DataAccessException.class,()->new FileAuditMaintenance(data,retention).maintain());
+        assertEquals(1,data.db.queryForObject("SELECT COUNT(*) FROM file_policy_audit",Integer.class));
+        assertEquals(1,data.db.queryForObject("SELECT COUNT(*) FROM file_audit",Integer.class));
     }
 }
