@@ -24,7 +24,7 @@ public class FileReceiver {
             "/inner/tenant/detailsList");
     private static final String ROOT="/inner/file/v1/";
     private static final Set<String> PATHS=Set.of("app/status","uploads/check","uploads/register","uploads/resolve",
-            "access/batch","management/check","metadata/scope","references/check","artifacts/resolve");
+            "access/batch","management/check","metadata/scope","references/check","artifacts/resolve","shares/authority");
 
     @Bean WebServerFactoryCustomizer<TomcatServletWebServerFactory> sourceListener(FileChannels channels,FileIsolation.Limits limits) {
         return channels.listeners(false,Math.min(128,limits.requests().file()+2));

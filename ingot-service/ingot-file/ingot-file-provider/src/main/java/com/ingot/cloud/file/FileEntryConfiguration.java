@@ -76,7 +76,7 @@ class FileEntryConfiguration implements WebMvcConfigurer, SmartInitializingSingl
                 catch (RuntimeException failure) { FileEntry.reject(response, FileFailure.unavailable()); }
                 return false;
             }
-        }).addPathPatterns("/v1/**", FileEntry.CHECK, "/inner/file/v1/public/**");
+        }).addPathPatterns("/v1/**", FileEntry.CHECK, FileEntry.SHARED, "/inner/file/v1/public/**");
     }
 
     private void match(HttpServletRequest request, FileSession.Result result) {

@@ -26,11 +26,15 @@ class ThumbnailOrigin {
     private final HttpClient http=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
     byte[] get(String path,int length,long timeout) throws Exception {
+        return get(settings.bucket(),path,length,timeout);
+    }
+
+    byte[] get(String bucket,String path,int length,long timeout) throws Exception {
         long end=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(timeout);
-        URI url=URI.create(storage.getPresignedObjectUrl(settings.bucket(),path,15,TimeUnit.SECONDS));
+        URI url=URI.create(storage.getPresignedObjectUrl(bucket,path,15,TimeUnit.SECONDS));
         URI origin=URI.create(settings.endpoint());
         if (!origin.getScheme().equals(url.getScheme()) || !origin.getAuthority().equals(url.getAuthority())
-                || !url.getRawPath().equals("/"+settings.bucket()+"/"+path) || url.getRawQuery()==null)
+                || !url.getRawPath().equals("/"+bucket+"/"+path) || url.getRawQuery()==null)
             throw new IOException("存储定位不符");
         var request=HttpRequest.newBuilder(url).timeout(Duration.ofMillis(timeout)).GET().build();
         if (end<=System.nanoTime()) throw new TimeoutException();

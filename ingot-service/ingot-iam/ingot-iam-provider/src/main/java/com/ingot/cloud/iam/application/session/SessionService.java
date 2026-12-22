@@ -88,6 +88,8 @@ public class SessionService {
                 && environment.getProperty("ingot.file.management-enabled", Boolean.class, false);
         for (SessionMenuRow row : sessions.menus(actor.context().domain(), accessibleAppIds)) {
             if (!files && row.getViewPath() != null && FILE_PAGES.contains(row.getViewPath())) continue;
+            if ("platform.settings.file.shares".equals(row.getViewPath()) && (!files
+                    || !environment.getProperty("ingot.file.sharing-enabled", Boolean.class, false))) continue;
             long menuId = row.getId().longValueExact();
             rows.computeIfAbsent(menuId, id -> new SessionMenuAssembler.MenuRow(
                     id, row.getApplicationId().longValueExact(),

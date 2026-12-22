@@ -44,9 +44,13 @@ class FileController {
     Object create(@RequestHeader("Idempotency-Key") String request,@RequestBody UploadInput input) {
         return ok(uploads.create(identity.current(),request,input));
     }
+    @GetMapping("/v1/uploads")
+    Object pending(@RequestParam Map<String,String> query) { return ok(uploads.list(identity.current(),query)); }
+
     @GetMapping("/v1/uploads/{id}")
     Object status(@PathVariable String id) {
         var row=uploads.lookup(identity.current(),id);
+        if (MultipartUploads.multi(row.input())) return ok(uploads.detail(row));
         return ok(new UploadStatus(row.view(),row.input().size(),row.input().sha256()));
     }
 
@@ -61,10 +65,8 @@ class FileController {
 
     @PostMapping("/v1/uploads/{id}/complete")
     Object complete(@PathVariable String id,@RequestHeader("Idempotency-Key") String request,
-                    @RequestBody Map<String,String> body) {
-        FileFailure.input(body.isEmpty() || body.size()==1 && body.get("sha256")!=null);
-        Actor actor=identity.current();
-        return ok(uploads.complete(actor,request,id,body.get("sha256")));
+                    @RequestBody com.fasterxml.jackson.databind.node.ObjectNode body) {
+        return ok(uploads.completeRequest(identity.current(),request,id,body));
     }
 
     @GetMapping("/v1/operations/{id}")

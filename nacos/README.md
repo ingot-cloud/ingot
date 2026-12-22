@@ -214,6 +214,18 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含五个管理页面的平台前端、网关与站点配置。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
 
+受管空间与配额写入默认关闭。新库先部署包含空间动作的 IAM、Auth 和 File，再部署平台页。各 File 副本使用相同的 `FC1_SPACE_LIMIT_BYTES` 和 `ingot.file.spaces.aliases`。别名以小写字母开头，后续允许小写字母、数字、下划线、短横线，最多 64 字符。`primary` 保留给默认空间。例如在受管环境登记 `archive: RUSTFS` 只允许创建对应驱动的空间目录项。当前上传仍写默认空间。不得在目录中填写地址、桶名或凭据。
+
+如需为文件写入启用滑块，先让 Gateway 与 File 加载同一份 `in-security-gateway.yml` 挑战策略，核对 scope、挑战类型和路径，再开放流量。Gateway 验码后会按 scope 查找签发策略。只有 File 命中规则时，写入可能收到 412 但无法取得通行凭证。发布前验证取消不写入、通过后明确继续且同一幂等键仅提交一次。
+
+三个扩展开关默认关闭。先部署新文件库结构、IAM 授权资源和 Auth 路径，再升级所有 File 实例及两层代理，最后升级平台页面。先在隔离站点验证回退。
+
+- 迁移需要空间治理。各副本提前登记 `ingot.file.spaces.buckets` 的别名与私有桶映射，桶名不能重复。仅支持同一端点、同驱动的受管桶。先检查目标容量和反向切回条件，再启用 `FC1_MIGRATION_ENABLED` 并让源停止写入。保留期 24 小时内复核摘要并反向迁移。关开关会停止新调度和源清理，需等在途批次退出。已迁移的映射和凭据必须保留。
+- 分片需要空间治理。核定主库暂存容量、单片 8 MiB 的数据库报文和代理时限，完成配额与迁移演练后才启用 `FC1_MULTIPART_ENABLED`。仅适用于平台 PDF 和 XLSX。默认 24 小时，策略可缩短。关闭后仍核对未决写入并清理过期分片。
+- IAM 和 File 同步启用 `FC1_SHARING_ENABLED`。只对显式允许分享的业务附件自有引用开放。新旧 IAM 的分享授权版本不兼容，升级前先停签发，核对并撤销存量分享，全部副本升级后再签发。匿名入口必须禁记请求 URI、凭据及请求头。禁止采集签发响应正文。回退先停签发与匿名入口，再撤销所有有效分享并核查操作记录，完成后方可恢复开关。单独关闭开关不会永久撤销旧链接。
+
+确认管理已启用、显式授权和真实站点容量后，在 File 打开 `FC1_SPACES_ENABLED=true`。站点上限按每个空间计，允许 1 至 9007199254740991 字节。空间和归属限额可收紧到零，未设置时沿用站点上限。管理关闭后仍执行既有额度。回退前核对查单，按需先恢复默认空间为可写并调整生效中的额度，再关入口。原件及派生的未决写入继续占用预留，孤立对象在物理清理成功后释放占用。每日 UTC 00:10 核对目录与两层账目，告警后停写复核，禁止直接清零。
+
 只有在验证回收期限、来源核对和存储删除后，才在 File 设置 `FC1_AUTOMATIC_CLEANUP=true`。默认仅执行手动提交的清理作业。关闭自动清理后不会生成新的定时作业，已排队作业仍执行。自动作业每分钟扫描到期孤儿和回收项，来源状态未知或水位不齐时保留对象并退避重试。
 
 File 和 Gateway 使用同一份入口密钥并启用 `FC1_ENABLED`。为 File、IAM、Member 配好内网 HTTPS 服务根地址及下表所列的业务密钥，再同步启用 `FC1_BUSINESS_ENABLED`。每个 `FC1_*_KEY` 独立生成，使用至少 32 字节随机值的标准 Base64，只有表中列出的进程持有。每个来源单独持有自己的意图摘要密钥，禁止写入 Nacos、前端或 Git。
@@ -283,6 +295,11 @@ File 和 Gateway 使用同一份入口密钥并启用 `FC1_ENABLED`。为 File�
 | `FC1_MEMBER_ORIGIN` | file | 可选覆盖 |
 | `FC1_MEMBER_REQUEST_KEY` | file, member | 可选覆盖 |
 | `FC1_REGION` | file | 可选覆盖 |
+| `FC1_SPACES_ENABLED` | file | 可选覆盖 |
+| `FC1_MIGRATION_ENABLED` | file | 可选覆盖 |
+| `FC1_MULTIPART_ENABLED` | file | 可选覆盖 |
+| `FC1_SHARING_ENABLED` | file, iam | 可选覆盖 |
+| `FC1_SPACE_LIMIT_BYTES` | file | 可选覆盖 |
 | `FEIGN_CONNECT_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FEIGN_LOGGER_LEVEL` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FEIGN_READ_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |

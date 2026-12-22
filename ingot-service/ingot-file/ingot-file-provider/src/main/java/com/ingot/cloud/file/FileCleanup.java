@@ -43,6 +43,7 @@ class FileCleanup {
     }
 
     static String schedule(FileData data,FileDirectory.Row row,String actor,String request,String kind) {
+        if (FileMigrations.protectedCopy(data,row.id())) throw new FileFailure(409,"FileInUse");
         String job=UUID.randomUUID().toString();
         long now=data.fileClock.millis();
         state(data.db.update("""
@@ -63,6 +64,7 @@ class FileCleanup {
             LEFT JOIN file_expiry_check x ON x.upload_id=u.upload_id
             WHERE (x.next_check IS NULL OR x.next_check<=?) AND u.state IN ('CREATED','RECEIVED','VALIDATING','READY') AND u.expires_at<=?
               AND o.state='STAGED' AND o.reservation=u.upload_id
+              AND NOT EXISTS (SELECT 1 FROM file_multipart m WHERE m.upload_id=u.upload_id)
               AND NOT EXISTS (SELECT 1 FROM file_artifact a WHERE a.upload_id=u.upload_id)
               AND NOT EXISTS (SELECT 1 FROM file_operation p WHERE p.upload_id=u.upload_id AND p.state='PENDING' AND p.lease_until>?)
             ORDER BY COALESCE(x.next_check,0),u.expires_at,u.upload_id LIMIT 50
@@ -223,10 +225,12 @@ class FileCleanup {
             }
         });
         if (trash) return;
-        for (Size size:Size.values()) storage.removeObject(settings.bucket(),upload.path(size));
-        storage.removeObject(settings.bucket(),upload.path());
+        String bucket=FileMigrations.bucketFor(data,settings,upload.file());
+        for (Size size:Size.values()) storage.removeObject(bucket,upload.path(size));
+        storage.removeObject(bucket,upload.path());
         data.tx.executeWithoutResult(tx->{
             state(data.db.update("UPDATE file_object SET state='PURGED' WHERE file_id=? AND state='PURGING'",job.file)==1);
+            FileCapacity.purge(data,job.file);
             data.db.update("DELETE FROM file_variant WHERE file_id=?",job.file);
             finish(job);
         });

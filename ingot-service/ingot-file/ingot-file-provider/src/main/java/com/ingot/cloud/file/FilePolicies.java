@@ -37,15 +37,18 @@ class FilePolicies {
         }
         List<String> modes() { return PUBLIC.equals(purpose)?List.of("PRIVATE","PUBLIC"):
                 ATTACHMENT.equals(purpose)?List.of("PRIVATE","SHARED"):List.of("PRIVATE"); }
-        int maximum() { return (local()?64:workbook()?1024:5)*1048576; }
+        int maximum() { return (local()||workbook()?1024:5)*1048576; }
         boolean accepts(String mime,long bytes) {
             return settings.path("allowedTypes").isArray() && contains(settings.path("allowedTypes"),mime)
                     && bytes<=settings.path("maxBytes").asLong() && (!mime.startsWith("image/") || bytes<=5242880L);
         }
         Map<String,Object> limits() {
-            return Map.of("accessModes",modes(),"canShare",ATTACHMENT.equals(purpose),"maxBytes",maximum(),
+            var limits=new LinkedHashMap<String,Object>();
+            if (local()) limits.put("maxMultipartTtlSeconds",86400);
+            limits.putAll(Map.of("accessModes",modes(),"canShare",ATTACHMENT.equals(purpose),"maxBytes",maximum(),
                     "allowedTypes",types(),"maxUploadTtlSeconds",1800,"maxShareSeconds",604800,
-                    "sizes",workbook()?List.of():SIZES,"maxRetentionDays",3650);
+                    "sizes",workbook()?List.of():SIZES,"maxRetentionDays",3650));
+            return limits;
         }
         ObjectNode view(ManagementGate.Rights auth,boolean detail) {
             var v=settings.deepCopy().put("id",id).put("purpose",purpose).put("version",Long.toString(version));
@@ -95,7 +98,7 @@ class FilePolicies {
         var delta=body.deepCopy();
         delta.remove("expectedVersion");
         keys(delta,"name","access","allowShare","allowedTypes","maxBytes","sizes","uploadTtlSeconds",
-                "shareMaxSeconds","retentionDays","orphanDays","trashDays");
+                "multipartTtlSeconds","shareMaxSeconds","retentionDays","orphanDays","trashDays");
         input(!delta.isEmpty());
         draft.setAll(delta);
         if (draft.path("retentionDays").isNull()) draft.remove("retentionDays");
@@ -108,6 +111,11 @@ class FilePolicies {
         choices(draft.path("sizes"),policy.workbook()?List.of():SIZES,true);
         number(draft,"maxBytes",1,policy.maximum());
         number(draft,"uploadTtlSeconds",1,1800);
+        if (draft.path("multipartTtlSeconds").isNull()) draft.remove("multipartTtlSeconds");
+        if (draft.has("multipartTtlSeconds")) {
+            input(policy.local());
+            number(draft,"multipartTtlSeconds",1,86400);
+        }
         number(draft,"shareMaxSeconds",share?1:0,share?604800:0);
         number(draft,"orphanDays",1,3650);
         number(draft,"trashDays",1,3650);
@@ -145,16 +153,22 @@ class FilePolicies {
             digest.update((r.getString(1)+":"+r.getLong(2)+":"+r.getString(6)+";").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (!candidate.accepts(r.getString(3),r.getLong(4))) conflicts.add("SOURCE_LIMIT");
         });
+        long now=data.fileClock.millis();
+        long[] shares={0};
+        data.db.query("SELECT share_id,revision FROM file_share WHERE policy_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY share_id",
+                (org.springframework.jdbc.core.RowCallbackHandler)r->{
+                    shares[0]++;
+                    digest.update((r.getString(1)+":"+r.getLong(2)+";").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                },id,now);
         String impact=HexFormat.of().formatHex(digest.digest()),hash=FileBindings.hash(canonical(data,delta));
         String owner=FileBindings.hash(auth.actor().key()+":"+new TreeSet<>(auth.cross()));
-        long now=data.fileClock.millis();
         access(auth.until().isAfter(data.fileClock.instant()));
         if (!save) {
             String preview=UUID.randomUUID().toString();
             data.db.update("DELETE FROM file_policy_preview WHERE expires_at<=?",now);
             data.db.update("INSERT INTO file_policy_preview VALUES(?,?,?,?,?,?)",preview,owner,id,hash,impact,now+300000);
             return Map.of("previewId",preview,"expiresAt",iso(now+300000),"affectedFiles",Long.toString(count[0]),
-                    "affectedShares","0","conflicts",conflicts);
+                    "affectedShares",Long.toString(shares[0]),"conflicts",conflicts);
         }
         revision(conflicts.isEmpty() && data.db.update("""
                 DELETE FROM file_policy_preview WHERE preview_id=? AND actor_hash=? AND policy_id=?
@@ -164,6 +178,8 @@ class FilePolicies {
         if ("SHARED".equals(mode) && !draft.path("allowShare").asBoolean()) mode="PRIVATE";
         data.db.update("UPDATE file_policy SET revision=revision+1,settings=?,access_limit=?,orphan_days=? WHERE policy_id=?",
                 data.encode(draft),mode,draft.path("orphanDays").asInt(),id);
+        data.db.update("UPDATE file_share SET token_hash=NULL,revoked_at=?,revision=revision+1 WHERE policy_id=? AND revoked_at IS NULL",
+                now,id);
         // 延长既有保留锁，已过清理提交点的对象不再回写。
         if (draft.path("retentionDays").asLong()>old.settings().path("retentionDays").asLong()) {
             long duration=draft.get("retentionDays").longValue()*DAY;

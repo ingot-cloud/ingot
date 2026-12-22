@@ -85,7 +85,7 @@
     "databases/iam/003_assignment_delegation.sql": "831ef720e8181ebf24c0895c47f5a4868694132e010608ebdb734c15b57ed31c",
     "databases/iam/004_policy_audit_migration.sql": "06035dec21af8e5e5375344bbce2871dc1de724adb138845c29babccd0fe461a",
     "databases/iam/005_auxiliary.sql": "1e24c4ea059e57fce53020265248294c5c952d73467ebfe831d02bb0e1cd82e1",
-    "databases/iam/006_bootstrap.sql": "636be086136b294c07336ca725349ddb9a4b08f48d2df53ae4c2e422122524ea",
+    "databases/iam/006_bootstrap.sql": "d020e379d8402ecc7d68091e5118425a4b4d2035fdcdee4622ba8f2a5ac889ab",
     "databases/iam/007_initial_platform_account.sql": "2f1be3563b6739c80bf45bdafdb7c946d25fb0da440e1ef529e0a5a0d52592f7",
     "ingot-framework/ingot-file-client/src/main/resources/file-binding.sql": "828ca3654c016006b2217122a4b22ad7e141af6865df7159a2bb79898132c4e9",
     "ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql": "cbfbe601c2ebbb16c12729513d295a4ab553d997d40ac53ac2f80673e0d89d44",

@@ -21,6 +21,7 @@ ingot:
     auth-origin: ${FC1_AUTH_ORIGIN:}
   file:
     management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    sharing-enabled: ${FC1_SHARING_ENABLED:false}
     source:
       enabled: ${FC1_BUSINESS_ENABLED:false}
       origin: ${FC1_FILE_ORIGIN:}

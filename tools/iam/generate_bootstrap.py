@@ -234,12 +234,15 @@ FILE_ACTIONS = {
         'purge': '永久删除文件', 'publish': '发布文件', 'unpublish': '撤下文件', 'cross-tenant': '按指定组织管理文件',
     },
     'file-policy': {'read': '查看文件策略', 'update': '调整全域文件策略'},
-    'file-storage': {'read': '查看文件存储'},
+    'file-storage': {'read': '查看文件存储', 'create': '新建受管空间', 'update': '修改受管空间',
+                     'quota': '设置空间配额', 'migrate': '迁移受管空间'},
+    'file-share': {'read': '查看文件分享', 'create': '创建文件分享', 'revoke': '撤销文件分享'},
     'file-audit': {'read': '查看文件操作日志'},
 }
-FILE_NAMES = {'file-object': '文件', 'file-policy': '文件策略', 'file-storage': '文件存储', 'file-audit': '文件操作日志'}
+FILE_NAMES = {'file-object': '文件', 'file-policy': '文件策略', 'file-storage': '文件存储', 'file-audit': '文件操作日志',
+              'file-share': '文件分享'}
 for number, (resource, name) in enumerate(FILE_NAMES.items()):
-    RESOURCES[resource] = (name, OBJECT_SCOPES if resource in ('file-object', 'file-audit') else SINGLETON_SCOPES, [])
+    RESOURCES[resource] = (name, OBJECT_SCOPES if resource in ('file-object', 'file-audit', 'file-share') else SINGLETON_SCOPES, [])
     ADDITIONAL_RESOURCE_IDS['iam-platform', resource] = 111400 + number
     for offset, action in enumerate(FILE_ACTIONS[resource]):
         ADDITIONAL_ACTION_IDS[f'iam-platform:{resource}:{action}'] = 121400 + number * 30 + offset
@@ -250,6 +253,7 @@ FILE_PAGES = [
     ('存储管理', 'platform.settings.file.storages', ['iam-platform:file-storage:read']),
     ('文件回收站', 'platform.settings.file.trash', ['iam-platform:file-object:read', 'iam-platform:file-object:trash']),
     ('文件操作日志', 'platform.settings.file.audits', ['iam-platform:file-audit:read']),
+    ('分享管理', 'platform.settings.file.shares', ['iam-platform:file-share:read']),
 ]
 
 PLATFORM_MENUS = [

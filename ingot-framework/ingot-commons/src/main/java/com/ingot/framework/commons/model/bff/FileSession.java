@@ -22,10 +22,10 @@ public final class FileSession {
     public static final String CALLER = "file-entry";
     public static final String NONCE = "In-Authority-Nonce";
     private static final String ID = "[a-zA-Z0-9_-]{1,128}";
-    private static final Pattern READ = route("uploads/@|operations/@|references/@/(preview|download)|platform/"
-            + "(files(/(statistics|@(/(references|preview|download))?))?|trash|policies(/@)?|audits|storages|jobs/@)");
-    private static final Pattern POST = route("uploads(/@/complete)?|thumbnails/batch|platform/(files/(batch|@/actions)|policies/@/preview)");
-    private static final Pattern PATCH = route("platform/(files|policies)/@");
+    private static final Pattern READ = route("uploads(/@)?|shares/@|operations/@|references/@/(preview|download)|platform/"
+            + "(files(/(statistics|@(/(references|preview|download))?))?|trash|policies(/@)?|audits|storages|shares|quotas|jobs/@)");
+    private static final Pattern POST = route("uploads(/@/complete)?|references/@/shares|thumbnails/batch|platform/(files/(batch|@/actions)|policies/@/preview|storages(/@/migrations)?)");
+    private static final Pattern PATCH = route("platform/(files|policies|storages)/@");
     private static Pattern route(String path) {
         return Pattern.compile("/api/file/v1/(?:" + path.replace("@", ID) + ")");
     }
@@ -37,8 +37,9 @@ public final class FileSession {
             case "HEAD" -> READ.matcher(path).matches() && (path.endsWith("/preview") || path.endsWith("/download"));
             case "POST" -> POST.matcher(path).matches();
             case "PATCH" -> PATCH.matcher(path).matches();
-            case "DELETE" -> path.matches("/api/file/v1/uploads/" + ID);
-            case "PUT" -> path.matches("/files/v1/uploads/[a-f0-9-]{36}");
+            case "DELETE" -> path.matches("/api/file/v1/(uploads|shares)/" + ID);
+            case "PUT" -> path.matches("/api/file/v1/platform/storages/" + ID + "/quota")
+                    || path.matches("/files/v1/uploads/[a-f0-9-]{36}(/parts/[1-9][0-9]{0,4})?");
             default -> false;
         };
     }
@@ -54,7 +55,10 @@ public final class FileSession {
             if (app == null || !site.equals(app.getOrigin()) || !app.getAppId().equals(appId)
                     || (!site.equals(origin) && (origin != null || !List.of("GET","HEAD").contains(originalMethod)))
                     || (BffConstants.APP_TENANT.equals(appId) ? !opaque(contextVersion) : contextVersion != null)
-                    || (originalPath.startsWith("/api/file/v1/platform/") && BffConstants.APP_TENANT.equals(appId)))
+                    || BffConstants.APP_TENANT.equals(appId) && (originalPath.startsWith("/api/file/v1/platform/")
+                    || originalPath.contains("/parts/") || originalPath.startsWith("/api/file/v1/shares/")
+                    || originalPath.endsWith("/shares") && "POST".equals(originalMethod)
+                    || originalPath.equals("/api/file/v1/uploads") && "GET".equals(originalMethod)))
                 throw new IllegalArgumentException();
             return app;
         }

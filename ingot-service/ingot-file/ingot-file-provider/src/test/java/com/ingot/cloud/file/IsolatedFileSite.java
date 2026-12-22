@@ -72,6 +72,7 @@ class IsolatedFileSite implements org.springframework.web.servlet.config.annotat
     }
     @Bean IsolatedOrigin origin(S3Client storage,FileConfiguration.Settings settings){return new IsolatedOrigin(storage,settings);}
     @Bean FileConfiguration.Limits limits(){return new FileConfiguration.Limits(8,64,128,128,500,2000);}
+    @Bean FileConfiguration.Spaces spaces(){return new FileConfiguration.Spaces(false,FileCapacity.MAX_BYTES,Map.of());}
     @Bean Clock fileClock(){return Clock.systemUTC();}
     @Bean ObjectMapper json(){return new ObjectMapper().findAndRegisterModules()
             .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);}

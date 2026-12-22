@@ -75,7 +75,8 @@ class FileFoundationTest {
         var ds=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1","sa","");
         new ResourceDatabasePopulator(new FileSystemResource(System.getProperty("fc1.schema"))).execute(ds);
         return new FileData(new JdbcTemplate(ds),new TransactionTemplate(new DataSourceTransactionManager(ds)),
-                new ObjectMapper().findAndRegisterModules(),clock);
+                new ObjectMapper().findAndRegisterModules(),clock,
+                new FileConfiguration.Spaces(false,FileCapacity.MAX_BYTES,Map.of()));
     }
 
     private MockHttpServletRequest signed(FileClient.Proof proof) {
@@ -352,12 +353,12 @@ class FileFoundationTest {
         assertThrows(FileFailure.class,()->transfers.issue(req,cmd,Long.MAX_VALUE));
         req.addHeader("X-FC-Edge",config.edgeSecret());
         String once=transfers.issue(req,cmd,Long.MAX_VALUE);
-        var peer=new Transfers(new FileData(db,data.tx,data.json,clock),config);
+        var peer=new Transfers(new FileData(db,data.tx,data.json,clock,data.spaces),config);
         var consumed=peer.consume(req,once);
         assertEquals(cmd.requested(),consumed.requested());
         assertTrue(consumed.deadline()<=clock.millis()+15000);
         var fixed=new Transfers(new FileData(db,data.tx,data.json,
-                Clock.fixed(java.time.Instant.ofEpochMilli(consumed.deadline()),java.time.ZoneOffset.UTC)),config);
+                Clock.fixed(java.time.Instant.ofEpochMilli(consumed.deadline()),java.time.ZoneOffset.UTC),data.spaces),config);
         assertThrows(FileFailure.class,()->fixed.requireLive(consumed));
         assertThrows(FileFailure.class,()->transfers.consume(req,once));
         assertThrows(FileFailure.class,()->peer.consume(req,once));
@@ -381,7 +382,7 @@ class FileFoundationTest {
         String ticket=tickets.issue(req,cmd,Long.MAX_VALUE);
         var delayed=mock(Clock.class);
         when(delayed.millis()).thenReturn(now,until);
-        var reader=new Transfers(new FileData(data.db,data.tx,data.json,delayed),config);
+        var reader=new Transfers(new FileData(data.db,data.tx,data.json,delayed,data.spaces),config);
         assertThrows(FileFailure.class,()->reader.consume(req,ticket));
         assertThrows(FileFailure.class,()->tickets.consume(req,ticket));
     }
@@ -590,8 +591,11 @@ class FileFoundationTest {
                     new OriginalWrites(data,config,storage).reconcile();
                     assertEquals(id,data.db.queryForObject("SELECT reservation FROM file_object",String.class));
                     assertEquals(terminal,data.get(id,actor).state());
+                    assertEquals(bytes.length,data.db.queryForObject("SELECT reserved_bytes FROM file_quota",Long.class));
                 } finally { release.countDown(); }
                 assertEquals(409,future.get().status);
+                assertEquals(bytes.length,data.db.queryForObject("SELECT used_bytes FROM file_quota",Long.class));
+                assertEquals(0,new FileCapacity(data).discrepancies());
             }
             assertEquals(1,data.db.queryForObject("SELECT COUNT(*) FROM file_object WHERE reservation IS NULL AND state='ORPHAN'",Integer.class));
             assertEquals(0,data.db.queryForObject("SELECT COUNT(*) FROM file_put",Integer.class));
@@ -756,7 +760,7 @@ class FileFoundationTest {
         req.addHeader("X-FC-Length","13");
         var permit=uploads.check(actor,req);
         assertEquals(end.toEpochMilli(),data.db.queryForObject("SELECT expires_at FROM file_ticket",Long.class));
-        var late=new Transfers(new FileData(data.db,data.tx,data.json,Clock.fixed(end,ZoneOffset.UTC)),config);
+        var late=new Transfers(new FileData(data.db,data.tx,data.json,Clock.fixed(end,ZoneOffset.UTC),data.spaces),config);
         assertThrows(FileFailure.class,()->late.consume(req,permit));
         assertThrows(FileFailure.class,()->uploads.check(actor,req));
         assertEquals(0,data.db.queryForObject("SELECT COUNT(*) FROM file_ticket",Integer.class));
@@ -802,7 +806,7 @@ class FileFoundationTest {
         var token=new Transfers(data,config).issue(req,putCommand("upload"),end);
         var delayed=mock(Clock.class);
         when(delayed.millis()).thenReturn(now,now,end);
-        var consumer=new Transfers(new FileData(data.db,data.tx,data.json,delayed),config);
+        var consumer=new Transfers(new FileData(data.db,data.tx,data.json,delayed,data.spaces),config);
         assertThrows(FileFailure.class,()->consumer.consume(req,token));
         assertEquals(0,data.db.queryForObject("SELECT SUM(units) FROM file_put_slot",Integer.class));
     }
@@ -813,7 +817,7 @@ class FileFoundationTest {
         var time=mock(Clock.class);
         long start=clock.millis();
         when(time.millis()).thenReturn(start);
-        var shared=new FileData(data.db,data.tx,data.json,time);
+        var shared=new FileData(data.db,data.tx,data.json,time,data.spaces);
         var first=new Transfers(shared,config);
         var second=new Transfers(shared,config);
         var token=first.issue(req,putCommand("slow"),Long.MAX_VALUE);

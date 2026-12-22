@@ -188,6 +188,7 @@ class Thumbnails {
                     SELECT file_id FROM file_variant WHERE file_id=? AND variant=? AND bytes=0 AND lease_until=?
                     AND lease_until>? FOR UPDATE
                     """,row.file(),size.name(),lease,data.fileClock.millis()).isEmpty());
+            FileCapacity.reserve(data,row.file(),bytes.length);
             data.db.update("INSERT INTO file_variant_put VALUES(?,?,?,?,?)",
                     row.file(),size.name(),digest,bytes.length,data.fileClock.millis()+120000);
         });
@@ -199,6 +200,7 @@ class Thumbnails {
         boolean saved=data.tx.execute(tx->{
             if (data.db.update("DELETE FROM file_variant_put WHERE file_id=? AND variant=? AND digest=?",
                     row.file(),size.name(),digest)!=1) return false;
+            FileCapacity.confirm(data,row.file(),bytes.length);
             FileFailure.state(data.db.update("UPDATE file_variant SET bytes=?,digest=?,lease_until=0 WHERE file_id=? AND variant=? AND bytes=0",
                     bytes.length,digest,row.file(),size.name())==1);
             return true;
@@ -269,7 +271,10 @@ class Thumbnails {
                     long remaining=deadline-data.fileClock.millis();
                     if (remaining<=0) { mine.complete(null); return; }
                     gets.increment();
-                    byte[] value=origin.get(path,bytes,Math.min(limits.getMillis(),remaining));
+                    long timeout=Math.min(limits.getMillis(),remaining);
+                    int split=path.indexOf(':');
+                    byte[] value=split<0?origin.get(path,bytes,timeout):origin.get(
+                            FileMigrations.currentBucket(data,settings,path.substring(0,split)),path.substring(split+1),bytes,timeout);
                     if (value.length!=bytes || !HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value)).equals(digest))
                         throw new IOException("派生图校验失败");
                     remember(path, value);

@@ -61,4 +61,33 @@ class FileSessionContractTest {
         assertThrows(FileFailure.class, () -> FileSessionClient.validate(input,app,result,now));
         assertFalse(result.toString().contains("token"));
     }
+
+    @Test void platformQuotaIsAnAuthenticatedControlWrite() {
+        var root="/api/file/v1/platform/";
+        assertTrue(FileSession.allowed("GET",root+"quotas"));
+        assertTrue(FileSession.allowed("POST",root+"storages"));
+        assertTrue(FileSession.allowed("PATCH",root+"storages/default"));
+        var path=root+"storages/default/quota";
+        assertTrue(FileSession.allowed("PUT",path));
+        assertFalse(FileSession.allowed("GET",path));
+        assertFalse(FileSession.allowed("POST",path));
+        assertFalse(FileSession.allowed("PUT",path+"/more"));
+        assertThrows(IllegalArgumentException.class,()->input(SITE,root+"storages").application(List.of(app)));
+    }
+
+    @Test void extensionsUseExactMethodsAndNeverAcceptAnonymousPathsAsSessions() {
+        String root="/api/file/v1/",part="/files/v1/uploads/"+UUID.randomUUID()+"/parts/";
+        assertTrue(FileSession.allowed("GET",root+"uploads"));
+        assertTrue(FileSession.allowed("PUT",part+"1"));
+        for (String invalid:List.of("0","01","+1","-1","1/2","1?q=2")) assertFalse(FileSession.allowed("PUT",part+invalid));
+        assertTrue(FileSession.allowed("POST",root+"platform/storages/default/migrations"));
+        assertTrue(FileSession.allowed("GET",root+"platform/shares"));
+        assertTrue(FileSession.allowed("GET",root+"shares/s1"));
+        assertTrue(FileSession.allowed("DELETE",root+"shares/s1"));
+        assertFalse(FileSession.allowed("GET","/files/v1/shared/"+"a".repeat(43)));
+        String create=root+"references/r1/shares";
+        assertTrue(FileSession.allowed("POST",create));
+        assertFalse(FileSession.allowed("GET",create));
+        assertThrows(IllegalArgumentException.class,()->input(SITE,create).application(List.of(app)));
+    }
 }

@@ -29,16 +29,24 @@ class FileManagementWrites {
     private final FileDirectory directory;
     private final ManagementGate gate;
     private final FilePolicies policies;
+    private final FileStorages spaces;
 
     Object preview(Actor actor,String id,ObjectNode body) {
         var rights=gate.check(actor,POLICY);
         return data.tx.execute(tx->policies.apply(rights,id,body,null));
     }
     Object change(Actor actor,String path,String id,String request,ObjectNode body) {
-        var resource=path.equals("policy")?POLICY:OBJECT;
+        var resource=switch(path) {
+            case "policy" -> POLICY;
+            case "storageCreate","storageUpdate","quota","migrate" -> STORAGE;
+            default -> OBJECT;
+        };
+        if (STORAGE.equals(resource)) found(data.spaces.enabled());
         var auth=gate.check(actor,resource);
         String action=switch(path) {
-            case "policy" -> "update";
+            case "policy","storageUpdate" -> "update";
+            case "storageCreate" -> "create";
+            case "quota","migrate" -> path;
             case "patch" -> "configure";
             case "batch" -> switch(text(body,"action")) {
                 case "DELETE" -> "delete";
@@ -70,8 +78,17 @@ class FileManagementWrites {
                 targets.add(target);
             }
         } else targets.add(id);
+        if ("quota".equals(action)) {
+            var tenant=FileStorages.tenant(body);
+            auth.require(action,tenant);
+            if (tenant!=null) targets.add(tenant);
+        }
         String reason=reason(body);
-        var scope=resource.equals(OBJECT)?directory.scoped(auth,action.toUpperCase(Locale.ROOT),action,null):null;
+        var scope=switch(resource) {
+            case OBJECT -> directory.scoped(auth,action.toUpperCase(Locale.ROOT),action,null);
+            case STORAGE -> directory.scoped(auth,"LIST","read",null);
+            default -> null;
+        };
         Object outcome=data.tx.execute(tx->{
             String key=FileData.storageKey(actor,request);
             String intent="manage:"+path+":"+id+":"+canonical(data,body);
@@ -105,6 +122,7 @@ class FileManagementWrites {
 
     private Object execute(Rights auth,FileDirectory.Filter scope,String id,String path,ObjectNode body,
                            String request,String action,String reason,org.springframework.transaction.TransactionStatus tx) {
+        if (STORAGE.equals(auth.resource())) return spaces.apply(auth,scope,id,body,request,action,reason);
         if (path.equals("policy")) return policies.apply(auth,id,body,request);
         if (!path.equals("batch")) return one(auth,scope,id,body,action,reason,request);
         List<Object> results=new ArrayList<>();
@@ -180,6 +198,7 @@ class FileManagementWrites {
             }
             if (job==null) data.db.update("UPDATE file_catalog SET revision=revision+1,updated_at=? WHERE file_id=?",now,id);
         }
+        FileShares.revokeFile(data,id);
         audit(data,request,auth.actor().member(),id,action.toUpperCase(Locale.ROOT),"COMMITTED",reason);
         var fresh=directory.get(scope,id,false);
         if (configure) return fresh.view(auth,now);
@@ -232,6 +251,10 @@ class FileManagementWrites {
         String resource=(String)item.get("resource_code"),operation=(String)item.get("action_code");
         var auth=gate.check(actor,resource);
         access(auth.any(operation));
+        if (STORAGE.equals(resource) && "quota".equals(operation)) {
+            var targets=data.decode((String)item.get("targets"),String[].class);
+            auth.require(operation,targets.length==2?targets[1]:null);
+        }
         var result=data.operation(request,actor);
         Object receipt=result.remove("result");
         var visible=new HashSet<String>();
@@ -256,7 +279,13 @@ class FileManagementWrites {
         }
         access(auth.until().isAfter(data.fileClock.instant()));
         if (receipt instanceof Map<?,?> original) {
-            if (original.get("jobId") instanceof String job) result.put("result",Map.of("jobId",job));
+            if (original.get("shareId") instanceof String shareId && SHARE.equals(resource))
+                result.put("result",Map.of("shareId",shareId));
+            if (original.get("jobId") instanceof String job) {
+                if (STORAGE.equals(resource) && "migrate".equals(operation))
+                    FileMigrations.visibleJob(data,job,directory,auth);
+                result.put("result",Map.of("jobId",job));
+            }
             if (original.get("items") instanceof List<?> items) {
                 var permitted=items.stream().filter(x->x instanceof Map<?,?> entry && visible.contains(entry.get("fileId"))).toList();
                 int success=(int)permitted.stream().filter(x->Boolean.TRUE.equals(((Map<?,?>)x).get("ok"))).count();

@@ -35,10 +35,14 @@ class LocalFiles implements FileAccessProvider {
     }
     /** 平台自有资源的受信来源。 */
     @Override public String source() { return LOCAL; }
-    /** 先核对平台上传操作，再按所选用途给出上传上限。 */
-    @Override public Grant check(Actor actor,UploadInput input) {
+    ManagementGate.Rights requireUpload(Actor actor) {
         var rights=gate.check(actor,OBJECT);
         rights.require("upload",null);
+        return rights;
+    }
+    /** 先核对平台上传操作，再按所选用途给出上传上限。 */
+    @Override public Grant check(Actor actor,UploadInput input) {
+        var rights=requireUpload(actor);
         var policy=FilePolicies.find(data,Objects.requireNonNullElse(input.policyId(),ATTACHMENT),false);
         FileFailure.access(policy.local());
         input(input.targetId()==null && MEDIA.contains(input.contentType()));
@@ -65,6 +69,7 @@ class LocalFiles implements FileAccessProvider {
             data.db.update("INSERT INTO file_link_history VALUES(?,?,?,?,?)",file,hash,now,RESOURCE,null);
             data.db.update("UPDATE file_upload SET state='BOUND' WHERE upload_id=?",id);
             data.db.update("UPDATE file_catalog SET revision=revision+1,updated_at=?,uploader_id=? WHERE file_id=?",now,actor.member(),file);
+            if (MultipartUploads.multi(row.input())) MultipartUploads.discard(data,id);
             audit(data,id,actor.member(),file,"UPLOAD","COMMITTED",null);
             return "BOUND";
         });
@@ -74,6 +79,7 @@ class LocalFiles implements FileAccessProvider {
         return data.tx.execute(status->{
             String state=data.db.queryForObject("SELECT state FROM file_upload WHERE upload_id=? AND source_id='file' FOR UPDATE",String.class,id);
             if (Set.of("CANCELLED","EXPIRED","BOUND").contains(state)) return state;
+            if ("CANCEL".equals(intent) && "VALIDATING".equals(state)) throw new FileFailure(409,"FileStateConflict");
             if ("QUERY".equals(intent)) return "UNKNOWN";
             String terminal="CANCEL".equals(intent)?"CANCELLED":"EXPIRED";
             data.db.update("UPDATE file_upload SET state=? WHERE upload_id=?",terminal,id);
@@ -88,13 +94,21 @@ class LocalFiles implements FileAccessProvider {
     /** 仅下载文档，拒绝扩展名冒充、宏工作簿和失控解压。 */
     static void document(byte[] bytes,String type) {
         if (PDF.equals(type)) {
-            input(bytes.length>12 && new String(bytes,0,5,java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")
-                    && new String(bytes,Math.max(0,bytes.length-1024),Math.min(1024,bytes.length),
-                        java.nio.charset.StandardCharsets.US_ASCII).stripTrailing().endsWith("%%EOF"));
+            pdf(bytes,bytes,bytes.length);
             return;
         }
         input(XLSX.equals(type));
-        try (var zip=new ZipInputStream(new ByteArrayInputStream(bytes))) {
+        workbook(new ByteArrayInputStream(bytes));
+    }
+
+    static void pdf(byte[] first,byte[] last,long length) {
+        input(length>12 && new String(first,0,5,java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")
+                && new String(last,Math.max(0,last.length-1024),Math.min(1024,last.length),
+                java.nio.charset.StandardCharsets.US_ASCII).stripTrailing().endsWith("%%EOF"));
+    }
+
+    static void workbook(InputStream stream) {
+        try (var zip=new ZipInputStream(stream)) {
             Set<String> entries=new HashSet<>();
             byte[] buffer=new byte[8192];
             long total=0;

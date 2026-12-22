@@ -111,7 +111,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
             SELECT ra.revision_id,ra.scope_bindings,ra.delegation_grant_id,ra.valid_until,
                    (SELECT d.valid_until FROM iam_delegation_grant d
                      WHERE d.id=ra.delegation_grant_id) AS delegation_valid_until,
-                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id
+                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id,
+                   ra.version AS assignment_version
               FROM iam_role_assignment ra
              WHERE ra.domain=#{domain} AND ra.status=#{status} AND ra.subject_type=#{subjectType}
                AND ra.platform_member_id=#{memberId} AND ra.tenant_id IS NULL
@@ -145,7 +146,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
             SELECT ra.revision_id,ra.scope_bindings,ra.delegation_grant_id,ra.valid_until,
                    (SELECT d.valid_until FROM iam_delegation_grant d
                      WHERE d.id=ra.delegation_grant_id) AS delegation_valid_until,
-                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id
+                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id,
+                   ra.version AS assignment_version
               FROM iam_role_assignment ra
              WHERE ra.domain=#{domain} AND ra.status=#{status} AND ra.subject_type=#{subjectType}
                AND ra.tenant_member_id=#{memberId} AND ra.tenant_id=#{tenantId}
@@ -179,7 +181,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
             SELECT ra.revision_id,ra.scope_bindings,ra.delegation_grant_id,ra.valid_until,
                    (SELECT d.valid_until FROM iam_delegation_grant d
                      WHERE d.id=ra.delegation_grant_id) AS delegation_valid_until,
-                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id
+                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id,
+                   ra.version AS assignment_version
               FROM iam_role_assignment ra
               JOIN iam_platform_group_member gm ON gm.group_id=ra.platform_group_id
              WHERE ra.domain=#{domain} AND ra.status=#{status} AND ra.subject_type=#{subjectType}
@@ -214,7 +217,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
             SELECT ra.revision_id,ra.scope_bindings,ra.delegation_grant_id,ra.valid_until,
                    (SELECT d.valid_until FROM iam_delegation_grant d
                      WHERE d.id=ra.delegation_grant_id) AS delegation_valid_until,
-                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id
+                   ra.id AS assignment_id,ra.revision_kind,COALESCE(ra.platform_group_id,ra.tenant_group_id) AS group_id,
+                   ra.version AS assignment_version
               FROM iam_role_assignment ra
              WHERE ra.domain=#{domain} AND ra.status=#{status} AND ra.subject_type=#{subjectType}
                AND ra.tenant_group_id """ + IamMembershipSql.IN_MEMBER_GROUPS + """
@@ -334,7 +338,8 @@ public interface IamRoleAssignmentMapper extends BaseMapper<IamRoleAssignmentEnt
      */
     @Select("""
             SELECT ra.revision_id,ra.scope_bindings,ra.delegation_grant_id,ra.valid_until,
-                   NULL AS delegation_valid_until,ra.id AS assignment_id,ra.revision_kind,NULL AS group_id
+                   NULL AS delegation_valid_until,ra.id AS assignment_id,ra.revision_kind,NULL AS group_id,
+                   ra.version AS assignment_version
               FROM iam_role_assignment ra
               JOIN iam_role_revision rv ON rv.id=ra.revision_id AND rv.kind='SYSTEM'
               JOIN iam_role_definition r ON r.id=rv.role_id AND r.kind='SYSTEM' AND r.domain='PLATFORM'

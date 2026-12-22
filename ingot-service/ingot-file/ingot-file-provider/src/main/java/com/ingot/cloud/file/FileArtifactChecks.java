@@ -108,6 +108,7 @@ class FileArtifactChecks implements AutoCloseable {
             state(data.db.update("UPDATE file_upload SET state='CANCELLED' WHERE upload_id=? AND state IN ('READY','CREATED')",id)==1);
             if (!data.db.queryForList("SELECT writer_id FROM file_put WHERE upload_id=? FOR UPDATE",id).isEmpty())
                 return "CANCELLED";
+            FileCapacity.cancel(data,data.db.queryForObject("SELECT file_id FROM file_upload WHERE upload_id=?",String.class,id));
             state(data.db.update("UPDATE file_object SET state='ORPHAN',reservation=NULL WHERE reservation=? AND state='STAGED'",id)==1);
             data.db.update("""
                     UPDATE file_catalog SET revision=revision+1,orphan_at=?,updated_at=?

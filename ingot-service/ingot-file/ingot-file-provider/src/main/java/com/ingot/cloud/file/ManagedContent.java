@@ -123,6 +123,13 @@ class ManagedContent {
         var selected=links(row,page,null);
         var preview=allowed(row,auth,selected,"preview",null);
         var download=allowed(row,auth,selected,"download",null);
+        boolean share=false;
+        if (data.spaces.sharingEnabled() && row.local() && "SHARED".equals(row.accessMode(data.fileClock.millis()))
+                && !download.isEmpty()) {
+            try { share=gate.check(actor,SHARE).any("create"); }
+            catch (FileFailure denied) { if (denied.status!=403) throw denied; }
+        }
+        boolean canShare=share;
         int total=count(row);
         long now=data.fileClock.millis();
         access(row.scopeUntil().toEpochMilli()>now);
@@ -140,6 +147,7 @@ class ManagedContent {
             var actions=new ArrayList<String>();
             if (preview.getOrDefault(ref,0L)>now) actions.add(code(OBJECT,"preview"));
             if (download.getOrDefault(ref,0L)>now) actions.add(code(OBJECT,"download"));
+            if (canShare && download.getOrDefault(ref,0L)>now) actions.add(code(SHARE,"create"));
             out.put("operations",actions);
             out.put("restrictionReasons",actions.isEmpty()?List.of("SOURCE_LIMIT"):List.of());
             return out;

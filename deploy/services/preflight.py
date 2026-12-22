@@ -466,6 +466,7 @@ def file_issues(environments):
             issues.append("FC1: certificate reused across roles")
     flags = set()
     management = set()
+    sharing = set()
     for service in ("file", "member", "iam"):
         if service not in environments:
             continue
@@ -475,8 +476,23 @@ def file_issues(environments):
         if service in ("iam", "file"):
             admin = values.get("FC1_MANAGEMENT_ENABLED", "false").lower()
             management.add(admin)
+            shares = values.get("FC1_SHARING_ENABLED", "false").lower()
+            sharing.add(shares)
+            if shares == "true" and admin != "true":
+                issues.append(f"{service}: FC1_SHARING_ENABLED requires FC1_MANAGEMENT_ENABLED")
             if admin == "true" and enabled != "true":
                 issues.append(f"{service}: FC1_MANAGEMENT_ENABLED requires FC1_BUSINESS_ENABLED")
+            if service == "file":
+                spaces = values.get("FC1_SPACES_ENABLED", "false").lower()
+                if spaces not in ("true", "false") or spaces == "true" and admin != "true":
+                    issues.append("file: FC1_SPACES_ENABLED requires FC1_MANAGEMENT_ENABLED")
+                for name in ("FC1_MIGRATION_ENABLED", "FC1_MULTIPART_ENABLED"):
+                    flag = values.get(name, "false").lower()
+                    if flag not in ("true", "false") or flag == "true" and spaces != "true":
+                        issues.append(f"file: {name} requires FC1_SPACES_ENABLED")
+                limit = values.get("FC1_SPACE_LIMIT_BYTES", "9007199254740991")
+                if not re.fullmatch(r"[1-9][0-9]{0,15}", limit) or int(limit) > 9007199254740991:
+                    issues.append("file: invalid FC1_SPACE_LIMIT_BYTES")
             cleanup = values.get("FC1_AUTOMATIC_CLEANUP", "false").lower()
             if service == "file" and (cleanup not in ("true", "false") or
                                       cleanup == "true" and admin != "true"):
@@ -493,6 +509,8 @@ def file_issues(environments):
                 issues.append(f"{service}: {name}: differs from peer environment")
             if name != seen.setdefault(key, name):
                 issues.append(f"{service}: {name}: reused key")
+    if len(sharing) > 1 or not sharing.issubset({"true", "false"}):
+        issues.append("FC1_SHARING_ENABLED: inconsistent or invalid")
     if len(management) > 1 or not management.issubset({"true", "false"}):
         issues.append("FC1_MANAGEMENT_ENABLED: inconsistent or invalid")
     if len(flags) > 1 or not flags.issubset({"true", "false"}):

@@ -38,6 +38,8 @@ class FileReads {
     private final Thumbnails thumbnails;
     private final S3Client storage;
     static final int BATCH_SLOTS = 8;
+    @Autowired(required=false)
+    private FileShares shares;
     private final Semaphore buffers = new Semaphore(BATCH_SLOTS);
 
     /** 从准入到写出结束按每批上限计费，计入仍在等待回源的批次。 */
@@ -48,7 +50,9 @@ class FileReads {
     }
 
     /** 读取时固定的引用与派生对象元数据。 */
-    private record Ref(Item item,FileData.Row upload,int bytes,String digest,Long expires) {}
+    private record Ref(Item item,FileData.Row upload,int bytes,String digest,Long expires,String storage) {
+        String variant(Size size) { return ("default".equals(storage)?"":storage+":")+upload.path(size); }
+    }
 
     private Map<String,Ref> load(List<String> ids,Size size) {
         var params=new ArrayList<Object>();
@@ -56,7 +60,7 @@ class FileReads {
         params.add(data.fileClock.millis());
         params.addAll(ids);
         String sql="""
-                SELECT u.*,r.ref_id,r.business_key,r.generation,o.expires_at AS deadline,c.starts_at,c.ends_at,p.settings AS rules,c.policy_id,v.bytes,v.digest AS variant_hash
+                SELECT u.*,c.storage_id,r.ref_id,r.business_key,r.generation,o.expires_at AS deadline,c.starts_at,c.ends_at,p.settings AS rules,c.policy_id,v.bytes,v.digest AS variant_hash
                 FROM file_reference r JOIN file_object o ON o.file_id=r.file_id JOIN file_upload u ON u.file_id=o.file_id
                 JOIN file_catalog c ON c.file_id=o.file_id JOIN file_policy p ON p.policy_id=c.policy_id
                 LEFT JOIN file_variant v ON v.file_id=o.file_id AND v.variant=? AND v.content_version=o.content_version
@@ -76,7 +80,7 @@ class FileReads {
                     key.field(),rs.getLong("generation"));
             Long deadline=rs.getObject("deadline",Long.class);
             if (end!=null && (deadline==null || end<deadline)) deadline=end;
-            result.put(item.refId(),new Ref(item,row,rs.getInt("bytes"),rs.getString("variant_hash"),deadline));
+            result.put(item.refId(),new Ref(item,row,rs.getInt("bytes"),rs.getString("variant_hash"),deadline,rs.getString("storage_id")));
         },params.toArray());
         return result;
     }
@@ -152,6 +156,10 @@ class FileReads {
             found(data.db.queryForObject("SELECT COUNT(*) FROM file_catalog WHERE file_id=? AND published=true AND publication=?",
                     Integer.class,ref.item.fileId(),Long.parseLong(cmd.uploadId().substring(7)))==1);
         }
+        if (cmd.uploadId()!=null && cmd.uploadId().startsWith("SHARE:")) {
+            found(shares!=null);
+            cmd=cmd.limitedTo(shares.live(cmd.uploadId().substring(6),ref.item.refId()));
+        }
         boolean original=cmd.size()==null;
         long length=original?ref.upload.received():ref.bytes;
         found(length>0);
@@ -166,13 +174,14 @@ class FileReads {
                 throw new FileFailure(416,"RangeNotSatisfiable");
             }
         }
+        String bucket=FileMigrations.currentBucket(data,settings,ref.storage);
         String path=original?ref.upload.path():ref.upload.path(cmd.size());
         var disposition="DOWNLOAD".equals(cmd.digest()) ? ContentDisposition.attachment() : ContentDisposition.inline();
         boolean masked="MASKED".equals(cmd.uploadId());
         response.setHeader("Content-Disposition",disposition.filename(masked?"file":ref.upload.input().filename(),StandardCharsets.UTF_8).build().toString());
         if ("HEAD".equals(cmd.method())) {
             try {
-                if (storage.objectLength(settings.bucket(),path)!=length) throw new IOException();
+                if (storage.objectLength(bucket,path)!=length) throw new IOException();
             } catch (Exception failure) { throw new FileFailure(503,"FileUnavailable"); }
             tickets.requireLive(cmd);
             response.setContentType(original?ref.upload.input().contentType():"image/png");
@@ -188,9 +197,9 @@ class FileReads {
         }
         long seconds=Math.min(15,(cmd.deadline()-data.fileClock.millis())/1000);
         found(seconds>0);
-        URI url=URI.create(storage.getPresignedObjectUrl(settings.bucket(),path,(int)seconds,TimeUnit.SECONDS));
+        URI url=URI.create(storage.getPresignedObjectUrl(bucket,path,(int)seconds,TimeUnit.SECONDS));
         var endpoint=URI.create(settings.endpoint());
-        if (!endpoint.getAuthority().equals(url.getAuthority()) || !url.getRawPath().equals("/"+settings.bucket()+"/"+path)
+        if (!endpoint.getAuthority().equals(url.getAuthority()) || !url.getRawPath().equals("/"+bucket+"/"+path)
                 || url.getRawQuery()==null) throw new FileFailure(503,"FileUnavailable");
         tickets.requireLive(cmd);
         response.setHeader("X-Accel-Redirect","/_ingot_file/blob"+url.getRawPath()+"?"+url.getRawQuery());
@@ -211,7 +220,7 @@ class FileReads {
         for (var entry:refs.entrySet()) {
             Ref r=entry.getValue();
             if (r.bytes<=0 || r.bytes>=Thumbnails.BUDGET-32768) continue;
-            var hit=thumbnails.cached(r.upload.path(cmd.size()));
+            var hit=thumbnails.cached(r.variant(cmd.size()));
             if (hit==null) misses.add(entry.getKey());
             else ready.put(entry.getKey(),hit);
         }
@@ -222,7 +231,7 @@ class FileReads {
             while (active<thumbnails.limits.parallel() && !misses.isEmpty()) {
                 var id=misses.remove();
                 var ref=refs.get(id);
-                thumbnails.read(ref.upload.path(cmd.size()),ref.bytes,ref.digest,cmd.deadline())
+                thumbnails.read(ref.variant(cmd.size()),ref.bytes,ref.digest,cmd.deadline())
                         .whenComplete((bytes,error)->done.add(new Completed(id,bytes)));
                 active++;
             }

@@ -15,7 +15,7 @@
 | `003_assignment_delegation.sql` | 分配、委派、人群及逐操作上限；已包含LIMITED/UNLIMITED模式。 |
 | `004_policy_audit_migration.sql` | 默认策略、租户资源字段规则、成员导出/工作簿、公共下载任务、授权审计及角色版本应用任务；已包含分配创建审计索引和原007导出建表内容。平台字段权限在角色版本中保存，不再建独立策略表。 |
 | `005_auxiliary.sql` | IAM字典、社交渠道配置、账号社交绑定3表；6张框架表由所属library脚本提供。 |
-| `006_bootstrap.sql` | 治理目录种子，包含 5 个应用、45 个资源、182 项操作、41 个菜单、82 条菜单关联、2 个治理角色及固定版本、默认策略与发号起点。 |
+| `006_bootstrap.sql` | 治理目录种子，包含 5 个应用、51 个资源、212 项操作、48 个菜单、97 条菜单关联、2 个治理角色及固定版本、默认策略与发号起点。 |
 | `007_initial_platform_account.sql` | 在空账号表中创建 `platform`、平台成员和平台系统管理员分配。 |
 
 平台成员的phone/email为独立联系资料；已有库按需执行014一次性增加并回填，新建库001已包含，账号登录资料不与成员资料同步。
@@ -61,7 +61,7 @@ mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.
 - 一级 DIRECTORY 默认 `view_path = 'layout.main'`；有子菜单的二级 DIRECTORY 默认 `layout.simple`。PAGE 使用对应页面注册键；完整初始化和正式种子保持一致。
 - 正式应用的10个一级目录在 `iam_menu.icon` 保存 `ep:*` Iconify名称，两管理台已离线打包该图标集。已有目录的空图标通过 [019_root_menu_icons.sql](./migrations/019_root_menu_icons.sql) 补齐；单独重跑006仍跳过既有记录。
 - 正式应用编码为 `iam-platform`、`iam-tenant`、`platform-developer`、`platform-security` 和 `platform-member`。操作采用 `应用:资源:操作` 编码。既有管理页面 URL、路由名和视图键保留。
-- 文件治理预置 4 个平台资源、20 个精确操作、5 个页面。新库完整目录有 50 个资源、205 个操作、47 个菜单、95 个菜单操作关联。回收站要求 read 和 trash。SYSTEM 动态权限不代替文件内容、发布、跨租户、模板写入及销毁的显式固定角色授权。启用顺序见[文件接入](../../nacos/README.md#新项目文件接入)。
+- 文件治理预置 5 个平台资源、27 个精确操作、6 个页面。回收站要求 read 和 trash。SYSTEM 动态权限不代替文件内容、发布、跨租户、模板写入、销毁、新建分享或空间、调整配额及迁移的显式固定角色授权。启用顺序见[文件接入](../../nacos/README.md#新项目文件接入)。
 - 此目录面向新建库。用完整脚本重建隔离测试库，测试角色按新操作码重新授予。历史补丁对应其发布时的旧目录。
 - IAM 与 Member 的图片暂存需要可用的私有对象存储 bucket。通过 `INGOT_OSS_ASSET_BUCKET` 配置，默认 `ingot-assets`。Member 库使用自己的 `databases/init/member.sql` 初始化暂存表。
 

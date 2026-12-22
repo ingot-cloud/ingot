@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.*;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ingot.cloud.file.api.FileProtocol.*;
 import com.ingot.framework.file.FileBindings;
 import com.ingot.framework.oss.common.S3Client;
@@ -51,18 +52,43 @@ class Uploads {
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay=30000)
     void reconcileWrites() { writes().reconcile(); }
 
+    Object list(Actor actor,Map<String,String> q) {
+        found(data.spaces.multipartEnabled());
+        access("PLATFORM".equals(actor.domain()));
+        var route=sources.route(com.ingot.cloud.file.api.FileManagement.UPLOAD);
+        if (!(route.provider() instanceof LocalFiles local)) throw unavailable();
+        var auth=local.requireUpload(actor);
+        var result=new MultipartUploads(data).list(actor,q);
+        access(auth.until().isAfter(data.fileClock.instant()));
+        return result;
+    }
+
+    Object detail(FileData.Row row) {
+        return data.tx.execute(tx->{
+            var current=data.db.queryForObject("SELECT * FROM file_upload WHERE upload_id=?",data::row,row.id());
+            return new MultipartUploads(data).detail(current);
+        });
+    }
+
     Object create(Actor actor,String request,UploadInput input) {
+        boolean multi=input!=null && MultipartUploads.multi(input);
+        if (multi) {
+            found(data.spaces.multipartEnabled());
+            input(com.ingot.cloud.file.api.FileManagement.UPLOAD.equals(input.purpose())
+                    && (GovernanceData.PDF.equals(input.contentType()) || GovernanceData.XLSX.equals(input.contentType()))
+                    && input.sha256()!=null && input.size()>0 && input.size()<=10000L*MultipartUploads.SIZE);
+        }
         input(input!=null && input.purpose()!=null && input.filename()!=null && !input.filename().isBlank()
                 && input.filename().length()<=200 && input.filename().chars().noneMatch(Character::isISOControl)
                 && !input.filename().contains("/") && !input.filename().contains("\\")
-                && input.size()>0 && (input.mode()==null || input.mode().equals("SINGLE"))
+                && input.size()>0 && (multi || input.mode()==null || input.mode().equals("SINGLE"))
                 && (input.sha256()==null || input.sha256().matches("[a-f0-9]{64}")));
         boolean local=com.ingot.cloud.file.api.FileManagement.UPLOAD.equals(input.purpose());
         input(local || input.policyId()==null);
         if (input.contentType()==null || !(local?GovernanceData.MEDIA:TYPES).contains(input.contentType())) throw new FileFailure(415,"FileTypeRejected");
         Grant grant=sources.check(actor,input);
         var template=FilePolicies.find(data,GovernanceData.policy(input,grant),false);
-        long limit=Math.min(Math.min(TYPES.contains(input.contentType())?MAX:DOCUMENT_MAX,grant.maxBytes()),
+        long limit=Math.min(Math.min(multi?Integer.MAX_VALUE:TYPES.contains(input.contentType())?MAX:DOCUMENT_MAX,grant.maxBytes()),
                 template.settings().path("maxBytes").asLong());
         if (!FilePolicies.contains(template.settings().path("allowedTypes"),input.contentType())) throw new FileFailure(415,"FileTypeRejected");
         if (input.size()>limit) throw new FileFailure(413,"FileLimitExceeded");
@@ -71,13 +97,18 @@ class Uploads {
             long now=data.fileClock.millis();
             // 单据可以跨请求续传。每次准入都重新授权，不能把这次许可当作续传凭证。
             access(grant.expiresAt().toEpochMilli()>now);
-            long expires=now+template.settings().get("uploadTtlSeconds").asLong()*1000;
+            long expires=now+(multi?template.settings().path("multipartTtlSeconds").asLong(86400)
+                    :template.settings().get("uploadTtlSeconds").asLong())*1000;
             String file=UUID.randomUUID().toString();
             var bounded=new Grant(grant.ownerKey(),grant.resource(),grant.field(),grant.resourceTenantId(),limit,null);
             data.db.update("INSERT INTO file_upload VALUES(?,?,?,?,?,?,'CREATED',?,NULL,0)",id,file,actor.key(),
                     sources.route(input.purpose()).provider().source(),data.encode(input),data.encode(bounded),expires);
             data.db.update("INSERT INTO file_object VALUES(?,'STAGED',1,?,NULL,?,?)",file,grant.ownerKey(),id,now);
             GovernanceData.index(data,file,input,bounded,now);
+            if (multi) {
+                new MultipartUploads(data).register(actor,id,now);
+                return detail(data.get(id,actor));
+            }
             return data.get(id,actor).view();
         }));
     }
@@ -100,6 +131,7 @@ class Uploads {
     FileData.Row lookup(Actor actor,String id) {
         var row=authorize(actor,id);
         checkExpiry(row);
+        if (MultipartUploads.multi(row.input()) && !data.spaces.multipartEnabled()) return row;
         data.resume(actor,id,null,work->run(actor,work));
         return data.get(id,actor);
     }
@@ -129,7 +161,9 @@ class Uploads {
                                 data.fileClock.millis(),entry.key(),data.fileClock.millis());
                     }
                 }
-            } else data.resume(actor,row.id(),entry.key(),work->run(actor,work));
+            } else if (!MultipartUploads.multi(row.input()) || data.spaces.multipartEnabled() || "cancel".equals(entry.kind())) {
+                data.resume(actor,row.id(),entry.key(),work->run(actor,work));
+            }
         }
         return data.operation(request,actor);
     }
@@ -148,6 +182,14 @@ class Uploads {
     private Object run(Actor actor,FileData.Work work) {
         var row=data.get(work.uploadId(),actor);
         if ("cancel".equals(work.kind())) {
+            if (MultipartUploads.multi(row.input())) {
+                return data.tx.execute(t->{
+                    String current=data.db.queryForObject("SELECT state FROM file_upload WHERE upload_id=? FOR UPDATE",String.class,row.id());
+                    state(Set.of("CREATED","CANCELLED").contains(current));
+                    writes().terminate(row,"CANCELLED");
+                    return Map.of("uploadId",row.id(),"state","CANCELLED");
+                });
+            }
             state(!"BOUND".equals(row.state()));
             String result=resolve(row,"CANCEL");
             if ("BOUND".equals(result)) throw new FileFailure(409,"FileStateConflict");
@@ -156,9 +198,11 @@ class Uploads {
         }
         state("complete".equals(work.kind()));
         if (!validators.tryAcquire()) throw new FileFailure(429,"FileThrottled");
-        try (var lease=tickets.validation(row.id(),row.input().size())) {
-            int held=reserve(row.input().size());
-            try { return finish(actor,row,work,lease); }
+        boolean multi=MultipartUploads.multi(row.input());
+        long budget=multi?2L*MultipartUploads.SIZE:row.input().size();
+        try (var lease=tickets.validation(row.id(),budget)) {
+            int held=reserve(budget);
+            try { return multi?finishParts(actor,row,work,lease):finish(actor,row,work,lease); }
             finally { memory.release(held); }
         }
         finally { validators.release(); }
@@ -167,9 +211,24 @@ class Uploads {
     String check(Actor actor,HttpServletRequest req) {
         tickets.verify(req);
         String id=req.getHeader("X-FC-Upload"), hash=req.getHeader("In-File-Sha256");
+        String part=req.getHeader("X-FC-Part");
         var approval=checked(actor,id);
         var row=approval.row();
         checkExpiry(row);
+        if (MultipartUploads.multi(row.input())) {
+            found(data.spaces.multipartEnabled());
+            input(part!=null && part.matches("[1-9][0-9]{0,4}") && "PUT".equals(req.getHeader("X-FC-Method"))
+                    && hash!=null && hash.matches("[0-9a-f]{64}") && row.input().contentType().equals(req.getHeader("X-FC-Type")));
+            int no=Integer.parseInt(part),length=MultipartUploads.length(row.input(),no);
+            input(Integer.toString(length).equals(req.getHeader("X-FC-Length")));
+            state("CREATED".equals(row.state()));
+            state(data.db.queryForList("SELECT digest FROM file_upload_part WHERE upload_id=? AND part_no=? AND digest<>?",id,no,hash).isEmpty());
+            var template=FilePolicies.find(data,MultipartUploads.policyId(row.input()),false);
+            state(template.accepts(row.input().contentType(),row.input().size()));
+            return tickets.issue(req,new Transfers.Command("PUT",req.getHeader("X-FC-Site"),FileBindings.hash(actor.key()),
+                null,null,List.of(part),null,id,length,hash,approval.until()),approval.until());
+        }
+        input(part==null);
         input("PUT".equals(req.getHeader("X-FC-Method")) && hash!=null && hash.matches("[0-9a-f]{64}")
                 && row.input().contentType().equals(req.getHeader("X-FC-Type"))
                 && Long.toString(row.input().size()).equals(req.getHeader("X-FC-Length")));
@@ -210,6 +269,10 @@ class Uploads {
         input(in.read()==-1);
         lease.check();
         input(bytes.length==cmd.length() && cmd.digest().equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))));
+        if (MultipartUploads.multi(row.input())) {
+            state(cmd.requested()!=null && cmd.requested().size()==1);
+            return new MultipartUploads(data).save(row,Integer.parseInt(cmd.requested().getFirst()),bytes,cmd.digest());
+        }
         if (!"RECEIVED".equals(row.state()) || !cmd.digest().equals(row.digest())) {
             lease.check();
             writes().write(row,cmd.digest(),bytes);
@@ -217,11 +280,84 @@ class Uploads {
         return Map.of("uploadId",row.id(),"state","RECEIVED","sha256",cmd.digest(),"size",bytes.length);
     }
 
+    Object completeRequest(Actor actor,String request,String id,ObjectNode body) {
+        if (!body.has("parts")) {
+            GovernanceData.keys(body,"sha256");
+            input(!body.has("sha256") || body.path("sha256").isTextual());
+            return complete(actor,request,id,body.path("sha256").textValue());
+        }
+        found(data.spaces.multipartEnabled());
+        var row=authorize(actor,id);
+        checkExpiry(row);
+        state(MultipartUploads.multi(row.input()) && "CREATED".equals(row.state()));
+        new MultipartUploads(data).validate(row,body);
+        return data.write(request,actor,id,"complete:"+id+":"+GovernanceData.canonical(data,body),work->run(actor,work));
+    }
+
     Object complete(Actor actor,String request,String id,String hash) {
         var row=authorize(actor,id);
         checkExpiry(row);
-        input(hash==null || hash.equals(row.digest()));
+        input(!MultipartUploads.multi(row.input()) && (hash==null || hash.equals(row.digest())));
         return data.write(request,actor,id,"complete:"+id+":"+hash,work->run(actor,work));
+    }
+
+    private Object finishParts(Actor actor,FileData.Row row,FileData.Work work,Transfers.Lease lease) {
+        found(data.spaces.multipartEnabled());
+        var multi=new MultipartUploads(data);
+        if ("BOUND".equals(row.state())) return multi.detail(row);
+        String id=row.id();
+        var in=row.input();
+        state(FilePolicies.find(data,MultipartUploads.policyId(in),false).accepts(in.contentType(),in.size()));
+        if ("START".equals(work.phase())) {
+            data.stage(work,"VALIDATE",()->state(data.db.update("""
+                    UPDATE file_upload SET state='VALIDATING' WHERE upload_id=? AND state='CREATED'
+                    AND received=? AND expires_at>?
+                    """,id,in.size(),data.fileClock.millis())==1));
+        }
+        if (!"RECEIVED".equals(row.state()) && !"REGISTER".equals(work.phase())) {
+            if (!data.db.queryForList("SELECT writer_id FROM file_put WHERE upload_id=?",id).isEmpty())
+                throw new FileFailure(503,"FileUnavailable");
+            try {
+                try (var stream=multi.stream(row,lease)) { MultipartUploads.verify(stream,row); }
+                if (GovernanceData.XLSX.equals(in.contentType())) LocalFiles.workbook(multi.stream(row,lease));
+            } catch (FileFailure rejected) {
+                if (rejected.status<500) data.stage(work,"VALIDATE",()->writes().terminate(row,"FAILED"));
+                throw rejected;
+            } catch (Exception error) { throw new FileFailure(503,"FileUnavailable"); }
+            lease.check();
+            authorize(actor,id);
+            String writer=writes().claim(row,in.sha256());
+            try (var stream=multi.stream(row,lease)) {
+                storage.putObject(settings.bucket(),row.path(),stream,in.size(),in.contentType());
+                state(writes().confirm(id,writer));
+            } catch (Exception unavailable) { throw new FileFailure(503,"FileUnavailable"); }
+        }
+        if (!"REGISTER".equals(work.phase())) {
+            try (var stream=storage.getObject(settings.bucket(),row.path())) {
+                MultipartUploads.verify(stream,row);
+            } catch (Exception unavailable) { throw new FileFailure(503,"FileUnavailable"); }
+            data.stage(work,"REGISTER",()->state(data.db.update(
+                    "UPDATE file_upload SET state='VALIDATING' WHERE upload_id=? AND state='RECEIVED' AND expires_at>?",
+                    id,data.fileClock.millis())==1));
+        }
+        lease.check();
+        var g=row.grant();
+        var registration=new Registration(id,id,row.file(),actor.key(),g.ownerKey(),null,in.purpose(),
+                null,Instant.ofEpochMilli(row.expires()),in.sha256());
+        state("BOUND".equals(FileSources.call(()->sources.route(in.purpose()).provider().register(actor,registration))));
+        return multi.detail(data.get(id,actor));
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
+    void expireParts() {
+        long now=data.fileClock.millis();
+        var rows=data.db.query("""
+                SELECT u.* FROM file_multipart m JOIN file_upload u ON u.upload_id=m.upload_id
+                WHERE u.expires_at<=? AND u.state IN ('CREATED','VALIDATING','RECEIVED')
+                AND NOT EXISTS (SELECT 1 FROM file_operation p WHERE p.upload_id=u.upload_id AND p.state='PENDING' AND p.lease_until>?)
+                ORDER BY u.expires_at LIMIT 32
+                """,data::row,now,now);
+        for (var row:rows) writes().terminate(row,"EXPIRED");
     }
 
     private Upload finish(Actor actor,FileData.Row row,FileData.Work work,Transfers.Lease lease) {
@@ -287,7 +423,7 @@ class Uploads {
             input(("image/"+image.extension()).equals(row.input().contentType()));
             return bytes;
         } catch (com.ingot.framework.commons.error.BizException | FileFailure bad) {
-            data.stage(work,"VALIDATE",()->data.db.update("UPDATE file_upload SET state='FAILED' WHERE upload_id=? AND state='VALIDATING'",row.id()));
+            data.stage(work,"VALIDATE",()->writes().terminate(row,"FAILED"));
             throw new FileFailure(415,"FileTypeRejected");
         } catch (Exception ex) {
             throw new FileFailure(503,"FileUnavailable");

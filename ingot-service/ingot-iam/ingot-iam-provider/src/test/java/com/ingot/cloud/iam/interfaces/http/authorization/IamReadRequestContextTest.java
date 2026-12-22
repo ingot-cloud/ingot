@@ -68,7 +68,7 @@ class IamReadRequestContextTest {
         evaluator = new AuthorizationEvaluator(repository, (org.springframework.beans.factory.ObjectProvider) beans.getBeanProvider(LayeredCache.class), null, mock(com.ingot.cloud.iam.application.authorization.evaluation.TenantAuthorizationEvaluator.class));
         when(identities.requireActive(ACTOR)).thenReturn(new ActiveIdentity(ACTOR, "0", "0", "0"));
         when(repository.platformAdministrators("10")).thenReturn(List.of(new AuthorizationEvalRows.Assignment(
-                BigInteger.ONE, "{}", null, null, null, BigInteger.TWO, RoleKind.SYSTEM, null)));
+                BigInteger.ONE, "{}", null, null, null, BigInteger.TWO, RoleKind.SYSTEM, null, BigInteger.ZERO)));
         when(repository.enabledPlatformActions()).thenReturn(List.of(new AuthorizationEvalRows.IndexedAction(
                 BigInteger.ONE, IamAction.PLATFORM_MEMBER_READ.getCode(), true, AuthorizationDomain.PLATFORM, true, BigInteger.ONE)));
         request = new MockHttpServletRequest("GET", "/read");

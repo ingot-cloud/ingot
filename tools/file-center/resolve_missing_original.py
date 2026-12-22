@@ -76,9 +76,11 @@ def inspect_row(cur, upload, target, lock=False):
     writer = cur.fetchone()
     require(writer and str(uuid.UUID(writer["writer_id"])) == writer["writer_id"], "无未决写入，请核对审计")
     cur.execute("""
-        SELECT o.content_version, c.revision, c.updated_at FROM file_object o
+        SELECT o.content_version, c.revision, c.updated_at, c.storage_id, c.tenant_id, c.reserved_bytes
+        FROM file_object o
         JOIN file_catalog c USING(file_id)
         WHERE o.file_id=%s AND o.state='STAGED' AND o.reservation=%s AND c.cleanup_id IS NULL
+        AND c.storage_id='default' AND c.used_bytes=0 AND c.reserved_bytes=c.byte_count AND c.reserved_bytes>0
         AND c.orphan_at IS NULL AND c.trashed_at IS NULL AND c.public_id IS NULL AND c.published=0
         """ + suffix, (file, upload))
     obj = cur.fetchone()
@@ -130,7 +132,19 @@ def resolve(db, s3, bucket, endpoint, args):
             cur.execute("UPDATE file_object SET reservation=NULL, state='ORPHAN' "
                         "WHERE file_id=%s AND state='STAGED' AND reservation=%s", (file, upload))
             require(cur.rowcount == 1, "预留已变化")
-            cur.execute("UPDATE file_catalog SET revision=revision+1, orphan_at=%s, updated_at=%s "
+            cur.execute("""
+                UPDATE file_storage s JOIN file_catalog c ON c.storage_id=s.storage_id
+                  SET s.reserved_bytes=s.reserved_bytes-c.reserved_bytes
+                WHERE c.file_id=%s AND s.reserved_bytes>=c.reserved_bytes
+                """, (file,))
+            require(cur.rowcount == 1, "空间预留异常")
+            cur.execute("""
+                UPDATE file_quota q JOIN file_catalog c ON c.storage_id=q.storage_id AND COALESCE(c.tenant_id,'')=q.tenant_key
+                  SET q.reserved_bytes=q.reserved_bytes-c.reserved_bytes
+                WHERE c.file_id=%s AND q.reserved_bytes>=c.reserved_bytes
+                """, (file,))
+            require(cur.rowcount == 1, "归属预留异常")
+            cur.execute("UPDATE file_catalog SET revision=revision+1, reserved_bytes=0, orphan_at=%s, updated_at=%s "
                         "WHERE file_id=%s AND cleanup_id IS NULL", (now, now, file))
             require(cur.rowcount == 1, "目录已变化")
             cur.execute("""

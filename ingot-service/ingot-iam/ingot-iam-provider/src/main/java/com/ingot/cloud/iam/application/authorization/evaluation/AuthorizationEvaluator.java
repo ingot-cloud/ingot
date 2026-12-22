@@ -22,7 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ingot.cloud.iam.application.authorization.IamActionAuthorizer;
@@ -262,9 +264,14 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
         codes.forEach(code -> scopes.put(code, new ResolvedActionScope(List.of(ScopeClause.universe()))));
         Deadline deadline = new Deadline();
         assignments.forEach(row -> deadline.merge(row.validUntil()));
+        // 平台启用目录按操作 ID 排序。直接散列投影会包含枚举的 JVM 对象标识，导致跨副本复核误判变更。
+        int catalogVersion = 1;
+        for (var action : actions) {
+            catalogVersion = 31 * catalogVersion + Objects.hash(action.id(), action.applicationId(), action.code());
+        }
         String version = "administrator" + KEY_SEPARATOR + assignments.stream()
                 .map(row -> row.assignmentId() + KEY_SEPARATOR + row.revisionId()).collect(java.util.stream.Collectors.joining(KEY_SEPARATOR))
-                + KEY_SEPARATOR + Integer.toUnsignedString(actions.hashCode());
+                + KEY_SEPARATOR + Integer.toUnsignedString(catalogVersion);
         return new AuthorizationView(codes, codes, scopes, version, deadline.expiresAt(Instant.now()), List.of(), true);
     }
 
@@ -300,7 +307,7 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
                 var self = evaluations.selfAssigned(actor);
                 assignments.addAll(mapAssignments(actor, evaluations.listDirectAssignments(actor).stream()
                         .filter(row -> row.groupId() == null && row.delegationGrantId() == null && row.assignmentId() != null
-                                && !self.contains(row.assignmentId())
+                                && row.assignmentVersion() != null && !self.contains(row.assignmentId())
                                 && (row.revisionKind() == com.ingot.framework.commons.model.iam.RoleKind.PLATFORM_CUSTOM
                                 || row.revisionKind() == com.ingot.framework.commons.model.iam.RoleKind.SHARED))
                         .toList()));
@@ -311,7 +318,7 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
             Set<String> codes = new LinkedHashSet<>();
             Set<String> governed = new LinkedHashSet<>();
             Map<String, List<ScopeClause>> scopes = new LinkedHashMap<>();
-            Set<String> sources = new LinkedHashSet<>();
+            Set<String> sources = explicit ? new TreeSet<>() : new LinkedHashSet<>();
             List<RoleFieldSource> fieldSources = new ArrayList<>();
             EvaluationScope scope = new EvaluationScope();
             Deadline deadline = scope.deadline;
@@ -327,7 +334,10 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
             Map<Long, Map<String, ActionScopeCeiling>> delegationCeilings = new HashMap<>();
             for (AssignmentEval assignment : assignments) {
                 List<ActionGrant> grants = revisionGrants.get(assignment.revisionId());
-                sources.add(Long.toString(assignment.revisionId()));
+                // 文件分享复核要识别撤销后重授同一角色版本，且不能受查询返回顺序影响。
+                sources.add(explicit
+                        ? "grant/" + assignment.assignmentId() + "/" + assignment.assignmentVersion() + "/" + assignment.revisionId()
+                        : Long.toString(assignment.revisionId()));
                 Map<String, ActionScopeCeiling> ceilings = assignment.delegationId() == null
                         ? Map.of() : delegationCeilings.computeIfAbsent(assignment.delegationId(), this::ceilings);
                 boolean delegated = assignment.delegationId() != null;
@@ -458,7 +468,8 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
         for (AuthorizationEvalRows.Assignment row : rows) {
             // 平台SYSTEM仅由前面的可信直接超管分支贡献权限，不作为普通组或委派角色降级生效。
             if (invalidPlatformSystemSource(actor, row)) continue;
-            result.add(new AssignmentEval(row.assignmentId(), row.groupId(), row.revisionId().longValueExact(), bindings(row.scopeBindings()),
+            result.add(new AssignmentEval(row.assignmentId(), row.assignmentVersion(), row.groupId(),
+                    row.revisionId().longValueExact(), bindings(row.scopeBindings()),
                     row.delegationGrantId() == null ? null : row.delegationGrantId().longValueExact(),
                     row.validUntil(), row.delegationValidUntil()));
         }
@@ -550,7 +561,8 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
         return action.code();
     }
 
-    private record AssignmentEval(BigInteger assignmentId, BigInteger groupId, long revisionId, Map<String, ScopeBinding> bindings, Long delegationId,
+    private record AssignmentEval(BigInteger assignmentId, BigInteger assignmentVersion, BigInteger groupId,
+                                  long revisionId, Map<String, ScopeBinding> bindings, Long delegationId,
                                   LocalDateTime validUntil, LocalDateTime delegationValidUntil) {
     }
 

@@ -62,7 +62,7 @@ class IamReadRequestMvcTest {
             var identities = context.getBean(ActiveIdentityService.class);
             when(identities.requireActive(ACTOR)).thenReturn(new ActiveIdentity(ACTOR, "0", "0", "0"));
             when(repository.platformAdministrators("10")).thenReturn(List.of(new AuthorizationEvalRows.Assignment(
-                    BigInteger.ONE, "{}", null, null, null, BigInteger.TWO, RoleKind.SYSTEM, null)));
+                    BigInteger.ONE, "{}", null, null, null, BigInteger.TWO, RoleKind.SYSTEM, null, BigInteger.ZERO)));
             when(repository.enabledPlatformActions()).thenReturn(List.of(new AuthorizationEvalRows.IndexedAction(
                     BigInteger.ONE, IamAction.PLATFORM_MEMBER_READ.getCode(), true, AuthorizationDomain.PLATFORM, true, BigInteger.ONE)));
             var user = InUser.stateless(1L, null, "web", "standard", UserTypeEnum.ADMIN.getValue(), "account", List.of(), List.of(), Map.of())

@@ -63,9 +63,17 @@ class OfflineTest(unittest.TestCase):
         self.cur.execute("INSERT INTO file_put VALUES (%s,%s,1,1)", (self.id, new_id()))
         self.cur.execute("INSERT INTO file_object VALUES (%s,'STAGED',1,'actor',NULL,%s,1)", (self.file, self.id))
         self.cur.execute("""
-            INSERT INTO file_catalog(file_id,revision,resource_code,filename,media,byte_count,policy_id,updated_at)
-            VALUES (%s,1,'image','test.png','image/png',10,'PUBLIC_RESOURCE',1)
+            INSERT INTO file_catalog(file_id,revision,resource_code,filename,media,byte_count,policy_id,updated_at,reserved_bytes)
+            VALUES (%s,1,'image','test.png','image/png',10,'PUBLIC_RESOURCE',1,10)
             """, (self.file,))
+
+        self.cur.execute("UPDATE file_storage SET reserved_bytes=10")
+        self.cur.execute("INSERT INTO file_quota VALUES (UUID(),'default','',0,NULL,0,10,1)")
+
+    def balances(self, expected):
+        for table in ("file_catalog", "file_storage", "file_quota"):
+            self.cur.execute(f"SELECT reserved_bytes FROM {table}")
+            self.assertEqual(expected, self.cur.fetchone()["reserved_bytes"])
 
     def inspect(self, expected=None):
         argv = ["--upload-id", self.id]
@@ -75,6 +83,7 @@ class OfflineTest(unittest.TestCase):
         return resolve(self.db, self.s3, self.bucket, ENDPOINT, arguments(argv))
 
     def protected(self):
+        self.balances(10)
         self.cur.execute("SELECT reservation, state FROM file_object JOIN file_put ON reservation=upload_id")
         self.assertEqual(self.cur.fetchone(), dict(reservation=self.id, state="STAGED"))
         self.cur.execute("SELECT revision, orphan_at FROM file_catalog")
@@ -87,6 +96,7 @@ class OfflineTest(unittest.TestCase):
         self.assertFalse(result["applied"])
         self.protected()
         self.assertTrue(self.inspect(result["expected"])["applied"])
+        self.balances(0)
         with self.assertRaises(Blocked):
             self.inspect(result["expected"])
         self.cur.execute("""

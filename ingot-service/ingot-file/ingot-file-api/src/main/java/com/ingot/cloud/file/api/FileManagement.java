@@ -11,10 +11,18 @@ import java.util.*;
  */
 public final class FileManagement {
     private FileManagement() {}
+    /** 内网复核只返回一项固定裁决及失效边界。 */
+    public static final String SHARE_AUTHORITY="/inner/file/v1/shares/authority";
+    /** 仅由 File 从已落库的分享记录还原。 */
+    public record Creator(String accountId,String memberId) {}
+    /** 实时资格的版本指纹和本次裁决截止。 */
+    public record Authority(boolean allowed,String version,String until) {
+        public static Authority denied() { return new Authority(false,null,null); }
+    }
     /** 治理权限归属的平台应用。 */
     public static final String APPLICATION="iam-platform";
     /** 文件、策略、存储及审计的独立授权资源。 */
-    public static final String OBJECT="file-object", POLICY="file-policy", STORAGE="file-storage", AUDIT="file-audit";
+    public static final String OBJECT="file-object", POLICY="file-policy", STORAGE="file-storage", SHARE="file-share", AUDIT="file-audit";
     /** 仅用于独立资源的上传目的。 */
     public static final String UPLOAD="platform-file-upload";
     /** 平台自有引用的完整资源键。 */
@@ -23,12 +31,14 @@ public final class FileManagement {
     public static final Map<String,List<String>> ACTIONS=Map.of(
             OBJECT,List.of("read","detail","references","upload","preview","download","configure","disable","enable",
                     "delete","trash","restore","purge","publish","unpublish","cross-tenant"),
-            POLICY,List.of("read","update"), STORAGE,List.of("read"), AUDIT,List.of("read"));
+            POLICY,List.of("read","update"), STORAGE,List.of("read","create","update","quota","migrate"),
+            SHARE,List.of("read","create","revoke"), AUDIT,List.of("read"));
     /** 允许进入治理写路径的操作。 */
-    public static final Set<String> MUTATIONS=Set.of("update","upload","configure","disable","enable","delete",
+    public static final Set<String> MUTATIONS=Set.of("create","quota","migrate","revoke","update","upload","configure","disable","enable","delete",
             "restore","purge","publish","unpublish");
     /** 需要普通固定角色显式直接分配的高风险操作。 */
-    public static final Set<String> EXPLICIT=Set.of("preview","download","purge","publish","unpublish","cross-tenant","update");
+    public static final Set<String> EXPLICIT=Set.of("preview","download","purge","publish","unpublish","cross-tenant","update",
+            "create","quota","migrate");
 
     /** 拼接前校验完整资源与精确动作。 */
     public static String code(String resource,String action) {

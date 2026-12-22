@@ -84,7 +84,23 @@ CREATE TABLE IF NOT EXISTS file_policy (
   policy_id VARCHAR(64) PRIMARY KEY, purpose VARCHAR(40) NOT NULL, revision BIGINT NOT NULL,
   settings TEXT NOT NULL, access_limit VARCHAR(12) NOT NULL, orphan_days INT NOT NULL, INDEX policy_purpose(purpose)
 );
+-- 空间登记只保存部署别名。默认空间的驱动由受管配置提供。
+CREATE TABLE IF NOT EXISTS file_storage (
+  storage_id VARCHAR(36) PRIMARY KEY, revision BIGINT NOT NULL, display_name VARCHAR(200) NOT NULL,
+  driver VARCHAR(12), config_ref VARCHAR(64) NOT NULL UNIQUE, status VARCHAR(16) NOT NULL,
+  quota_bytes BIGINT, used_bytes BIGINT NOT NULL, reserved_bytes BIGINT NOT NULL, created_at BIGINT NOT NULL
+);
+INSERT INTO file_storage SELECT 'default',1,'默认私有空间',NULL,'primary','ACTIVE',NULL,0,0,0
+  FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM file_storage WHERE storage_id='default');
+-- 空串专指平台归属，避免 MySQL UNIQUE 允许多个 NULL。revision=0 表示未显式设置配额。
+CREATE TABLE IF NOT EXISTS file_quota (
+  quota_id VARCHAR(36) PRIMARY KEY, storage_id VARCHAR(36) NOT NULL, tenant_key VARCHAR(32) NOT NULL,
+  revision BIGINT NOT NULL, limit_bytes BIGINT, used_bytes BIGINT NOT NULL, reserved_bytes BIGINT NOT NULL,
+  created_at BIGINT NOT NULL, UNIQUE(storage_id,tenant_key)
+);
 CREATE TABLE IF NOT EXISTS file_catalog (
+  storage_id VARCHAR(36) NOT NULL DEFAULT 'default', used_bytes BIGINT NOT NULL DEFAULT 0,
+  reserved_bytes BIGINT NOT NULL DEFAULT 0, INDEX storage_owner(storage_id,tenant_id),
   file_id VARCHAR(36) PRIMARY KEY, revision BIGINT NOT NULL, resource_code VARCHAR(128) NOT NULL,
   tenant_id VARCHAR(32), uploader_id VARCHAR(32), filename VARCHAR(200) NOT NULL, media VARCHAR(160) NOT NULL,
   byte_count BIGINT NOT NULL, policy_id VARCHAR(64) NOT NULL, access_mode VARCHAR(12),
@@ -107,6 +123,9 @@ CREATE TABLE IF NOT EXISTS file_audit (
   actor_id VARCHAR(100) NOT NULL, file_id VARCHAR(36), action_code VARCHAR(48) NOT NULL,
   outcome VARCHAR(20) NOT NULL, reason_text VARCHAR(200),
   INDEX audit_cursor(occurred_at,audit_id), INDEX audit_file(file_id), INDEX audit_request(request_id)
+);
+CREATE TABLE IF NOT EXISTS file_storage_audit (
+  audit_id VARCHAR(36) PRIMARY KEY, storage_id VARCHAR(36) NOT NULL, tenant_id VARCHAR(32)
 );
 CREATE TABLE IF NOT EXISTS file_governance_request (
   request_key CHAR(64) PRIMARY KEY, resource_code VARCHAR(48) NOT NULL,
@@ -132,3 +151,40 @@ INSERT INTO file_policy SELECT 'BUSINESS_ATTACHMENT','BUSINESS_ATTACHMENT',1,'{"
 INSERT INTO file_policy SELECT 'BUSINESS_ATTACHMENT_STRICT','BUSINESS_ATTACHMENT',1,'{"name":"受限业务附件","access":"PRIVATE","allowShare":false,"allowedTypes":["image/jpeg","image/webp","image/png","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/pdf"],"maxBytes":67108864,"sizes":["SMALL","MEDIUM","LARGE"],"uploadTtlSeconds":600,"shareMaxSeconds":0,"orphanDays":7,"trashDays":7}','PRIVATE',7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM file_policy WHERE policy_id='BUSINESS_ATTACHMENT_STRICT');
 INSERT INTO file_policy SELECT 'PUBLIC_RESOURCE','PUBLIC_RESOURCE',1,'{"name":"默认公开资源","access":"PUBLIC","allowShare":false,"allowedTypes":["image/jpeg","image/webp","image/png","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/pdf"],"maxBytes":67108864,"sizes":["SMALL","MEDIUM","LARGE"],"uploadTtlSeconds":1800,"shareMaxSeconds":0,"orphanDays":7,"trashDays":7}','PUBLIC',7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM file_policy WHERE policy_id='PUBLIC_RESOURCE');
 INSERT INTO file_policy SELECT 'PUBLIC_RESOURCE_STRICT','PUBLIC_RESOURCE',1,'{"name":"受限公开资源","access":"PRIVATE","allowShare":false,"allowedTypes":["image/jpeg","image/webp","image/png","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/pdf"],"maxBytes":67108864,"sizes":["SMALL","MEDIUM","LARGE"],"uploadTtlSeconds":600,"shareMaxSeconds":0,"orphanDays":7,"trashDays":7}','PRIVATE',7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM file_policy WHERE policy_id='PUBLIC_RESOURCE_STRICT');
+
+-- 新系统受管桶。迁移副本与当前目录分别入账，源副本在回退窗口内仍占源额度。
+CREATE TABLE IF NOT EXISTS file_migration (
+  job_id VARCHAR(36) PRIMARY KEY, source_id VARCHAR(36) NOT NULL, target_id VARCHAR(36) NOT NULL,
+  source_bucket CHAR(64) NOT NULL, target_bucket CHAR(64) NOT NULL, actor_id VARCHAR(100) NOT NULL,
+  request_id VARCHAR(36) NOT NULL, job_state VARCHAR(16) NOT NULL, next_run BIGINT NOT NULL,
+  worker_id VARCHAR(36), error_code VARCHAR(40), INDEX due(job_state,next_run)
+);
+CREATE TABLE IF NOT EXISTS file_migration_item (
+  job_id VARCHAR(36) NOT NULL, file_id VARCHAR(36) NOT NULL, revision BIGINT NOT NULL,
+  content_version BIGINT NOT NULL, digest CHAR(64) NOT NULL, item_state VARCHAR(16) NOT NULL,
+  PRIMARY KEY(job_id,file_id), INDEX working(file_id,item_state)
+);
+CREATE TABLE IF NOT EXISTS file_replica (
+  storage_id VARCHAR(36) NOT NULL, file_id VARCHAR(36) NOT NULL, tenant_id VARCHAR(32),
+  used_bytes BIGINT NOT NULL, reserved_bytes BIGINT NOT NULL, bucket_hash CHAR(64) NOT NULL,
+  job_id VARCHAR(36) NOT NULL, retire_at BIGINT, PRIMARY KEY(storage_id,file_id), INDEX retirement(retire_at)
+);
+CREATE TABLE IF NOT EXISTS file_upload_part (
+  upload_id VARCHAR(36) NOT NULL, part_no INT NOT NULL, digest CHAR(64) NOT NULL,
+  byte_count INT NOT NULL, payload MEDIUMBLOB NOT NULL, PRIMARY KEY(upload_id,part_no)
+);
+CREATE TABLE IF NOT EXISTS file_multipart (
+  upload_id VARCHAR(36) PRIMARY KEY, actor_hash CHAR(64) NOT NULL, created_at BIGINT NOT NULL,
+  INDEX owner_list(actor_hash,created_at)
+);
+CREATE TABLE IF NOT EXISTS file_share (
+  share_id VARCHAR(36) PRIMARY KEY, authority_version CHAR(64) NOT NULL, token_hash CHAR(64) UNIQUE, creator_key VARCHAR(480) NOT NULL,
+  account_id VARCHAR(32) NOT NULL, member_id VARCHAR(32) NOT NULL, ref_id VARCHAR(36) NOT NULL,
+  file_id VARCHAR(36) NOT NULL, file_version BIGINT NOT NULL, policy_id VARCHAR(64) NOT NULL,
+  policy_version BIGINT NOT NULL, generation BIGINT NOT NULL, created_at BIGINT NOT NULL,
+  expires_at BIGINT NOT NULL, revision BIGINT NOT NULL, revoked_at BIGINT,
+  INDEX share_file(file_id,revoked_at), INDEX share_due(expires_at), INDEX share_created(created_at)
+);
+CREATE TABLE IF NOT EXISTS file_bucket_binding (
+  storage_id VARCHAR(36) PRIMARY KEY, bucket_hash CHAR(64) NOT NULL UNIQUE
+);

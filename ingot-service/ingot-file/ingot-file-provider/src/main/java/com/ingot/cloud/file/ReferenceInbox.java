@@ -125,6 +125,9 @@ class ReferenceInbox {
                     b.uploadId())==1);
             state(data.db.update("UPDATE file_object SET state='ACTIVE',reservation=NULL,owner_key=? WHERE file_id=? AND reservation=? AND state='STAGED'",
                     e.ownerKey(),b.fileId(),b.uploadId())==1);
+            if (!Objects.equals(row.grant().resourceTenantId(),e.key().resourceTenantId())) {
+                FileCapacity.assignTenant(data,b.fileId(),e.key().resourceTenantId());
+            }
             data.db.update("INSERT INTO file_link_history VALUES(?,?,?,?,?)",b.fileId(),hash,now,e.key().resource(),e.key().resourceTenantId());
             data.db.update("UPDATE file_catalog SET revision=revision+1,tenant_id=?,updated_at=? WHERE file_id=?",
                     e.key().resourceTenantId(),now,b.fileId());

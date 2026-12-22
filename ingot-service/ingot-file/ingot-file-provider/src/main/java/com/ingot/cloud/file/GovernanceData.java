@@ -42,10 +42,13 @@ final class GovernanceData {
             INSERT INTO file_catalog(file_id,revision,resource_code,tenant_id,filename,media,byte_count,policy_id,updated_at,retain_until)
             VALUES (?,1,?,?,?,?,?,?,?,?)
             """,file,grant.resource(),grant.resourceTenantId(),input.filename(),input.contentType(),input.size(),policy.id(),now,retain);
+        FileCapacity.reserve(data,file,input.size());
     }
-    static void audit(FileData data,String request,String actor,String file,String action,String result,String reason) {
-        data.db.update("INSERT INTO file_audit VALUES(?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),
+    static String audit(FileData data,String request,String actor,String file,String action,String result,String reason) {
+        String id=UUID.randomUUID().toString();
+        data.db.update("INSERT INTO file_audit VALUES(?,?,?,?,?,?,?,?)",id,
                 data.fileClock.millis(),request,actor,file,action,result,reason);
+        return id;
     }
     static void keys(JsonNode body,String... allowed) {
         input(body!=null && body.isObject());
@@ -59,6 +62,7 @@ final class GovernanceData {
     }
     static String reason(JsonNode body) {
         var value=text(body,"reason");
+        input(!value.contains("/files/v1/shared/"));
         input(!value.matches("(?i).*(bearer\\s+|(?:token|password|secret|credential|密码|密钥)\\s*[:=]).*"));
         return value;
     }

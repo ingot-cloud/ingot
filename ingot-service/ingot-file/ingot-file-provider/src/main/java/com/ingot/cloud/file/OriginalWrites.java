@@ -43,9 +43,9 @@ final class OriginalWrites {
         data.tx.executeWithoutResult(tx->{
             long now=data.fileClock.millis();
             state(data.db.update("""
-                    UPDATE file_upload SET digest=? WHERE upload_id=? AND state='CREATED' AND expires_at>?
+                    UPDATE file_upload SET digest=? WHERE upload_id=? AND state=? AND expires_at>?
                     AND (digest IS NULL OR digest=?)
-                    """,digest,row.id(),now,digest)==1);
+                    """,digest,row.id(),MultipartUploads.multi(row.input())?"VALIDATING":"CREATED",now,digest)==1);
             try {
                 data.db.update("INSERT INTO file_put VALUES(?,?,?,0)",row.id(),writer,now+LEASE_MS);
             } catch (DuplicateKeyException busy) {
@@ -58,7 +58,7 @@ final class OriginalWrites {
     void terminate(FileData.Row row,String terminal) {
         data.tx.executeWithoutResult(tx->{
             if (data.db.update("UPDATE file_upload SET state=? WHERE upload_id=? AND state<>'BOUND'",terminal,row.id())==1
-                    && data.db.queryForObject("SELECT COUNT(*) FROM file_put WHERE upload_id=?",Integer.class,row.id())==0)
+                    && data.db.queryForList("SELECT writer_id FROM file_put WHERE upload_id=? FOR UPDATE",row.id()).isEmpty())
                 release(row);
         });
     }
@@ -66,6 +66,8 @@ final class OriginalWrites {
     private void release(FileData.Row row) {
         if (data.db.update("UPDATE file_object SET reservation=NULL,state='ORPHAN' WHERE file_id=? AND state='STAGED' AND reservation=?",
                 row.file(),row.id())!=1) return;
+        if (MultipartUploads.multi(row.input())) MultipartUploads.discard(data,row.id());
+        FileCapacity.cancel(data,row.file());
         data.db.update("DELETE FROM file_image_job WHERE file_id=?",row.file());
         data.db.update("UPDATE file_catalog SET revision=revision+1,orphan_at=?,updated_at=? WHERE file_id=?",
                 data.fileClock.millis(),data.fileClock.millis(),row.file());
@@ -76,13 +78,14 @@ final class OriginalWrites {
         return Boolean.TRUE.equals(data.tx.execute(tx->{
             var row=data.db.queryForObject("SELECT * FROM file_upload WHERE upload_id=? FOR UPDATE",data::row,id);
             if (data.db.update("DELETE FROM file_put WHERE upload_id=? AND writer_id=?",id,writer)==1) {
+                FileCapacity.confirm(data,row.file(),row.input().size());
                 if ("CANCELLED".equals(row.state()) || "EXPIRED".equals(row.state())) {
                     release(row);
                     return false;
                 }
                 String next=com.ingot.framework.file.Artifact.PURPOSE.equals(row.input().purpose())?"READY":"RECEIVED";
-                state(data.db.update("UPDATE file_upload SET state=?,received=? WHERE upload_id=? AND state='CREATED'",
-                        next,row.input().size(),id)==1);
+                state(data.db.update("UPDATE file_upload SET state=?,received=? WHERE upload_id=? AND state=?",
+                        next,row.input().size(),id,MultipartUploads.multi(row.input())?"VALIDATING":"CREATED")==1);
             } else if (!java.util.Set.of("RECEIVED","READY","BOUND").contains(row.state())) return false;
             return row.expires()>data.fileClock.millis();
         }));

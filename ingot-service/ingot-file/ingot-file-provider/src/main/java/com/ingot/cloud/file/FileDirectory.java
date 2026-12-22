@@ -42,7 +42,7 @@ class FileDirectory {
             """;
 
     /** 同一行的文件、生命周期、用途策略与引用状态快照。 */
-    record Row(String id,String tenant,String resource,String source,String state,long version,String filename,
+    record Row(String id,String storageId,String tenant,String resource,String source,String state,long version,String filename,
                String uploader,String type,long bytes,FilePolicies.Template policy,String override,Long start,Long end,Long deadline,
                long created,long updated,Long orphan,Long trashed,Long due,Long retain,String publicId,long publication,
                boolean published,int links,boolean reserved,String cleanup,boolean sourceWritable,java.time.Instant scopeUntil) {
@@ -55,7 +55,7 @@ class FileDirectory {
             if (!local() || !active(now) || "PRIVATE".equals(override)) return "PRIVATE";
             String limit=policy.settings().path("access").asText();
             if (published && "PUBLIC".equals(limit) && override==null && links==1) return "PUBLIC";
-            return "SHARED".equals(limit) && policy.settings().path("allowShare").asBoolean() ? "SHARED":"PRIVATE";
+            return "SHARED".equals(override) && "SHARED".equals(limit) && policy.settings().path("allowShare").asBoolean() ? "SHARED":"PRIVATE";
         }
         String path() { return "/files/v1/public/"+publicId+"/"+publication; }
         boolean usable(String op,Rights auth,long now) {
@@ -96,7 +96,7 @@ class FileDirectory {
             if (tenant!=null) result.put("tenantId",tenant);
             result.put("contentType",type);
             result.put("size",Math.toIntExact(bytes));
-            result.put("storageId","default");
+            result.put("storageId",storageId);
             result.put("purpose",policy.purpose());
             result.put("status",state);
             result.put("policyId",policy.id());
@@ -126,7 +126,7 @@ class FileDirectory {
     }
 
     private Row row(ResultSet r,Filter filter) throws SQLException {
-        return new Row(r.getString("file_id"),r.getString("tenant_id"),r.getString("resource_code"),r.getString("source_id"),
+        return new Row(r.getString("file_id"),r.getString("storage_id"),r.getString("tenant_id"),r.getString("resource_code"),r.getString("source_id"),
                 r.getString("state"),r.getLong("revision"),r.getString("filename"),r.getString("uploader_id"),r.getString("media"),r.getLong("byte_count"),
                 new FilePolicies.Template(r.getString("policy_id"),r.getString("purpose"),r.getLong("template_version"),
                         data.decode(r.getString("settings"),ObjectNode.class)),r.getString("access_mode"),
@@ -192,7 +192,7 @@ class FileDirectory {
              AND p.purpose='PUBLIC_RESOURCE' AND p.access_limit='PUBLIC'
              AND (SELECT COUNT(*) FROM file_reference f WHERE f.file_id=c.file_id)=1 THEN 'PUBLIC'
              WHEN u.source_id='file' AND o.state='ACTIVE' AND (o.expires_at IS NULL OR o.expires_at>:now) AND (c.starts_at IS NULL OR c.starts_at<=:now)
-             AND (c.ends_at IS NULL OR c.ends_at>:now) AND (c.access_mode IS NULL OR c.access_mode='SHARED')
+             AND (c.ends_at IS NULL OR c.ends_at>:now) AND c.access_mode='SHARED'
              AND p.access_limit='SHARED' THEN 'SHARED'
              ELSE 'PRIVATE' END
             """;
@@ -209,7 +209,7 @@ class FileDirectory {
         args.put("now",now);
         var where=new StringBuilder(FROM+" WHERE "+scope.where+(trash?
                 " AND o.state IN ('TRASHED','PURGING')":" AND o.state NOT IN ('TRASHED','PURGING','PURGED')"));
-        var columns=Map.of("purpose","p.purpose","contentType","c.media","status","o.state","access","("+ACCESS_SQL+")","storageId","'default'");
+        var columns=Map.of("purpose","p.purpose","contentType","c.media","status","o.state","access","("+ACCESS_SQL+")","storageId","c.storage_id");
         columns.forEach((name,column)->{
             if (q.containsKey(name)) {
                 where.append(" AND ").append(column).append("=:").append(name);

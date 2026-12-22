@@ -88,7 +88,8 @@ public final class BuiltinResourceProviders {
         all.add(new BuiltinProvider(DeveloperResources.client(), null));
         MemberAdminResources.descriptors().forEach(d -> all.add(new BuiltinProvider(d, null)));
         FileManagement.ACTIONS.forEach((resource, codes) -> {
-            boolean organizations = resource.equals(FileManagement.OBJECT) || resource.equals(FileManagement.AUDIT);
+            boolean organizations = resource.equals(FileManagement.OBJECT) || resource.equals(FileManagement.AUDIT)
+                    || resource.equals(FileManagement.SHARE);
             var key = new ResourceKey(AuthorizationDomain.PLATFORM, FileManagement.APPLICATION, resource);
             var operations = codes.stream().map(action -> new ActionDescriptor(FileManagement.code(resource, action),
                     FileManagement.MUTATIONS.contains(action) ? ExecutionMode.MUTATING : ExecutionMode.READ_ONLY)).toList();

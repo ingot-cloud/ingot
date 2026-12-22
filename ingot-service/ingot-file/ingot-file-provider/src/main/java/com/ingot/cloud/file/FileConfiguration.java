@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name="ingot.file.enabled", havingValue="true")
-@EnableConfigurationProperties({FileConfiguration.Settings.class,FileConfiguration.Limits.class})
+@EnableConfigurationProperties({FileConfiguration.Settings.class,FileConfiguration.Limits.class,FileConfiguration.Spaces.class})
 class FileConfiguration {
     /** FC1 的字节计数是数值。默认 Long 字符串规则仍适用于业务标识。 */
     static final class ByteCountSerializer extends NumberSerializer {
@@ -63,6 +63,39 @@ class FileConfiguration {
                 throw new IllegalArgumentException("文件入口或私有空间未配置");
         }
         @Override public String toString() { return "FileSettings[redacted]"; }
+    }
+
+    /** <p>受管别名对应的私有存储驱动。</p> */
+    enum Driver { MINIO, RUSTFS }
+
+    /**
+     * <p>配置仅允许由部署提供。关闭治理入口不撤销已经生效的容量限制。</p>
+     * @param enabled 是否开放受管空间和配额管理，默认关闭
+     * @param siteLimitBytes 单空间站点上限，默认使用浏览器可精确表达的最大整数字节数
+     * @param buckets 同一受管端点的私有桶，限服务端解析
+     * @param migrationEnabled 允许新建及推进迁移
+     * @param multipartEnabled 允许分片上传
+     * @param sharingEnabled 允许签发及使用分享
+     * @param aliases 额外的受管配置名与允许的驱动，不含地址或凭据
+     */
+    @ConfigurationProperties("ingot.file.spaces")
+    record Spaces(boolean enabled,@DefaultValue("9007199254740991") long siteLimitBytes,
+                  java.util.Map<String,Driver> aliases,java.util.Map<String,String> buckets,
+                  boolean migrationEnabled,boolean multipartEnabled,boolean sharingEnabled) {
+        Spaces(boolean enabled,long siteLimitBytes,java.util.Map<String,Driver> aliases) {
+            this(enabled,siteLimitBytes,aliases,java.util.Map.of(),false,false,false);
+        }
+        @org.springframework.boot.context.properties.bind.ConstructorBinding
+        Spaces {
+            buckets=buckets==null?java.util.Map.of():java.util.Map.copyOf(buckets);
+            if (buckets.values().stream().anyMatch(b->!b.matches("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"))
+                    || new java.util.HashSet<>(buckets.values()).size()!=buckets.size()
+                    || (migrationEnabled || multipartEnabled) && !enabled) throw new IllegalArgumentException("受管空间配置不完整");
+            aliases=aliases==null?java.util.Map.of():java.util.Map.copyOf(aliases);
+            if (!aliases.keySet().containsAll(buckets.keySet()) || siteLimitBytes<1 || siteLimitBytes>FileCapacity.MAX_BYTES || aliases.keySet().stream()
+                    .anyMatch(name->!name.matches("[a-z][a-z0-9_-]{0,63}") || "primary".equals(name)))
+                throw new IllegalArgumentException("受管空间别名或上限无效");
+        }
     }
 
     /** 已完成在线验证的资源服务身份。 */

@@ -265,6 +265,24 @@ class AuthorizationEvaluatorTest {
     }
 
     @Test
+    void explicitFileGrantVersionTracksAssignmentReplacementAndUpdates() {
+        jdbc.update("UPDATE iam_role_assignment SET subject_type='MEMBER',platform_member_id=1001,platform_group_id=NULL WHERE id=41");
+        var initial = evaluator.explicitPlatformGrants(PLATFORM);
+        assertTrue(initial.actionCodes().contains(IamAction.VALUE_PLATFORM_TENANT_CREATE));
+        assertEquals(initial.version(), evaluator.explicitPlatformGrants(PLATFORM).version());
+
+        jdbc.update("UPDATE iam_role_assignment SET version=version+1 WHERE id=41");
+        var updated = evaluator.explicitPlatformGrants(PLATFORM);
+        assertEquals(initial.actionCodes(), updated.actionCodes());
+        assertNotEquals(initial.version(), updated.version());
+
+        jdbc.update("UPDATE iam_role_assignment SET id=1041 WHERE id=41");
+        var replaced = evaluator.explicitPlatformGrants(PLATFORM);
+        assertEquals(updated.actionCodes(), replaced.actionCodes());
+        assertNotEquals(updated.version(), replaced.version());
+    }
+
+    @Test
     void explicitFileGrantsExcludeGroupsSystemAndRevokedRoles() {
         assertTrue(evaluator.explicitPlatformGrants(PLATFORM).actionCodes().isEmpty());
         jdbc.update("UPDATE iam_role_assignment SET subject_type='MEMBER',platform_member_id=1001,platform_group_id=NULL WHERE id=41");
@@ -747,6 +765,18 @@ class AuthorizationEvaluatorTest {
                 com.ingot.framework.commons.constants.RoleConstants.ROLE_ADMIN_CODE);
         jdbc.update("UPDATE iam_role_revision SET kind='SYSTEM' WHERE id=31");
         jdbc.update("UPDATE iam_role_assignment SET revision_kind='SYSTEM' WHERE revision_id=31");
+    }
+
+    @Test
+    void administratorVersionDependsOnStableCatalogValuesAcrossProcesses() {
+        systemRole();
+        jdbc.update("UPDATE iam_role_assignment SET subject_type='MEMBER',platform_member_id=1001,platform_group_id=NULL WHERE id=41");
+        jdbc.update("UPDATE iam_action SET enabled=FALSE WHERE id>=100");
+        int catalog = List.of(java.util.Objects.hash(11, 1, IamAction.VALUE_PLATFORM_TENANT_CREATE)).hashCode();
+        String expected = "administrator:41:31:" + Integer.toUnsignedString(catalog);
+        assertEquals(expected, evaluator.evaluateForExecution(PLATFORM, true).version());
+        jdbc.update("UPDATE iam_action SET enabled=TRUE WHERE id=100");
+        assertNotEquals(expected, evaluator.evaluateForExecution(PLATFORM, true).version());
     }
 
     @Test

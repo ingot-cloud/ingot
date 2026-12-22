@@ -44,6 +44,15 @@ ingot:
   file:
     app-clients: ${FC1_APP_CLIENTS:}
     management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    spaces:
+      enabled: ${FC1_SPACES_ENABLED:false}
+      site-limit-bytes: ${FC1_SPACE_LIMIT_BYTES:9007199254740991}
+      # 仅允许站点预登记的别名与驱动映射，空间治理不接收端点或凭据。
+      aliases: {}
+      buckets: {}
+      migration-enabled: ${FC1_MIGRATION_ENABLED:false}
+      multipart-enabled: ${FC1_MULTIPART_ENABLED:false}
+      sharing-enabled: ${FC1_SHARING_ENABLED:false}
     automatic-cleanup: ${FC1_AUTOMATIC_CLEANUP:false}
     business:
       enabled: ${FC1_BUSINESS_ENABLED:false}

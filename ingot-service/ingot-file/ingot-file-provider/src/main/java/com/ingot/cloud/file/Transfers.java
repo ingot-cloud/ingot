@@ -58,7 +58,7 @@ class Transfers {
         };
         if ("PUT".equals(issued.method())) {
             data.tx.executeWithoutResult(tx->{
-                reserve(hash,issued.uploadId(),issued.length(),issued.deadline());
+                reserve(hash,issued.uploadId(),issued.length(),issued.deadline(),issued.requested()!=null);
                 insert.run();
             });
         } else insert.run();
@@ -76,16 +76,16 @@ class Transfers {
 
     private record Slot(int id, String upload, int units, long end) {}
 
-    private void reserve(String hash,String upload,long bytes,long until) {
+    private void reserve(String hash,String upload,long bytes,long until,boolean multipart) {
         var slots=data.db.query("SELECT * FROM file_put_slot ORDER BY slot_id FOR UPDATE",
                 (rs,n)->new Slot(rs.getInt("slot_id"),rs.getString("upload_id"),rs.getInt("units"),rs.getLong("expires_at")));
         long now=data.fileClock.millis();
         int units=Math.toIntExact((bytes+1048575L)/1048576L);
-        int used=0, free=-1;
+        int used=0, free=-1, concurrent=0;
         for (var slot:slots) {
             if (slot.end()<=now) free=slot.id();
             else {
-                if (upload.equals(slot.upload())) throw new FileFailure(429,"FileThrottled");
+                if (upload.equals(slot.upload()) && ++concurrent>=(multipart?2:1)) throw new FileFailure(429,"FileThrottled");
                 used+=slot.units();
             }
         }
@@ -104,7 +104,7 @@ class Transfers {
     Lease validation(String upload,long bytes) {
         String token=UUID.randomUUID().toString();
         long until=data.fileClock.millis()+LEASE_MS;
-        data.tx.executeWithoutResult(tx->reserve(FileBindings.hash(token),upload,bytes,until));
+        data.tx.executeWithoutResult(tx->reserve(FileBindings.hash(token),upload,bytes,until,false));
         return start(token,null,until);
     }
 

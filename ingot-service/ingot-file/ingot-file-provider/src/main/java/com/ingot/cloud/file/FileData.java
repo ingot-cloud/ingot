@@ -28,12 +28,13 @@ class FileData {
     final TransactionTemplate tx;
     final ObjectMapper json;
     final Clock fileClock;
+    final FileConfiguration.Spaces spaces;
 
     /** 存储定位从服务端分配的 fileId 计算，调用方不能指定。 */
     record Row(String id,String file,String actor,String source,UploadInput input,Grant grant,
                String state,long expires,String digest,long received) {
         Upload view() {
-            return new Upload(id,input.purpose(),"SINGLE",state,java.time.Instant.ofEpochMilli(expires),
+            return new Upload(id,input.purpose(),MultipartUploads.multi(input)?"MULTIPART":"SINGLE",state,java.time.Instant.ofEpochMilli(expires),
                     grant.maxBytes(),received,"BOUND".equals(state)?file:null);
         }
         String path() { return "original/"+file; }
@@ -173,6 +174,8 @@ class FileData {
                 }
                 receipt=Map.of();
                 if (result instanceof Map<?,?> value) {
+                    if (value.get("share") instanceof Map<?,?> share && share.get("id") instanceof String shareId)
+                        receipt=Map.of("shareId",shareId);
                     if (value.get("jobId") instanceof String id) receipt=Map.of("jobId",id);
                     if (value.get("items") instanceof List<?> items) receipt=Map.of("items",items);
                 }

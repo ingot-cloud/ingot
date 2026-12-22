@@ -19,11 +19,12 @@ final class FileEntry extends OncePerRequestFilter {
     static final String CONTEXT = FileEntry.class.getName();
     static final String UNTIL = CONTEXT + ".until";
     private static final String DATA = "/inner/file/v1/transfers/";
+    static final String SHARED="/inner/file/v1/shared";
     private static final String PUBLIC = "/inner/file/v1/public/";
     private static final Set<String> CRITICAL = Set.of("host","origin","tenant","authorization","user-agent",
             "in-bff-context-version","in-ca-sig","in-file-sha256","in-vc-pass-token","in-vc-scope",
             "content-length","content-type","range","x-real-ip","x-fc-request","x-fc-site","x-fc-method","x-fc-edge",
-            "idempotency-key","x-fc-upload","x-fc-length","x-fc-type","x-fc-started");
+            "x-fc-share","idempotency-key","if-match","x-fc-part","x-fc-upload","x-fc-length","x-fc-type","x-fc-started");
     private final Semaphore batches = new Semaphore(8), controls = new Semaphore(128), puts = new Semaphore(32);
     private final FileChannels channels;
     private final FileChannels.Sites sites;
@@ -50,7 +51,8 @@ final class FileEntry extends OncePerRequestFilter {
             return;
         }
         boolean data = uri.startsWith(DATA);
-        boolean published = uri.startsWith(PUBLIC);
+        boolean shared=SHARED.equals(uri);
+        boolean published = uri.startsWith(PUBLIC) || shared;
         boolean check = CHECK.equals(uri);
         boolean control = uri.startsWith("/v1/");
         int port = request.getLocalPort();
@@ -79,13 +81,16 @@ final class FileEntry extends OncePerRequestFilter {
             if (data || published) {
                 FileFailure.access(request.getHeader("Cookie") == null && request.getHeader("Authorization") == null);
                 FileFailure.input(data ? uri.matches(DATA + "[a-f0-9-]{36}") && Set.of("PUT","GET","HEAD","POST").contains(method)
+                        : shared ? "GET".equals(method) && request.getQueryString()==null && request.getHeader("X-FC-Share")!=null
                         : uri.matches(PUBLIC + "[a-f0-9-]{36}/[1-9][0-9]{0,18}") && Set.of("GET","HEAD").contains(method));
                 if (data) request.setAttribute(DATA, Boolean.TRUE);
                 if (published) request.setAttribute(CONTEXT, new Context(uri.replace("/inner/file/", "/files/"), method, clientIp(request), null, true));
                 chain.doFilter(request, response);
                 return;
             }
-            var path = check ? "/files/v1/uploads/" + request.getHeader("X-FC-Upload") : "/api/file" + uri;
+            String part=request.getHeader("X-FC-Part");
+            var path = check ? "/files/v1/uploads/" + request.getHeader("X-FC-Upload")
+                    +(part==null?"":"/parts/"+part) : "/api/file" + uri;
             FileFailure.input(FileSession.allowed(method, path) && (!check || request.getContentLengthLong() <= 0));
             if (request.getContentLengthLong() > 65536 || request.getHeader("Transfer-Encoding") != null)
                 throw new FileFailure(413,"FileLimitExceeded");

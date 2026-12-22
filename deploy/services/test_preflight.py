@@ -47,6 +47,24 @@ class EnvironmentPreflightTest(unittest.TestCase):
         iam["FC1_BUSINESS_ENABLED"]="false"
         self.assertTrue(preflight.file_issues(env))
 
+    def test_extensions_require_matching_gates(self):
+        base = dict(FC1_ENABLED="true", FC1_BUSINESS_ENABLED="true", FC1_MANAGEMENT_ENABLED="true")
+        for name in ("FC1_MIGRATION_ENABLED", "FC1_MULTIPART_ENABLED"):
+            self.assertTrue(preflight.file_issues({"file": {**base, name: "true"}}))
+            self.assertEqual([], preflight.file_issues({"file": {**base, name: "true", "FC1_SPACES_ENABLED": "true"}}))
+        enabled = dict(base, FC1_SHARING_ENABLED="true")
+        self.assertTrue(preflight.file_issues({"file": enabled, "iam": base}))
+        self.assertEqual([], preflight.file_issues({"file": enabled, "iam": enabled}))
+
+    def test_space_extension_needs_management_and_safe_byte_limit(self):
+        file = dict(FC1_ENABLED="true", FC1_BUSINESS_ENABLED="true", FC1_SPACES_ENABLED="true")
+        self.assertTrue(preflight.file_issues({"file": file}))
+        file["FC1_MANAGEMENT_ENABLED"] = "true"
+        self.assertEqual([], preflight.file_issues({"file": file}))
+        for value in ("-1", "0", "1.5", "9007199254740992", "bad"):
+            file["FC1_SPACE_LIMIT_BYTES"] = value
+            self.assertTrue(preflight.file_issues({"file": file}))
+
     def test_file_entry_security_imports_match_every_profile(self):
         for env in ("dev", "test", "prod"):
             for service in ("auth", "file", "gateway"):

@@ -34,6 +34,7 @@ class FileManagementController {
     private final ManagedContent content;
     private final GovernanceQueries queries;
     private final FilePolicies policies;
+    private final FileStorages spaces;
     private static final String ROOT="/v1/platform";
 
     @GetMapping({ROOT+"/files",ROOT+"/files/statistics",ROOT+"/trash"})
@@ -90,7 +91,25 @@ class FileManagementController {
     @GetMapping(ROOT+"/audits")
     Object audits(@RequestParam Map<String,String> q) { return ok(queries.audit(identity.current(),q)); }
     @GetMapping(ROOT+"/storages")
-    Object storage(@RequestParam Map<String,String> q) { return ok(queries.storage(identity.current(),q)); }
+    Object storage(@RequestParam Map<String,String> q) { return ok(spaces.list(identity.current(),q,false)); }
+    @GetMapping(ROOT+"/quotas")
+    Object quotas(@RequestParam Map<String,String> q) { return ok(spaces.list(identity.current(),q,true)); }
+    @PostMapping(ROOT+"/storages")
+    Object createStorage(@RequestHeader("Idempotency-Key") String key,@RequestBody ObjectNode body) {
+        return ok(writes.change(identity.current(),"storageCreate","storages",key,body));
+    }
+    @PatchMapping(ROOT+"/storages/{id}")
+    Object updateStorage(@PathVariable String id,@RequestHeader("Idempotency-Key") String key,@RequestBody ObjectNode body) {
+        return ok(writes.change(identity.current(),"storageUpdate",id,key,body));
+    }
+    @PutMapping(ROOT+"/storages/{id}/quota")
+    Object quota(@PathVariable String id,@RequestHeader("Idempotency-Key") String key,@RequestBody ObjectNode body) {
+        return ok(writes.change(identity.current(),"quota",id,key,body));
+    }
+    @PostMapping(ROOT+"/storages/{id}/migrations")
+    Object migrate(@PathVariable String id,@RequestHeader("Idempotency-Key") String key,@RequestBody ObjectNode body) {
+        return ok(writes.change(identity.current(),"migrate",id,key,body));
+    }
     @GetMapping(ROOT+"/jobs/{id}")
     Object job(@PathVariable String id) { return ok(queries.job(identity.current(),id)); }
 

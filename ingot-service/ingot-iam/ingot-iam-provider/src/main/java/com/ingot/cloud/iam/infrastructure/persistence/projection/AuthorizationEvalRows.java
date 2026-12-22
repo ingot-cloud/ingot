@@ -27,13 +27,14 @@ public final class AuthorizationEvalRows {
      * @param assignmentId 分配来源
      * @param revisionKind 固定版本种类
      * @param groupId 组来源，成员直接分配为空
+     * @param assignmentVersion 分配记录的乐观锁版本，用于区分同一角色版本的授权变更
      * @author jy
      * @since 1.0.0
      */
     public record Assignment(BigInteger revisionId, String scopeBindings, BigInteger delegationGrantId,
                              LocalDateTime validUntil, LocalDateTime delegationValidUntil,
                              BigInteger assignmentId, com.ingot.framework.commons.model.iam.RoleKind revisionKind,
-                             BigInteger groupId) {
+                             BigInteger groupId, BigInteger assignmentVersion) {
         /**
          * 保持现有投影夹具兼容。
          * @param revisionId 版本
@@ -44,7 +45,7 @@ public final class AuthorizationEvalRows {
          */
         public Assignment(BigInteger revisionId, String scopeBindings, BigInteger delegationGrantId,
                           LocalDateTime validUntil, LocalDateTime delegationValidUntil) {
-            this(revisionId, scopeBindings, delegationGrantId, validUntil, delegationValidUntil, null, null, null);
+            this(revisionId, scopeBindings, delegationGrantId, validUntil, delegationValidUntil, null, null, null, null);
         }
     }
 

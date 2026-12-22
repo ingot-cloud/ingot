@@ -39,6 +39,28 @@ public class FileManagementAccess {
                 .map(r->r.until().isBefore(end)?r:new Result(r.action(),r.allowed(),r.explicit(),r.scope(),end)).toList();
     }
 
+    /** 匿名请求仅核对既有平台自有引用的创建人。普通范围与显式固定角色分配必须同时有效。 */
+    @Transactional(readOnly=true)
+    public Authority shareAuthority(com.ingot.cloud.iam.domain.identity.ActiveIdentity identity) {
+        var actor=identity.context();
+        if (actor.domain()!=AuthorizationDomain.PLATFORM) return Authority.denied();
+        var normal=evaluator.evaluateForExecution(actor,true);
+        var direct=evaluator.explicitPlatformGrants(actor);
+        var required=Map.of(FileManagement.OBJECT,List.of("read","detail","references","download"),
+                FileManagement.SHARE,List.of("read","create"));
+        for (var entry:required.entrySet()) {
+            var request=new Check(UUID.randomUUID().toString(),entry.getKey(),entry.getValue(),"GLOBAL",null);
+            for (var action:entry.getValue()) {
+                var result=decide(request,action,normal,direct);
+                if (!result.allowed() || !"GLOBAL".equals(result.scope().kind())) return Authority.denied();
+            }
+        }
+        var until=normal.expiresAt().isBefore(direct.expiresAt())?normal.expiresAt():direct.expiresAt();
+        var version=com.ingot.framework.file.FileBindings.hash(identity.accountVersion()+":"+identity.memberVersion()
+                +":"+normal.version()+":"+direct.version());
+        return new Authority(true,version,until.toString());
+    }
+
     static Result decide(Check check,String action,AuthorizationView normal,AuthorizationView direct) {
         String code=FileManagement.code(check.resource(),action);
         var base=normal.scope(code).clauses();
