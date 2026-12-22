@@ -66,7 +66,7 @@ CONSTRAINT ck_iam_account_flags CHECK (enabled IN (0, 1) AND must_change_passwor
 | `id` | ``id BIGINT UNSIGNED NOT NULL`` | 平台成员资格与资料记录标识 |
 | `account_id` | ``account_id BIGINT UNSIGNED NOT NULL`` | 关联全局登录账号ID，成员资格及联系资料与账号独立 |
 | `display_name` | ``display_name VARCHAR(128) NOT NULL`` | 当前管理域内的成员显示姓名 |
-| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像对象路径，仅存bucket/objectName；响应按权限签发临时链接 |
+| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像文件引用标识；响应按字段权限返回 FileRef，读取按引用授权 |
 | `phone` | ``phone VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 平台联系资料，不修改全局登录手机号（F1 密文） |
 | `email` | ``email VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 平台联系资料，不修改全局账号邮箱（F1 密文） |
 | `status` | ``status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'ACTIVE'`` | 平台成员资格：ACTIVE有效、SUSPENDED暂停、REMOVED移出；与账号启用状态独立 |
@@ -97,7 +97,7 @@ CONSTRAINT ck_iam_platform_member_status CHECK (status IN ('ACTIVE', 'SUSPENDED'
 |---|---|---|
 | `id` | ``id BIGINT UNSIGNED NOT NULL`` | 租户组织记录标识 |
 | `name` | ``name VARCHAR(128) NOT NULL`` | 业务显示名称 |
-| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像对象路径，仅存bucket/objectName；响应按权限签发临时链接 |
+| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像文件引用标识；响应按字段权限返回 FileRef，读取按引用授权 |
 | `owner_member_id` | ``owner_member_id BIGINT UNSIGNED NULL`` | 创建事务内允许暂空；提交前必须是本租户有效成员 |
 | `plan_id` | ``plan_id BIGINT UNSIGNED NULL`` | 最近一次明确提交的套餐ID；套餐目录变化不自动回写组织开通 |
 | `enabled` | ``enabled BOOLEAN NOT NULL DEFAULT TRUE`` | 是否启用：1启用、0停用；不代表已授予操作权限 |
@@ -129,7 +129,7 @@ CONSTRAINT fk_iam_tenant_owner
 | `tenant_id` | ``tenant_id BIGINT UNSIGNED NOT NULL`` | 所属租户组织ID |
 | `account_id` | ``account_id BIGINT UNSIGNED NOT NULL`` | 关联全局登录账号ID，成员资格及联系资料与账号独立 |
 | `display_name` | ``display_name VARCHAR(128) NOT NULL`` | 当前管理域内的成员显示姓名 |
-| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像对象路径，仅存bucket/objectName；响应按权限签发临时链接 |
+| `avatar` | ``avatar VARCHAR(512) NULL`` | 头像文件引用标识；响应按字段权限返回 FileRef，读取按引用授权 |
 | `phone` | ``phone VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 组织通讯录资料，不修改全局登录手机号（F1 密文） |
 | `phone_idx` | ``phone_idx CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | phone 独立 HMAC 等值索引 |
 | `email` | ``email VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 组织通讯录资料，不修改全局登录邮箱（F1 密文） |

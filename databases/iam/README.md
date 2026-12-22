@@ -35,7 +35,7 @@ python3 tools/iam/generate_database.py --check
 
 生成命令同时更新 006、`ingot_iam.sql` 和 `databases/init/iam.sql`，检查模式不写文件。底层 `generate_bootstrap.py` 仅生成正式种子；推荐用上述完整入口避免初始化文件不同步。修改 DDL 或目录生成源后重新生成，不手改生成结果。
 
-全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成四库指纹，再检查差异和初装结果。
+全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成五库指纹，再检查差异和初装结果。
 
 ```sh
 python3 deploy/release/database/refresh.py
@@ -63,7 +63,7 @@ mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.
 - 正式应用编码为 `iam-platform`、`iam-tenant`、`platform-developer`、`platform-security` 和 `platform-member`。操作采用 `应用:资源:操作` 编码。既有管理页面 URL、路由名和视图键保留。
 - 文件治理预置 5 个平台资源、27 个精确操作、6 个页面。回收站要求 read 和 trash。SYSTEM 动态权限不代替文件内容、发布、跨租户、模板写入、销毁、新建分享或空间、调整配额及迁移的显式固定角色授权。启用顺序见[文件接入](../../nacos/README.md#新项目文件接入)。
 - 此目录面向新建库。用完整脚本重建隔离测试库，测试角色按新操作码重新授予。历史补丁对应其发布时的旧目录。
-- IAM 与 Member 的图片暂存需要可用的私有对象存储 bucket。通过 `INGOT_OSS_ASSET_BUCKET` 配置，默认 `ingot-assets`。Member 库使用自己的 `databases/init/member.sql` 初始化暂存表。
+- IAM 与 Member 的头像写入使用上传凭据，业务行保存文件引用。分别初始化业务库和 File 库，按[文件中心部署手册](../../deploy/services/FILE-CENTER.md)配置私有存储、来源回调与入口。历史迁移中的路径说明仅适用于对应旧版本。
 
 运行验证（Docker使用本地MySQL镜像，不下载、不连接已有库）：
 
