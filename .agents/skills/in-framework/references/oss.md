@@ -10,4 +10,4 @@
 
 ## 存储驱动
 
-[OSS 契约](../../../../specs/current/framework/oss/SPEC.md)描述存储工具和预签名回退，只适用于明确使用该工具的服务端场景。受管文件统一由 File 负责存储。导出走[下载中心](../../../../specs/current/framework/download-center/SPEC.md)，业务私有导入资料和一次性密码保留专用访问控制。
+[OSS 契约](../../../../specs/current/framework/oss/SPEC.md)描述存储工具和预签名回退，只适用于明确使用该工具的服务端场景。受管文件统一由 File 负责存储。导出走[下载中心](../../../../specs/current/framework/download-center/SPEC.md)，部门和成员导入原件与错误报告经 IAM 加密交 File 私有保存，保留任务权限。初始密码仅用 IAM 的一次性领取接口。

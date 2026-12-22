@@ -13,7 +13,7 @@
 
 ## 能力基线
 
-- [framework / file-center](./framework/file-center/README.md) 统一上传、按引用读取、治理、配额、迁移、分片和分享。
+- [framework / file-center](./framework/file-center/README.md) 默认文件服务、按引用读取、导入私件、一级文件中心及可选治理能力。
 - [framework / download-center](./framework/download-center/README.md) 管理本人导出任务及文件可用性。
 
 - [security / data-crypto](./security/data-crypto/README.md) 记录 IAM、Member 新库的字段保护、检索和服务接入规则。

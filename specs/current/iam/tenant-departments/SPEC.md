@@ -77,7 +77,7 @@
 
 `POST /workbook/import` 接收 multipart `file` 和 `mode`（`CREATE` 或 `UPDATE`）。创建要 `department:create`，更新要 `department:update`。非 xlsx、空文件、无法解析、缺少表头或超过 1000 行时整份拒绝，不登记任务。通过后在事务内写入 `iam_department_workbook` 的 `PENDING` 行，记下组织版本和审计，提交后再异步逐行调用现有创建或更新。每行读取当前部门版本再更新，冲突只失败该行。一行失败不回滚其他行。逐行处理结束即标 `SUCCEEDED`，结果含成功数、失败数和失败明细；执行异常才标 `FAILED`。
 
-任务只对发起成员可见。读写时把到期任务标为 `EXPIRED` 并删除对象。`GET /workbook/history` 返回当前操作者最近 10 条导入。`GET /workbook/{id}/status` 与 `/file?artifact=` 只服务导入：产物为工作簿或错误报告，没有一次性密码；进行中下载返回 503，失败、过期或不存在返回 404。原始工作簿和错误报告存对象存储，库内只留 `bucket/objectName`。
+任务只对发起成员可见。读写时把到期任务标为 `EXPIRED` 并删除对象。`GET /workbook/history` 返回当前操作者最近 10 条导入。`GET /workbook/{id}/status` 与 `/file?artifact=` 只服务导入：产物为工作簿或错误报告，没有一次性密码；进行中下载返回 503，失败、过期或不存在返回 404。原件和错误报告通过 [File 私件通道](../../framework/file-center/SPEC.md#导入私件)加密保管。`workbook_path` 和 `error_report_path` 只保存私件标识，IAM 不持有存储凭据。
 
 `iam-tenant:department:export` 写入引导种子并授给租户治理模板角色。已有自定义角色不自动补权；拥有者仍走现有动态授权。已有库执行 `031_department_workbook.sql`。
 

@@ -2,7 +2,7 @@
 
 ## 权威定义与说明
 
-`databases/iam/manifest.json` 管理 60 张运行表和 519 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
+`databases/iam/manifest.json` 管理 65 张运行表和 550 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
 
 | 框架模块 | 共享表 |
 |---|---|
@@ -10,9 +10,9 @@
 | `ingot-security-credential-data` | `fw_security_password_history`、`fw_security_password_expiration` |
 | `ingot-security-event-store-mysql` | `fw_security_event` |
 | `ingot-id` | `fw_id_leaf_alloc` |
-| `ingot-oss-common` | `fw_oss_asset_upload` |
+| `ingot-file-client` | `fw_file_operation`、`fw_file_binding`、`fw_file_reference`、`fw_file_outbox`、`fw_file_source_request`、`fw_file_nonce` |
 
-框架模块通过 `sql/<module>/schema.sql` 发布权威建表定义。独立接入时在消费服务的数据源对应库执行，使用 `CREATE TABLE IF NOT EXISTS`。IAM、Member 和 Security 的完整初始化按各自依赖收录共享表，具体对应关系见[数据库脚本索引](../../../../databases/README.md)。
+框架共享表来源以 [framework-tables.json](../../../../databases/framework-tables.json) 为准，文件绑定由 `ingot-file-client` 的 `file-binding.sql` 提供。独立接入时在消费服务的数据源对应库执行，使用 `CREATE TABLE IF NOT EXISTS`。IAM、Member 和 Security 的完整初始化按各自依赖收录共享表，具体对应关系见[数据库脚本索引](../../../../databases/README.md)。
 
 首次部署 IAM 只执行 [ingot_iam.sql](../../../../databases/ingot_iam.sql)。它固定删除并重建 `ingot_iam`，创建运行表，写入默认应用、资源、权限、角色、菜单、关联关系及平台管理员。初始账号为 `platform`，初始密码为 `11111111`，`must_change_password=TRUE`。历史迁移表、租户测试数据和运行记录不进入初始化。已有业务数据的保留需要对应版本的迁移方案。
 
@@ -68,15 +68,15 @@ Provider 由 `com.ingot.cloud.iam.InIamApplication` 启动并扫描模块根包�
 
 框架权威DDL、IAM共库初始化和数据字典保持一致。密码过期表及其他框架表结构不随该索引精简改变。
 
-## 审计游标索引与上传暂存
+## 审计游标索引与文件绑定
 
 `iam_authorization_audit` 按租户、发生时间和 ID 排序。平台域使用 `tenant_id IS NULL`。操作者和具体对象查询分别使用 `(tenant_id, actor_member_id, occurred_at, id)`、`(tenant_id, target_type, target_id, occurred_at, id)` 索引。已有库通过 032 增量安装两条索引，支持重复执行及回滚。
 
-IAM 与 Member 在业务所属库的 `fw_oss_asset_upload` 记录短时图片凭证，业务绑定与凭证消费同事务提交。清理按到期索引定位超时记录，并在锁定后复核状态。
+IAM 与 Member 在各自业务库登记文件操作、绑定、引用及待投递事件。上传会话和私有对象由[文件中心](../../framework/file-center/SPEC.md)持有。新库不再创建图片暂存表。
 
 ## 敏感字段与种子
 
-账号表新增 `username_idx`、`phone_idx`、`email_idx`，租户成员表新增 `phone_idx`、`email_idx`。登录名唯一约束落在索引列，初装平台种子由 IAM 首次启动时完成转换。平台成员联系方式和社会化配置密钥只保存密文。成员工作簿、错误报告及一次性密码文件使用 `LONGBLOB` 保存密文字节。字段绑定和清空规则见[数据库字段保护契约](../../security/data-crypto/SPEC.md)。
+账号表新增 `username_idx`、`phone_idx`、`email_idx`，租户成员表新增 `phone_idx`、`email_idx`。登录名唯一约束落在索引列，初装平台种子由 IAM 首次启动时完成转换。平台成员联系方式和社会化配置密钥只保存密文。成员导入表的 `LONGBLOB` 分别保存加密的原件标识、错误报告标识和一次性密码文件。部门导入表的两个路径列仅保存私件标识。字段绑定和清空规则见[数据库字段保护契约](../../security/data-crypto/SPEC.md)。
 
 字段加密仅覆盖首次部署。交付使用 [IAM 初装文件](../../../../databases/init/iam.sql)，已有库不得用初装脚本转换明文。
 

@@ -111,4 +111,4 @@ Setup 依据 `compose.resourceProfile` 选择模板，默认 `4c8g`，生产双�
 
 ## 文件服务与独立入口
 
-启用[文件中心](../file-center/SPEC.md)时须单独准备 File 库、私有桶、授权资源、文件池与受信代理。常规服务健康检查之外还须核验文件池。按[服务部署手册](../../../../deploy/services/README.md#fc1-接收端隔离和布局清单)核对实例与池、证书和 ACL。先更新服务、代理，再上线管理台。扩展开关按站点逐项启用。部署与回退实测见[独立发布验收](../../../changes/active/20261222-framework-file-release-acceptance/TASKS.md)。
+新系统默认启用[文件中心](../file-center/SPEC.md)，须单独准备 File 库、私有桶、授权资源、文件池与受信代理。常规服务健康检查之外还须核验文件池。按[服务部署手册](../../../../deploy/services/README.md#fc1-接收端隔离和布局清单)核对实例与池、证书和 ACL。先更新服务、代理，再上线管理台。扩展开关按站点逐项启用。部署与回退实测见[独立发布验收](../../../changes/active/20261222-framework-file-release-acceptance/TASKS.md)。

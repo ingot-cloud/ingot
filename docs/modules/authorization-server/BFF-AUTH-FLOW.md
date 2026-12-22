@@ -8,8 +8,8 @@
 
 | 应用 | 本机 DEV 登录地址 | 双域名生产示例 | 纯 IP HTTPS 示例 |
 |---|---|---|---|
-| 平台 `platform-admin` / `PLATFORM` | http://platform.localhost:5799/login/ | https://platform.example.com/login/ | https://192.168.1.100:8443/login/ |
-| 租户 `tenant-admin` / `TENANT` | http://tenant.localhost:5798/login/ | https://admin.example.com/login/ | https://192.168.1.100:9443/login/ |
+| 平台 `platform-admin` / `PLATFORM` | https://platform.localhost:5799/login/ | https://platform.example.com/login/ | https://192.168.1.100:8443/login/ |
+| 租户 `tenant-admin` / `TENANT` | https://tenant.localhost:5798/login/ | https://admin.example.com/login/ | https://192.168.1.100:9443/login/ |
 
 `*.localhost` 在浏览器回环到本机。每个入口的 `/api/` 代理到 Gateway，Host 必须保留实际端口。平台、租户分别使用独立的内部 OAuth 客户端 `in-bff-platform`、`in-bff-tenant`；实际配置以 Nacos 和 Auth RegisteredClient 为准。
 

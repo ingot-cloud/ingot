@@ -31,10 +31,12 @@
 | `in-service-auth.yml` | 数据源、账本、权威调用方、双向安全变更、issuer、JWK、登录与会话策略 | Auth |
 | `in-service-bff.yml` | 服务身份、登录事务与会话预算、指纹、账号保护 | BFF |
 | `in-service-gateway.yml` | 路由、服务身份、策略开关与来源、账号保护、蜜罐观察 | Gateway |
-| `in-service-iam.yml` | 数据源、服务身份、双向安全变更、账号保护、MinIO 与下载中心 | IAM |
-| `in-service-member.yml` | 数据源、服务身份、账号保护与 MinIO | Member |
+| `in-service-iam.yml` | 数据源、服务身份、双向安全变更、账号保护、File 业务来源、菜单开关与下载中心 | IAM |
+| `in-service-member.yml` | 数据源、服务身份、账号保护与 File 业务来源 | Member |
 | `in-service-security.yml` | 数据源、服务身份、事件接收与本地存储 | Security |
 | `in-service-file.yml` | 独立库、私有存储、内部通道与[治理开关](../../framework/file-center/SPEC.md) | File |
+
+三组模板默认启用 File 基础读写、业务来源和管理。仅 File 接收 MinIO 凭据。共享模板与环境私有材料分开管理。DEV 使用[本机文件入口](../../../../services-env/README.md#dev-文件入口)，TEST 和 PROD 使用独立站点材料与受信代理，分别执行配置发布和验收。
 
 <a id="六服务导入顺序"></a>
 ### 七服务导入顺序

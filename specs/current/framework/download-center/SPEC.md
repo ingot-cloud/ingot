@@ -31,7 +31,7 @@
 
 `POST /v1/tenant/members/workbook/export` 请求不变。返回的 ID 是下载任务 ID，来源 `iam.member-workbook`，标题「成员导出」，文件名 `成员通讯录.xlsx`。登记前在同一事务内校验租户设置版本并写审计。
 
-`/workbook/{id}/status` 与 `/file` 只服务导入。导入、错误报告和一次性密码仍在 `iam_member_workbook`。
+`/workbook/{id}/status` 与 `/file` 只服务导入。导入原件与错误报告由 [File 私件通道](../file-center/SPEC.md#导入私件)保管。IAM 在 `iam_member_workbook` 中保存加密的私件标识和一次性密码文件。
 
 ## 5. 部门表格导出
 

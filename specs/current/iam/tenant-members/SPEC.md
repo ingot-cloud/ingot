@@ -66,7 +66,7 @@
 
 任务只对发起成员可见，读写时把到期任务标为 `EXPIRED`。`GET /workbook/history` 返回当前操作者最近 10 条导入，只含计数。`GET /workbook/{id}/status` 与 `/file?artifact=` 只服务导入：进行中下载产物返回 503，失败、过期或不存在返回 404。错误报告列为「行号」「原因」。新账号初始密码只写入密码文件，首次下载后清除，再次请求视为不存在；历史和结果不含明文。
 
-原始工作簿、错误报告和密码文件存在该表的 `MEDIUMBLOB`。`kind` 仍允许 `EXPORT`，当前导出不再写入该表。
+原件和错误报告由 [File 私件通道](../../framework/file-center/SPEC.md#导入私件)加密保管。`iam_member_workbook` 在 `workbook` 和 `error_report` 中保存加密标识，`password_file` 单独保存加密的初始密码文件。`kind` 仍允许 `EXPORT`，当前导出不再写入该表。
 
 ## 并发任务登记与取件
 

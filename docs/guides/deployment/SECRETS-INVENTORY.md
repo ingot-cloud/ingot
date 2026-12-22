@@ -58,7 +58,7 @@ Windows 用 `services-env\setup.bat inventory --env dev` 或 `gradlew.bat` 的�
 | [文件入口与来源](../../../deploy/services/FILE-CENTER.md) | 盘点列出 FILE_ENTRY_AUTHORITY_HMAC_KEY、FC1_KEY_STORE、FC1_STORE_PASSWORD 的运行文件持有者，不输出路径和值。现场另核 Auth 与 File 的入口密钥、私有代理与 File 的 FC1_EDGE_SECRET、IAM 和 Member 分用途回调密钥及各端证书 | 与常规 File 身份分开轮换。核对对端指纹、重载连接、撤销后拒绝和审计脱敏。人工注入项需现场复核 |
 | MySQL 应用、管理、迁移、复制与备份账号 | DBA → Auth、IAM、Member、Security、File 各自运行账号。另核 [MySQL 初装](../../../deploy/middleware/mysql/env.example) 和 Nacos 专库、GR、调度库、启用的表空间加密 | 在签发方重置，复验新连接，处置旧连接。核实还原数据库所需的独立解密能力 |
 | Redis、Nacos 应用与管理员 | 组件管理员 → 七服务。另核 [Nacos](../../../deploy/middleware/nacos/env.example) 自身鉴权令牌、节点身份键值及数据库凭据，初始化管理员单列 | 逐项确认开关、旧会话失效、节点一致性、配置发布与服务发现。Redis 管理权限和应用权限按实际 ACL 登记 |
-| MinIO、Druid、调度组件 | MinIO 管理员 → IAM、Member 和 File 按实际启用的存储分配应用访问凭据，另核 root。Druid 仅开启控制台的数据库服务。XXL-JOB 等启用后追加账号和执行器令牌 | 在组件侧变更，逐服务重建或更新，复验对象访问、控制台或作业执行。未启用项记录开关依据 |
+| MinIO、Druid、调度组件 | MinIO 管理员 → 仅向 File 分配私有桶的应用访问凭据，另核 root。Druid 仅开启控制台的数据库服务。XXL-JOB 等启用后追加账号和执行器令牌 | 在组件侧变更，逐服务重建或更新，复验对象访问、控制台或作业执行。未启用项记录开关依据 |
 | [OAuth](../../../databases/init/auth.sql) 与渠道 | 机密客户端原值归客户端，Auth 持有哈希。两个初装 BFF 为公开 PKCE 客户端。供应方 → [IAM](../../../databases/init/iam.sql) `iam_social_config`、[Member](../../../databases/init/member.sql) `member_social_details` 的 `app_secret` | 机密客户端或渠道按应用、租户换发。检查原值所在业务库及备份。禁止把哈希当作可恢复口令 |
 | 一次性口令、固定初始密码、密码历史 | 平台初装、IAM 或 Member 身份域 → 授权接收者。另查启用 FIXED 的服务、`iam_member_workbook.password_file`、账号及历史哈希 | 初次使用后改密。一次性文件确认领取和清除，丢失由身份域重置。旧备份中的一次性内容仍需管控 |
 | TLS、CI、SSH、镜像库、备份、[age 交付](../../../deploy/release/README.md) | 证书、平台、构建和收件人各自管理。交付与灾备分开登记身份和持有人 | 记录证书、授权与已分发制品范围。收件人更换不能撤回已导出的密钥或历史密文的解密能力 |

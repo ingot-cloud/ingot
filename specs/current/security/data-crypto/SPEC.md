@@ -10,7 +10,7 @@
 | `iam_platform_member` | `phone`、`email` | 按平台成员读取 |
 | `iam_tenant_member` | `phone`、`email` | `tenant_id` 分别与 `phone_idx`、`email_idx` 组合检索 |
 | `iam_social_config` | `app_secret` | 管理端只读配置状态，授权内部调用按原契约取值 |
-| `iam_member_workbook` | `workbook`、`error_report`、`password_file` | 密文字节，保留领取权限、一次性取件和清理规则 |
+| `iam_member_workbook` | `workbook`、`error_report`、`password_file` | 前两列为加密的 File 私件标识，最后一列为加密的初始密码文件，仅可领取一次 |
 | `member_user` | `username`、`phone`、`email` | `username_idx`、`phone_idx`、`phone_last4_idx`、`email_idx`，登录名唯一性沿用软删除规则 |
 | `member_social_details` | `app_secret` | 自有表约束非空值采用密文格式，当前业务通过 IAM 获取渠道配置 |
 

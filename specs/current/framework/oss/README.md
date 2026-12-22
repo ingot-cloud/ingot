@@ -1,6 +1,6 @@
 # 对象存储访问 URL
 
-业务图片和导出接入见[文件中心](../file-center/README.md)。
+本能力限底层存储驱动。业务图片、导出与导入私件经[文件中心](../file-center/README.md)处理，业务侧不下发预签名 URL。旧上传暂存组件和 MinIO HTTP 端点已移除。
 
 > 能力域：`framework` / `oss`
 
