@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * <p>文件管理不得通过动态 ALL、动作替代或扩大筛选获得显式权限。</p>
+ * <p>验证文件管理按精确操作核验直接授权和平台系统角色的配置资格。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -56,6 +56,47 @@ class FileManagementAccessTest {
         var req=new FileManagement.Check("test","file-object",List.of(action),"TENANTS",Set.of("45","46"));
         assertFalse(FileManagementAccess.decide(req,action,all,all).allowed());
         assertEquals(Set.of("45"),FileManagementAccess.decide(req,action,all,grants(action,scoped("44","45"))).scope().tenantIds());
+    }
+
+    @Test void verifiedAdministratorOnlyProvidesProofForFourConfigurationActions() {
+        var empty=new AuthorizationView(List.of(),List.of(),Map.of(),"empty",Instant.now().plusSeconds(60));
+        var expected=Set.of("iam-platform:file-policy:update","iam-platform:file-storage:create",
+                "iam-platform:file-storage:update","iam-platform:file-storage:quota");
+        FileManagement.ACTIONS.forEach((resource,actions)->{
+            for (var action:actions) {
+                if (!FileManagement.EXPLICIT.contains(action)) continue;
+                var code=FileManagement.code(resource,action);
+                var ordinary=grants(resource,action,ScopeClause.universe());
+                var admin=new AuthorizationView(ordinary.actionCodes(),ordinary.governedCodes(),ordinary.scopes(),
+                        "verified",ordinary.expiresAt(),List.of(),true);
+                var check=new FileManagement.Check("test",resource,List.of(action),"GLOBAL",null);
+                var result=FileManagementAccess.decide(check,action,admin,empty);
+                assertEquals(expected.contains(code),result.allowed(),code);
+                assertEquals(expected.contains(code),result.explicit(),code);
+                assertEquals(expected.contains(code)?"GLOBAL":"NONE",result.scope().kind(),code);
+                assertEquals(admin.expiresAt(),result.until());
+                assertFalse(FileManagementAccess.decide(check,action,ordinary,empty).allowed(),code);
+                if (expected.contains(code)) {
+                    assertTrue(FileManagementAccess.decide(check,action,ordinary,ordinary).explicit());
+                    var filtered=new FileManagement.Check("test",resource,List.of(action),"TENANTS",Set.of("7"));
+                    assertFalse(FileManagementAccess.decide(filtered,action,admin,empty).allowed());
+                }
+            }
+        });
+    }
+
+    @Test void administratorCannotReplaceADisabledOrPartialActionWithAnotherGrant() {
+        var check=new FileManagement.Check("test",FileManagement.POLICY,List.of("update"),"GLOBAL",null);
+        var other=grants(FileManagement.STORAGE,"update",ScopeClause.universe());
+        var partial=grants(FileManagement.POLICY,"update",scoped("43"));
+        var foreign="other:file-policy:update";
+        var differentApp=new AuthorizationView(List.of(foreign),List.of(foreign),
+                Map.of(foreign,new ResolvedActionScope(List.of(ScopeClause.universe()))),"other",other.expiresAt());
+        for (var view:List.of(other,partial,differentApp)) {
+            var admin=new AuthorizationView(view.actionCodes(),view.governedCodes(),view.scopes(),
+                    "verified",view.expiresAt(),List.of(),true);
+            assertFalse(FileManagementAccess.decide(check,"update",admin,other).allowed());
+        }
     }
 
     @Test void storageChangesAndSharingRequireTheExactDirectGrant() {

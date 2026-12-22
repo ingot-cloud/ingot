@@ -23,10 +23,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FileManagementAccess {
+    private static final Set<String> ADMIN_CONFIGURATION=Set.of(
+            FileManagement.code(FileManagement.POLICY,"update"),
+            FileManagement.code(FileManagement.STORAGE,"create"),
+            FileManagement.code(FileManagement.STORAGE,"update"),
+            FileManagement.code(FileManagement.STORAGE,"quota"));
+
     private final CurrentIdentityService current;
     private final AuthorizationEvaluator evaluator;
 
-    /** 仅使用在线恢复的成员，SYSTEM 的动态 ALL 只可用于普通准入。 */
+    /** 在线重验平台身份、系统角色资格与普通角色直接分配，结果以会话期限为上限。 */
     @Transactional(readOnly=true)
     public List<Result> check(Check check) {
         var actor=current.requireDomain(AuthorizationDomain.PLATFORM).context();
@@ -65,8 +71,12 @@ public class FileManagementAccess {
         String code=FileManagement.code(check.resource(),action);
         var base=normal.scope(code).clauses();
         boolean high=FileManagement.EXPLICIT.contains(action);
-        var proof=high?direct.scope(code).clauses():base;
-        boolean all=base.stream().anyMatch(ScopeClause::all) && proof.stream().anyMatch(ScopeClause::all)
+        boolean global=base.stream().anyMatch(ScopeClause::all);
+        // 仅在线确认的系统直接分配可证明这四项全域配置资格。组织范围仍由 cross-tenant 独立核验。
+        boolean adminConfiguration=global && normal.platformAdministrator() && "GLOBAL".equals(check.scopeKind())
+                && ADMIN_CONFIGURATION.contains(code);
+        var proof=high && !adminConfiguration?direct.scope(code).clauses():base;
+        boolean all=global && proof.stream().anyMatch(ScopeClause::all)
                 && !"cross-tenant".equals(action);
         var ids=new HashSet<String>();
         for (var clause:proof) {

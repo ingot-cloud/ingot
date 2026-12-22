@@ -251,6 +251,25 @@ class FileGovernanceTest {
         writes.change(actor,"policy",policy,uuid(),change);
         assertEquals(2,FilePolicies.find(data,policy,false).version());
     }
+
+    @Test void configurationProofIsRecheckedAtSaveAndNeverReplacesTenantScope() throws Exception {
+        var id=businessImage();
+        var policy="MEMBER_AVATAR";
+        var draft=node().put("expectedVersion","1").put("trashDays",10);
+        var preview=json(writes.preview(actor,policy,draft));
+        assertEquals("1",preview.required("affectedFiles").asText());
+        var change=draft.deepCopy().put("previewId",preview.required("previewId").asText()).put("reason","测试");
+        explicit=false;
+        assertEquals(403,assertThrows(FileFailure.class,()->writes.change(actor,"policy",policy,uuid(),change)).status);
+        assertEquals(1,FilePolicies.find(data,policy,false).version());
+        explicit=true;
+        data.db.update("UPDATE file_catalog SET tenant_id='42' WHERE file_id=?",id);
+        assertEquals(403,assertThrows(FileFailure.class,()->writes.preview(actor,policy,draft)).status);
+        assertFalse(gate.check(actor,FileManagement.STORAGE).permits("quota","42"));
+        tenants=Set.of("42");
+        assertTrue(gate.check(actor,FileManagement.STORAGE).permits("quota","42"));
+        assertEquals("1",json(writes.preview(actor,policy,draft)).required("affectedFiles").asText());
+    }
     private void retain(int days) {
         var draft=node().put("expectedVersion",""+FilePolicies.find(data,"PUBLIC_RESOURCE",false).version())
                 .put("retentionDays",days);
@@ -585,6 +604,24 @@ class FileGovernanceTest {
             data.db.update("INSERT INTO file_link_history VALUES(?,?,?,?,?)",id,"key"+i,i,resource,null);
         }
         return id;
+    }
+
+    @Test void platformAvatarAppearsOnceInListAndStatisticsOnlyWhileSourceAllowsIt() throws Exception {
+        var id=businessImage();
+        explicit=false;
+        var page=json(dir.list(auth(),Map.of(),false,false));
+        assertEquals("1",page.required("total").asText());
+        var row=page.at("/items/0");
+        assertEquals(id,row.required("fileId").asText());
+        assertEquals("MEMBER_AVATAR",row.required("purpose").asText());
+        assertFalse(row.has("filename"));
+        assertFalse(row.required("operations").toString().contains("download"));
+        assertEquals("1",json(dir.list(auth(),Map.of(),false,true)).required("count").asText());
+        when(remote.metadata(actor,ImageUse.PLATFORM_MEMBER,"LIST",null)).thenReturn(List.of());
+        assertEquals("0",json(dir.list(auth(),Map.of(),false,false)).required("total").asText());
+        assertEquals("0",json(dir.list(auth(),Map.of(),false,true)).required("count").asText());
+        when(remote.metadata(actor,ImageUse.PLATFORM_MEMBER,"LIST",null)).thenThrow(new IllegalStateException());
+        assertEquals(503,assertThrows(FileFailure.class,()->dir.list(auth(),Map.of(),false,false)).status);
     }
 
     @Test void missingDecisionDeadlineNeverCreatesManagementTicketOrAudit() throws Exception {

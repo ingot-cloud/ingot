@@ -10,6 +10,7 @@ import com.ingot.cloud.iam.application.policy.FieldAccessEvaluator;
 import com.ingot.cloud.iam.domain.policy.MemberFieldKey;
 import com.ingot.framework.authorization.FieldPolicyProcessor;
 import com.ingot.framework.commons.model.iam.*;
+import com.ingot.framework.commons.model.iam.extension.ScopeCondition;
 import com.ingot.framework.commons.model.iam.extension.ScopeTarget;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -62,16 +63,24 @@ public class MemberAvatarAccess {
     }
 
     boolean directory(AuthorizationContext identity,boolean write) {
+        if (identity.domain()!=AuthorizationDomain.PLATFORM) return false;
         var action=write?IamAction.PLATFORM_MEMBER_UPDATE:IamAction.PLATFORM_MEMBER_READ;
         if (!access.allows(identity.domain(),action,false) ||
                 !scopes.memberReadForExecution(identity,action).coversAll()) return false;
         var policy=platformFields.fresh(BuiltinResourceProviders.PLATFORM_MEMBER_RESOURCE,identity,action);
-        var fields=FieldPolicyProcessor.access(policy,new ScopeTarget(identity.memberId(),identity.memberId(),null,List.of()));
-        return policy.rules().isEmpty() && full(fields) && (!write || fields.get(MemberFieldKey.VALUE_AVATAR).editable());
+        var avatar=MemberFieldKey.VALUE_AVATAR;
+        // 平台字段按授权并集合并。用同一条全域头像授权证明资格，不能拿本人或个别成员的结果代表全体。
+        if (policy.mergeMode()!=FieldMergeMode.GRANTS || !policy.defaults().containsKey(avatar)
+                || !permits(policy.ceilings().get(avatar),write)) return false;
+        return policy.rules().stream().anyMatch(rule->avatar.equals(rule.fieldKey())
+                && permits(rule.access(),write) && rule.scope().stream().anyMatch(ScopeCondition::all));
     }
 
     private static boolean full(Map<String,FieldAccess> values) {
-        var field=values.get(MemberFieldKey.VALUE_AVATAR);
-        return field!=null && field.visibility()==FieldVisibility.FULL;
+        return permits(values.get(MemberFieldKey.VALUE_AVATAR),false);
+    }
+
+    private static boolean permits(FieldAccess field,boolean write) {
+        return field!=null && field.visibility()==FieldVisibility.FULL && (!write || field.editable());
     }
 }

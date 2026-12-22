@@ -36,7 +36,7 @@ public final class FileManagement {
     /** 允许进入治理写路径的操作。 */
     public static final Set<String> MUTATIONS=Set.of("create","quota","migrate","revoke","update","upload","configure","disable","enable","delete",
             "restore","purge","publish","unpublish");
-    /** 需要普通固定角色显式直接分配的高风险操作。 */
+    /** 需 IAM 额外核验直接分配的操作。系统超级管理员资格仅适用于文件策略修改、空间新建、更新及配额。 */
     public static final Set<String> EXPLICIT=Set.of("preview","download","purge","publish","unpublish","cross-tenant","update",
             "create","quota","migrate");
 
@@ -49,6 +49,6 @@ public final class FileManagement {
     public record Check(String requestId,String resource,List<String> actions,String scopeKind,Set<String> tenantIds) {}
     /** 组织集合不使用通配符。 */
     public record Range(String kind,Set<String> tenantIds) {}
-    /** 限本次请求的在线判定。 */
+    /** 限本次请求的在线判定。explicit 表示该资源和操作要求的额外资格已通过 IAM 核验。 */
     public record Result(String action,boolean allowed,boolean explicit,Range scope,Instant until) {}
 }

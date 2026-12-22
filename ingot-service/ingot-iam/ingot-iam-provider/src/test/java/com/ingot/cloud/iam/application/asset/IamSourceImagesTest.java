@@ -9,10 +9,18 @@ import java.util.stream.IntStream;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.cloud.file.api.FileProtocol.*;
 import com.ingot.cloud.iam.application.authorization.IamAccess;
+import com.ingot.cloud.iam.application.authorization.evaluation.AuthorizationEvaluator;
 import com.ingot.cloud.iam.application.authorization.evaluation.ResourceScopeAccessService;
+import com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders;
+import com.ingot.cloud.iam.application.authorization.extension.RoleFieldPermissionService;
 import com.ingot.cloud.iam.application.policy.FieldAccessEvaluator;
 import com.ingot.cloud.iam.application.policy.FieldPolicySnapshot;
 import com.ingot.cloud.iam.domain.identity.ActiveIdentity;
+import com.ingot.cloud.iam.domain.authorization.AuthorizationView;
+import com.ingot.cloud.iam.domain.authorization.ObjectScope;
+import com.ingot.cloud.iam.infrastructure.persistence.AuthorizationScopeTransportCompiler;
+import com.ingot.cloud.iam.infrastructure.persistence.FieldTestSupport;
+import com.ingot.cloud.iam.infrastructure.persistence.RoleRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
 import com.ingot.framework.commons.model.common.FileRef;
@@ -20,6 +28,9 @@ import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.download.DownloadCenter;
 import com.ingot.framework.download.DownloadOwner;
 import com.ingot.framework.commons.model.iam.*;
+import com.ingot.framework.commons.model.iam.extension.FieldPolicyDecision;
+import com.ingot.framework.commons.model.iam.extension.ResolvedFieldRule;
+import com.ingot.framework.commons.model.iam.extension.ScopeCondition;
 import com.ingot.framework.file.*;
 import com.ingot.framework.security.core.userdetails.InUser;
 import org.junit.jupiter.api.*;
@@ -117,6 +128,68 @@ class IamSourceImagesTest {
         when(scopes.objectsForExecution(platform,IamAction.PLATFORM_APPLICATION_READ)).thenReturn(all);
         when(scopes.objectsForExecution(platform,IamAction.PLATFORM_APPLICATION_UPDATE)).thenReturn(none);
         assertTrue(source.metadata(ImageUse.APPLICATION,"PURGE",null).isEmpty());
+    }
+
+    @Test void compiledSystemFieldGrantsExposePlatformAvatarMetadataUntilRevocation() {
+        var platform=new AuthorizationContext(AuthorizationDomain.PLATFORM,null,"5","99");
+        var principal=mock(InUser.class);
+        when(principal.getAuthorizationContext()).thenReturn(platform);
+        request(principal,"/inner/file/v1/metadata/scope");
+        when(access.requireCurrent()).thenReturn(new ActiveIdentity(platform,"1","1","1"));
+        when(access.allows(eq(platform.domain()),any(),eq(false))).thenReturn(true);
+        when(scopes.memberReadForExecution(eq(platform),any())).thenReturn(ObjectScope.all());
+        var evaluator=mock(AuthorizationEvaluator.class);
+        var codes=List.of(IamAction.PLATFORM_MEMBER_READ.getCode(),IamAction.PLATFORM_MEMBER_UPDATE.getCode());
+        when(evaluator.evaluateForExecution(platform,true)).thenReturn(
+                new AuthorizationView(codes,codes,Map.of(),"admin",end,List.of(),true));
+        var platformFields=new RoleFieldPermissionService(FieldTestSupport.metadata(),mock(RoleRepository.class),
+                new AuthorizationScopeTransportCompiler(null,null),evaluator,FieldTestSupport.manifests(),FieldTestSupport.noCache());
+        var avatars=new MemberAvatarAccess(access,scopes,platformFields,fields);
+        var source=new IamSourceImages(null,access,scopes,avatars,null,null,null,members,null,null,null,null);
+        var scope=source.metadata(ImageUse.PLATFORM_MEMBER,"LIST",null).getFirst();
+        assertTrue(scope.writable());
+        assertTrue(scope.fields().isEmpty());
+        assertTrue(source.metadata(ImageUse.PLATFORM_MEMBER,"LIST",Set.of("10")).isEmpty());
+        when(evaluator.evaluateForExecution(platform,true)).thenReturn(
+                new AuthorizationView(codes,codes,Map.of(),"revoked",end));
+        assertTrue(source.metadata(ImageUse.PLATFORM_MEMBER,"LIST",null).isEmpty());
+    }
+
+    @Test void directoryRequiresAllMembersAndUniformAvatarGrantsForTheExactAction() {
+        var platform=new AuthorizationContext(AuthorizationDomain.PLATFORM,null,"5","99");
+        var platformFields=mock(RoleFieldPermissionService.class);
+        var avatars=new MemberAvatarAccess(access,scopes,platformFields,fields);
+        var key=BuiltinResourceProviders.PLATFORM_MEMBER_RESOURCE;
+        var read=IamAction.PLATFORM_MEMBER_READ;
+        var update=IamAction.PLATFORM_MEMBER_UPDATE;
+        when(access.allows(eq(platform.domain()),any(),eq(false))).thenReturn(true);
+        when(scopes.memberReadForExecution(eq(platform),any())).thenReturn(ObjectScope.all());
+        var all=new ScopeCondition(true,List.of(),null,List.of());
+        var self=new ScopeCondition(false,List.of("99"),null,List.of());
+        var full=new FieldAccess(FieldVisibility.FULL,true);
+        var readOnly=new FieldAccess(FieldVisibility.FULL,false);
+        var hidden=new FieldAccess(FieldVisibility.HIDDEN,false);
+        var universal=new ResolvedFieldRule("avatar",List.of(all),full);
+        var local=new ResolvedFieldRule("avatar",List.of(self),full);
+        var other=new ResolvedFieldRule("phone",List.of(all),full);
+        var partial=avatarPolicy(full,local,other);
+        when(platformFields.fresh(key,platform,read)).thenReturn(partial,avatarPolicy(hidden,universal),
+                avatarPolicy(full,universal,other));
+        assertFalse(avatars.directory(platform));
+        assertFalse(avatars.directory(platform));
+        assertTrue(avatars.directory(platform));
+        when(platformFields.fresh(key,platform,update)).thenReturn(avatarPolicy(readOnly,universal),
+                avatarPolicy(full,new ResolvedFieldRule("avatar",List.of(all),readOnly),local));
+        assertFalse(avatars.directory(platform,true));
+        assertFalse(avatars.directory(platform,true));
+        when(scopes.memberReadForExecution(platform,read)).thenReturn(ObjectScope.none());
+        assertFalse(avatars.directory(platform));
+        assertFalse(avatars.directory(ctx));
+    }
+
+    private FieldPolicyDecision avatarPolicy(FieldAccess ceiling,ResolvedFieldRule... rules) {
+        return new FieldPolicyDecision(Map.of("avatar",new FieldAccess(FieldVisibility.HIDDEN,false)),
+                Map.of("avatar",ceiling),List.of(rules),Map.of(),Map.of(),FieldMergeMode.GRANTS,end);
     }
 
     @Test void avatarVisibilityStaysWithinScopeAndIsRecomputedForEachBatchAndTargetRule() {
