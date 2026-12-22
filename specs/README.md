@@ -190,6 +190,10 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [平台头像目录与文件管理授权](./changes/active/20261222-iam-file-administrator-access/README.md)（validating，按有效角色调整文件治理资格）
+
+- [文件管理分片可用性](./changes/active/20261222-framework-file-multipart-availability/README.md)（validating，文件列表提供分片状态，关闭时本人会话查询返回空页）
+
 - [文件服务性能与发布验收](./changes/active/20261222-framework-file-release-acceptance/README.md)（draft，承接文件中心正式性能、冻结制品及现场发布门禁，当前未放行）
 
 - [同源双入口目标环境发布验收](./changes/active/20261031-security-same-origin-release-acceptance/README.md)（draft，实际 PROD、双入口、休眠、蜜罐、Swarm、数据库字段加密、JWT 换钥、前端容器交付、失败恢复与正式性能待验）
