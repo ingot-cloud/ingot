@@ -1,5 +1,7 @@
 # OSS 对象存储迁移指南
 
+> 适用范围为底层存储驱动。新项目的业务图片、附件和导出统一按[文件中心契约](../../../specs/current/framework/file-center/SPEC.md)接入，浏览器仅处理文件引用。
+
 ## 概述
 
 本指南帮助你将现有的 MinIO 实现迁移到新的抽象层，或从 MinIO 切换到 RustFS。

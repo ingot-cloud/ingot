@@ -1,5 +1,7 @@
 # 对象存储访问 URL
 
+业务图片和导出接入见[文件中心](../file-center/README.md)。
+
 > 能力域：`framework` / `oss`
 
 ## 摘要

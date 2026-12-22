@@ -1,5 +1,7 @@
 # OSS 对象存储快速开始
 
+> 以下为驱动层用法。业务上传、图片回显及下载按[文件中心](../../../specs/current/framework/file-center/SPEC.md)处理，不能在业务响应中直接下发对象路径和存储链接。
+
 ## 5 分钟快速上手
 
 ### 1. 添加依赖
@@ -271,6 +273,6 @@ void removeObject(String bucketName, String objectName)
 ## 获取帮助
 
 如有问题，请查看：
-- [FAQ](../../../docs/modules/object-storage-service/oss-architecture.md#故障排查)
+- [存储配置优先级](../../../docs/modules/object-storage-service/oss-architecture.md#配置优先级)
 - 项目文档
 - 或联系开发团队

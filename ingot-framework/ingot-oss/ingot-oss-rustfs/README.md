@@ -1,5 +1,7 @@
 # Ingot OSS RustFS
 
+> 以下为驱动层用法。业务上传、图片回显及下载按[文件中心](../../../specs/current/framework/file-center/SPEC.md)处理，不能在业务响应中直接下发对象路径和存储链接。
+
 ## 概述
 
 `ingot-oss-rustfs` 是基于 AWS S3 SDK 实现的 RustFS 对象存储客户端，提供了与 MinIO 相同的接口，支持无缝切换。

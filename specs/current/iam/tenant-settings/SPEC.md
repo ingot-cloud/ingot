@@ -2,7 +2,7 @@
 
 ## 资料与权限
 
-`GET /v1/tenant/settings` 读取当前组织资料，`PUT /v1/tenant/settings` 按更新权限修改名称和 Logo。组织从可信当前身份恢复，更新校验乐观锁。Logo 保存对象路径，响应签发访问地址。
+`GET /v1/tenant/settings` 读取当前组织资料，`PUT /v1/tenant/settings` 按更新权限修改名称和 Logo。组织从可信当前身份恢复，更新校验乐观锁。换图使用 avatarUploadId，Logo 返回 [FileRef](../../framework/file-center/SPEC.md)，读取时再核验权限。
 
 ## 所有者转交
 

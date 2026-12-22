@@ -1,5 +1,7 @@
 # OSS 对象存储使用示例
 
+> 适用范围为底层存储驱动。新项目的业务图片、附件和导出统一按[文件中心契约](../../../specs/current/framework/file-center/SPEC.md)接入，浏览器仅处理文件引用。
+
 ## 概述
 
 本文档展示如何在 Ingot Cloud 项目中使用对象存储服务，以及如何在不同的 S3 兼容存储（MinIO、RustFS）之间无缝切换。
@@ -61,7 +63,13 @@ ingot:
         name: oss  # 端点访问路径 /oss/rustfs
 ```
 
+## FC1 业务图片示例
+
+以租户成员换头像为例。先向 File 用 `tenant-member-avatar-update` 和成员 ID 建单，上传原始字节并完成。核实 READY 后，在对应成员 PATCH 中提交 `expectedVersion` 和 `avatarUploadId`，不提交头像地址。用详情中的 FileRef 请求缩略图。见[上传与字段矩阵](../../../specs/changes/archive/2026/20261216-framework-file-center/API.md#4-p2-业务接入)。
+
 ## 基础使用示例
+
+下方示例演示原始驱动调用。示例中的头像对象仅用于演示读写，不可作为 IAM 或 Member 的上传入口。
 
 ### 1. 文件上传服务
 

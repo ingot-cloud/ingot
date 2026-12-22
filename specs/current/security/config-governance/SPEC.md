@@ -17,16 +17,16 @@
 
 ## 2. Data ID 与消费者
 
-仓库 [Nacos 模板](../../../../nacos/README.md)在 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 中各有以下 13 个 Data ID。
+仓库 [Nacos 模板](../../../../nacos/README.md)在 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 中各有以下 14 个 Data ID。
 
 | Data ID | 内容 | 导入服务 |
 |---|---|---|
-| `in-common.yml` | Redis、HTTP、日志、Swagger、健康、会话权威连接、事件投递与 MySQL 写入默认值 | 全部六服务 |
-| `in-database.yml` | Druid、数据库凭据引用、MyBatis-Plus、账本拓扑 | Auth、IAM、Member、Security。拓扑由 Auth、IAM 使用 |
-| `in-bff-apps.yml` | 两个 origin、HTTPS、OAuth 客户端、scope 和回调 | BFF、Gateway |
+| `in-common.yml` | Redis、HTTP、日志、Swagger、健康、会话权威连接、事件投递与 MySQL 写入默认值 | 全部七服务 |
+| `in-database.yml` | Druid、数据库凭据引用、MyBatis-Plus、账本拓扑 | Auth、IAM、Member、Security、File。拓扑由 Auth、IAM 使用 |
+| `in-bff-apps.yml` | 两个 origin、HTTPS、OAuth 客户端、scope 和回调 | Auth、BFF、Gateway、File |
 | `in-security-crypto.yml` | h2 签名清单、信任根、密钥版本与私钥引用 | BFF、IAM、Member |
-| `in-security-policy.yml` | replay、credential、account.signal、租户校验豁免角色 | IAM、Member、Security、BFF |
-| `in-security-gateway.yml` | 限流、黑名单、违规升级、挑战规则 | Gateway |
+| `in-security-policy.yml` | replay、credential、account.signal、租户校验豁免角色 | IAM、Member、Security、BFF、File |
+| `in-security-gateway.yml` | 限流、黑名单、违规升级、挑战规则 | Gateway、File |
 | `in-security-messages.yml` | 面向用户的安全提示 | Auth |
 | `in-service-auth.yml` | 数据源、账本、权威调用方、双向安全变更、issuer、JWK、登录与会话策略 | Auth |
 | `in-service-bff.yml` | 服务身份、登录事务与会话预算、指纹、账号保护 | BFF |
@@ -34,26 +34,29 @@
 | `in-service-iam.yml` | 数据源、服务身份、双向安全变更、账号保护、MinIO 与下载中心 | IAM |
 | `in-service-member.yml` | 数据源、服务身份、账号保护与 MinIO | Member |
 | `in-service-security.yml` | 数据源、服务身份、事件接收与本地存储 | Security |
+| `in-service-file.yml` | 独立库、私有存储、内部通道与[治理开关](../../framework/file-center/SPEC.md) | File |
 
-### 六服务导入顺序
+<a id="六服务导入顺序"></a>
+### 七服务导入顺序
 
 以下为各 profile 的 `spring.config.import` 顺序，省略 `in-` 和 `.yml`。
 
 | 服务 | 从先到后 |
 |---|---|
-| Auth | common → database → service-auth → security-messages |
+| Auth | common → bff-apps → database → service-auth → security-messages |
 | BFF | common → bff-apps → security-crypto → security-policy → service-bff |
 | Gateway | common → bff-apps → security-gateway → service-gateway |
 | IAM | common → database → security-crypto → security-policy → service-iam |
 | Member | common → database → security-crypto → security-policy → service-member |
 | Security | common → database → security-policy → service-security |
+| File | common → bff-apps → security-gateway → database → security-policy → service-file |
 
 服务配置逐字段覆盖公共默认值，列表按整项替换。`optional:nacos:` 不免除必填属性校验。Auth 末尾导入 `in-security-messages.yml`，每次过期失败按当前 Environment 绑定，缺失、空白或删除时回退内置文案。见[凭证安全提示](../credential-security/SPEC.md#9-密码过期阻断登录提示)。
 
 ### 服务身份与生效方式
 
-- `ingot.security.session-authority` 的地址、连接和读取超时在 common。各调用方在自身服务文件配置 `client-id` 和 `client-secret`。Auth 的 `callers` 登记 `bff → BFF`、`gateway → GATEWAY`、`iam/member/security → RESOURCE`。五个调用方各用独立的 HMAC 密钥，与 OAuth 客户端注册分离。Auth 与 IAM 的 `mutation-peer` 两个方向各用独立密钥。
-- Nacos 接入参数在拉取配置前提供。四个数据库服务分别解析目标库，IAM 检查 `IAM_DATABASE`。BFF、Gateway 无需 MySQL 凭据。账本模式与维护工具约束见[会话账本](../session-ledger/SPEC.md)。
+- `ingot.security.session-authority` 的地址、连接和读取超时在 common。各调用方在自身服务文件配置 `client-id` 和 `client-secret`。Auth 的 `callers` 登记 `bff → BFF`、`gateway → GATEWAY`、`iam/member/security/file → RESOURCE` 和 `file-entry → FILE_ENTRY`。文件入口仅复核已交付会话，不能用普通 File 身份替代。七个调用方各用独立的 HMAC 密钥，与 OAuth 客户端注册分离。Auth 与 IAM 的 `mutation-peer` 两个方向各用独立密钥。
+- Nacos 接入参数在拉取配置前提供。五个数据库服务分别解析目标库，IAM 检查 `IAM_DATABASE`。BFF、Gateway 无需 MySQL 凭据。账本模式与维护工具约束见[会话账本](../session-ledger/SPEC.md)。
 - Compose 先加载 `common.env`，再加载对应服务的运行文件。`INGOT_SERVICE_ENV_DIR` 可显式指定运行目录，省略时沿用编排旁旧目录。检查最终进程值与 Compose 插值，变更环境后重启 Java 进程或重建容器。仅重启容器不会重读 env_file。
 - 拓扑、客户端和目录等启动期配置需受控重启或重建。动态文案和 [h2 清单刷新](../transport-crypto/SPEC.md)依各自契约生效。变更或回退时配套核对制品、配置快照、实例、历史有效密钥和持久目录。
 
@@ -65,7 +68,7 @@
 | `ingot.security.login.messages` | 展示文案 | `in-security-messages.yml` | Auth（平台与租户共用） |
 | `ingot.security.replay` | L1 | `in-security-policy.yml` | IAM、Member、BFF、Security |
 | `ingot.security.account.signal` | L1 | `in-security-policy.yml` | IAM、Member 写；BFF（及 Auth 代码默认 TTL）读 |
-| `ingot.security.event.delivery` / `mysql` | L1 | `in-common.yml` | 六服务导入，MySQL 参数仅本地 MySQL Store 消费 |
+| `ingot.security.event.delivery` / `mysql` | L1 | `in-common.yml` | 七服务导入，MySQL 参数仅本地 MySQL Store 消费 |
 | `ingot.security.crypto.hybrid` | L0/L2 | `in-security-crypto.yml`，服务文件覆盖 `gateway-prefix` | BFF、IAM、Member |
 | `ingot.security.account.lockout` + `mode` | L1+L2 | `in-service-iam.yml` / `in-service-member.yml` | 各用户体系一份（B/C 可不同） |
 | `ingot.security.account.bff` | L2 | `in-service-bff.yml` | BFF |

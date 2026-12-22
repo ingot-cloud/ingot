@@ -12,25 +12,20 @@
 
 `submit` 在事务内登记 `PENDING`。事务提交后交给模块私有有界线程池执行，并传播提交时的认证上下文。该线程池不是应用的 `Executor` Bean。
 
-执行顺序：`markRunning`（仅 `PENDING` 可进入）→ 生成文件 → 上传 → `markSucceeded`。生成失败、保存失败、队列已满、执行超时分别记可展示原因：「文件生成失败，请重新导出」「文件保存失败，请重新导出」「导出任务较多，请稍后重新导出」「任务执行超时，请重新导出」。业务可通过 `DownloadJobException` 写入自己的原因。上传已成功但结果落库失败时删除对象。
-
-对象名：`{domain 小写}/{tenantId，平台域为 -}/{memberId}/{taskId}/{filename}`。bucket 需预先存在，默认 `ingot-download`。
+工作线程只接手 PENDING 任务，生成前重核来源权限。通过 DownloadArtifacts 发布产物。生成、保存、排队和超时失败分别记录原因。成功状态与可领取状态分开，登记尚未确认时不能提前交付文件引用。
 
 ## 3. 下载与清理
 
-签发前确认任务属于当前成员、状态为 `SUCCEEDED`、未过期且有对象路径，再按来源复核权限。签名结果为空或等于原路径时拒绝签发。
+`GET /v1/tenant/downloads` 按创建时间倒序分页，`GET /v1/tenant/downloads/{id}` 只查本人任务。列表、详情不签发存储链接。下载中心按当前来源权限和文件登记确认计算 downloadAvailability。
 
-IAM 租户接口：
+| 状态 | 页面可执行操作 |
+| --- | --- |
+| PREPARING | 等待生成或文件登记确认，不发下载请求 |
+| AVAILABLE | 仅本人、任务成功、未过期、来源仍允许且已确认，返回 fileRef |
+| UNAVAILABLE | 无权、失败或不可用，不返回引用 |
+| EXPIRED | 到期，停止下载 |
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/v1/tenant/downloads?page&pageSize` | 当前成员，创建时间倒序 |
-| GET | `/v1/tenant/downloads/{id}` | 单个任务；他人为 404 |
-| POST | `/v1/tenant/downloads/{id}/link` | 短时链接，默认 5 分钟 |
-
-错误：不存在、失败、过期或无文件为 `ObjectNotFound`（404）；仍在生成为 `AuthorizationUnavailable`（503），提示「文件仍在生成，请稍后再试」；来源无权限为 `ActionDenied`（403）；签名失败同样为 503，提示「暂时无法生成下载链接，请稍后重试」。
-
-清理周期默认 1 小时：到期成功任务先删对象再标 `EXPIRED`；创建超过 30 分钟仍未结束的标失败；失败和过期记录默认保留 30 天后删除。成功文件默认保留 7 天。
+客户端通过 `GET /api/file/v1/references/{refId}/download` 下载，再核当前任务归属、权限和期限。成功文件默认保留 7 天。到期后走产物失效与清理流程。参见[文件中心](../file-center/SPEC.md)。
 
 ## 4. 成员表格导出
 
@@ -40,4 +35,4 @@ IAM 租户接口：
 
 ## 5. 部门表格导出
 
-`POST /v1/tenant/departments/workbook/export` 登记下载任务，来源 `iam.department-workbook`，标题「部门导出」，文件名 `部门信息.xlsx`。`departmentIds` 空或省略表示当前可见的全部部门；非空时由工作线程展开该部门及其下级。登记前在同一事务内校验组织版本并写审计。签发链接前复核 `iam-tenant:department:export`。部门导入任务仍在 `iam_department_workbook`。
+`POST /v1/tenant/departments/workbook/export` 登记下载任务，来源 `iam.department-workbook`，标题「部门导出」，文件名 `部门信息.xlsx`。`departmentIds` 空或省略表示当前可见的全部部门；非空时由工作线程展开该部门及其下级。登记前在同一事务内校验组织版本并写审计。查询可用性及实际下载时复核 `iam-tenant:department:export`。部门导入任务仍在 `iam_department_workbook`。

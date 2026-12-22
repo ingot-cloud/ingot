@@ -75,7 +75,9 @@ Member 管理接口位于 `/api/member/v1/platform/member`。IAM 注册 `user`�
 
 ## 业务图片上传
 
-IAM 与 Member 分别使用 `POST /api/iam/v1/assets/uploads` 与 `POST /api/member/v1/assets/uploads`。表单按固定用途提交文件和场景所需目标，服务端校验身份、操作、范围及适用字段权限。上传返回短时一次性 `uploadId`，业务表单通过 `avatarUploadId` 或 `iconUploadId` 提交并重验资格。业务写入与消费凭证在同一事务，未绑定对象过期清理。库内只保存 `bucket/objectName`，响应按对象字段契约签发临时链接。
+IAM 与 Member 的业务图片使用[文件中心](../../framework/file-center/SPEC.md)。按用途和目标向 File 声明、传输并完成图片。READY 后只向业务表单提交一次性 `avatarUploadId` 或 `iconUploadId`。服务端复核身份、用途、目标、字段和操作资格。保留时省略对应字段，明确清空传原字段 null，不能与上传凭证同时提供。
+
+业务写入登记绑定事件，图片型字段按当前可见范围返回 FileRef。引用失效后不能继续读取。图标名按原字符串契约处理。
 
 ## 字典、审计与字段策略
 

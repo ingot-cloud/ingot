@@ -1,0 +1,11 @@
+# 本轮 V3 完整采集留在本机，提交校验清单、汇总和选定复算样本。
+/v3-*/*.json
+/v3-*/*.jsonl
+/v3-*/*.gz
+/v3-*/*.txt
+/v3-*/*.tsv
+!/v3-host/summary.json
+!/v3-readiness/samples-hot.tsv
+/v3-single-host/s-*/
+/v3-single-host/interrupted/s-*/
+/v3-single-host/interrupted/std-hot-stable/

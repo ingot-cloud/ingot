@@ -185,7 +185,7 @@ python3 accept_isolated.py "$NEW_REPORT_DIR"
 
 1. 在测量端运行 `python3 verify_continuity.py healthy`、`python3 verify_limits.py "$(cat "$FC2_DIR/download")"`。前者校验成员、初始化与完整头像批次，后者同时使用平台下载和租户读接口。后者仍支持原 P2 单身份配置。
 2. 只在可销毁实验站点，分别暂停专用文件网关、暂停 File、停止 MinIO。在对应状态下分别运行 `python3 verify_continuity.py gateway`、`python3 verify_continuity.py file`、`python3 verify_continuity.py storage`。驱动端用退出清理确保每次恢复服务，再跑 healthy。脚本自身不改变服务状态。
-3. 同时在独立组织做新登录和读写。另设专窗运行混合读写，用时间戳核实重叠。额外调用会改变计数，禁止用其作为标准性能窗或调整原有校验器。浏览器脚本、同源排队与失效场景见[前端复测步骤](../../../ingot-admin/specs/changes/active/20261216-common-file-center/phases/phase-03-management/CONTINUITY.md)。结果及独立回放见[连续性记录](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/CONTINUITY.md)。
+3. 同时在独立组织做新登录和读写。另设专窗运行混合读写，用时间戳核实重叠。额外调用会改变计数，禁止用其作为标准性能窗或调整原有校验器。浏览器脚本、同源排队与失效场景见[前端复测步骤](../../../ingot-admin/specs/changes/archive/2026/20261216-common-file-center/phases/phase-03-management/CONTINUITY.md)。结果及独立回放见[连续性记录](../../specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/CONTINUITY.md)。
 
 #### 慢响应和共享资源采样
 
@@ -213,10 +213,10 @@ cpuMs 为线程实际运行时间之和，waitMs 为可运行但等待 CPU 的�
 
 ### P3-05.3 成员写入定向复核
 
-[成员写入记录](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/V4-WRITES.md)的两组定频窗和一组串行对照可离线复算。只使用 Python 3 标准库。每次读一个完整序列，不合并两种网关缓存配置。该工具不会发起业务请求，也不替代 P3-05.7 的矩阵复核。
+[成员写入记录](../../specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/V4-WRITES.md)的两组定频窗和一组串行对照可离线复算。只使用 Python 3 标准库。每次读一个完整序列，不合并两种网关缓存配置。该工具不会发起业务请求，也不替代 P3-05.7 的矩阵复核。
 
 ```sh
-P=specs/changes/active/20261216-framework-file-center/phases/phase-03-management
+P=specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management
 python3 tools/file-center/assess_writes.py "$P/v4-writes-short.jsonl"
 python3 tools/file-center/assess_writes.py "$P/v4-writes-default.jsonl"
 python3 tools/file-center/assess_writes.py --serial "$P/v4-writes-serial.jsonl"
@@ -229,10 +229,10 @@ python3 -m unittest discover -s tools/file-center -p 'test_assess_writes.py'
 
 ### P3-05.3 查单分段复核
 
-[查单链路记录](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/V4-RECEIPTS.md)采用两个独立的前后基线对。复核只需 Python 标准库，已用 Python 3.9 和 3.12 复算。下方全量工具测试还包含使用 `zip(strict=True)` 的调度用例，需要 Python 3.10 及以上，本轮使用 3.12。
+[查单链路记录](../../specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/V4-RECEIPTS.md)采用两个独立的前后基线对。复核只需 Python 标准库，已用 Python 3.9 和 3.12 复算。下方全量工具测试还包含使用 `zip(strict=True)` 的调度用例，需要 Python 3.10 及以上，本轮使用 3.12。
 
 ```sh
-P=specs/changes/active/20261216-framework-file-center/phases/phase-03-management
+P=specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management
 python3 tools/file-center/assess_receipts.py "$P/v4-receipts.jsonl"
 python3 -m unittest discover -s tools/file-center -p 'test_*.py'
 ```
@@ -247,7 +247,7 @@ python3 -m unittest discover -s tools/file-center -p 'test_*.py'
 使用 Python 3.12，在后端仓库根目录执行。两个输入均已脱敏，不含原始标识、绝对时间、连接号、地址或凭证。
 
 ```sh
-phase=specs/changes/active/20261216-framework-file-center/phases/phase-03-management
+phase=specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management
 python3 tools/file-center/assess_receipts.py "$phase/v4-accounts.jsonl"
 python3 tools/file-center/assess_bursts.py "$phase/v4-bursts.jsonl"
 python3 -m unittest discover -s tools/file-center
@@ -260,7 +260,7 @@ python3 -m unittest discover -s tools/file-center
 ### P3-05.4 实时批查复核
 
 ```sh
-python3 tools/file-center/assess_avatar_batch.py specs/changes/active/20261216-framework-file-center/phases/phase-03-management
+python3 tools/file-center/assess_avatar_batch.py specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management
 ```
 
 - v2-batches.jsonl 按旧制品、关闭跨请求复用、开启跨请求复用排列。每组预热后 12 轮，交替正反序，每轮请求 1、10、50、乱序子集 7 项。order 和 digest 分别为引用顺序与逐项派生图摘要序列的整体摘要。所有响应先按独立文件库的派生图摘要、资源版本、媒体类型、长度、分片与清单核对。脚本复核样本等价性和计数。first 和 total 为毫秒，cpu、elapsed、readNs、parseNs 为纳秒，sql 保存脱敏命令类别及 MySQL 端微秒。SQL 按专池连接、授权开始与结束区间和执行顺序关联，同一事件不得复用。表名取语句的第一个 FROM 或 INTO，仅用于分类。
@@ -425,7 +425,7 @@ java tools/file-center/probe/CpuSamples.java "$PRIVATE/windows" "$PRIVATE"
 
 ### 单机两版 B 组复测
 
-按[已确认的性能标准](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/SINGLE-HOST-SLO.md)逐侧复算。标准版两端 P95 均不得超过 40 ms，压力相对单侧基线的增量不得超过 5 ms 与基线 25% 中的较大值。增强版对应 30 ms、3 ms、20%。均用整数纳秒判断。相对增幅超过 10% 仍提示，前后基线或连续基线差超过 10% 仍判不稳。原有 10% 压力判据限于旧记录。不得从两个档中择优。
+按[已确认的性能标准](../../specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/SINGLE-HOST-SLO.md)逐侧复算。标准版两端 P95 均不得超过 40 ms，压力相对单侧基线的增量不得超过 5 ms 与基线 25% 中的较大值。增强版对应 30 ms、3 ms、20%。均用整数纳秒判断。相对增幅超过 10% 仍提示，前后基线或连续基线差超过 10% 仍判不稳。原有 10% 压力判据限于旧记录。不得从两个档中择优。
 
 每个缓存和列表组合依次采集冷读、连续基线、准备和原完整预热及主测、两个独立低频轮次。下例是标准版热缓存固定引用。增强版在所有命令上用 `--deployment enhanced`，在 direct_pilot 和 assess_pilot 额外加 `--iam-file --auth-file`。联动组在 direct_pilot、direct_readiness、assess_pilot 和 single_host_matrix 加 `--linked`，四页预热始终使用原固定夹具。每次换用新目录，保留失败原件。
 
@@ -486,7 +486,7 @@ python direct_pilot.py /fixture /out/sample.jsonl --sample --deployment enhanced
 在后端仓库根目录核对当次材料。先验证校验清单，以下复算已完成的标准版低命中抽样。复算增强版热组时替换目录、缓存和部署档并补齐两个专池参数。增强热组按时延判定会退出 1。完整长测诊断用 `single_host_matrix.py` 指定相应目录，不能把中断或抽样送入完整矩阵。
 
 ```bash
-e=specs/changes/active/20261216-framework-file-center/phases/phase-03-management/v3-single-host
+e=specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/v3-single-host
 (cd "$e" && shasum -a 256 -c SHA256SUMS)
 a="$e/sample/standard-low"
 python3 -B tools/file-center/assess_pilot.py <(gzip -dc "$a/sample.jsonl.gz") --sample --deployment standard --linked --cache low --gates --resources <(gzip -dc "$a/resources.json.gz")

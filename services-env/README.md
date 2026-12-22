@@ -328,7 +328,7 @@ initialize {
 
 Auth 的两个 OAuth 客户端取已生成快照 `in-bff-apps.yml` 里的平台和租户客户端、回调和 scope。
 
-Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose.env`。Auth、Member、Security 的自定义值进入各自的 `MYSQL_DATABASE`。
+Setup 将 IAM 库名写入 `runtime/iam.env`，TEST、PROD 同时写入 `compose.env`。Auth、Member、Security、File 的自定义值进入各自的 `MYSQL_DATABASE`。
 
 | 入口或参数 | 用途 |
 |---|---|
@@ -448,6 +448,7 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
   "keys": {
     "BFF_AUTHORITY_HMAC_KEY": "", "GATEWAY_AUTHORITY_HMAC_KEY": "",
     "IAM_AUTHORITY_HMAC_KEY": "", "MEMBER_AUTHORITY_HMAC_KEY": "", "SECURITY_AUTHORITY_HMAC_KEY": "",
+    "FILE_AUTHORITY_HMAC_KEY": "",
     "AUTH_MUTATION_HMAC_KEY": "", "IAM_MUTATION_HMAC_KEY": "",
     "AUTH_LEDGER_ENCRYPTION_KEY_V1": "", "AUTH_LEDGER_INDEX_KEY": "",
     "CRYPTO_HYBRID_PRIVATE_KEY_H2": ""
@@ -455,7 +456,9 @@ Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动
 }
 ```
 
-实例标识为 16–64 位字母、数字、下划线或连字符。七份 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。HYBRID 按 `key-pairs.<kid>.suite` 生成或核对材料。RSA 使用 2048 位 PKCS8 DER 私钥，SM2 使用 32 字节大端标量，环境变量均采用标准 Base64。初装时为生成的公钥签发清单，根私钥只保存在签发机受限目录的 `secrets.json` 的 `h2_roots` 中，不注入进程，不把该文件交付给服务。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
+文件池启用时另按[独立文件入口](../nacos/README.md#新项目文件接入)配置 FILE_ENTRY_AUTHORITY_HMAC_KEY。它不属于上述常规密钥导入清单。
+
+实例标识为 16–64 位字母、数字、下划线或连字符。六份常规调用方 HMAC 与两份变更 HMAC 各自独立，Base64 解码至少 32 字节。账本各版本和索引各为独立的 32 字节 Base64 材料。HYBRID 按 `key-pairs.<kid>.suite` 生成或核对材料。RSA 使用 2048 位 PKCS8 DER 私钥，SM2 使用 32 字节大端标量，环境变量均采用标准 Base64。初装时为生成的公钥签发清单，根私钥只保存在签发机受限目录的 `secrets.json` 的 `h2_roots` 中，不注入进程，不把该文件交付给服务。仅全新受控部署可设 provision 为 true，并在独立快照用 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION`、`REPLACE_WITH_PUBLIC_KEY` 标明待填位置。已有具体值必须匹配。既有环境沿用原实例和材料，禁止借此轮换。
 
 ### h2 双套件初装
 

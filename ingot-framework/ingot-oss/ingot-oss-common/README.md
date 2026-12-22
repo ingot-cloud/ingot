@@ -1,5 +1,7 @@
 # Ingot OSS Common
 
+> 以下为驱动层用法。业务上传、图片回显及下载按[文件中心](../../../specs/current/framework/file-center/SPEC.md)处理，不能在业务响应中直接下发对象路径和存储链接。
+
 ## 概述
 
 `ingot-oss-common` 是对象存储服务的公共抽象层，提供了统一的接口和基础实现，支持 S3 兼容的对象存储服务（如 MinIO、RustFS 等）。

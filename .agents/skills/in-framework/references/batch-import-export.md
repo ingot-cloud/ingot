@@ -21,7 +21,7 @@
 ## 2. 导出
 
 - **必须接入下载中心**：在同一事务内校验资源版本（`expectedVersion`），调用 `DownloadCenter.submit`，写审计，返回 `CreatedResource(downloadId, version)`。不新建表存导出文件，不让前端轮询导出状态。
-- 新导出来源需要：在 `XxxDownloadSources` 声明 `source` 编码与标题常量；实现 `DownloadSourceAccess`，在签发下载链接前复核导出权限。
+- 新导出来源需要：在 `XxxDownloadSources` 声明 `source` 编码与标题常量；实现 `DownloadSourceAccess`，在判断下载可用性及按引用下载时复核导出权限。产物通过 DownloadArtifacts 发布，返回 FileRef。
 - `DownloadJob` 在工作线程里**重新校验导出权限**并按当时的字段可见性投影；授权或身份失效抛 `DownloadJobException`，原因写成用户能看懂的一句话（如「没有成员导出权限，请确认权限后重新导出」），其余业务失败给通用「xx 导出失败，请重新导出」。
 - 范围：请求体给「空表示全部可见对象」的语义。按组织范围导出（部门及其下级）由**服务端展开**：请求携带范围 ID，在工作线程按关联查询分页收集。不要求前端逐页拉成员拼 `memberIds`（成员导出当前由前端展开是历史做法，新功能不要照抄）。
 - 服务端遍历快照时可以按 `IamPages.MAX_SIZE` 分页循环，这是任务内部遍历，不是对外接口的「大页码取全量」。已移出、不可见对象在投影时排除。

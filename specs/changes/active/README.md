@@ -12,7 +12,7 @@
 
 当前变更（以各目录 README、任务与最新暂停记录为准）
 
-- [统一文件中心与文件资源治理](./20261216-framework-file-center/README.md)（implementing，P3 功能复核通过，P4 未启动，正式发布待验）
+- [文件服务性能与发布验收](./20261222-framework-file-release-acceptance/README.md)（draft，承接文件中心正式性能、冻结制品及现场发布门禁，当前未放行）
 
 - [同源双入口目标环境发布验收](./20261031-security-same-origin-release-acceptance/README.md)（draft，承接账本正式性能、实际 PROD 配置、网关蜜罐、Swarm、数据库字段加密、JWT 换钥与前端容器交付现场验收，目标环境与失败恢复待验）
 

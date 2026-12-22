@@ -26,7 +26,7 @@
 
 候选 `page/pageSize` 与导航 `departmentPage/departmentPageSize` 分别推进，默认均为 1/20。已有负责人仍由 `/departments/{id}/leaders` 独立关联分页，已有组成员由 `/groups/{id}/members` 独立分页；浏览接口不代替关联读取，不循环翻页拼全量或批量 `ids` 回查。
 
-候选和关联页一次返回实际可见任职，选择人员不再另查详情。姓名、头像和任职投影沿原资格，资料不足不借其他接口补齐。`MEMBER/DEPARTMENT_LEADER` 的可选头像经成员字段策略及 OSS 签发；`ASSIGNMENT` 保持原资料投影，不为组件复用新增资料资格。
+候选和关联页一次返回实际可见任职，选择人员不再另查详情。姓名、头像和任职投影沿原资格，资料不足不借其他接口补齐。`MEMBER/DEPARTMENT_LEADER` 的可选头像通过成员字段策略后返回 [FileRef](../../framework/file-center/SPEC.md)；`ASSIGNMENT` 保持原资料投影，不为组件复用新增资料资格。
 
 未加载、受限或已失效的旧关系不因未出现在候选中而删除；写入始终由各业务独立重验范围、状态、差量和版本。
 

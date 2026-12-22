@@ -270,6 +270,8 @@ python3 file_pool.py compose.pinned.yml --business-cpus 0,1,2 --file-cpus 4,5,6 
 
 ### FC1 接收端隔离和布局清单
 
+按[文件中心交付顺序](../../specs/current/framework/file-center/SPEC.md#交付与回退)准备独立文件库、私有桶和受管别名。使用部门导入时还须预建 IAM 的私有 `DOWNLOAD_BUCKET`（默认 `ingot-download`），核对 IAM 读写和删除权限。单独创建 File 的桶不能满足部门导入。使用可丢弃工作簿验证成功行、错误报告和清理，分别核对下载中心导出。
+
 在受控目录复制 [清单样例](./file-topology.example.json)，将 images 换成七个已验包镜像的实际摘要，按环境替换 group 和容量。缺少摘要的样例会拒绝生成。用 Python 3.10+、PyYAML 和 Compose v2，保留一份只读的原清单。命令不启动服务、不更新 Nacos、不接触数据库。
 
 ```sh
@@ -320,5 +322,5 @@ python3 file_topology.py plan.json staged --check /path/to/snapshot/DEV_GROUP
 
 - 在冻结清单增加 `"mysqlGroups":true`，核对实际 Nacos 各导入文档中的 Druid 初始化步骤与同组仓库版本一致。使用生成器和运行预检。保留原始初始化后，业务 Auth、IAM、Member、Security 进入 FC3_B，Auth 和 IAM 文件实例进入 FC3_F。Member 两个池要分别检查。Gateway、BFF 和 File 独立库不参加。
 - Hikari 文件连接由 Connector/J 设置锁等待 1 秒和执行时限 1,000 毫秒，再由 Hikari 选择 FC3_F。禁止在 JDBC URL 中重复声明 sessionVariables，禁止启用多语句解决初始化顺序。任一步失败都不应放行未分组连接。
-- 开流前实测文件路径，核对 performance_schema.threads、variables_by_thread 和操作系统对应线程的 Cpus_allowed_list。实验样例见 [重建和漂移验证](../../specs/changes/active/20261216-framework-file-center/phases/phase-03-management/V3-CHAIN.md)。生成配置成功不代表底层支持或实际绑定成功。
+- 开流前实测文件路径，核对 performance_schema.threads、variables_by_thread 和操作系统对应线程的 Cpus_allowed_list。实验样例见 [重建和漂移验证](../../specs/changes/archive/2026/20261216-framework-file-center/phases/phase-03-management/V3-CHAIN.md)。生成配置成功不代表底层支持或实际绑定成功。
 - 先停止实验流量并排空，再移除开关，重新生成和部署原配置、重建连接池。核实旧连接全部退出后，才可移除专属实验组。不得修改其他租户的线程。此项没有扩大业务连接或文件配额。

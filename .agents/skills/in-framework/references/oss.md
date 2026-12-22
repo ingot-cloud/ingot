@@ -1,15 +1,13 @@
-# OSS 对象字段与业务图片
+# 文件引用、业务图片与对象存储
 
-## 先区分新增、保留和清空
+## 业务接入
 
-[IAM 与 Member 图片契约](../../../../specs/current/iam/platform-capabilities/SPEC.md#业务图片上传)适用于成员头像、组织头像、应用 Logo 等已接入的图片字段。其他附件先查所属业务的上传协议，不擅自套用图片协议。
+新项目按[文件中心](../../../../specs/current/framework/file-center/SPEC.md)及 [FC1 第 2、4 节](../../../../specs/changes/archive/2026/20261216-framework-file-center/API.md)选择上传用途、目标和字段。IAM 与 Member 接收业务绑定，File 接收文件声明、字节和完成请求。
 
-- 新增或换图时，客户端按用途向 IAM 或 Member 的 `/v1/assets/uploads` 提交文件，更新已有对象还需目标标识。业务请求只提交一次性 `avatarUploadId` 或 `iconUploadId`，不同时提交对应原字段。不要把任意路径、预签名 URL 或本地预览当作新图凭证。
-- [StagedImageUploads](../../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/java/com/ingot/framework/oss/upload/StagedImageUploads.java) 负责暂存和绑定。服务端从可信身份及实际操作确定归属、用途和目标，上传和绑定都检查资格，锁定未过期凭证并与业务写入同事务消费。未绑定的过期对象由清理任务处理。
-- 原图只允许保留当前引用。PATCH 未提交的字段不改，清空按该 DTO 的明确语义处理。仅允许图标名的场景保留 Iconify 分支。
+- 审查 [ImageWriteAdvice](../../../../ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/ImageWriteAdvice.java) 和对应业务方法。按当前身份、目标、字段和用途复核，业务图片达到 READY 后才可消费。只提交 avatarUploadId 或 iconUploadId。保留时省略，明确清空传原字段 null。图标名分支按业务契约保留。
+- 文件读取使用 FileRef。按当前引用和来源鉴权，不向浏览器返回对象路径或预签名 URL。换图、组织切换和撤权后检查旧引用失效、缓存重验及迟到回包隔离。
+- 核对业务事务回滚、待送事件重投和过期清理。超时先查原单，验证请求号同载与异载、跨身份、重复消费和显式清空。参考 [ImageWriteAdviceTest](../../../../ingot-framework/ingot-file-client/src/test/java/com/ingot/framework/file/ImageWriteAdviceTest.java)。
 
-## 存储与回显
+## 存储驱动
 
-对象入库只存 `bucket/objectName`。`IamOssPaths.store` 和 `@OssSaveUrl` 处理路径规范化，不能承担授权或凭证消费。响应使用 `@OssUrl`，无法依赖 OSS 模块的 DTO 在消费模块使用 Jackson mixin，参考 `IamOssJacksonConfiguration`。签发失败遵循[预签名回退契约](../../../../specs/current/framework/oss/SPEC.md)，前端不拼 host，不长期缓存签名 URL。
-
-验证创建与更新、保持原图与显式清空、用途或目标错配、跨身份、过期和重复消费、事务回滚及读取签发。参考 [StagedImageUploadsTest](../../../../ingot-service/ingot-iam/ingot-iam-provider/src/test/java/com/ingot/cloud/iam/application/asset/StagedImageUploadsTest.java)。
+[OSS 契约](../../../../specs/current/framework/oss/SPEC.md)描述存储工具和预签名回退，只适用于明确使用该工具的服务端场景。受管文件统一由 File 负责存储。导出走[下载中心](../../../../specs/current/framework/download-center/SPEC.md)，业务私有导入资料和一次性密码保留专用访问控制。

@@ -11,8 +11,8 @@
 | 要改的功能 | 主要文件 | 关联说明 |
 |---|---|---|
 | Redis、通用 HTTP、日志、Swagger、健康与事件投递运行默认 | [in-common.yml](./DEV_GROUP/in-common.yml) | 服务文件最后覆盖；Tomcat 不控制 Gateway 的 Netty |
-| Druid、数据库账号引用、连接池、MyBatis-Plus、账本存储拓扑 | [in-database.yml](./DEV_GROUP/in-database.yml) | URL/目标库在服务文件，只有四个数据库服务加载 |
-| 平台/租户 origin、HTTPS、OAuth client ID/回调 | [in-bff-apps.yml](./DEV_GROUP/in-bff-apps.yml) | BFF/Gateway 同份，回调与 Auth OAuth 注册精确一致 |
+| Druid、数据库账号引用、连接池、MyBatis-Plus、账本存储拓扑 | [in-database.yml](./DEV_GROUP/in-database.yml) | URL/目标库在服务文件，由五个数据库服务加载 |
+| 平台/租户 origin、HTTPS、OAuth client ID/回调 | [in-bff-apps.yml](./DEV_GROUP/in-bff-apps.yml) | Auth、BFF、Gateway 和 File 共用，回调与 Auth OAuth 注册精确一致 |
 | 请求/响应加密、HYBRID kid、公钥、私钥引用 | [in-security-crypto.yml](./DEV_GROUP/in-security-crypto.yml) | BFF、IAM、Member 消费 [h2 签名清单](../specs/current/security/transport-crypto/SPEC.md)，按 kid 外置私钥，不使用传统固定 AES 密钥 |
 | 密码强度/历史/过期/初始密码、防重放、账号信号 | [in-security-policy.yml](./DEV_GROUP/in-security-policy.yml) | local 读本地，remote 以安全中心为主、本地为既有地板 |
 | 网关蜜罐开关与可信代理 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 只在网关进程生效，见[蜜罐观察](#蜜罐观察) |
@@ -39,12 +39,13 @@
 
 | 服务 | 按顺序加载的文件（均省略 in- 与 .yml） |
 |---|---|
-| Auth | common → database → service-auth → security-messages |
+| Auth | common → bff-apps → database → service-auth → security-messages |
 | BFF | common → bff-apps → security-crypto → security-policy → service-bff |
 | Gateway | common → bff-apps → security-gateway → service-gateway |
 | IAM | common → database → security-crypto → security-policy → service-iam |
 | Member | common → database → security-crypto → security-policy → service-member |
 | Security | common → database → security-policy → service-security |
+| File | common → bff-apps → security-gateway → database → security-policy → service-file |
 
 服务文件覆盖已导入的公共字段；列表配置按完整列表替换看待，不假设追加。BFF 为 replay/account.signal 加载 policy，会看到其中不由它执行的 credential 段，不为此继续拆文件。
 
@@ -108,16 +109,17 @@
 
 在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成七个独立 dev 运行项。下表供核对每个进程的实际输入。
 
-四个数据库服务的目标库都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
+五个数据库服务的目标库都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security、File 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
 
 | IDE 入口 | 在通用项之外添加 |
 |---|---|
-| InAuthApplication | MYSQL 凭据；五个 AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；账本 AEAD/索引及实际历史版本秘密 |
+| InAuthApplication | MYSQL 凭据；六个常规 AUTHORITY_HMAC_KEY，文件池另配 FILE_ENTRY_AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；账本 AEAD/索引及实际历史版本秘密 |
 | InBffApplication | BFF_AUTHORITY_HMAC_KEY；实际保留 kid 的 HYBRID 私钥 |
 | InGatewayApplication | GATEWAY_AUTHORITY_HMAC_KEY |
 | InIamApplication | MYSQL 凭据、IAM_DATABASE；IAM_AUTHORITY_HMAC_KEY、两把 MUTATION_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
 | InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
 | InSecurityApplication | MYSQL 凭据；SECURITY_AUTHORITY_HMAC_KEY |
+| InFileApplication | MYSQL 凭据、FILE_AUTHORITY_HMAC_KEY，按启用能力补齐独立入口、来源及存储配置 |
 
 DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sentinel`，事件父目录 `${user.home}/.ingot/security-recording/spool`；BFF 有自己的可写目录特例。可用 LOG_PATH、SENTINEL_LOG_DIR、SECURITY_EVENT_SPOOL_DIRECTORY 或 BFF_SECURITY_SPOOL_DIRECTORY 覆盖。spool 运行时追加 application.name；同服务多实例必须用独立父目录/卷，迁移不能删除旧状态。
 
@@ -212,7 +214,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 ## 新项目文件接入
 
-平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含五个管理页面的平台前端、网关与站点配置。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
+平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含文件管理、文件策略、存储管理、文件回收站、文件操作日志和分享管理的平台前端及配套入口。分享管理另受分享开关控制。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
 
 受管空间与配额写入默认关闭。新库先部署包含空间动作的 IAM、Auth 和 File，再部署平台页。各 File 副本使用相同的 `FC1_SPACE_LIMIT_BYTES` 和 `ingot.file.spaces.aliases`。别名以小写字母开头，后续允许小写字母、数字、下划线、短横线，最多 64 字符。`primary` 保留给默认空间。例如在受管环境登记 `archive: RUSTFS` 只允许创建对应驱动的空间目录项。当前上传仍写默认空间。不得在目录中填写地址、桶名或凭据。
 
@@ -228,7 +230,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 只有在验证回收期限、来源核对和存储删除后，才在 File 设置 `FC1_AUTOMATIC_CLEANUP=true`。默认仅执行手动提交的清理作业。关闭自动清理后不会生成新的定时作业，已排队作业仍执行。自动作业每分钟扫描到期孤儿和回收项，来源状态未知或水位不齐时保留对象并退避重试。
 
-File 和 Gateway 使用同一份入口密钥并启用 `FC1_ENABLED`。为 File、IAM、Member 配好内网 HTTPS 服务根地址及下表所列的业务密钥，再同步启用 `FC1_BUSINESS_ENABLED`。每个 `FC1_*_KEY` 独立生成，使用至少 32 字节随机值的标准 Base64，只有表中列出的进程持有。每个来源单独持有自己的意图摘要密钥，禁止写入 Nacos、前端或 Git。
+按[文件池布局](../deploy/services/README.md#fc1-接收端隔离和布局清单)在文件池 Auth 和 File 启用 `FC1_ENABLED`，配置仅由这两方持有的 `FILE_ENTRY_AUTHORITY_HMAC_KEY`。它与常规 File 调用身份的 `FILE_AUTHORITY_HMAC_KEY` 必须分开。业务 Gateway 不接收文件路由或入口密钥。为 File、IAM、Member 配好内网 HTTPS 服务根地址及下表所列的业务密钥，再同步启用 `FC1_BUSINESS_ENABLED`。每个 `FC1_*_KEY` 独立生成，使用至少 32 字节随机值的标准 Base64，只有表中列出的进程持有。每个来源单独持有自己的意图摘要密钥，禁止写入 Nacos、前端或 Git。
 
 默认关闭时，业务图片写入矩阵内的请求（包括只改文字的同一接口）返回 503，导出产物无法登记。全新数据库需包含来源凭证、事务事件和文件服务表。联调先核对服务间签名、当前身份、查单与事件确认，再开放表单及下载入口。故障时保留数据库和预留，不回退到对象存储直链。
 
@@ -276,35 +278,47 @@ File 和 Gateway 使用同一份入口密钥并启用 `FC1_ENABLED`。为 File�
 | `DRUID_STAT_VIEW_ENABLED` | auth, file, iam, member, security | 可选覆盖 |
 | `DRUID_USERNAME` | auth, file, iam, member, security | 启用控制台时必填 |
 | `DRUID_WEB_STAT_ENABLED` | auth, file, iam, member, security | 可选覆盖 |
+| `FC1_APP_CLIENTS` | file | 可选覆盖 |
+| `FC1_AUTH_ORIGIN` | file, iam, member | 可选覆盖 |
 | `FC1_AUTOMATIC_CLEANUP` | file | 可选覆盖 |
 | `FC1_BUCKET` | file | 可选覆盖 |
 | `FC1_BUSINESS_ENABLED` | file, iam, member | 可选覆盖 |
+| `FC1_CONTROL_PORT` | auth, file, iam, member | 可选覆盖 |
+| `FC1_DATA_PORT` | file | 可选覆盖 |
 | `FC1_DRIVER` | file | 可选覆盖 |
-| `FC1_EDGE_SECRET` | file, gateway | 可选覆盖 |
-| `FC1_ENABLED` | file, gateway | 可选覆盖 |
+| `FC1_EDGE_SECRET` | file | 可选覆盖 |
+| `FC1_ENABLED` | auth, file | 可选覆盖 |
 | `FC1_FILE_ORIGIN` | iam, member | 可选覆盖 |
 | `FC1_IAM_ARTIFACT_KEY` | file, iam | 可选覆盖 |
 | `FC1_IAM_EVENT_KEY` | file, iam | 可选覆盖 |
 | `FC1_IAM_INTENT_KEY` | iam | 可选覆盖 |
-| `FC1_IAM_ORIGIN` | file | 可选覆盖 |
+| `FC1_IAM_ORIGIN` | file, member | 可选覆盖 |
+| `FC1_IAM_PEER_SHA256` | auth | 可选覆盖 |
 | `FC1_IAM_REQUEST_KEY` | file, iam | 可选覆盖 |
 | `FC1_IAM_RESOLVE_KEY` | file, iam | 可选覆盖 |
+| `FC1_ISOLATION_ENABLED` | auth, file, iam, member | 可选覆盖 |
+| `FC1_KEY_STORE` | auth, file, iam, member | 可选覆盖 |
 | `FC1_MANAGEMENT_ENABLED` | file, iam | 可选覆盖 |
 | `FC1_MEMBER_EVENT_KEY` | file, member | 可选覆盖 |
 | `FC1_MEMBER_INTENT_KEY` | member | 可选覆盖 |
 | `FC1_MEMBER_ORIGIN` | file | 可选覆盖 |
+| `FC1_MEMBER_PEER_SHA256` | auth, iam | 可选覆盖 |
 | `FC1_MEMBER_REQUEST_KEY` | file, member | 可选覆盖 |
-| `FC1_REGION` | file | 可选覆盖 |
-| `FC1_SPACES_ENABLED` | file | 可选覆盖 |
 | `FC1_MIGRATION_ENABLED` | file | 可选覆盖 |
 | `FC1_MULTIPART_ENABLED` | file | 可选覆盖 |
+| `FC1_PEER_SHA256` | auth, file, iam, member | 可选覆盖 |
+| `FC1_REGION` | file | 可选覆盖 |
 | `FC1_SHARING_ENABLED` | file, iam | 可选覆盖 |
+| `FC1_SPACES_ENABLED` | file | 可选覆盖 |
 | `FC1_SPACE_LIMIT_BYTES` | file | 可选覆盖 |
+| `FC1_STORE_PASSWORD` | auth, file, iam, member | 可选覆盖 |
+| `FC1_TRUST_STORE` | auth, file, iam, member | 可选覆盖 |
 | `FEIGN_CONNECT_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FEIGN_LOGGER_LEVEL` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FEIGN_READ_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FEIGN_SENTINEL_ENABLED` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FILE_AUTHORITY_HMAC_KEY` | auth, file | 必填 |
+| `FILE_ENTRY_AUTHORITY_HMAC_KEY` | auth, file | 可选覆盖 |
 | `GATEWAY_AUTHORITY_HMAC_KEY` | auth, gateway | 必填 |
 | `HEALTH_DISK_THRESHOLD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `HEALTH_SHOW_DETAILS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
