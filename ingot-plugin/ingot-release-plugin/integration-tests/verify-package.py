@@ -48,7 +48,7 @@ def verify(args):
             assert name not in index
             stream = archive.extractfile(entry)
             if name.startswith("references/") or name in {"manifest.json", "tools.tsv", "release.tsv", "SHA256SUMS", "provenance/application-manifest.json",
-                        "provenance/application-SHA256SUMS", "protected/environment.tar.age", "nacos/requirements.json"}:
+                        "provenance/application-SHA256SUMS", "protected/environment.tar.age", "nacos/requirements.json", "frontend/web.json"}:
                 data[name] = stream.read()
                 digest = hashlib.sha256(data[name]).hexdigest()
             else:
@@ -63,8 +63,36 @@ def verify(args):
     services = [row["service"] for row in m["services"]]
     assert services == sorted(set(services))
     assert bool([n for n in index if n.startswith("databases/init/")]) == (m["scope"] == "full")
+    all_services = {"auth", "bff", "file", "gateway", "iam", "member", "security"}
+    assert (set(services) == all_services) == (m["scope"] == "full")
+    if services:
+        imports = json.loads(data["nacos/requirements.json"])["imports"]
+        assert set(imports) == set(services)
+        if "file" in services:
+            assert "in-service-file.yml" in imports["file"]
     if m["scope"] == "full":
-        assert set(services) == {"auth","bff","gateway","iam","member","security"}
+        assert len({n for names in imports.values() for n in names}) == 14
+        assert "databases/init/sequence.json" in index
+        for name in ("auth", "iam", "member", "security", "file"):
+            assert f"databases/init/{name}.sql" in index
+            assert f"databases/contracts/{name}.json" in index
+    if "file" in services:
+        assert "databases/contracts/file.json" in index
+        for name in ("run-file.sh", "runtime-templates/file.env.template", "file_pool.py",
+                     "file_topology.py", "file-topology.example.json", "FILE-CENTER.md"):
+            assert f"services/{name}" in index
+    if "frontend/web.json" in data:
+        web = json.loads(data["frontend/web.json"])
+        prefix = "frontend/nginx/"
+        nginx = {n[len(prefix):]: v["sha256"] for n, v in index.items() if n.startswith(prefix)}
+        tree = "".join(f"{name}\0{digest}\n" for name, digest in sorted(nginx.items()))
+        assert hashlib.sha256(tree.encode()).hexdigest() == web["nginx"]
+        entry = {"file-entry.js", "file.h1.conf"}
+        tools = {"tools/render_file_pool.py", "tools/site_profile.py"}
+        if entry.intersection(nginx) or tools.intersection(nginx):
+            assert entry.union({"file.locations.conf", "file.private.conf.template", "edge.inc"}) <= nginx.keys()
+        if tools.intersection(nginx):
+            assert tools <= nginx.keys()
     image_rows = m["services"] + m["tools"]
     if services:
         assert {t["platform"] for t in m["tools"]} == {s["platform"] for s in m["services"]}
@@ -114,8 +142,6 @@ def verify(args):
                 "decrypt",info["mode"],"/credential"], input=cipher, capture_output=True, check=True)
             assert container.stdout == decrypted.stdout
         imports = json.loads(data["nacos/requirements.json"])
-        if m["scope"] == "full":
-            assert len({n for names in imports["imports"].values() for n in names}) == 13
         fields = sorted(set(services) & {"iam", "member"})
         assert info.get("fieldKeys", []) == fields
         assert not fields or all(t["versions"]["fieldKeys"] == 1 for t in m["tools"])

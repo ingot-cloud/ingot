@@ -138,8 +138,15 @@ class Contract:
     def check_roles(self):
         security = {s: self.docs[f"in-service-{s}.yml"]["ingot"]["security"] for s in SERVICES}
         callers = security["auth"]["session-authority"]["callers"]
-        require(set(callers) == set(SERVICES) - {"auth"}, "请核对 Auth callers")
-        for s, caller in callers.items():
+        ordinary = set(SERVICES) - {"auth"}
+        require(set(callers) == ordinary | {"file-entry"}, "请核对 Auth callers")
+        entry = callers["file-entry"]
+        channel = self.docs["in-service-file.yml"]["ingot"]["file-channel"]
+        require(entry["role"] == "FILE_ENTRY" and
+                entry["secret"] == channel["entry-secret"] == "${FILE_ENTRY_AUTHORITY_HMAC_KEY:}",
+                "文件通道身份、角色或引用与 Auth 不匹配")
+        for s in sorted(ordinary):
+            caller = callers[s]
             client = security[s]["session-authority"]
             role = s.upper() if s in ("bff", "gateway") else "RESOURCE"
             require(client["client-id"] == s and caller["role"] == role and

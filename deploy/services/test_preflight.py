@@ -211,7 +211,7 @@ class EnvironmentPreflightTest(unittest.TestCase):
         self.assertIsNotNone(preflight.storage_mode_issue([shared, override], {}))
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL is needed for an ephemeral RSA fixture")
-    def test_all_six_services_form_a_complete_coherent_environment(self):
+    def test_all_seven_services_form_a_complete_coherent_environment(self):
         config = self.folder / "DEV_GROUP"
         shutil.copytree(preflight.ROOT / "nacos/DEV_GROUP", config)
         auth = config / "in-service-auth.yml"

@@ -651,7 +651,7 @@ def main(argv=None):
     parser.add_argument("--config-dir", type=Path, help="matching YAML snapshot to publish or exported from Nacos")
     parser.add_argument("--env-dir", type=Path)
     parser.add_argument("--compose-env", type=Path, default=Path(__file__).parent / ".env")
-    parser.add_argument("--service", choices=SERVICES, action="append", help="repeat to select services; default all six")
+    parser.add_argument("--service", choices=SERVICES, action="append", help="repeat to select services; default all seven")
     parser.add_argument("--process-env", action="store_true", help="check this process environment, e.g. terminal/IDE launcher")
     parser.add_argument("--catalog", action="store_true", help="print complete variable-name catalog only")
     args = parser.parse_args(argv)

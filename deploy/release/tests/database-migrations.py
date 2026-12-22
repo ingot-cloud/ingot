@@ -59,7 +59,7 @@ with patch("pymysql.connections.Connection._request_authentication") as auth:
     runtime.mkdir()
     (private / "compose.env").write_text(f"IAM_DATABASE={db}\n")
     (runtime / "common.env").write_text("")
-    for module in ("auth", "member", "iam", "security"):
+    for module in ("auth", "member", "iam", "security", "file"):
         (runtime / f"{module}.env").write_text("")
     (private / "platform-password").write_text(secrets.token_urlsafe(30))
     group = private / "nacos/TEST_GROUP"
@@ -151,13 +151,13 @@ with patch("pymysql.connections.Connection._request_authentication") as auth:
             competing.stdin.close()
             competing.wait(timeout=15)
     print("PASS competing physical database lock prevents writes before schema creation")
-    for module in ("auth", "iam", "member", "security"):
+    for module in ("auth", "iam", "member", "security", "file"):
         plan = worker(module)["result"]
         assert plan["steps"][0][1] == "initialize"
         assert worker(module, plan)["result"]["steps"] == []
         assert worker(module)["result"]["steps"] == []
-    assert mysql.sql("SELECT COUNT(*) FROM ingot_schema_history WHERE status='verified'", db).strip() == "9"
-    print("PASS four modules in one database; nine verified steps; repeat with no writes")
+    assert mysql.sql("SELECT COUNT(*) FROM ingot_schema_history WHERE status='verified'", db).strip() == "10"
+    print("PASS five modules in one database; ten verified steps; repeat with no writes")
     step = "002_security_ledger_retention_indexes.sql"
     digest = mysql.sql(f"SELECT script_sha FROM ingot_schema_history WHERE step_id='{step}'", db).strip()
     mysql.sql(f"UPDATE ingot_schema_history SET script_sha=REPEAT('1',64) WHERE step_id='{step}'", db)

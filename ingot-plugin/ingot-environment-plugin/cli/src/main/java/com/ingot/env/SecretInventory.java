@@ -14,7 +14,7 @@ import static com.ingot.env.Contract.*;
 import static com.ingot.env.Formats.*;
 
 /**
- * <p>从通过本地一致性检查的六服务分发结果生成脱敏清单。外部凭据单列复核，不推断线上生效状态。</p>
+ * <p>从通过本地一致性检查的七服务分发结果生成脱敏清单。外部凭据单列复核，不推断线上生效状态。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -22,6 +22,7 @@ import static com.ingot.env.Formats.*;
 final class SecretInventory {
     private static final Set<String> CREDENTIALS = Set.of(
             "NACOS_USERNAME", "NACOS_PASSWORD", "REDIS_PASSWORD", "MYSQL_USERNAME", "MYSQL_PASSWORD",
+            "FILE_ENTRY_AUTHORITY_HMAC_KEY", "FC1_KEY_STORE", "FC1_STORE_PASSWORD",
             "FC1_EDGE_SECRET", "FC1_IAM_INTENT_KEY", "FC1_MEMBER_INTENT_KEY",
             "FC1_IAM_REQUEST_KEY", "FC1_IAM_EVENT_KEY", "FC1_IAM_ARTIFACT_KEY", "FC1_IAM_RESOLVE_KEY",
             "FC1_MEMBER_REQUEST_KEY", "FC1_MEMBER_EVENT_KEY", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "DRUID_USERNAME", "DRUID_PASSWORD", "INITIAL_PASSWORD_FIXED_VALUE");

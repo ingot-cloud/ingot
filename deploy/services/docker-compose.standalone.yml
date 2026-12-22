@@ -1,4 +1,4 @@
-# 六服务 单机部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
+# 七服务 单机部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
 # common.env 在前、服务专属在后；.env 只负责 Compose 插值，不自动注入全部进程变量。
 # 升级必须保留旧 spool 状态：本模板默认每服务一个实例；同服务多实例必须独立父目录/卷。
 services:

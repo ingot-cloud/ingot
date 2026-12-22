@@ -1,5 +1,5 @@
 version: "3.8"
-# 六服务 Swarm部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
+# 七服务 Swarm部署：先执行 preflight.py，按 nacos/README.md 准备匹配配置与秘密。
 # common.env 在前、服务专属在后；.env 只负责 Compose 插值，不自动注入全部进程变量。
 # 升级必须保留旧 spool 状态：新部署使用 service/task-slot 独立目录；旧部署先核对并保留原挂载/路径，再协调迁移。
 services:

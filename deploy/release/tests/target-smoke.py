@@ -16,7 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 DEPLOY = ROOT / "deploy/release"
-NAMES = ["auth", "bff", "gateway", "iam", "member", "security"]
+NAMES = ["auth", "bff", "file", "gateway", "iam", "member", "security"]
 
 
 def run(*args, **kw):

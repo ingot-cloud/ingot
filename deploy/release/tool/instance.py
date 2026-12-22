@@ -1018,7 +1018,7 @@ def execute():
     if ctx.ci:
         ci_authorization(m, prior, active)
     if ctx.op == "install":
-        need(m["scope"] == "full", "首次安装需要六服务全量包")
+        need(m["scope"] == "full", "首次安装需要七服务全量包")
         if prior and not active:
             need(prior["tool"] == ctx.bundle, "实例已安装，请使用 upgrade")
             drift(prior, observe())

@@ -8,7 +8,7 @@ import static com.ingot.release.ReleaseArchive.*
 
 /** 明确归集公共材料与可选组件；运行凭据由独立的受控快照进程处理。 */
 class ReleaseMaterials {
-    static final List SERVICES = ['auth','bff','gateway','iam','member','security','file']
+    static final List SERVICES = ['auth','bff','file','gateway','iam','member','security'].asImmutable()
     static final List PROXY = ['nginx-domains.conf','nginx-ip.conf','application.locations.conf','application.security.conf','README.md']
     static final Map MIGRATIONS = [auth: com.ingot.bootstrap.InstallScripts.migrations('auth').collect { it.substring('databases/'.length()) },
                                     iam: com.ingot.bootstrap.InstallScripts.migrations('iam').collect { it.substring('databases/'.length()) }]
@@ -24,7 +24,7 @@ class ReleaseMaterials {
         Map shipped = catalog(repo).components
         def versions = [mysql:shipped.mysql.version, redis:shipped.redis.version, minio:'核对实例 API 及对象数据版本',
                         nacos:'3.x OpenAPI', 'xxl-job':'3.3.2']
-        def endpoints = [mysql:'可连通的四库地址及授权账号', redis:'认证地址及持久化策略',
+        def endpoints = [mysql:'可连通的五库地址及授权账号', redis:'认证地址及持久化策略',
                          minio:'S3 API、bucket 和持久卷', nacos:'地址、namespace、Group 及读取权限',
                          'xxl-job':'调度中心地址及执行器网络']
         COMPONENTS.collectEntries { name ->
@@ -45,12 +45,17 @@ class ReleaseMaterials {
     }
 
     Map standard(Path dir, List<String> services) {
-        boolean full = services == SERVICES
+        boolean full = ReleaseJob.scope(services) == 'full'
         def repo = job.repo
         def deploy = repo.resolve('deploy/services')
-        ['README.md','SAME-ORIGIN-LOGIN.md','services-env/README.md','preflight.py','runtime_env.py','direct_delivery.py','direct_material.py','swarm_deploy.py','swarm_capacity.py',
+        ['README.md','SAME-ORIGIN-LOGIN.md','FILE-CENTER.md','services-env/README.md','preflight.py','runtime_env.py','direct_delivery.py','direct_material.py','swarm_deploy.py','swarm_capacity.py',
          'standalone-deploy.sh','swarm-deploy.sh','ingot-net.sh','ingot-overlay.sh'].each { f ->
             copy(deploy.resolve(f),dir.resolve('services/' + f))
+        }
+        if ('file' in services) {
+            ['file_pool.py','file_topology.py','file-topology.example.json'].each { f ->
+                copy(deploy.resolve(f),dir.resolve('services/' + f))
+            }
         }
         ['4c8g','8c16g','16c32g'].each { size ->
             def f = "env-templates/env.${size}.template"

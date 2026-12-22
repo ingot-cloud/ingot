@@ -10,6 +10,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -1340,7 +1341,8 @@ esac
             for item in members:
                 name = Path(item.name)
                 self.assertTrue(item.isfile() and not name.is_absolute() and ".." not in name.parts)
-                self.assertTrue(name.suffix in (".md", ".py", ".sh", ".yml", ".template"))
+                self.assertTrue(name.suffix in (".md", ".py", ".sh", ".yml", ".template")
+                                or item.name == "file-topology.example.json", item.name)
                 self.assertNotIn(".env", name.parts)
             package.extractall(delivery, members=members, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
         self.assertTrue(os.access(delivery / "run-iam.sh", os.X_OK))
@@ -1355,6 +1357,12 @@ esac
         self.assertTrue((delivery / "swarm_capacity.py").is_file())
         self.assertTrue((delivery / "direct_delivery.py").is_file())
         self.assertTrue((delivery / "direct_material.py").is_file())
+        self.assertTrue(os.access(delivery / "run-file.sh", os.X_OK))
+        self.assertTrue((delivery / "FILE-CENTER.md").is_file())
+        example = json.loads((delivery / "file-topology.example.json").read_text())
+        self.assertEqual(set(example["images"]), set(SERVICES))
+        for script in ("file_pool.py", "file_topology.py"):
+            self.assertIn("usage:", self.cmd("--help", program=[sys.executable, delivery / script]))
         for script in ("swarm-deploy.sh", "ingot-overlay.sh"):
             self.assertIn("usage:", self.cmd("--help", program=[delivery / script]))
         self.assertEqual(3, len(list((delivery / "env-templates").glob("*.template"))))

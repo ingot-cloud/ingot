@@ -9,6 +9,8 @@ final class WebDelivery {
     private static final List ENDS = ['platform', 'tenant']
     private static final List TEMPLATES = ['Dockerfile', 'app.conf.template', 'api.conf.template', 'ingress.conf.template',
             'file.locations.conf', 'file.private.conf.template', 'edge.inc']
+    private static final List FILE_ENTRY = ['file.h1.conf', 'file-entry.js']
+    private static final List FILE_TOOLS = ['tools/render_file_pool.py', 'tools/site_profile.py']
     private static final List DELIVERY = ['deploy.sh', 'README.md', 'frontend.example.yaml', 'images.tsv']
 
     static void select(Map opts, String env, String expected) {
@@ -52,7 +54,13 @@ final class WebDelivery {
             check(tree(dir.resolve(end)) == digest, '前端目录摘要不匹配')
         }
         check(tree(dir.resolve('proxy')) == web.proxy, '前端代理模板摘要不匹配')
-        (['web.json'] + TEMPLATES.collect { 'nginx/' + it }).each { name ->
+        // schema 3 旧包无独立生成器。每组配套文件须成对交付，最终核对整个 nginx 目录摘要。
+        def templates = TEMPLATES.toList()
+        [FILE_ENTRY, FILE_TOOLS].each { group ->
+            if (group.any { Files.exists(source.resolve('nginx/' + it)) }) templates.addAll(group)
+        }
+        check(!templates.containsAll(FILE_TOOLS) || templates.containsAll(FILE_ENTRY), '文件代理工具缺少配套入口')
+        (['web.json'] + templates.collect { 'nginx/' + it }).each { name ->
             copy(source.resolve(name), dir.resolve(name))
             job.options.session.scanPublic(dir.resolve(name), name)
         }

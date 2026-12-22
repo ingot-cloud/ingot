@@ -11,7 +11,7 @@ import tempfile
 
 from handoff import Invalid, manifest, plain, read, require, segment, sha, stage, write
 
-SERVICES = {"auth", "iam", "member", "security", "gateway", "bff"}
+SERVICES = {"auth", "iam", "member", "security", "gateway", "bff", "file"}
 PUBLIC = {"registry", "platform", "immutableTags"}
 CUSTOMER = {
     "customer",
@@ -78,6 +78,10 @@ def choices(e):
     return env, action, mode, sorted(services), "ci-" + "-".join(ids)
 
 
+def service_scope(services):
+    return "full" if not services or set(services) == SERVICES else "update-" + "-".join(services)
+
+
 def push_results(work):
     rows = []
     for pattern in ("*/*/*/image.json", "tools/*/tool.json"):
@@ -138,7 +142,7 @@ def build(e, audit):
     props = profile_properties(opts, action, mode, audit)
     props["outputDir"] = str(work)
     build_id = producer
-    scope = "full" if not services or set(services) == SERVICES else "update-" + "-".join(services)
+    scope = service_scope(services)
     if services:
         props["services"] = ",".join(services)
     if action == "deliver":

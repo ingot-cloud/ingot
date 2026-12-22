@@ -58,7 +58,7 @@ public final class IdeaConfigCheck {
                 check(!expected.isEmpty() && expected.equals(options.getEnv()), "environment");
                 count++;
             }
-            check(count == 6, "service count");
+            check(count == 7, "service count");
         }
     }
 

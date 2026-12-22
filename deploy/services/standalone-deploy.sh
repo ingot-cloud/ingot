@@ -338,6 +338,7 @@ show_logs() {
         echo "  - ingot-member"
         echo "  - ingot-file"
         echo "  - ingot-iam"
+        echo "  - ingot-security"
         exit 1
     fi
 

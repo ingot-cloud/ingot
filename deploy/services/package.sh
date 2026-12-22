@@ -9,7 +9,7 @@ fi
 archive=$1
 [[ $archive == /* ]] || archive="$PWD/$archive"
 cd "$(dirname "$0")"
-files=(README.md SAME-ORIGIN-LOGIN.md services-env/README.md
+files=(README.md SAME-ORIGIN-LOGIN.md FILE-CENTER.md services-env/README.md
        docker-compose.yml docker-compose.standalone.yml
        env-templates/env.{4c8g,8c16g,16c32g}.template
        ingot-net.sh ingot-overlay.sh standalone-deploy.sh swarm-deploy.sh

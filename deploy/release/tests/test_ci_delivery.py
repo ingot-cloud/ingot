@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
-from build import choices, files_digest, frontend_inputs, profile_properties, push_results
+from build import choices, files_digest, frontend_inputs, profile_properties, push_results, service_scope
 from handoff import Invalid, publish, read, sha, stage, write
 
 
@@ -23,6 +23,22 @@ class Delivery(unittest.TestCase):
         self.store = self.base / "store"
         self.pipeline = "ci-3-10"
         self.job = self.pipeline + "-22"
+
+    def test_file_release_scope(self):
+        env = dict(CI_PROJECT_ID="3", CI_PIPELINE_ID="10", CI_JOB_ID="22", INGOT_ENV="test")
+
+        def scope(names):
+            services = choices(dict(env, INGOT_SERVICES=names))[3]
+            return service_scope(services)
+
+        previous = "gateway,auth,iam,security,member,bff"
+        self.assertEqual(scope("file"), "update-file")
+        self.assertEqual(scope(previous), "update-auth-bff-gateway-iam-member-security")
+        self.assertEqual(scope(previous + ",file"), "full")
+        self.assertEqual(scope(""), "full")
+        for invalid in ("file,file", "files"):
+            with self.assertRaises(Invalid):
+                scope(invalid)
 
     def build(self, env="test"):
         m = dict(
