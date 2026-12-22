@@ -1,4 +1,5 @@
 -- FC1 新项目独立库。时间均为 UTC epoch 毫秒。敏感令牌仅存摘要。
+/*!40101 SET NAMES utf8mb4 */;
 CREATE TABLE IF NOT EXISTS file_upload (
   upload_id VARCHAR(36) PRIMARY KEY, file_id VARCHAR(36) NOT NULL UNIQUE, actor_key VARCHAR(480) NOT NULL,
   source_id VARCHAR(100) NOT NULL, declaration TEXT NOT NULL, grant_json TEXT NOT NULL,

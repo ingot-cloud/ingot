@@ -169,6 +169,22 @@ class BootstrapSeedTest(unittest.TestCase):
             WHERE a.enabled AND a.code='platform-security:honeypot-event:read'
             ORDER BY m.route_name""").splitlines())
 
+    def test_standalone_seed_preserves_file_labels_on_latin1_connection(self):
+        # 模拟未指定字符集的 MySQL 客户端，另开 UTF-8 连接核对实际存储值。
+        self.sql("SET NAMES latin1;\n" + BOOTSTRAP.read_text(encoding="utf-8"))
+        self.assertEqual([
+            "文件中心", "文件管理", "文件策略", "存储管理", "文件回收站", "文件操作日志", "分享管理"
+        ], self.sql("""
+            SELECT m.name FROM iam_menu m JOIN iam_application app ON m.application_id=app.id
+            WHERE app.code='iam-platform' AND (m.route_name='platform.file.center'
+                OR m.route_name LIKE 'platform.settings.file%')
+            ORDER BY m.parent_id IS NOT NULL, m.sort_order
+        """).splitlines())
+        self.assertEqual("文件\t查看文件", self.sql("""
+            SELECT r.name, a.name FROM iam_resource r JOIN iam_action a ON a.resource_id=r.id
+            WHERE a.code='iam-platform:file-object:read'
+        """))
+
     def test_file_management_is_platform_only_with_separate_trash_and_read(self):
         self.bootstrap()
         self.assertEqual('27', self.sql("""

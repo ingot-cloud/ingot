@@ -28,6 +28,19 @@ class FrameworkSchemasMysqlTest(unittest.TestCase):
                 self.assertEqual('1', self.mysql.sql('SELECT COUNT(*) FROM unrelated.sentinel', database).strip())
                 self.assertEqual('1', self.mysql.sql('SELECT @@FOREIGN_KEY_CHECKS', database).strip())
 
+    def test_file_seed_preserves_chinese_labels_on_latin1_connection(self):
+        database = 'file_seed_labels'
+        self.mysql.sql('CREATE DATABASE ' + database + ' CHARACTER SET utf8mb4')
+        seed = (ROOT / 'databases/init/file.sql').read_text(encoding='utf-8')
+        self.mysql.sql("SET NAMES latin1;\n" + seed, database)
+        self.assertEqual('默认私有空间', self.mysql.sql(
+            "SELECT display_name FROM file_storage WHERE storage_id='default'", database).strip())
+        purposes = ['成员头像', '组织标志', '应用图标', '导出文件', '导入文件', '业务附件', '公开资源']
+        self.assertCountEqual(
+            [prefix + purpose for prefix in ('默认', '受限') for purpose in purposes],
+            self.mysql.sql("SELECT JSON_UNQUOTE(JSON_EXTRACT(settings, '$.name')) FROM file_policy",
+                           database).splitlines())
+
     def test_member_and_security_consume_the_exact_library_table_definitions(self):
         for service, path in catalog()['serviceBundles'].items():
             with self.subTest(service=service):

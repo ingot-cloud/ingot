@@ -37,6 +37,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/file.sql": "9c03955dc0b5dc392c3594e06a8af69da7da8dff6521dd5b203990507051769d"
+    "databases/init/file.sql": "1688427b05ba5aaa58ebe7421ab68efa727a93312de60e37c129e1de6a9f6b9a"
   }
 }

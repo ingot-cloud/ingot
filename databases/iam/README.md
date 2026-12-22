@@ -35,6 +35,8 @@ python3 tools/iam/generate_database.py --check
 
 生成命令同时更新 006、`ingot_iam.sql` 和 `databases/init/iam.sql`，检查模式不写文件。底层 `generate_bootstrap.py` 仅生成正式种子；推荐用上述完整入口避免初始化文件不同步。修改 DDL 或目录生成源后重新生成，不手改生成结果。
 
+目录种子按 UTF-8 保存，`006_bootstrap.sql` 开头显式设置 `SET NAMES utf8mb4`。单独执行增量片段时也要为 MySQL 客户端指定 `--default-character-set=utf8mb4`。导入后用新连接复核菜单、资源和操作的中文名称。种子会跳过已有记录，重放不会修复已写入的乱码。
+
 全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成五库指纹，再检查差异和初装结果。
 
 ```sh
@@ -47,7 +49,7 @@ python3 databases/iam/test_bootstrap_seed.py
 要清空固定库名 `ingot_iam` 时，先停止使用该库的服务，再执行：
 
 ```sh
-mysql --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.sql
+mysql --default-character-set=utf8mb4 --host=127.0.0.1 --port=3306 --user=root --password < databases/ingot_iam.sql
 ```
 
 连接地址和执行账号按环境调整，密码通过客户端提示输入。这个文件自行执行 `DROP DATABASE IF EXISTS ingot_iam`、建库和选库，再建立 65 张运行表并写入正式目录及平台账号。仅删除阶段临时关闭外键检查，建表与种子阶段开启，结束后恢复原会话设置。DDL 自动提交。它不能保留或升级已有业务数据。环境工具的 init 不执行这个文件。

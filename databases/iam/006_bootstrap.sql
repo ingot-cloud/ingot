@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- 业务时间点统一 UTC；初始化连接也必须明确会话时区。
 SET time_zone = '+00:00';
 
