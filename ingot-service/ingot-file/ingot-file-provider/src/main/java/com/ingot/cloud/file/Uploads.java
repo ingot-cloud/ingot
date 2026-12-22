@@ -53,7 +53,6 @@ class Uploads {
     void reconcileWrites() { writes().reconcile(); }
 
     Object list(Actor actor,Map<String,String> q) {
-        found(data.spaces.multipartEnabled());
         access("PLATFORM".equals(actor.domain()));
         var route=sources.route(com.ingot.cloud.file.api.FileManagement.UPLOAD);
         if (!(route.provider() instanceof LocalFiles local)) throw unavailable();

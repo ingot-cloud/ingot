@@ -1196,6 +1196,52 @@ class FileGovernanceTest {
         return created.get("uploadId").asText();
     }
 
+    @Test void multipartAvailabilityRequiresPlatformUploadAndAnEnabledService() {
+        var allowed=json(dir.list(auth(),Map.of(),false,false));
+        assertTrue(allowed.required("multipartEnabled").booleanValue());
+        assertEquals("0",allowed.required("total").asText());
+        assertFalse(json(dir.list(auth(),Map.of(),true,false)).has("multipartEnabled"));
+        assertFalse(json(dir.list(auth(),Map.of(),false,true)).has("multipartEnabled"));
+        var query=Map.of("mode","MULTIPART","page","2","pageSize","10");
+        var empty=json(uploads.list(actor,query));
+        assertTrue(empty.required("multipartEnabled").booleanValue());
+        assertEquals("0",empty.required("total").asText());
+
+        denied.add("upload");
+        var readOnly=json(dir.list(auth(),Map.of(),false,false));
+        assertEquals(json(false),readOnly.required("multipartEnabled"));
+        assertTrue(readOnly.required("operations").isEmpty());
+        assertEquals(403,assertThrows(FileFailure.class,()->uploads.list(actor,query)).status);
+    }
+
+    @Test void disabledMultipartReturnsAnAuthorizedEmptyPageOverHttp() throws Exception {
+        var off=new FileData(data.db,data.tx,data.json,clock,new FileConfiguration.Spaces(false,FileCapacity.MAX_BYTES,Map.of()));
+        var closed=new Uploads(sources,off,config,storage,mock(Transfers.class),mock(Thumbnails.class));
+        var controller=new FileController(()->actor,closed,mock(Transfers.class),mock(FileReads.class),
+                mock(FileEvents.class),Optional.empty());
+        var management=new FileManagementController(()->actor,gate,off,new FileDirectory(off,sources),
+                writes,content,queries,new FilePolicies(off),spaces);
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller,management).build();
+        var files=mvc.perform(get("/v1/platform/files")).andExpect(status().isOk()).andReturn().getResponse();
+        var ordinary=data.json.readTree(files.getContentAsByteArray()).required("data");
+        assertEquals(json(false),ordinary.required("multipartEnabled"));
+        assertEquals(json(List.of(FileManagement.code(FileManagement.OBJECT,"upload"))),ordinary.required("operations"));
+
+        String path="/v1/uploads?mode=MULTIPART&page=2&pageSize=10";
+        var response=mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("private, no-store",response.getHeader("Cache-Control"));
+        var body=data.json.readTree(response.getContentAsByteArray());
+        assertEquals("S0200",body.required("code").asText());
+        assertEquals(json(Map.of("page",2,"pageSize",10,"items",List.of(),"total","0","multipartEnabled",false)),
+                body.required("data"));
+        mvc.perform(get("/v1/uploads?mode=SINGLE")).andExpect(status().isBadRequest());
+        mvc.perform(get("/v1/uploads?mode=MULTIPART&page=0")).andExpect(status().isBadRequest());
+        var input=new UploadInput(FileManagement.UPLOAD,null,"part.pdf","application/pdf",10,"a".repeat(64),"MULTIPART",null);
+        assertEquals(404,assertThrows(FileFailure.class,()->closed.create(actor,uuid(),input)).status);
+        denied.add("upload");
+        mvc.perform(get(path)).andExpect(status().isForbidden());
+    }
+
     @Test void partsResumeAndCompleteOnce() throws Exception {
         var bytes=Arrays.copyOf("%PDF-1.7".getBytes(),MultipartUploads.SIZE+5);
         System.arraycopy("%%EOF".getBytes(),0,bytes,MultipartUploads.SIZE,5);
@@ -1264,7 +1310,10 @@ class FileGovernanceTest {
         sendPart(tickets,cancel,1,bytes);
         var off=new FileData(data.db,data.tx,data.json,clock,new FileConfiguration.Spaces(true,FileCapacity.MAX_BYTES,Map.of()));
         var closed=new Uploads(sources,off,config,storage,tickets,mock(Thumbnails.class));
-        assertThrows(FileFailure.class,()->closed.list(actor,Map.of("mode","MULTIPART")));
+        var hidden=json(closed.list(actor,Map.of("mode","MULTIPART")));
+        assertFalse(hidden.required("multipartEnabled").booleanValue());
+        assertEquals("0",hidden.required("total").asText());
+        assertTrue(hidden.required("items").isEmpty());
         assertEquals("CREATED",closed.lookup(actor,cancel).state());
         closed.cancel(actor,uuid(),cancel);
         assertThrows(FileFailure.class,()->sendPart(tickets,cancel,1,bytes));

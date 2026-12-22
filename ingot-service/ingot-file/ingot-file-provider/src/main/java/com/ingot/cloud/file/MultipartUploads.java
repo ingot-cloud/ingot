@@ -45,10 +45,17 @@ final class MultipartUploads {
                 .put("expiresAt",iso(row.expires())).put("state",row.state());
     }
 
-    Object list(Actor actor,Map<String,String> q) {
-        found(data.spaces.multipartEnabled());
+    Map<String,Object> list(Actor actor,Map<String,String> q) {
         input(Set.of("page","pageSize","mode").containsAll(q.keySet()) && "MULTIPART".equals(q.get("mode")));
         var page=new Page(q);
+        // 旧页面或在途查询可能晚于开关关闭。保留分页信息，不读取已暂停的会话。
+        boolean enabled=data.spaces.multipartEnabled();
+        var result=new LinkedHashMap<>(enabled?pending(actor,page):page.result(List.of(),0));
+        result.put(MULTIPART_ENABLED,enabled);
+        return result;
+    }
+
+    private Map<String,Object> pending(Actor actor,Page page) {
         String from="""
                  FROM file_upload u JOIN file_multipart m ON m.upload_id=u.upload_id
                  WHERE m.actor_hash=? AND u.actor_key=? AND u.expires_at>? AND u.state IN ('CREATED','VALIDATING','RECEIVED')

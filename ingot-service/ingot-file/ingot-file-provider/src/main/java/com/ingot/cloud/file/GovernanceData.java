@@ -20,6 +20,7 @@ final class GovernanceData {
     private GovernanceData() {}
     static final long DAY=86_400_000L;
     static final String LOCAL="file";
+    static final String MULTIPART_ENABLED="multipartEnabled";
     static final String ATTACHMENT="BUSINESS_ATTACHMENT", PUBLIC="PUBLIC_RESOURCE";
     static final String PDF="application/pdf", XLSX="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     static final Set<String> MEDIA=Set.of("image/png","image/webp","image/jpeg",PDF,XLSX);

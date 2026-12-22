@@ -254,8 +254,9 @@ class FileDirectory {
             if (jobs.containsKey(r.id())) view.put("cleanupJobId",jobs.get(r.id()));
             return view;
         }).toList(),count));
-        result.put("operations",!trash && auth.permits("read",null) && auth.permits("upload",null)
-                ?List.of(code(OBJECT,"upload")):List.of());
+        boolean canUpload=!trash && auth.permits("read",null) && auth.permits("upload",null);
+        result.put("operations",canUpload?List.of(code(OBJECT,"upload")):List.of());
+        if (!trash) result.put(MULTIPART_ENABLED,canUpload && data.spaces.multipartEnabled());
         scope.check(data.fileClock);
         return result;
     }
