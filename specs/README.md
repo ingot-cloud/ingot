@@ -190,6 +190,8 @@ current/<domain>/<capability>/
 
 ## 7. 当前活动变更
 
+- [平台操作审计与日志保留](./changes/active/20261222-framework-platform-operation-audit/README.md)（validating，分级归档清理、平台授权来源与文件策略变更记录）
+
 - [平台头像目录与文件管理授权](./changes/active/20261222-iam-file-administrator-access/README.md)（validating，按有效角色调整文件治理资格）
 
 - [文件管理分片可用性](./changes/active/20261222-framework-file-multipart-availability/README.md)（validating，文件列表提供分片状态，关闭时本人会话查询返回空页）
