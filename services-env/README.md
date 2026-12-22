@@ -63,7 +63,7 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 
 ### 接入团队环境或共用数据库
 
-在 `ingotEnvironment` 内选择 IMPORT，指定受控导出目录。示例为一份最小配置。
+在 `ingotEnvironment` 内选择 IMPORT，指定受控导出目录。示例为一份基础配置，并按下方「DEV 文件入口」补齐 overrides。
 
 ```groovy
 ingotEnvironment {
@@ -78,7 +78,7 @@ ingotEnvironment {
 
 ### 全新独立 DEV
 
-确认数据库与应用实例独立且全新后，可用下面的最小配置。将 `CHANGE_ME` 替换为实际值。示例使用五个默认库名和本机单节点 Nacos，其他地址以你的基础设施为准。
+确认数据库与应用实例独立且全新后，可用下面的基础配置，并按下方「DEV 文件入口」补齐 overrides。将 `CHANGE_ME` 替换为实际值。示例使用五个默认库名和本机单节点 Nacos，其他地址以你的基础设施为准。
 
 ```groovy
 ingotEnvironment {
@@ -95,7 +95,7 @@ ingotEnvironment {
 | `nacos` | `username`、`password` | `serverAddr`、`namespace`。默认 ingot 和本机 8848、18848、28848，单节点可填 `localhost:8848` |
 | `mysql` | `username`、`password` | `host`、`port` 和下方库名字段 |
 | `redis` | `password` | `host`、`port` |
-| `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://localhost:9090` |
+| `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://127.0.0.1:9000` |
 
 五个库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已经准备过的环境留空时沿用上次的库名，IMPORT 取导入来源里的库名。
 
@@ -108,6 +108,18 @@ ingotEnvironment {
 | `fileDatabase` | `ingot_file` |
 
 例如，仓库单机编排默认把 MinIO API 暴露在 9000，此时在 `minio` 中填 `endpoint = 'http://localhost:9000'`。文件填好后重跑 Setup，再核对远端依赖。
+
+### DEV 文件入口
+
+基础读写、业务接入与平台管理默认启用。新系统准备独立的 `ingot_file` 库和 `ingot-private` 私有桶，存储凭据只给 File。现有本机先备份库、运行文件、IDEA 和 Nacos，核对原实例、密钥及结构，禁止重放初装脚本。既有六服务 DEV 仅支持完整且摘要匹配的本地清单补入 File 身份，仍须单独准备库表、目录权限与存储。
+
+1. 使用 JDK 21、OpenSSL 3 或更新版、Python 3、Docker Desktop 和同级的 ingot-admin 仓库。确认 MinIO API 位于本机 9000，Docker 能访问 host.docker.internal，已备好带 njs 的 `nginx:stable-alpine` 镜像。
+2. 在后端仓库执行 `python3 -B services-env/dev_file.py prepare`。只需一次，已有目录会拒绝覆盖。将 `~/.ingot/file-dev/overrides.gradle` 内容合入本机 `services-env/env.gradle` 的 overrides 分组，按需覆盖 `FILE__MYSQL_USERNAME`、`FILE__MYSQL_PASSWORD`。材料均留在本机，不提交、不复制到其他环境。
+3. 执行下节 Setup 和 Check，依第 3 节核对五库与 14 个 DEV_GROUP 配置，启动七个运行项。文件控制与数据监听分别为 5544、5545，独立接收端使用双向 TLS。仅 DEV 的签名内网调用使用回环 5500。服务端口只允许本机或受控开发网络访问。
+4. 首次 Setup、切换实例或轮换清单根及最低世代后，在 `./gradlew ingotCheckDev` 通过后执行 `python3 -B services-env/dev_file.py trust`。该命令核对本机 DEV 快照，原子写入 `~/.ingot/file-dev/web/h2-public.txt`，只含 DEV 标记、当前清单世代和公开验签根。随后重启两个 Vite 服务。登录时清单验签失败应核对实例、快照与导出，禁止把服务端密钥文件交给前端。这一步不改变 HTTPS 证书或系统信任。
+5. 在后端仓库执行 `python3 -B services-env/dev_file.py start`，先验配置再启动回环 5590。已有容器可用 `docker start ingot-dev-file-edge`，停用执行 `docker stop ingot-dev-file-edge`。更新代理模板时先核对容器归属，再重建此专用容器。
+6. 前端使用 Node 22.17.0，打开 https://platform.localhost:5799 或 https://tenant.localhost:5798。开发站点证书位于 `~/.ingot/file-dev/web`。脚本不会修改系统信任。按本机策略核验并信任公开根证书 `~/.ingot/file-dev/edge/ca.crt`，或使用 `curl --cacert ~/.ingot/file-dev/edge/ca.crt https://platform.localhost:5799/api/file/v1/uploads` 确认未登录返回 401。证书到期前整套更新并重新执行 Setup。
+7. 平台一级「文件中心」依据已授权子页显示，页面地址不变。分享、迁移、分片和自动清理独立控制。TEST、PROD 必须使用各自材料及[隔离拓扑](../deploy/services/FILE-CENTER.md)，仅更新本地模板不会发布到任何环境。
 
 ## 2. 运行一次并查看结果
 
@@ -225,7 +237,7 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 
 | 字段 | 必填 | 留空时 |
 |---|---|---|
-| `endpoint` | 否 | DEV 模板默认 `http://localhost:9090`，TEST、PROD 模板默认 `http://minio:9000`。填 API 地址。仓库单机编排若把 API 暴露在 9000，这里写成 `http://localhost:9000`。 |
+| `endpoint` | 否 | DEV 模板默认 `http://127.0.0.1:9000`，TEST、PROD 必填受管 HTTPS 地址。填 API 地址。仓库单机编排若把 API 暴露在 9000，这里写成 `http://localhost:9000`。 |
 | `accessKey` | 是，或由 IMPORT 来源提供 | 无默认值。 |
 | `secretKey` | 是，或由 IMPORT 来源提供 | 无默认值。 |
 

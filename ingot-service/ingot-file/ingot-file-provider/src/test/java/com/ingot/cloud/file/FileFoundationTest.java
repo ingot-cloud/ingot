@@ -88,6 +88,42 @@ class FileFoundationTest {
         return req;
     }
 
+    @Test
+    void workbooksRequireDedicatedProofAndExpireOutsideThePlatformCatalog() throws Exception {
+        var data = database();
+        var storage = mock(S3Client.class);
+        byte[] key = new byte[32];
+        new java.security.SecureRandom().nextBytes(key);
+        var client = new FileClient("iam", "file", key, clock);
+        var api = new PrivateWorkbooks(data, storage, config, Base64.getEncoder().encodeToString(key));
+        String id = UUID.randomUUID().toString();
+        String path = FileClient.WORKBOOKS + id + "/";
+        byte[] bytes = {1, 2, 3};
+        var wrong = signed(client.sign(path + "put", bytes, ""));
+        wrong.setContent(bytes);
+        assertEquals(403, assertThrows(FileFailure.class, () -> api.transfer(id, "put", wrong)).status);
+        verifyNoInteractions(storage);
+        var proof = client.workbooks().sign(path + "put", bytes, "");
+        var put = signed(proof);
+        put.setContent(bytes);
+        assertEquals(204, api.transfer(id, "put", put).getStatusCode().value());
+        var replay = signed(proof);
+        replay.setContent(bytes);
+        assertEquals(403, assertThrows(FileFailure.class, () -> api.transfer(id, "put", replay)).status);
+        assertEquals(0, data.db.queryForObject("SELECT COUNT(*) FROM file_object", Integer.class));
+        when(storage.getObject(config.bucket(), "private/workbooks/" + id)).thenReturn(new ByteArrayInputStream(bytes));
+        var read = signed(client.workbooks().sign(path + "read", new byte[0], ""));
+        read.setContent(new byte[0]);
+        assertArrayEquals(bytes, api.transfer(id, "read", read).getBody());
+        data.db.update("UPDATE file_private_workbook SET expires_at=0 WHERE id=?", id);
+        var expired = signed(client.workbooks().sign(path + "read", new byte[0], ""));
+        expired.setContent(new byte[0]);
+        assertEquals(404, assertThrows(FileFailure.class, () -> api.transfer(id, "read", expired)).status);
+        api.expire();
+        verify(storage).removeObject(config.bucket(), "private/workbooks/" + id);
+        assertEquals(0, data.db.queryForObject("SELECT COUNT(*) FROM file_private_workbook", Integer.class));
+    }
+
     @Test void exportRetryAndAmbiguousResolutionNeverDiscardBytes() throws Exception {
         var data=database();
         var storage=mock(S3Client.class);

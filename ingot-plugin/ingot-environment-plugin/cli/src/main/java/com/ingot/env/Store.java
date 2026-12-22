@@ -117,6 +117,11 @@ final class Store {
         // 老清单只能通过显式接管升级。新清单缺文件不得当成旧版本重建。
         if (!manifest.containsKey(FieldKeyRings.BINDING))
             FieldKeyRings.DOMAINS.forEach(s -> expected.remove(FieldKeyRings.fileName(s)));
+        // 仅接受完整的六服务 DEV 清单。缺少单个输出或出现未托管的新文件仍拒绝覆盖。
+        if (dev && raw != null && !previous.containsKey(runtimePath("file"))
+                && manifest.containsKey(FieldKeyRings.BINDING)) {
+            expected.removeAll(Set.of(runtimePath("file"), ideaPath("file"), SNAPSHOT + "DEV_GROUP/in-service-file.yml"));
+        }
         require(raw == null || previous.keySet().equals(expected), "托管清单不完整，请恢复备份");
         for (String folder : List.of(RUNTIME, "nacos", FieldKeyRings.DIRECTORY)) {
             Path dir = base.resolve(folder);

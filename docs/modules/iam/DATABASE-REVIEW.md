@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部66张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部65张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -667,12 +667,12 @@
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[MemberWorkbookRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/MemberWorkbookRepository.java), [IamMemberWorkbookEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamMemberWorkbookEntity.java), [IamMemberWorkbookMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamMemberWorkbookMapper.java)。
+- 主要访问/写入：[MemberWorkbookRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/MemberWorkbookRepository.java), [MemberWorkbookService.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/application/organization/MemberWorkbookService.java), [IamMemberWorkbookEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamMemberWorkbookEntity.java)。
 - 有效二级索引/业务唯一键：``KEY `idx_iam_member_workbook_actor` (`tenant_id`,`actor_member_id`,`created_at`)``；``KEY `idx_iam_member_workbook_status` (`tenant_id`,`status`,`expires_at`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；加密工作簿与一次性密码文件需按24小时保留期清理。
+- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；原件和错误报告由 File 私有保存，IAM 仅记引用，初始密码文件由 IAM 加密、一次性领取，保留期均为24小时。
 - DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_member_workbook)。
 
 后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
@@ -683,12 +683,12 @@
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[DepartmentWorkbookRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/DepartmentWorkbookRepository.java), [IamDepartmentWorkbookEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamDepartmentWorkbookEntity.java), [IamDepartmentWorkbookMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamDepartmentWorkbookMapper.java)。
+- 主要访问/写入：[DepartmentWorkbookRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/DepartmentWorkbookRepository.java), [DepartmentWorkbookService.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/application/organization/DepartmentWorkbookService.java), [IamDepartmentWorkbookEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamDepartmentWorkbookEntity.java)。
 - 有效二级索引/业务唯一键：``KEY `idx_iam_department_workbook_actor` (`tenant_id`,`actor_member_id`,`created_at`)``；``KEY `idx_iam_department_workbook_status` (`tenant_id`,`status`,`expires_at`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；原始工作簿与错误报告存对象存储，24小时保留后删除对象。
+- 判断：任务按ID定位，操作者与状态索引支持历史和过期清理；原件和错误报告由 File 私有保存，IAM 仅记引用，保留24小时。
 - DDL证据：[004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)；列定义见[数据字典](DATA-DICTIONARY.md#iam_department_workbook)。
 
 后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
@@ -870,20 +870,6 @@ Leaf业务号段分配高水位；所属模块：ingot-id
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
 - 判断：按业务标签锁定并领取号段，高水位增长不代表新增记录。biz_tag短字符串业务主键合适；禁止为改善顺序插入而重置高水位。
 - DDL证据：[schema.sql](../../../ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_id_leaf_alloc)。
-
-### fw_oss_asset_upload — 保留（P3）
-
-业务图片暂存与一次性绑定凭证；所属模块：ingot-oss-common
-
-- 主键：`id`；宽度：36 字节（最大键值，不含记录头及变长开销）。
-- 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[StagedImageUploads.java](../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/java/com/ingot/framework/oss/upload/StagedImageUploads.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_asset_upload_expires` (`expires_at`,`id`)``。
-- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
-- 被其他表引用：未声明入向外键。
-- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：一次性上传凭证按ID取得并在业务事务中消费；归属、用途、目标绑定与到期清理由上传框架维护，属于有效运行结构。
-- DDL证据：[schema.sql](../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_oss_asset_upload)。
 
 ### fw_file_operation — 保留（P3）
 

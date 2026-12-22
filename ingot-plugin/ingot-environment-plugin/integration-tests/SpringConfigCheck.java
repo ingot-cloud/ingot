@@ -70,8 +70,12 @@ public final class SpringConfigCheck {
         if (service.equals("iam") && !value("spring.datasource.url").contains("/" + System.getenv("IAM_DATABASE") + "?")) {
             throw new AssertionError("spring.datasource.url");
         }
-        if (Set.of("iam", "member").contains(service)) {
-            fromProcess("ingot.oss.minio.secret-key", "MINIO_SECRET_KEY");
+        if (service.equals("file")) {
+            fromProcess("ingot.file.endpoint", "MINIO_URL");
+            fromProcess("ingot.file.access-key", "MINIO_ACCESS_KEY");
+            fromProcess("ingot.file.secret-key", "MINIO_SECRET_KEY");
+        } else if (System.getenv("MINIO_SECRET_KEY") != null || System.getenv("MINIO_ACCESS_KEY") != null) {
+            throw new AssertionError("unexpected storage credentials for " + service);
         }
         if (Set.of("iam", "auth").contains(service)) {
             fromProcess("ingot.security.ledger.storage-mode", "INGOT_SECURITY_LEDGER_STORAGE_MODE");

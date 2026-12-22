@@ -1,7 +1,6 @@
 package com.ingot.cloud.iam.application.organization;
 
 import java.math.BigInteger;
-import java.io.InputStream;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +40,7 @@ import com.ingot.cloud.iam.application.organization.model.TenantMemberCreated;
 import com.ingot.framework.commons.model.download.DownloadTask;
 import com.ingot.framework.commons.model.download.DownloadTaskStatus;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
-import com.ingot.framework.commons.oss.OssService;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles;
 import com.ingot.framework.download.DownloadCenter;
 import com.ingot.framework.download.DownloadOwner;
 import com.ingot.framework.download.DownloadSourceAccess;
@@ -91,7 +90,7 @@ class MemberWorkbookServiceTest {
     private TenantRepository tenants;
     private DataSourceTransactionManager transactions;
     private DriverManagerDataSource dataSource;
-    private OssService oss;
+    private WorkbookFiles files;
     private byte[] uploaded;
 
     @BeforeAll
@@ -126,17 +125,23 @@ class MemberWorkbookServiceTest {
         departments = mock(DepartmentQueryRepository.class);
         tenants = mock(TenantRepository.class);
         transactions = new DataSourceTransactionManager(dataSource);
-        oss = mock(OssService.class);
+        files = mock(WorkbookFiles.class);
     }
 
     @BeforeEach
     void resetStubs() {
-        reset(access, scopes, members, commands, onboarding, departments, tenants, oss);
+        reset(access, scopes, members, commands, onboarding, departments, tenants, files);
         uploaded = null;
-        when(oss.uploadFile(any(), any(), any())).thenAnswer(invocation -> {
-            uploaded = invocation.<InputStream>getArgument(2).readAllBytes();
+        var privateFiles = new java.util.HashMap<String, byte[]>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            privateFiles.put(invocation.getArgument(1), invocation.getArgument(2));
             return null;
-        });
+        }).when(files).put(any(), any(), any());
+        when(files.read(any(), any())).thenAnswer(invocation -> privateFiles.get(invocation.getArgument(1)));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            privateFiles.remove(invocation.getArgument(0));
+            return null;
+        }).when(files).remove(any());
         jdbc.update("DELETE FROM iam_member_workbook");
         jdbc.update("DELETE FROM iam_download_task");
         jdbc.update("DELETE FROM iam_authorization_audit");
@@ -254,7 +259,7 @@ class MemberWorkbookServiceTest {
     private MemberWorkbookService service(Executor executor, DownloadCenter center) {
         return new MemberWorkbookService(access, scopes, members, commands, onboarding,
                 IamMybatisTestAccess.workbooks(dataSource), departments, tenants,
-                IamMybatisTestAccess.audits(dataSource), center, transactions, executor, 2);
+                IamMybatisTestAccess.audits(dataSource), center, files, transactions, executor, 2);
     }
 
     private DownloadCenter downloads() {

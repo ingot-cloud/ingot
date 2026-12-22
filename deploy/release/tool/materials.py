@@ -283,9 +283,9 @@ def targets(docs, environments):
                 url = env.get("SPRING_DATASOURCE_URL", spring["datasource"]["url"])
                 need(url.startswith("jdbc:mysql://"), "不支持的数据源协议")
                 add("mysql", url.removeprefix("jdbc:"), 3306)
-            minio = d.get("ingot", {}).get("oss", {}).get("minio", {})
-            if "url" in minio:
-                endpoint = interpolate(env.get("MINIO_URL", minio["url"]), env)
+            storage = d.get("ingot", {}).get("file", {})
+            if service == "file" and "endpoint" in storage:
+                endpoint = interpolate(env.get("MINIO_URL", storage["endpoint"]), env)
                 add("minio", endpoint, 443 if endpoint.startswith("https://") else 80)
             redis = spring.get("data", {}).get("redis", {})
             if "host" in redis:

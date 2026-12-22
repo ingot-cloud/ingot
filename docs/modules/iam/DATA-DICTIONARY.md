@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 66 张表、558 个字段。
+manifest 管理 65 张表、550 个字段。
 
 ## 阅读约定
 
@@ -1275,8 +1275,8 @@ CONSTRAINT ck_iam_member_export_ids CHECK (member_ids IS NULL OR JSON_TYPE(membe
 | `tenant_version` | ``tenant_version VARCHAR(32) COLLATE utf8mb4_bin NOT NULL`` | 登记任务时的组织版本，取iam_tenant.version |
 | `member_ids` | ``member_ids JSON NULL`` | 导出范围成员ID的JSON数组；导入或尚未快照时可空 |
 | `result` | ``result JSON NULL`` | 成功失败计数与逐行原因，不含初始密码明文 |
-| `workbook` | ``workbook LONGBLOB NULL`` | 导出或上传校验后的xlsx工作簿（F1 密文） |
-| `error_report` | ``error_report LONGBLOB NULL`` | 逐行失败报告xlsx（F1 密文）；无失败时为空 |
+| `workbook` | ``workbook LONGBLOB NULL`` | File 私有导入原件标识（F1 密文） |
+| `error_report` | ``error_report LONGBLOB NULL`` | File 私有错误报告标识（F1 密文）；无失败时为空 |
 | `password_file` | ``password_file LONGBLOB NULL`` | 新账号一次性初始密码xlsx（F1 密文）；下载后清除 |
 | `password_downloaded` | ``password_downloaded TINYINT(1) NOT NULL DEFAULT 0`` | 初始密码是否已一次性下载 |
 | `failure_reason` | ``failure_reason VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 整份任务失败的安全原因，不包含凭证及敏感原值 |
@@ -1314,8 +1314,8 @@ CONSTRAINT ck_iam_member_workbook_downloaded CHECK (password_downloaded IN (0, 1
 | `tenant_version` | ``tenant_version VARCHAR(32) COLLATE utf8mb4_bin NOT NULL`` | 登记任务时的组织版本，取iam_tenant.version |
 | `department_ids` | ``department_ids JSON NULL`` | 导入预留范围；可空 |
 | `result` | ``result JSON NULL`` | 成功失败计数与逐行原因 |
-| `workbook_path` | ``workbook_path VARCHAR(512) COLLATE utf8mb4_bin NULL`` | 原始工作簿对象路径bucket/objectName |
-| `error_report_path` | ``error_report_path VARCHAR(512) COLLATE utf8mb4_bin NULL`` | 错误报告对象路径bucket/objectName；无失败时为空 |
+| `workbook_path` | ``workbook_path VARCHAR(512) COLLATE utf8mb4_bin NULL`` | File 私有导入原件标识 |
+| `error_report_path` | ``error_report_path VARCHAR(512) COLLATE utf8mb4_bin NULL`` | File 私有错误报告标识；无失败时为空 |
 | `failure_reason` | ``failure_reason VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`` | 整份任务失败的安全原因，不包含凭证及敏感原值 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL`` | 记录创建时间点，UTC |
 | `completed_at` | ``completed_at DATETIME(6) NULL`` | 任务完成时间点，UTC；未完成时为空 |
@@ -1717,31 +1717,6 @@ Leaf业务号段分配高水位；所属模块：ingot-id
 
 ```sql
 PRIMARY KEY (`biz_tag`)
-```
-
-## fw_oss_asset_upload
-
-业务图片暂存与一次性绑定凭证；所属模块：ingot-oss-common
-
-权威来源：[ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql](../../../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql)
-
-| 字段 | 定义 | 说明 |
-|---|---|---|
-| `id` | ``id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 一次性上传凭证 ID |
-| `owner_key` | ``owner_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 服务端恢复的域、组织和操作者 |
-| `purpose` | ``purpose VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 固定业务用途编码 |
-| `target_key` | ``target_key VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 既有目标 ID 或空字符串 |
-| `bucket_name` | ``bucket_name VARCHAR(63) NOT NULL`` | 服务端选定的私有 bucket |
-| `object_name` | ``object_name VARCHAR(255) NOT NULL`` | 服务端生成的对象名 |
-| `state` | ``state VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`` | 暂存状态，消费成功随业务事务移除 |
-| `expires_at` | ``expires_at DATETIME(6) NOT NULL`` | 凭证到期时间，UTC |
-
-约束与索引：
-
-```sql
-PRIMARY KEY (id)
-KEY idx_asset_upload_expires (expires_at, id)
-CONSTRAINT ck_asset_upload_state CHECK (state IN ('PENDING','READY'))
 ```
 
 ## fw_file_operation

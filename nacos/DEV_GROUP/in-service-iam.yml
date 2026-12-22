@@ -10,6 +10,10 @@ spring:
 # Ingot业务配置
 ingot:
   file-isolation:
+    # 单机 DEV 专用预算，目标环境由部署清单按实际副本与连接额度注入。
+    requests: { total: 232, reserved: 200, overhead: 0, file: 32, replicas: 1 }
+    jdbc: { total: 58, reserved: 50, overhead: 0, file: 8, replicas: 1 }
+    redis: { total: 108, reserved: 100, overhead: 0, file: 8, replicas: 1 }
     enabled: ${FC1_ISOLATION_ENABLED:false}
     member-peer-sha256: ${FC1_MEMBER_PEER_SHA256:}
   file-channel:
@@ -20,10 +24,10 @@ ingot:
     peer-sha256: ${FC1_PEER_SHA256:}
     auth-origin: ${FC1_AUTH_ORIGIN:}
   file:
-    management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    management-enabled: ${FC1_MANAGEMENT_ENABLED:true}
     sharing-enabled: ${FC1_SHARING_ENABLED:false}
     source:
-      enabled: ${FC1_BUSINESS_ENABLED:false}
+      enabled: ${FC1_BUSINESS_ENABLED:true}
       origin: ${FC1_FILE_ORIGIN:}
       intent-key: ${FC1_IAM_INTENT_KEY:}
       request-key: ${FC1_IAM_REQUEST_KEY:}
@@ -124,17 +128,9 @@ ingot:
     session-authority:
       client-id: iam
       client-secret: ${IAM_AUTHORITY_HMAC_KEY}
-  # 当前运行 provider 是 MinIO；凭据仅注入本服务。RustFS 配置不代表已接入，不能仅改此处切换 provider。
-  oss:
-    minio:
-      url: ${MINIO_URL:http://localhost:9090}
-      accessKey: ${MINIO_ACCESS_KEY}
-      secretKey: ${MINIO_SECRET_KEY}
   download:
-    bucket: ${DOWNLOAD_BUCKET:ingot-download}
     retention: 7d
     record-retention: 30d
-    link-ttl: 5m
     run-timeout: 30m
     cleanup-interval: 1h
   social:

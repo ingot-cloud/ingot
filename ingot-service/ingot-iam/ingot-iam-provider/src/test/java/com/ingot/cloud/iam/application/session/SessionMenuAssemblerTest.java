@@ -78,6 +78,23 @@ class SessionMenuAssemblerTest {
         assertEquals("12", nodes.getFirst().children().getFirst().id());
     }
 
+    @Test
+    void fileCenterRequiresAVisiblePageAndTrashRequiresBothPermissions() {
+        var center = new SessionMenuAssembler.MenuRow(131399, 2, null, "文件中心", MenuKind.DIRECTORY,
+                "/platform/file-center", "layout.main", null, null, 0, ActionMatchMode.ANY, MenuAccessMode.ACTION);
+        var rows = List.of(center, page(131400, 2, 131399L, MenuAccessMode.ACTION, ActionMatchMode.ANY),
+                page(131403, 2, 131399L, MenuAccessMode.ACTION, ActionMatchMode.ALL));
+        String read = "iam-platform:file-object:read";
+        String trash = "iam-platform:file-object:trash";
+        var bindings = Map.of(131399L, List.of(read, trash), 131400L, List.of(read), 131403L, List.of(read, trash));
+        assertTrue(SessionMenuAssembler.assemble(rows, Set.of(2L), Set.of(), bindings).isEmpty());
+        assertTrue(SessionMenuAssembler.assemble(rows, Set.of(2L), Set.of(trash), bindings).isEmpty());
+        assertEquals(1, SessionMenuAssembler.assemble(rows, Set.of(2L), Set.of(read), bindings)
+                .getFirst().children().size());
+        assertEquals(2, SessionMenuAssembler.assemble(rows, Set.of(2L), Set.of(read, trash), bindings)
+                .getFirst().children().size());
+    }
+
     private static SessionMenuAssembler.MenuRow page(long id, long appId, Long parentId, MenuAccessMode access,
                                                      ActionMatchMode match) {
         return new SessionMenuAssembler.MenuRow(id, appId, parentId, "页" + id, MenuKind.PAGE, "/p" + id, null,

@@ -274,8 +274,8 @@ PLATFORM_MENUS = [
     ]),
     ('系统设置', 'platform.settings', 'ep:setting', [
         ('字典管理', 'platform.settings.dictionaries', ['iam-platform:dictionary:read']),
-        *FILE_PAGES,
     ]),
+    ('文件中心', 'platform.file.center', 'ep:folder-opened', FILE_PAGES),
 ]
 
 TENANT_MENUS = [
@@ -331,6 +331,7 @@ DIRECTORY_PATHS = {
     'member.root': '/member',
     'security.root': '/security',
     'platform.settings': '/platform/settings',
+    'platform.file.center': '/platform/file-center',
     'org.iam.members.root': '/org/iam/members/root',
 }
 
@@ -622,13 +623,15 @@ def build(check=False):
 
     for application, tree in MENUS.items():
         for order, (directory_name, directory_key, directory_icon, pages) in enumerate(tree, start=1):
-            menu_count += 1
+            if directory_key != 'platform.file.center':
+                menu_count += 1
+            directory_id = 131399 if directory_key == 'platform.file.center' else MENU_BASE + menu_count
             directory_actions = sorted(collect_actions(pages))
             lines.append(insert(
                 'iam_menu',
                 ['id', 'application_id', 'parent_id', 'name', 'path', 'view_path', 'route_name',
                  'icon', 'kind', 'match_mode', 'access_mode', 'sort_order', 'enabled'],
-                [reserved_id('iam_menu', MENU_BASE + menu_count, MENU_BASE, ROLE_BASE),
+                [reserved_id('iam_menu', directory_id, MENU_BASE, ROLE_BASE),
                  'app.id', 'NULL', quote(directory_name),
                  quote(menu_path(directory_key)), quote(DIRECTORY_VIEW_PATH), quote(directory_key),
                  quote(directory_icon), quote('DIRECTORY'), quote('ANY'), quote('ACTION'),
@@ -732,7 +735,7 @@ def build(check=False):
     resource_total = sum(len(resources) for resources in catalog.values())
     action_total = sum(len(codes) for resources in catalog.values() for codes in resources.values())
     print(f'{len(APPLICATIONS)} applications, {resource_total} resources, {action_total} actions, '
-          f'{menu_count + len(reserved_pages)} menus, {len(menu_links)} menu actions, '
+          f'{menu_count + len(reserved_pages) + 1} menus, {len(menu_links)} menu actions, '
           f'{action_total} grants')
 
 

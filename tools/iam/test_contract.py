@@ -8,7 +8,7 @@ import unittest
 from build_contract import CONTRACT, ROOT, build, validate_references
 
 CONTROLLERS = ROOT / 'ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/interfaces/http'
-EXCLUDED_CONTROLLERS = {'OSSCommonAPI.java'}
+FILE_MANAGEMENT = ROOT / 'ingot-service/ingot-file/ingot-file-api/src/main/java/com/ingot/cloud/file/api/FileManagement.java'
 CLASS_MAPPING = re.compile(
     r'@RequestMapping\s*\(\s*(?:value\s*=\s*)?["\']([^"\']+)["\']')
 METHOD_MAPPING = re.compile(
@@ -33,14 +33,20 @@ def join_path(prefix, suffix):
 def controller_operations():
     operations = set()
     for path in sorted(CONTROLLERS.rglob('*.java')):
-        if path.name in EXCLUDED_CONTROLLERS:
-            continue
         text = path.read_text()
         if not re.search(r'@(?:RestController|Controller)\b', text):
             continue
         for constant, value in re.findall(r'static final String (\w+_PATH) = "([^"]+)";', text):
             text = text.replace('(' + path.stem + '.' + constant + ')', '("' + value + '")')
             text = text.replace('(' + constant + ')', '("' + value + '")')
+        # 共享常量可直接标注在方法上。仅跳过已解析且全部属于内网的映射。
+        if '@PostMapping(FileManagement.SHARE_AUTHORITY)' in text:
+            constant = re.search(r'String\s+SHARE_AUTHORITY\s*=\s*"([^"]+)"', FILE_MANAGEMENT.read_text())
+            text = text.replace('(FileManagement.SHARE_AUTHORITY)', '("' + constant.group(1) + '")')
+            mappings = METHOD_MAPPING.findall(text)
+            if ('@RequestMapping' not in text and mappings
+                    and all(route.startswith('/inner/') for _, route in mappings)):
+                continue
         class_match = CLASS_MAPPING.search(text)
         if class_match is None:
             raise AssertionError(f'missing class RequestMapping: {path}')

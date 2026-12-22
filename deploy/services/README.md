@@ -1,6 +1,6 @@
 # 七服务部署入口
 
-新装、升级或启用文件能力前先读[文件中心部署与回退](./FILE-CENTER.md)。普通七服务编排默认关闭 FC1。文件入口使用下方的接收端隔离清单，旧实例池仅供核对历史环境。
+新装、升级或启用文件能力前先读[文件中心部署与回退](./FILE-CENTER.md)。三组 Nacos 默认开启文件读写、业务接入和管理。普通七服务编排没有专用入口，完整安装须生成隔离拓扑。文件入口使用下方的接收端隔离清单，旧实例池仅供核对历史环境。
 
 本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
 
@@ -272,7 +272,7 @@ python3 file_pool.py compose.pinned.yml --business-cpus 0,1,2 --file-cpus 4,5,6 
 
 ### FC1 接收端隔离和布局清单
 
-按[文件中心交付顺序](../../specs/current/framework/file-center/SPEC.md#交付与回退)准备独立文件库、私有桶和受管别名。使用部门导入时还须预建 IAM 的私有 `DOWNLOAD_BUCKET`（默认 `ingot-download`），核对 IAM 读写和删除权限。单独创建 File 的桶不能满足部门导入。使用可丢弃工作簿验证成功行、错误报告和清理，分别核对下载中心导出。
+按[文件中心交付顺序](../../specs/current/framework/file-center/SPEC.md#交付与回退)准备独立文件库、私有桶和受管别名。只给 File 分发存储凭据。部门及成员导入原件和错误报告由 IAM 加密后交 File 私有保存，初始密码文件保留 IAM 一次性领取。使用可丢弃工作簿验证成功行、错误报告和清理，分别核对下载中心导出。
 
 在受控目录复制 [清单样例](./file-topology.example.json)，将 images 换成七个已验包镜像的实际摘要，按环境替换 group 和容量。缺少摘要的样例会拒绝生成。用 Python 3.10+、PyYAML 和 Compose v2，保留一份只读的原清单。命令不启动服务、不更新 Nacos、不接触数据库。
 

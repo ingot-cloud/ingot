@@ -23,6 +23,16 @@ public final class FileClient {
         return new FileClient("file-cleanup",receiver,HexFormat.of().parseHex(hmac("FC1","references",sender,receiver)),clock);
     }
 
+    /** IAM 导入私件不允许作为导出文件注册。 */
+    public static final String WORKBOOKS = "/inner/file/v1/workbooks/";
+    public static final int WORKBOOK_LIMIT = 32 * 1024 * 1024;
+
+    /** 从产物通道隔离出仅用于导入私件的签名身份。 */
+    public FileClient workbooks() {
+        return new FileClient("iam-workbooks", receiver,
+                HexFormat.of().parseHex(hmac("FC1", "private-workbooks", sender, receiver)), clock);
+    }
+
     public static final String ARTIFACTS = "/inner/file/v1/artifacts";
     public static final String EVENTS = "/inner/file/v1/reference-events";
     private final String sender;

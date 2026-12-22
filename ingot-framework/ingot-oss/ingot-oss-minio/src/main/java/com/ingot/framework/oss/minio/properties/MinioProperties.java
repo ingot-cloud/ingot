@@ -43,21 +43,4 @@ public class MinioProperties {
      * <p>YAML 示例：{@code ingot.oss.minio.connect-timeout: 3s}。不缩短读写超时。</p>
      */
     private Duration connectTimeout = OssDefaults.DEFAULT_CONNECT_TIMEOUT;
-    /**
-     * 端点配置
-     */
-    private Endpoint endpoint;
-
-    @Data
-    public static class Endpoint {
-        /**
-         * 是否开启端点
-         */
-        private boolean enable = false;
-        /**
-         * 端点访问前缀，e.g. oss，那么端点为/oss/minio
-         */
-        private String name;
-    }
 }
-

@@ -8,8 +8,7 @@
     "password_history": "fw_security_password_history",
     "password_expiration": "fw_security_password_expiration",
     "security_event": "fw_security_event",
-    "biz_leaf_alloc": "fw_id_leaf_alloc",
-    "asset_upload": "fw_oss_asset_upload"
+    "biz_leaf_alloc": "fw_id_leaf_alloc"
   },
   "modules": [
     {
@@ -51,17 +50,6 @@
       "schema": "ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql",
       "tables": [
         "fw_id_leaf_alloc"
-      ],
-      "services": [
-        "ingot_iam",
-        "ingot_member"
-      ]
-    },
-    {
-      "module": "ingot-oss-common",
-      "schema": "ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql",
-      "tables": [
-        "fw_oss_asset_upload"
       ],
       "services": [
         "ingot_iam",

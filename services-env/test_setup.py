@@ -25,7 +25,9 @@ INTEGRATION_TESTS = ROOT / PLUGIN / "integration-tests"
 SPECIAL = "fixture ' $dollar # path\\dir & <xml> \"ok\""
 INPUT = dict(NACOS_USERNAME="fixture", NACOS_PASSWORD=SPECIAL, REDIS_PASSWORD="only-in-fixture",
              MYSQL_USERNAME="db", MYSQL_PASSWORD="sample", IAM_DATABASE="fixture_iam",
-             MINIO_ACCESS_KEY="fixture", MINIO_SECRET_KEY="sample", IAM__MYSQL_USERNAME="iam")
+             MINIO_ACCESS_KEY="fixture", MINIO_SECRET_KEY="sample", IAM__MYSQL_USERNAME="iam",
+             MINIO_URL="https://minio:9000", FC1_ENABLED="false", FC1_BUSINESS_ENABLED="false",
+             FC1_MANAGEMENT_ENABLED="false")
 
 
 def fixture_compose(path, env, database="fixture_iam"):
@@ -696,7 +698,7 @@ class SetupTest(unittest.TestCase):
             main = opts["SPRING_BOOT_MAIN_CLASS"].replace(".", "/") + ".java"
             self.assertTrue((ROOT / module(s) / "src/main/java" / main).exists())
             self.assertEqual(s in ("auth", "iam", "member", "security", "file"), "MYSQL_PASSWORD" in row)
-            self.assertEqual(s in ("member", "iam", "file"), "MINIO_SECRET_KEY" in row)
+            self.assertEqual(s == "file", "MINIO_SECRET_KEY" in row)
             self.assertEqual(s == "auth", "AUTH_LEDGER_INDEX_KEY" in row)
             self.assertEqual(s in ("bff", "iam", "member"),
                     any(name.startswith("CRYPTO_HYBRID_PRIVATE_KEY_") for name in row))
@@ -748,6 +750,52 @@ class SetupTest(unittest.TestCase):
         self.assertIn("confirmSource", self.cmd(*args, ok=False))
         saved.unlink()
         self.assertIn("恢复", self.cmd(*args, ok=False))
+
+    def test_dev_web_trust_exports_only_public_roots_from_checked_snapshot(self):
+        snapshot = self.fresh() / "in-security-crypto.yml"
+        home = self.root.parent / "home"
+        web = home / ".ingot/file-dev/web"
+        web.mkdir(parents=True)
+        script = shutil.copy2(ROOT / "services-env/dev_file.py", self.tool)
+
+        def export(ok=True):
+            self.cmd(script, "trust", program=[sys.executable, "-B"], env=dict(self.env, HOME=str(home)), ok=ok)
+
+        export()
+        marker = web / "h2-public.txt"
+        material = json.loads((self.dev / "secrets.json").read_text())
+        payload = material["h2_wire"].splitlines()[0].split(".")[1]
+        generation = json.loads(base64.urlsafe_b64decode(payload + "==="))["generation"]
+        roots = [root.rstrip("=").replace("+", "-").replace("/", "_") for root in material["h2_root_public"]]
+        expected = ":".join(["ingot-h2-v1", "dev", str(generation), *roots]) + "\n"
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(marker.read_text() == expected)
+        snapshot.write_bytes(snapshot.read_bytes() + b"# unexpected change\n")
+        export(ok=False)
+        self.assertTrue(marker.read_text() == expected)
+
+    def test_dev_six_service_upgrade_preserves_identity_and_rejects_partial_manifest(self):
+        self.fresh()
+        manifest, saved = self.dev / ".manifest.json", self.dev / "secrets.json"
+        state, material = json.loads(manifest.read_text()), json.loads(saved.read_text())
+        del material["keys"]["FILE_AUTHORITY_HMAC_KEY"]
+        identity = {name: material[name] for name in ("env", "incarnation", "keys", "ledger_versions", "hybrid_versions")}
+        state["identity"] = hashlib.sha256((json.dumps(identity, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
+        saved.write_text(json.dumps(material))
+        for output in ("runtime/file.env", "idea/Ingot_DEV_file.xml", "nacos/DEV_GROUP/in-service-file.yml"):
+            del state["files"][output]
+            (self.idea / "Ingot_DEV_file.xml" if output.startswith("idea/") else self.dev / output).unlink()
+            manifest.write_text(json.dumps(state))
+            if output == "runtime/file.env":
+                self.assertIn("托管清单不完整", self.cmd("setup", "--env", "dev", ok=False))
+        self.cmd("check", "--env", "dev", ok=False)
+        self.cmd("setup", "--env", "dev")
+        upgraded = json.loads(saved.read_text())
+        self.assertEqual(material["incarnation"], upgraded["incarnation"])
+        self.assertEqual(state["fieldBinding"], json.loads(manifest.read_text())["fieldBinding"])
+        self.assertEqual(32, len(base64.b64decode(upgraded["keys"].pop("FILE_AUTHORITY_HMAC_KEY"))))
+        self.assertTrue(material["keys"] == upgraded["keys"])
+        self.cmd("check", "--env", "dev")
 
     def test_repeat_keeps_keys_and_emptied_directory_starts_new_instance(self):
         self.fresh()
@@ -929,6 +977,10 @@ class SetupTest(unittest.TestCase):
         probe = self.root / "boot-archives.gradle"
         probe.write_text("""gradle.projectsEvaluated {
             gradle.rootProject.tasks.register('listFixtureBootArchives') {
+                // Keep the binding probe on the same seven assemblies as this checkout.
+                dependsOn gradle.rootProject.allprojects.findAll { p ->
+                    p.extensions.findByName('ingotAssemble')?.serviceName
+                }.collect { p -> p.tasks.named('bootJar') }
                 doLast {
                     gradle.rootProject.allprojects.each { p ->
                         def service = p.extensions.findByName('ingotAssemble')?.serviceName
@@ -946,6 +998,11 @@ class SetupTest(unittest.TestCase):
             resources = classes / s
             resources.mkdir()
             with zipfile.ZipFile(archives[s]) as jar:
+                if s in {"iam", "member", "file"}:
+                    self.assertEqual(s == "file", any(name.startswith("BOOT-INF/lib/ingot-oss-minio-")
+                                                     for name in jar.namelist()), s)
+                    self.assertTrue(any(name.startswith("BOOT-INF/lib/ingot-file-client-")
+                                        for name in jar.namelist()), s)
                 for entry in jar.namelist():
                     if re.fullmatch(r"BOOT-INF/classes/application(?:-dev|-test|-prod)?\.yml", entry):
                         name = Path(entry).name
@@ -1074,7 +1131,7 @@ class SetupTest(unittest.TestCase):
             nacos { serverAddr = 'fixture:8848'; username = 'fixture'; password = 'only-in-fixture' }
             mysql { username = 'db'; password = 'example'; iamDatabase = 'fixture_iam' }
             redis { password = 'example' }
-            minio { accessKey = 'fixture'; secretKey = 'example' }
+            minio { endpoint = 'https://minio:9000'; accessKey = 'fixture'; secretKey = 'example' }
         }""")
         saved = self.provision(base, data)
         self.cmd("setup", *options)

@@ -46,7 +46,7 @@ import com.ingot.cloud.iam.domain.workbook.MemberWorkbookKind;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookMode;
 import com.ingot.cloud.iam.application.workbook.model.MemberWorkbookTask;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
-import com.ingot.framework.commons.oss.OssService;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles;
 import com.ingot.framework.download.DownloadCenter;
 import com.ingot.framework.download.DownloadOwner;
 import com.ingot.framework.download.DownloadSourceAccess;
@@ -98,7 +98,7 @@ class DepartmentWorkbookServiceTest {
     private TenantRepository tenants;
     private DataSourceTransactionManager transactions;
     private DriverManagerDataSource dataSource;
-    private OssService oss;
+    private WorkbookFiles files;
     private final Map<String, byte[]> objects = new LinkedHashMap<>();
     private byte[] uploaded;
 
@@ -132,24 +132,24 @@ class DepartmentWorkbookServiceTest {
         departmentRows = mock(DepartmentQueryRepository.class);
         tenants = mock(TenantRepository.class);
         transactions = new DataSourceTransactionManager(dataSource);
-        oss = mock(OssService.class);
+        files = mock(WorkbookFiles.class);
     }
 
     @BeforeEach
     void resetStubs() {
-        reset(access, scopes, departments, departmentRows, tenants, oss);
+        reset(access, scopes, departments, departmentRows, tenants, files);
         objects.clear();
         uploaded = null;
-        when(oss.uploadFile(any(), any(), any())).thenAnswer(invocation -> {
-            uploaded = invocation.<InputStream>getArgument(2).readAllBytes();
-            objects.put(invocation.getArgument(1), uploaded);
+        var privateFiles = objects;
+        org.mockito.Mockito.doAnswer(invocation -> {
+            privateFiles.put(invocation.getArgument(1), invocation.getArgument(2));
             return null;
-        });
-        when(oss.getObjectBytes(any(), any())).thenAnswer(invocation -> objects.get(invocation.getArgument(1)));
-        doAnswer(invocation -> {
-            objects.remove(invocation.getArgument(1));
+        }).when(files).put(any(), any(), any());
+        when(files.read(any(), any())).thenAnswer(invocation -> privateFiles.get(invocation.getArgument(1)));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            privateFiles.remove(invocation.getArgument(0));
             return null;
-        }).when(oss).removeFile(any(), any());
+        }).when(files).remove(any());
         jdbc.update("DELETE FROM iam_department_workbook");
         jdbc.update("DELETE FROM iam_download_task");
         jdbc.update("DELETE FROM iam_authorization_audit");
@@ -349,9 +349,9 @@ class DepartmentWorkbookServiceTest {
             if (objectStoreUnavailable.get()) {
                 throw new IllegalStateException("temporary test storage failure");
             }
-            objects.remove(invocation.getArgument(1));
+            objects.remove(invocation.getArgument(0));
             return null;
-        }).when(oss).removeFile(any(), any());
+        }).when(files).remove(any());
 
         BizException unavailable = assertThrows(BizException.class,
                 () -> service.file(id, MemberWorkbookArtifact.WORKBOOK));
@@ -445,7 +445,7 @@ class DepartmentWorkbookServiceTest {
     private DepartmentWorkbookService service(Executor executor, DownloadCenter center) {
         return new DepartmentWorkbookService(access, scopes, departments,
                 IamMybatisTestAccess.departmentWorkbooks(dataSource), departmentRows, tenants,
-                IamMybatisTestAccess.audits(dataSource), center, oss, new DownloadProperties(),
+                IamMybatisTestAccess.audits(dataSource), center, files,
                 transactions, executor);
     }
 

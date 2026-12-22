@@ -1,6 +1,7 @@
 """Exercise meaningful environment failures without touching runtime files or network services."""
 
 import base64
+import hashlib
 from contextlib import redirect_stderr
 import importlib.util
 import io
@@ -181,7 +182,7 @@ class EnvironmentPreflightTest(unittest.TestCase):
                  "IAM_AUTHORITY_HMAC_KEY", "MEMBER_AUTHORITY_HMAC_KEY", "FILE_AUTHORITY_HMAC_KEY", "SECURITY_AUTHORITY_HMAC_KEY",
                  "AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY", "AUTH_LEDGER_ENCRYPTION_KEY_V1", "AUTH_LEDGER_INDEX_KEY"]
         other = base64.b64encode(bytes(reversed(range(32)))).decode()
-        (self.env / "auth.env").write_text("\n".join(name + "=" + other for name in names) + "\n")
+        (self.env / "auth.env").write_text("FC1_ENABLED=false\n" + "\n".join(name + "=" + other for name in names) + "\n")
         issues = preflight.check(config, self.env, None, ["auth", "gateway"])
         self.assertEqual(["gateway: GATEWAY_AUTHORITY_HMAC_KEY: differs from Auth registration environment"], issues)
 
@@ -241,9 +242,17 @@ class EnvironmentPreflightTest(unittest.TestCase):
         for service in preflight.SERVICES:
             text, _ = preflight.configuration(config, service)
             values = {}
-            for name in preflight.required_names(text, {}, service):
+            # 生成完整的独立用途凭据，但不写启用标记，验证三组模板的默认值。
+            toggles = {"FC1_ENABLED": "true", "FC1_BUSINESS_ENABLED": "true"}
+            for name in preflight.required_names(text, toggles, service):
                 if name.startswith("CRYPTO_HYBRID_PRIVATE_KEY_"):
                     values[name] = base64.b64encode(private).decode()
+                elif name.endswith("_ORIGIN") or name == "MINIO_URL":
+                    values[name] = "https://fixture.invalid"
+                elif name.endswith("_SHA256"):
+                    values[name] = hashlib.sha256(service.encode()).hexdigest()
+                elif name == "FILE_ENTRY_AUTHORITY_HMAC_KEY" or name.startswith("FC1_") and name.endswith("_KEY"):
+                    values[name] = base64.b64encode(hashlib.sha256(name.encode()).digest()).decode()
                 elif "HMAC_KEY" in name or name.startswith("AUTH_LEDGER_"):
                     values[name] = self.key
                 elif name != "IAM_DATABASE":
@@ -253,6 +262,28 @@ class EnvironmentPreflightTest(unittest.TestCase):
         compose = self.folder / ".env"
         compose.write_text("IAM_DATABASE=fixture_iam\n")
         self.assertEqual([], preflight.check(config, self.env, compose, preflight.SERVICES))
+        file = self.env / "file.env"
+        file.write_text(file.read_text().replace("FC1_EDGE_SECRET=", "UNUSED="))
+        self.assertTrue(any("FC1_EDGE_SECRET" in issue for issue in
+                            preflight.check(config, self.env, compose, preflight.SERVICES)))
+
+    def test_file_defaults_in_each_group(self):
+        for group in ("DEV_GROUP", "TEST_GROUP", "PROD_GROUP"):
+            root = preflight.ROOT / "nacos" / group
+            for service in ("auth", "iam", "member", "file"):
+                text, _ = preflight.configuration(root, service)
+                self.assertEqual(service == "file", "MINIO_SECRET_KEY" in text)
+                if service == "file":
+                    required = preflight.required_names(text, {"FC1_ENABLED": "true"}, service)
+                    self.assertEqual(group != "DEV_GROUP", "MINIO_URL" in required)
+                    self.assertTrue({"MINIO_ACCESS_KEY", "MINIO_SECRET_KEY"}.issubset(required))
+                if service in ("auth", "file"):
+                    self.assertIn("${FC1_ENABLED:true}", text)
+                if service in ("iam", "member", "file"):
+                    self.assertIn("${FC1_BUSINESS_ENABLED:true}", text)
+                if service in ("iam", "file"):
+                    self.assertIn("${FC1_MANAGEMENT_ENABLED:true}", text)
+                    self.assertIn("${FC1_SHARING_ENABLED:false}", text)
 
 
 if __name__ == "__main__":

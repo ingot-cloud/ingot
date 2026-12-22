@@ -5,6 +5,7 @@ import com.ingot.cloud.iam.application.organization.MemberWorkbookExcel.MemberWo
 import com.ingot.cloud.iam.application.organization.MemberWorkbookExcel.MemberWorkbookSheet;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
@@ -24,6 +26,8 @@ import com.ingot.cloud.iam.application.download.IamDownloadSources;
 import com.ingot.cloud.iam.domain.authorization.ObjectScope;
 import com.ingot.cloud.iam.application.authorization.evaluation.ResourceScopeAccessService;
 import com.ingot.cloud.iam.domain.identity.ActiveIdentity;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles.Binding;
 import com.ingot.cloud.iam.infrastructure.persistence.DepartmentQueryRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.MemberWorkbookRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.TenantRepository;
@@ -101,6 +105,7 @@ public class MemberWorkbookService {
     private final TenantRepository tenants;
     private final AuthorizationAuditWriter audits;
     private final DownloadCenter downloads;
+    private final WorkbookFiles files;
     private final TransactionTemplate transaction;
     private final Executor executor;
     private final int snapshotPageSize;
@@ -120,6 +125,7 @@ public class MemberWorkbookService {
      * @param tenants 组织版本
      * @param audits 同事务审计
      * @param downloads 下载中心
+     * @param files File 私件通道
      * @param transactionManager 同一数据源事务
      * @param executors 应用异步执行器
      */
@@ -127,9 +133,9 @@ public class MemberWorkbookService {
     public MemberWorkbookService(IamAccess access, ResourceScopeAccessService scopes, MemberFacade members,
             MemberCommandService commands, TenantMemberOnboarding onboarding, MemberWorkbookRepository workbooks,
             DepartmentQueryRepository departments, TenantRepository tenants, AuthorizationAuditWriter audits,
-            DownloadCenter downloads, PlatformTransactionManager transactionManager,
+            DownloadCenter downloads, WorkbookFiles files, PlatformTransactionManager transactionManager,
             ObjectProvider<TaskExecutor> executors) {
-        this(access, scopes, members, commands, onboarding, workbooks, departments, tenants, audits, downloads,
+        this(access, scopes, members, commands, onboarding, workbooks, departments, tenants, audits, downloads, files,
                 transactionManager, applicationExecutor(executors), IamPages.MAX_SIZE);
     }
 
@@ -146,6 +152,7 @@ public class MemberWorkbookService {
      * @param tenants 组织版本
      * @param audits 同事务审计
      * @param downloads 下载中心
+     * @param files File 私件通道
      * @param transactionManager 同一数据源事务
      * @param executor 导入任务执行器
      * @param snapshotPageSize 快照遍历页大小
@@ -153,7 +160,7 @@ public class MemberWorkbookService {
     public MemberWorkbookService(IamAccess access, ResourceScopeAccessService scopes, MemberFacade members,
             MemberCommandService commands, TenantMemberOnboarding onboarding, MemberWorkbookRepository workbooks,
             DepartmentQueryRepository departments, TenantRepository tenants, AuthorizationAuditWriter audits,
-            DownloadCenter downloads, PlatformTransactionManager transactionManager, Executor executor,
+            DownloadCenter downloads, WorkbookFiles files, PlatformTransactionManager transactionManager, Executor executor,
             int snapshotPageSize) {
         this.access = access;
         this.scopes = scopes;
@@ -165,6 +172,7 @@ public class MemberWorkbookService {
         this.tenants = tenants;
         this.audits = audits;
         this.downloads = downloads;
+        this.files = files;
         this.transaction = new TransactionTemplate(transactionManager);
         this.executor = new DelegatingSecurityContextExecutor(executor == null ? Runnable::run : executor);
         this.snapshotPageSize = snapshotPageSize < 1 || snapshotPageSize > IamPages.MAX_SIZE
@@ -303,7 +311,7 @@ public class MemberWorkbookService {
             }
             return fileOf(MemberWorkbookColumns.PASSWORD_FILENAME, passwords);
         }
-        byte[] content = artifact == MemberWorkbookArtifact.ERRORS ? row.getErrorReport() : row.getWorkbook();
+        byte[] content = read(row, artifact == MemberWorkbookArtifact.ERRORS);
         if (content == null || content.length == 0) {
             throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         }
@@ -328,7 +336,7 @@ public class MemberWorkbookService {
             row.setMode(mode);
             row.setStatus(ExportTaskStatus.PENDING);
             row.setTenantVersion(version);
-            row.setWorkbook(workbook);
+            row.setWorkbook(store(row, false, workbook));
             row.setPasswordDownloaded(Boolean.FALSE);
             row.setCreatedAt(now);
             row.setExpiresAt(now.plus(MemberWorkbookLimits.RETENTION));
@@ -399,8 +407,23 @@ public class MemberWorkbookService {
         }
     }
 
+    private static Binding binding(IamMemberWorkbookEntity row, boolean errors) {
+        return new Binding("iam_member_workbook", row.getTenantId(), row.getId(), errors);
+    }
+
+    private byte[] store(IamMemberWorkbookEntity row, boolean errors, byte[] content) {
+        String id = UUID.randomUUID().toString();
+        files.put(binding(row, errors), id, content);
+        return id.getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private byte[] read(IamMemberWorkbookEntity row, boolean errors) {
+        byte[] id = errors ? row.getErrorReport() : row.getWorkbook();
+        return id == null ? null : files.read(binding(row, errors), new String(id, StandardCharsets.US_ASCII));
+    }
+
     private void completeImport(ActiveIdentity actor, IamMemberWorkbookEntity row) {
-        MemberWorkbookSheet sheet = MemberWorkbookExcel.read(row.getWorkbook());
+        MemberWorkbookSheet sheet = MemberWorkbookExcel.read(read(row, false));
         MemberWorkbookPaths paths = catalog(actor);
         String ownerId = ownerMemberId(IamIds.require(actor.context().tenantId()));
         List<MemberWorkbookRowFailure> errors = new ArrayList<>();
@@ -422,7 +445,7 @@ public class MemberWorkbookService {
                 errors.add(new MemberWorkbookRowFailure(excelRow, rowReason(exception)));
             }
         }
-        byte[] errorReport = errors.isEmpty() ? null : MemberWorkbookExcel.writeErrors(errors);
+        byte[] errorReport = errors.isEmpty() ? null : store(row, true, MemberWorkbookExcel.writeErrors(errors));
         byte[] passwordFile = passwords.isEmpty() ? null : MemberWorkbookExcel.writePasswords(passwords);
         if (!workbooks.markSucceeded(IamIds.require(actor.context().tenantId()), row.getId().longValueExact(), null,
                 IamJsonCodec.object(new MemberWorkbookOutcome(success, errors.size(), errors)), row.getWorkbook(),
@@ -640,7 +663,7 @@ public class MemberWorkbookService {
     }
 
     private static byte[] readUpload(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
+        if (file == null || file.isEmpty() || file.getSize() >= WorkbookFiles.PLAIN_LIMIT) {
             throw new BizException(IamReasonCode.INVALID_ARGUMENT.getCode(), MemberWorkbookReasons.FILE_INVALID);
         }
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();

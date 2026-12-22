@@ -188,3 +188,9 @@ CREATE TABLE IF NOT EXISTS file_share (
 CREATE TABLE IF NOT EXISTS file_bucket_binding (
   storage_id VARCHAR(36) PRIMARY KEY, bucket_hash CHAR(64) NOT NULL UNIQUE
 );
+
+-- 仅 IAM 签名通道可见，不进入目录、引用、公开访问或分享。到期自动回收孤儿与失败上传。
+CREATE TABLE IF NOT EXISTS file_private_workbook (
+  id CHAR(36) PRIMARY KEY, expires_at BIGINT NOT NULL, ready BOOLEAN NOT NULL,
+  INDEX workbook_expiry (expires_at)
+);

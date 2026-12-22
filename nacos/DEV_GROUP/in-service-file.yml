@@ -6,7 +6,7 @@ ingot:
   file-isolation:
     enabled: ${FC1_ISOLATION_ENABLED:false}
   file-channel:
-    enabled: ${FC1_ENABLED:false}
+    enabled: ${FC1_ENABLED:true}
     control-port: ${FC1_CONTROL_PORT:5544}
     key-store: ${FC1_KEY_STORE:}
     trust-store: ${FC1_TRUST_STORE:}
@@ -43,7 +43,7 @@ ingot:
       client-secret: ${FILE_AUTHORITY_HMAC_KEY}
   file:
     app-clients: ${FC1_APP_CLIENTS:}
-    management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    management-enabled: ${FC1_MANAGEMENT_ENABLED:true}
     spaces:
       enabled: ${FC1_SPACES_ENABLED:false}
       site-limit-bytes: ${FC1_SPACE_LIMIT_BYTES:9007199254740991}
@@ -55,7 +55,7 @@ ingot:
       sharing-enabled: ${FC1_SHARING_ENABLED:false}
     automatic-cleanup: ${FC1_AUTOMATIC_CLEANUP:false}
     business:
-      enabled: ${FC1_BUSINESS_ENABLED:false}
+      enabled: ${FC1_BUSINESS_ENABLED:true}
       iam:
         origin: ${FC1_IAM_ORIGIN:}
         request-key: ${FC1_IAM_REQUEST_KEY:}
@@ -73,11 +73,11 @@ ingot:
       cache-mib: 128
       get-millis: 500
       batch-millis: 2000
-    enabled: ${FC1_ENABLED:false}
+    enabled: ${FC1_ENABLED:true}
     edge-secret: ${FC1_EDGE_SECRET:}
     bucket: ${FC1_BUCKET:ingot-private}
     driver: ${FC1_DRIVER:MINIO}
-    endpoint: ${MINIO_URL:http://localhost:9090}
-    access-key: ${MINIO_ACCESS_KEY:}
-    secret-key: ${MINIO_SECRET_KEY:}
+    endpoint: ${MINIO_URL:http://127.0.0.1:9000}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
     region: ${FC1_REGION:us-east-1}

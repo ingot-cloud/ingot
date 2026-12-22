@@ -4,7 +4,6 @@ import com.ingot.cloud.iam.application.organization.DepartmentWorkbookExcel.Depa
 import com.ingot.cloud.iam.application.organization.DepartmentWorkbookExcel.DepartmentWorkbookRowFailure;
 import com.ingot.cloud.iam.application.organization.DepartmentWorkbookExcel.DepartmentWorkbookSheet;
 
-import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -13,6 +12,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -21,6 +21,8 @@ import com.ingot.cloud.iam.application.download.IamDownloadSources;
 import com.ingot.cloud.iam.domain.authorization.ObjectScope;
 import com.ingot.cloud.iam.application.authorization.evaluation.ResourceScopeAccessService;
 import com.ingot.cloud.iam.domain.identity.ActiveIdentity;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles;
+import com.ingot.cloud.iam.infrastructure.storage.WorkbookFiles.Binding;
 import com.ingot.cloud.iam.infrastructure.persistence.DepartmentQueryRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.DepartmentWorkbookRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.TenantRepository;
@@ -52,14 +54,10 @@ import com.ingot.cloud.iam.domain.workbook.MemberWorkbookKind;
 import com.ingot.cloud.iam.domain.workbook.MemberWorkbookMode;
 import com.ingot.cloud.iam.application.workbook.model.MemberWorkbookTask;
 import com.ingot.cloud.iam.application.catalog.model.ResourceDetail;
-import com.ingot.framework.commons.oss.OssService;
 import com.ingot.framework.download.DownloadCenter;
 import com.ingot.framework.download.DownloadFile;
 import com.ingot.framework.download.DownloadJobException;
 import com.ingot.framework.download.DownloadRequest;
-import com.ingot.framework.download.config.DownloadProperties;
-import com.ingot.framework.oss.common.OssObjectInfo;
-import com.ingot.framework.oss.common.OssPathParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,7 +81,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 public class DepartmentWorkbookService {
     private static final String TARGET = "department-workbook";
-    private static final String OBJECT_PREFIX = "department-workbook";
     private static final TypeReference<DepartmentWorkbookOutcome> OUTCOME_TYPE = new TypeReference<>() {
     };
     private final IamAccess access;
@@ -94,8 +91,7 @@ public class DepartmentWorkbookService {
     private final TenantRepository tenants;
     private final AuthorizationAuditWriter audits;
     private final DownloadCenter downloads;
-    private final OssService oss;
-    private final DownloadProperties downloadProperties;
+    private final WorkbookFiles files;
     private final TransactionTemplate transaction;
     private final Executor executor;
 
@@ -112,17 +108,16 @@ public class DepartmentWorkbookService {
      * @param tenants 组织版本
      * @param audits 同事务审计
      * @param downloads 下载中心
-     * @param oss 对象存储
-     * @param downloadProperties 下载桶
+     * @param files File 私件通道
      * @param transactionManager 同一数据源事务
      * @param executors 应用异步执行器
      */
     @Autowired
     public DepartmentWorkbookService(IamAccess access, ResourceScopeAccessService scopes, DepartmentService departments,
             DepartmentWorkbookRepository workbooks, DepartmentQueryRepository departmentRows, TenantRepository tenants,
-            AuthorizationAuditWriter audits, DownloadCenter downloads, OssService oss, DownloadProperties downloadProperties,
+            AuthorizationAuditWriter audits, DownloadCenter downloads, WorkbookFiles files,
             PlatformTransactionManager transactionManager, ObjectProvider<TaskExecutor> executors) {
-        this(access, scopes, departments, workbooks, departmentRows, tenants, audits, downloads, oss, downloadProperties,
+        this(access, scopes, departments, workbooks, departmentRows, tenants, audits, downloads, files,
                 transactionManager, applicationExecutor(executors));
     }
 
@@ -137,14 +132,13 @@ public class DepartmentWorkbookService {
      * @param tenants 组织版本
      * @param audits 同事务审计
      * @param downloads 下载中心
-     * @param oss 对象存储
-     * @param downloadProperties 下载桶
+     * @param files File 私件通道
      * @param transactionManager 同一数据源事务
      * @param executor 导入任务执行器
      */
     public DepartmentWorkbookService(IamAccess access, ResourceScopeAccessService scopes, DepartmentService departments,
             DepartmentWorkbookRepository workbooks, DepartmentQueryRepository departmentRows, TenantRepository tenants,
-            AuthorizationAuditWriter audits, DownloadCenter downloads, OssService oss, DownloadProperties downloadProperties,
+            AuthorizationAuditWriter audits, DownloadCenter downloads, WorkbookFiles files,
             PlatformTransactionManager transactionManager, Executor executor) {
         this.access = access;
         this.scopes = scopes;
@@ -154,8 +148,7 @@ public class DepartmentWorkbookService {
         this.tenants = tenants;
         this.audits = audits;
         this.downloads = downloads;
-        this.oss = oss;
-        this.downloadProperties = downloadProperties;
+        this.files = files;
         this.transaction = new TransactionTemplate(transactionManager);
         this.executor = new DelegatingSecurityContextExecutor(executor == null ? Runnable::run : executor);
     }
@@ -282,7 +275,7 @@ public class DepartmentWorkbookService {
             throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         }
         String path = artifact == MemberWorkbookArtifact.ERRORS ? row.getErrorReportPath() : row.getWorkbookPath();
-        byte[] content = readObject(path);
+        byte[] content = files.read(binding(row, artifact == MemberWorkbookArtifact.ERRORS), path);
         if (content == null || content.length == 0) {
             throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         }
@@ -297,7 +290,7 @@ public class DepartmentWorkbookService {
         CreatedResource created = transaction.execute(status -> {
             String version = tenantVersion(tenantId);
             long id = access.nextId();
-            String workbookPath = objectPath(tenantId, actorId, id, DepartmentWorkbookColumns.TEMPLATE_FILENAME);
+            String workbookPath = UUID.randomUUID().toString();
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int completionStatus) {
@@ -306,7 +299,7 @@ public class DepartmentWorkbookService {
                     }
                 }
             });
-            uploadObject(workbookPath, workbook);
+            files.put(new Binding("iam_department_workbook", tenantId, id, false), workbookPath, workbook);
             LocalDateTime now = utcNow();
             workbooks.expireDue(tenantId, now);
             IamDepartmentWorkbookEntity row = new IamDepartmentWorkbookEntity();
@@ -380,7 +373,7 @@ public class DepartmentWorkbookService {
     }
 
     private void completeImport(ActiveIdentity actor, IamDepartmentWorkbookEntity row) {
-        byte[] workbook = readObject(row.getWorkbookPath());
+        byte[] workbook = files.read(binding(row, false), row.getWorkbookPath());
         DepartmentWorkbookSheet sheet = DepartmentWorkbookExcel.read(workbook);
         DepartmentWorkbookCatalog catalog = catalog(actor);
         List<DepartmentWorkbookRowFailure> errors = new ArrayList<>();
@@ -399,11 +392,11 @@ public class DepartmentWorkbookService {
             }
         }
         long tenantId = IamIds.require(actor.context().tenantId());
-        long actorId = IamIds.require(actor.context().memberId());
         long workbookId = row.getId().longValueExact();
         String errorPath = null;
         if (!errors.isEmpty()) {
-            errorPath = storeObject(tenantId, actorId, workbookId, DepartmentWorkbookColumns.ERROR_FILENAME,
+            errorPath = UUID.randomUUID().toString();
+            files.put(binding(row, true), errorPath,
                     DepartmentWorkbookExcel.writeErrors(errors));
         }
         if (!workbooks.markSucceeded(tenantId, workbookId,
@@ -592,32 +585,8 @@ public class DepartmentWorkbookService {
         }
     }
 
-    private String storeObject(long tenantId, long actorId, long taskId, String filename, byte[] content) {
-        String path = objectPath(tenantId, actorId, taskId, filename);
-        uploadObject(path, content);
-        return path;
-    }
-
-    private String objectPath(long tenantId, long actorId, long taskId, String filename) {
-        return downloadProperties.getBucket() + "/" + OBJECT_PREFIX + "/" + tenantId + "/" + actorId + "/"
-                + taskId + "/" + filename;
-    }
-
-    private void uploadObject(String path, byte[] content) {
-        OssObjectInfo object = OssPathParser.parse(path);
-        oss.uploadFile(object.bucket(), object.objectName(), new ByteArrayInputStream(content));
-    }
-
-    private byte[] readObject(String objectPath) {
-        if (objectPath == null || objectPath.isBlank()) {
-            return null;
-        }
-        try {
-            OssObjectInfo object = OssPathParser.parse(objectPath);
-            return oss.getObjectBytes(object.bucket(), object.objectName());
-        } catch (RuntimeException exception) {
-            return null;
-        }
+    private static Binding binding(IamDepartmentWorkbookEntity row, boolean errors) {
+        return new Binding("iam_department_workbook", row.getTenantId(), row.getId(), errors);
     }
 
     private boolean removeObject(String objectPath) {
@@ -625,8 +594,7 @@ public class DepartmentWorkbookService {
             return true;
         }
         try {
-            OssObjectInfo object = OssPathParser.parse(objectPath);
-            oss.removeFile(object.bucket(), object.objectName());
+            files.remove(objectPath);
             return true;
         } catch (RuntimeException exception) {
             log.warn("[DepartmentWorkbook] 删除工作簿产物失败", exception);
@@ -635,7 +603,7 @@ public class DepartmentWorkbookService {
     }
 
     private static byte[] readUpload(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
+        if (file == null || file.isEmpty() || file.getSize() >= WorkbookFiles.PLAIN_LIMIT) {
             throw new BizException(IamReasonCode.INVALID_ARGUMENT.getCode(), DepartmentWorkbookReasons.FILE_INVALID);
         }
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();

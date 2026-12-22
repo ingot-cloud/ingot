@@ -18,7 +18,6 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 | ingot-security-credential-data | [schema.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql) | fw_security_password_history、fw_security_password_expiration | 使用数据库凭证历史/有效期实现的服务库；当前IAM |
 | ingot-security-event-store-mysql | [schema.sql](../ingot-framework/ingot-security/ingot-security-event-store-mysql/src/main/resources/sql/ingot-security-event-store-mysql/schema.sql) | fw_security_event | 装配MySQL事件Store的服务库；当前IAM、Member、Security |
 | ingot-id | [schema.sql](../ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql) | fw_id_leaf_alloc | 存在DataSource并自动装配BizGenerator的服务库；当前IAM、Member |
-| ingot-oss-common | [schema.sql](../ingot-framework/ingot-oss/ingot-oss-common/src/main/resources/sql/ingot-oss-common/schema.sql) | fw_oss_asset_upload | 框架预留，FC1 上传不消费旧凭证 |
 | ingot-file-client | [file-binding.sql](../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql) | fw_file_operation、fw_file_binding、fw_file_reference、fw_file_outbox、fw_file_source_request、fw_file_nonce | IAM、Member 各自的业务库 |
 
 以上脚本随library打包在各自的`classpath:sql/<module>/schema.sql`（例如`sql/ingot-security-account-adapter/schema.sql`），源码路径也可直接执行。它们只按`IF NOT EXISTS`建表并设置UTC，不创建/删除数据库、不执行USE、不删除旧表、不写入样例账号或运行记录。已经存在的表不会被自动改名或升级。
@@ -29,15 +28,15 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 mysql --host=127.0.0.1 --user=root --password --database=your_service_db < ingot-framework/ingot-security/ingot-security-account/ingot-security-account-adapter/src/main/resources/sql/ingot-security-account-adapter/schema.sql
 ```
 
-不只检查直接依赖，也要检查传递依赖和实际装配：account-adapter会传递引入MySQL事件Store，OSS具体实现会引入oss-common。密码策略/凭证核心库本身不等于credential-data，只有引用数据实现才需要其两张表。ingot-id在存在DataSource且未替换BizGenerator时会自动初始化Leaf，即使主要使用雪花ID，也需要号段表。OSS上传暂存表对应StagedImageUploads能力，不应仅因classpath包含oss-common就推断所有宿主都启用了该存储。
+不只检查直接依赖，也要检查传递依赖和实际装配：account-adapter会传递引入MySQL事件Store。密码策略/凭证核心库本身不等于credential-data，只有引用数据实现才需要其两张表。ingot-id在存在DataSource且未替换BizGenerator时会自动初始化Leaf，即使主要使用雪花ID，也需要号段表。上传暂存由 File 独立管理，IAM 和 Member 只保留业务绑定与事件。
 
 ## 已有服务初始化入口
 
 | 服务 | 空库初装 | 已包含的框架表 |
 |---|---|---|
-| IAM | [init/iam.sql](init/iam.sql) | 账号锁定、密码历史/过期、安全事件、Leaf、上传暂存、文件凭证与事件 |
-| Member | [init/member.sql](init/member.sql) | 账号锁定、安全事件、Leaf、上传暂存、文件凭证与事件 |
-| File | [init/file.sql](init/file.sql) | 独立文件元数据、上传、引用、派生、事件、下载凭据与导出预留 |
+| IAM | [init/iam.sql](init/iam.sql) | 账号锁定、密码历史/过期、安全事件、Leaf、文件凭证与事件 |
+| Member | [init/member.sql](init/member.sql) | 账号锁定、安全事件、Leaf、文件凭证与事件 |
+| File | [init/file.sql](init/file.sql) | 独立文件元数据、上传、引用、派生、事件、下载凭据、导出预留及私有导入文件到期记录 |
 | Security | [init/security.sql](init/security.sql) | MySQL安全事件表 |
 | Auth | [init/auth.sql](init/auth.sql) | OAuth注册客户端由Auth自有JDBC仓储维护，属于宿主表，不是上述框架共享表 |
 

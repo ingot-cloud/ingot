@@ -179,13 +179,18 @@ class BootstrapSeedTest(unittest.TestCase):
             SELECT COUNT(*) FROM iam_resource r JOIN iam_application a ON r.application_id=a.id
              WHERE r.code LIKE 'file-%' AND a.domain='TENANT'
         """))
+        self.assertEqual(['platform.file.center\t6'], self.sql("""
+            SELECT m.route_name, COUNT(*) FROM iam_menu m JOIN iam_menu_action ma ON ma.menu_id=m.id
+            JOIN iam_action a ON a.id=ma.action_id WHERE m.parent_id IS NULL AND m.match_mode='ANY'
+              AND a.code LIKE 'iam-platform:file-%' GROUP BY m.route_name
+        """).splitlines())
         self.assertEqual([
             'platform.settings.file.audits', 'platform.settings.file.policies', 'platform.settings.file.shares',
             'platform.settings.file.storages',
             'platform.settings.file.trash', 'platform.settings.files'
         ], self.sql("""
             SELECT m.view_path FROM iam_menu m JOIN iam_menu parent ON parent.id=m.parent_id
-            WHERE parent.path='/platform/settings' AND m.view_path LIKE 'platform.settings.file%'
+            WHERE parent.path='/platform/file-center' AND parent.parent_id IS NULL AND m.view_path LIKE 'platform.settings.file%'
               AND m.path=CONCAT('/platform/settings/',REPLACE(SUBSTRING_INDEX(m.view_path,'settings.',-1),'.','-'))
             ORDER BY m.view_path
         """).splitlines())
@@ -198,6 +203,7 @@ class BootstrapSeedTest(unittest.TestCase):
     def test_root_menu_icons(self):
         self.bootstrap()
         self.assertEqual(
+            'iam-platform\tplatform.file.center\tep:folder-opened\n'
             'iam-platform\tplatform.iam.config\tep:setting\n'
             'iam-platform\tplatform.iam.manage\tep:monitor\n'
             'iam-platform\tplatform.iam.tenant\tep:office-building\n'
@@ -253,7 +259,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.bootstrap()
         self.sql("UPDATE iam_application SET code='platform:develop' WHERE code='platform-developer'")
         root_condition = "parent_id IS NULL AND kind = 'DIRECTORY'"
-        old_roots = " AND route_name NOT IN ('platform.settings','security.root','member.root')"
+        old_roots = " AND route_name NOT IN ('platform.file.center','platform.settings','security.root','member.root')"
         expected_icons = self.sql("SELECT id, icon FROM iam_menu WHERE " + root_condition + old_roots
                                   + " AND route_name <> 'org.iam.workspace' ORDER BY id")
         self.sql("""
@@ -327,9 +333,9 @@ class BootstrapSeedTest(unittest.TestCase):
             self.assertEqual(definitions[table], self.sql(f'SHOW CREATE TABLE `{table}`'), table)
             self.assertEqual(counts[table], self.count(table), table)
         self.assertIn('iam_security_mutation', tables)
-        self.assertEqual(66, len(tables))
+        self.assertEqual(65, len(tables))
         self.assertEqual(212, self.count('iam_action'))
-        self.assertEqual(48, self.count('iam_menu'))
+        self.assertEqual(49, self.count('iam_menu'))
         for table in ['iam_tenant', 'iam_tenant_member', 'iam_authorization_audit',
                       'fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration', 'fw_security_event']:
             self.assertEqual(0, self.count(table), table)
@@ -424,7 +430,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(5, self.count("iam_application"))
         self.assertEqual(51, self.count("iam_resource"))
         self.assertEqual(212, self.count("iam_action"))
-        self.assertEqual(48, self.count("iam_menu"))
+        self.assertEqual(49, self.count("iam_menu"))
         self.assertEqual('FULL', self.sql("""
             SELECT JSON_UNQUOTE(JSON_EXTRACT(revision.resource_field_permissions,
                 CONCAT('$."',resource.id,'".visibility.phone')))
@@ -454,10 +460,10 @@ class BootstrapSeedTest(unittest.TestCase):
                  'INSERT INTO iam_field_access_016_legacy_rule VALUES(1); '
                  'CREATE TABLE iam_unmanaged_fixture (id INT PRIMARY KEY); '
                  'INSERT INTO iam_unmanaged_fixture VALUES(1);')
-        self.assertEqual(74, len(self.sql('SHOW TABLES').splitlines()))
+        self.assertEqual(73, len(self.sql('SHOW TABLES').splitlines()))
         self.initialize()
         self.assertEqual(expected_tables, self.sql('SHOW TABLES').splitlines())
-        self.assertEqual(66, len(expected_tables))
+        self.assertEqual(65, len(expected_tables))
         self.assertEqual(1, self.count('iam_account'))
         self.assertEqual(0, self.count('iam_tenant'))
 

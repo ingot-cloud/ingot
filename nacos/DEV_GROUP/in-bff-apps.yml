@@ -1,20 +1,20 @@
-# 浏览器应用注册：仅 Gateway / BFF 加载同一份配置。
+# 浏览器应用注册：Gateway、BFF、Auth 和 File 共享同一组受信站点。
 # 配置 Origin、HTTPS、OAuth client ID/scope/回调；它们与内部 session-authority 的 ID/密钥是不同契约。
 # Origin/回调须匹配目标入口与 Auth OAuth 注册，已有环境不可因内部地址变更而重写。修改后协调重启两服务。
 ingot:
   bff:
-    require-https: false
+    require-https: true
     apps:
       - app-id: platform-admin
         domain: PLATFORM
-        origin: http://platform.localhost:5799
+        origin: https://platform.localhost:5799
         oauth-client-id: in-bff-platform
         oauth-scope: system
         oauth-redirect-uri: http://localhost:5400/bff/auth/platform/callback
         default-return-to: /
       - app-id: tenant-admin
         domain: TENANT
-        origin: http://tenant.localhost:5798
+        origin: https://tenant.localhost:5798
         oauth-client-id: in-bff-tenant
         oauth-scope: system
         oauth-redirect-uri: http://localhost:5400/bff/auth/tenant/callback

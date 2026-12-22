@@ -163,6 +163,18 @@ final class Preparation {
             material = generate(c);
         } else material = saved;
         require(manifest.isEmpty() || identity(material).equals(manifest.get(IDENTITY)), "与已准备实例或材料冲突");
+        if (store.dev && !manifest.isEmpty() && !strings(manifest.get(FILES)).containsKey(Outputs.runtimePath("file"))) {
+            require(action == Operation.PREPARE && settings.mode() == Mode.NEW && Boolean.TRUE.equals(material.get("generated")),
+                    "六服务 DEV 请先备份并通过 Setup 增补 File，导入实例须提供配套材料");
+            var keys = new TreeMap<>(strings(material.get(KEYS)));
+            var expected = new TreeSet<>(c.keys);
+            expected.remove(caller("file"));
+            require(keys.keySet().equals(expected), "六服务 DEV 材料与旧清单不符");
+            byte[] secret = new byte[32];
+            new java.security.SecureRandom().nextBytes(secret);
+            keys.put(caller("file"), Base64.getEncoder().encodeToString(secret));
+            material.put(KEYS, keys);
+        }
         var next = new TreeMap<String, Object>();
         String inputText = env(inputs);
         require(Formats.parse(inputText, INPUT).equals(inputs), "接入值不能无损生成 inputs.env");

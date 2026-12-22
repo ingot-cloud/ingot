@@ -21,15 +21,6 @@ public class DownloadProperties {
      */
     public static final String PREFIX = "ingot.download";
     /**
-     * 默认 bucket。
-     */
-    public static final String DEFAULT_BUCKET = "ingot-download";
-
-    /**
-     * 保存导出文件的 bucket，须预先创建。
-     */
-    private String bucket = DEFAULT_BUCKET;
-    /**
      * 文件保留时长，从登记起算。
      */
     private Duration retention = Duration.ofDays(7);
@@ -37,10 +28,6 @@ public class DownloadProperties {
      * 失败、过期任务记录保留时长，从登记起算。
      */
     private Duration recordRetention = Duration.ofDays(30);
-    /**
-     * 下载链接有效期。
-     */
-    private Duration linkTtl = Duration.ofMinutes(5);
     /**
      * 任务执行时限，超过仍未完成标为失败。
      */

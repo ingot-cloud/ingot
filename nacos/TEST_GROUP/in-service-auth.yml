@@ -14,7 +14,7 @@ ingot:
       iam: ${FC1_IAM_PEER_SHA256:}
       member: ${FC1_MEMBER_PEER_SHA256:}
   file-channel:
-    enabled: ${FC1_ENABLED:false}
+    enabled: ${FC1_ENABLED:true}
     control-port: ${FC1_CONTROL_PORT:5543}
     key-store: ${FC1_KEY_STORE:}
     trust-store: ${FC1_TRUST_STORE:}

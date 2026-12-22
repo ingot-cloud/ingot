@@ -22,9 +22,9 @@
 | JWT 签名轮换和集群通知 | [in-service-auth.yml](./DEV_GROUP/in-service-auth.yml) | `ingot.security.jwk.prepare-before` 默认 7d，0s 关闭预生成。`cluster-enabled` 和 `require-approval` 默认 false。受管站点始终独立签批，详见 [JWK 配置](../docs/modules/authorization-server/JWK-CONFIGURATION.md) |
 | BFF 会话/事务预算、指纹、服务身份、认证 RPC 日志 | [in-service-bff.yml](./DEV_GROUP/in-service-bff.yml) | 四个敏感 Feign context 固定 NONE |
 | 路由、验证码、网关服务身份、安全域执行/策略缓存 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 不保留已删除的 `/auth/token/**` 路由 |
-| IAM 数据库/服务身份、双向安全变更、锁定、MinIO/下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，MinIO 是当前 provider |
-| File 独立库、存储与受信入口 | [in-service-file.yml](./DEV_GROUP/in-service-file.yml) | 文件中心默认关闭，启用要求认证代理及显式来源 |
-| Member 数据库/服务身份、锁定、MinIO/微信 | [in-service-member.yml](./DEV_GROUP/in-service-member.yml) | 锁定规则可以与 IAM 不同 |
+| IAM 数据库/服务身份、双向安全变更、锁定、下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，导入原件与错误报告由 File 私有保存 |
+| File 独立库、存储与受信入口 | [in-service-file.yml](./DEV_GROUP/in-service-file.yml) | 默认启用，要求认证代理、私有桶及显式来源 |
+| Member 数据库/服务身份、锁定、微信 | [in-service-member.yml](./DEV_GROUP/in-service-member.yml) | 锁定规则可以与 IAM 不同 |
 | 安全中心数据库/服务身份、事件接收/存储/保留 | [in-service-security.yml](./DEV_GROUP/in-service-security.yml) | 当前不消费 Crypto；会话管理 RPC 固定 NONE |
 
 表格链接展示 DEV 文件；TEST/PROD 的对应同名文件在各自 Group 下。安全事件的 delivery/mysql 在 common；各服务自己的 enabled/target/source/categories/retention/priority-overrides 在服务文件。Recording 不等于 Auth 身份账本 outbox。
@@ -74,7 +74,7 @@
 | AUTH_MUTATION_HMAC_KEY、IAM_MUTATION_HMAC_KEY | Auth、IAM | 两个方向分别认证，Base64 至少 32 字节；不与资源查询密钥复用 |
 | AUTH_LEDGER_ENCRYPTION_KEY_V1、AUTH_LEDGER_INDEX_KEY | Auth | 各自独立 Base64 32 字节；所有 Auth 节点同版本同值 |
 | CRYPTO_HYBRID_PRIVATE_KEY_H2 | BFF、IAM、Member | 仓库 RSA 模板使用 PKCS8 Base64，匹配本环境 `k-h2-*` 公钥。不同环境的材料独立。其他 kid 按套件和快照变量注入，SM2 使用 32 字节标量的标准 Base64。根私钥只留在签发端 |
-| MINIO_ACCESS_KEY、MINIO_SECRET_KEY | IAM、Member | 当前 MinIO 的实际凭据，不向其他服务下发 |
+| MINIO_URL、MINIO_ACCESS_KEY、MINIO_SECRET_KEY | File | 当前 MinIO 的实际凭据，不向其他服务下发 |
 | DRUID_USERNAME、DRUID_PASSWORD | 主动开启控制台的数据库服务 | 默认关闭；启用时必填并限制访问范围 |
 | INITIAL_PASSWORD_FIXED_VALUE | 主动采用 FIXED 初始密码模式的消费者 | RANDOM 默认不消费；FIXED 时必须明确注入，不使用历史默认密码 |
 
@@ -118,8 +118,8 @@
 | InAuthApplication | MYSQL 凭据；六个常规 AUTHORITY_HMAC_KEY，文件池另配 FILE_ENTRY_AUTHORITY_HMAC_KEY；两把 MUTATION_HMAC_KEY；账本 AEAD/索引及实际历史版本秘密 |
 | InBffApplication | BFF_AUTHORITY_HMAC_KEY；实际保留 kid 的 HYBRID 私钥 |
 | InGatewayApplication | GATEWAY_AUTHORITY_HMAC_KEY |
-| InIamApplication | MYSQL 凭据、IAM_DATABASE；IAM_AUTHORITY_HMAC_KEY、两把 MUTATION_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
-| InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥、MinIO 凭据 |
+| InIamApplication | MYSQL 凭据、IAM_DATABASE；IAM_AUTHORITY_HMAC_KEY、两把 MUTATION_HMAC_KEY；HYBRID 私钥、对应的 File 业务密钥 |
+| InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥、对应的 File 业务密钥 |
 | InSecurityApplication | MYSQL 凭据；SECURITY_AUTHORITY_HMAC_KEY |
 | InFileApplication | MYSQL 凭据、FILE_AUTHORITY_HMAC_KEY，按启用能力补齐独立入口、来源及存储配置 |
 
@@ -217,9 +217,9 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 ## 新项目文件接入
 
-先按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)核对交付范围、五库初始化、入口与回退条件。以下开关分能力启用。
+先按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)核对交付范围、五库初始化、入口与回退条件。三组模板的 `FC1_ENABLED`、`FC1_BUSINESS_ENABLED`、`FC1_MANAGEMENT_ENABLED` 均默认 true。独立部署时由拓扑覆盖各池开关并开启隔离。仅设置这三个开关无法代替证书、凭据、站点映射和接收端隔离。本机见 [DEV 文件入口](../services-env/README.md#dev-文件入口)。
 
-平台治理另行启用。使用新库的 IAM 和 File 初始化脚本，部署含文件管理、文件策略、存储管理、文件回收站、文件操作日志和分享管理的平台前端及配套入口。分享管理另受分享开关控制。在业务接入正常后，File 先启用 `FC1_MANAGEMENT_ENABLED=true`，再对 IAM 启用同名开关，刷新平台会话。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。开关默认关闭，管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
+平台治理默认启用。使用新库的 IAM 和 File 初始化脚本，部署含文件管理、文件策略、存储管理、文件回收站、文件操作日志和分享管理的平台前端及配套入口。分享管理另受分享开关控制。先就绪 File，再启动 IAM 并刷新平台会话。一级「文件中心」按可见子页显示，保留原页面地址。回收站要求文件读取及回收两项，分享关闭时最多显示五页。目录不授予内容访问或其他操作。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
 
 受管空间与配额写入默认关闭。新库先部署包含空间动作的 IAM、Auth 和 File，再部署平台页。各 File 副本使用相同的 `FC1_SPACE_LIMIT_BYTES` 和 `ingot.file.spaces.aliases`。别名以小写字母开头，后续允许小写字母、数字、下划线、短横线，最多 64 字符。`primary` 保留给默认空间。例如在受管环境登记 `archive: RUSTFS` 只允许创建对应驱动的空间目录项。当前上传仍写默认空间。不得在目录中填写地址、桶名或凭据。
 
@@ -233,11 +233,11 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 确认管理已启用、显式授权和真实站点容量后，在 File 打开 `FC1_SPACES_ENABLED=true`。站点上限按每个空间计，允许 1 至 9007199254740991 字节。空间和归属限额可收紧到零，未设置时沿用站点上限。管理关闭后仍执行既有额度。回退前核对查单，按需先恢复默认空间为可写并调整生效中的额度，再关入口。原件及派生的未决写入继续占用预留，孤立对象在物理清理成功后释放占用。每日 UTC 00:10 核对目录与两层账目，告警后停写复核，禁止直接清零。
 
-只有在验证回收期限、来源核对和存储删除后，才在 File 设置 `FC1_AUTOMATIC_CLEANUP=true`。默认仅执行手动提交的清理作业。关闭自动清理后不会生成新的定时作业，已排队作业仍执行。自动作业每分钟扫描到期孤儿和回收项，来源状态未知或水位不齐时保留对象并退避重试。
+只有在验证回收期限、来源核对和存储删除后，才在 File 设置 `FC1_AUTOMATIC_CLEANUP=true`。默认仅执行手动提交的平台清理作业。IAM 私有工作簿独立按 24 小时到期，过期即拒读并由 File 定期清除。关闭自动清理后不会生成新的定时作业，已排队作业仍执行。自动作业每分钟扫描到期孤儿和回收项，来源状态未知或水位不齐时保留对象并退避重试。
 
 按[文件池布局](../deploy/services/README.md#fc1-接收端隔离和布局清单)在文件池 Auth 和 File 启用 `FC1_ENABLED`，配置仅由这两方持有的 `FILE_ENTRY_AUTHORITY_HMAC_KEY`。它与常规 File 调用身份的 `FILE_AUTHORITY_HMAC_KEY` 必须分开。业务 Gateway 不接收文件路由或入口密钥。为 File、IAM、Member 配好内网 HTTPS 服务根地址及下表所列的业务密钥，再同步启用 `FC1_BUSINESS_ENABLED`。每个 `FC1_*_KEY` 独立生成，使用至少 32 字节随机值的标准 Base64，只有表中列出的进程持有。每个来源单独持有自己的意图摘要密钥，禁止写入 Nacos、前端或 Git。
 
-默认关闭时，业务图片写入矩阵内的请求（包括只改文字的同一接口）返回 503，导出产物无法登记。全新数据库需包含来源凭证、事务事件和文件服务表。联调先核对服务间签名、当前身份、查单与事件确认，再开放表单及下载入口。故障时保留数据库和预留，不回退到对象存储直链。
+显式关闭基础文件通道时，业务图片写入矩阵内的请求（包括只改文字的同一接口）返回 503，导出产物无法登记。全新数据库需包含来源凭证、事务事件和文件服务表。联调先核对服务间签名、当前身份、查单与事件确认，再开放表单及下载入口。故障时保留数据库和预留，不回退到对象存储直链。
 
 ## 完整变量目录
 
@@ -276,7 +276,6 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `DB_WALL_CREATE_TABLE` | auth, file, iam, member, security | 可选覆盖 |
 | `DB_WALL_DROP_TABLE` | auth, file, iam, member, security | 可选覆盖 |
 | `DB_WALL_TRUNCATE` | auth, file, iam, member, security | 可选覆盖 |
-| `DOWNLOAD_BUCKET` | iam | 可选覆盖 |
 | `DRUID_ALLOW` | auth, file, iam, member, security | 可选覆盖 |
 | `DRUID_DENY` | auth, file, iam, member, security | 可选覆盖 |
 | `DRUID_PASSWORD` | auth, file, iam, member, security | 启用控制台时必填 |
@@ -348,9 +347,9 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `MAX_FILE_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `MAX_REQUEST_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `MEMBER_AUTHORITY_HMAC_KEY` | auth, member | 必填 |
-| `MINIO_ACCESS_KEY` | file, iam, member | 必填 |
-| `MINIO_SECRET_KEY` | file, iam, member | 必填 |
-| `MINIO_URL` | file, iam, member | 可选覆盖 |
+| `MINIO_ACCESS_KEY` | file | 必填 |
+| `MINIO_SECRET_KEY` | file | 必填 |
+| `MINIO_URL` | file | prod/test 必填 |
 | `MYBATIS_PLUS_ID_TYPE` | auth, file, iam, member, security | 可选覆盖 |
 | `MYBATIS_SHOW_SQL` | auth, iam, member, security | 可选覆盖 |
 | `MYSQL_CONNECT_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |

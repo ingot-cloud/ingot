@@ -9,8 +9,8 @@ from generate_framework_databases import ROOT, CREATE, catalog, definitions, bui
 class FrameworkSchemaTest(unittest.TestCase):
     def test_module_scripts_are_pure_repeatable_ddl_with_exact_ownership(self):
         data = catalog()
-        self.assertEqual(6, len(data['modules']))
-        self.assertEqual(12, len(definitions()))
+        self.assertEqual(5, len(data['modules']))
+        self.assertEqual(11, len(definitions()))
         for entry in data['modules']:
             sql = (ROOT / entry['schema']).read_text()
             self.assertNotRegex(sql, r'(?mi)^\s*(?:USE|DROP|INSERT|UPDATE|DELETE|ALTER|GRANT|CREATE DATABASE|CREATE USER)\b')

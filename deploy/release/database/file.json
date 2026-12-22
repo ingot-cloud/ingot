@@ -17,6 +17,7 @@
     "file_operation": "041b12061def4cd31257910a0502d8e44a054e5e99daf03d83641bf30edd2bfa",
     "file_policy": "f0b93efb55108017f4fa76d2d43cf80d69bb787a164d62344091b66cb3dbdbac",
     "file_policy_preview": "98c4ce25aaa0af09bf4741b426e881503a85c4b802fc94164b2da43af4b4790e",
+    "file_private_workbook": "0652ef5989d478e8de02ae8450c503fba5ac9360d8dfeaccd91a8eba0f6b2cca",
     "file_put": "fc298ccb02a5a8abe84cda4f4413a2437c1e5eafe4ddadc62dda59acb6db1c18",
     "file_put_slot": "42e4304ae96fc40149e77d1f41a133e9d1fd2709468e14a9e72af0bd17303b7e",
     "file_quota": "3bf90720bd2df2664ba63dfea7d24f020cd006c7fc5c2f3fdce7455ec25c144b",
@@ -36,6 +37,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/file.sql": "1a3938732069ee211c26fbfcf02af9fe6cac4b0b59f27bc272efcdae02343342"
+    "databases/init/file.sql": "9c03955dc0b5dc392c3594e06a8af69da7da8dff6521dd5b203990507051769d"
   }
 }

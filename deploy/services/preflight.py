@@ -163,7 +163,8 @@ def required_names(text, values, service, documents=None):
         names.update(("FILE_ENTRY_AUTHORITY_HMAC_KEY", "FC1_PEER_SHA256", "FC1_KEY_STORE",
                       "FC1_TRUST_STORE", "FC1_STORE_PASSWORD"))
         if service == "file":
-            names.add("FC1_EDGE_SECRET")
+            # MINIO_URL follows the template. Only DEV has a loopback default.
+            names.update(("FC1_EDGE_SECRET", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY"))
     return names
 
 
@@ -536,6 +537,13 @@ def file_issues(environments):
 
 def validate(configs, environments, group):
     """Same checks for staged, file and process inputs."""
+    # 对照导入快照解析实际缺省值，环境显式覆盖优先，不能由未传开关跳过材料校验。
+    resolved = {}
+    for service, values in environments.items():
+        text, _ = configs[service]
+        defaults = dict(re.findall(r"\$\{(FC1_[A-Z_]*ENABLED):(true|false)\}", text))
+        resolved[service] = {**defaults, **values}
+    environments = resolved
     issues = file_issues(environments)
     checked = lru_cache(maxsize=128)(validate_value)
     pairs = set()

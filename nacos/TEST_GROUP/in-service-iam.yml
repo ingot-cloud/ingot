@@ -20,10 +20,10 @@ ingot:
     peer-sha256: ${FC1_PEER_SHA256:}
     auth-origin: ${FC1_AUTH_ORIGIN:}
   file:
-    management-enabled: ${FC1_MANAGEMENT_ENABLED:false}
+    management-enabled: ${FC1_MANAGEMENT_ENABLED:true}
     sharing-enabled: ${FC1_SHARING_ENABLED:false}
     source:
-      enabled: ${FC1_BUSINESS_ENABLED:false}
+      enabled: ${FC1_BUSINESS_ENABLED:true}
       origin: ${FC1_FILE_ORIGIN:}
       intent-key: ${FC1_IAM_INTENT_KEY:}
       request-key: ${FC1_IAM_REQUEST_KEY:}
@@ -124,18 +124,9 @@ ingot:
     session-authority:
       client-id: iam
       client-secret: ${IAM_AUTHORITY_HMAC_KEY}
-  # 当前运行 provider 是 MinIO；凭据仅注入本服务。RustFS 配置不代表已接入，不能仅改此处切换 provider。
-  oss:
-    minio:
-      url: ${MINIO_URL:http://minio:9000}
-      accessKey: ${MINIO_ACCESS_KEY}
-      secretKey: ${MINIO_SECRET_KEY}
-  # 下载中心：导出文件存入该 bucket（需预先创建），7 天后删除文件，30 天后删除记录。
   download:
-    bucket: ${DOWNLOAD_BUCKET:ingot-download}
     retention: 7d
     record-retention: 30d
-    link-ttl: 5m
     run-timeout: 30m
     cleanup-interval: 1h
   social:

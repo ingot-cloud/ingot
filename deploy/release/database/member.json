@@ -7,7 +7,6 @@
     "fw_file_reference": "7d40ab9951028d73be468ed5576199ee1e9e5a4ed34a9976520a85dc9309a8a7",
     "fw_file_source_request": "26f605be814b7e39f95a1d612914165f6f5504fcef25190572ef65e92913ef30",
     "fw_id_leaf_alloc": "54ebdd951a0cea46b764f8be1f889f413460ab907f5f959e00ff349b3fe27903",
-    "fw_oss_asset_upload": "2d8693a7021083cb0ac7e5974848932a0be8f3670f8c6456c8320a8a134c9f1d",
     "fw_security_account_lock_state": "da6346455a5547e6a8f7159775851f11e97d3e04a8cbe37d9fc2b88ed0bb0012",
     "fw_security_event": "eae19bf1427d34399b0c5ece7ee6c8e7e9de032f53337055b13bb864999f8e28",
     "member_permission": "0d42eeb7e4eb1d83926bd75f5ff83eaf8d378850836b5ea65d08596212783331",
@@ -22,6 +21,6 @@
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/member.sql": "3c8f4390929476c377e161c1795a9ef72a6cf7e1617b0d2742ed9779a9f9f92e"
+    "databases/init/member.sql": "280b50e2acd349d3f98af8c8c1d7b43229565c0b0665ad3fa2d2a926fc3d139a"
   }
 }
