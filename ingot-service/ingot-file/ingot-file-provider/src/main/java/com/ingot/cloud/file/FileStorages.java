@@ -240,8 +240,8 @@ class FileStorages {
                 update(id,body,rows.getFirst());
             }
         }
-        String auditId=audit(data,request,auth.actor().member(),null,"STORAGE_"+action.toUpperCase(Locale.ROOT),"COMMITTED",reason);
-        data.db.update("INSERT INTO file_storage_audit VALUES(?,?,?)",auditId,id,tenant);
+        FileAuditWriter.storage(data,request,auth.actor().member(),id,tenant,
+                FileAuditWriter.STORAGE_PREFIX+action.toUpperCase(Locale.ROOT),"COMMITTED",reason);
         var args=new HashMap<>(scope.args());
         args.put("space",id);
         args.put("owner",Objects.toString(tenant,""));

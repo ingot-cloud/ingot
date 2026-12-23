@@ -15,6 +15,8 @@ import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAuthorizationAud
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAuthorizationAuditMapper;
 import com.ingot.cloud.iam.domain.audit.AuditChangeType;
 import com.ingot.cloud.iam.domain.audit.AuditField;
+import com.ingot.framework.audit.AuditChanges;
+import com.ingot.framework.audit.AuditEvent;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class AuthorizationAuditWriter {
+    private static final String ASSIGNMENT = "assignment";
     private static final String TRACE_ID = "traceId";
     private static final int TRACE_LIMIT = 128;
     private final IamAuthorizationAuditMapper mapper;
@@ -69,28 +72,43 @@ public class AuthorizationAuditWriter {
     public void write(AuthorizationContext actor, long auditId, String targetType, String targetId,
                       AuditChangeType changeType, Map<AuditField, ?> before, Map<AuditField, ?> after,
                       Map<String, String> revisions, String delegationId, String assignmentId) {
+        var changes = new AuditChanges(
+                AuthorizationAuditValues.snapshot(auditId, AuthorizationAuditValues.BEFORE_COLUMN, before),
+                AuthorizationAuditValues.snapshot(auditId, AuthorizationAuditValues.AFTER_COLUMN, after));
+        var event = AuditEvent.builder().id(Long.toString(auditId)).actorId(actor.memberId()).tenantId(actor.tenantId())
+                .targetType(targetType).targetId(targetId).action(changeType.getValue()).result(AuditEvent.COMMITTED)
+                .traceId(currentTraceId()).occurredAt(Instant.now());
+        AuthorizationAuditValues.AUDIT.record(event, changes,
+                entry -> append(entry, actor, revisions, delegationId, assignmentId));
+    }
+
+    private int append(AuditEvent event, AuthorizationContext actor, Map<String, String> revisions,
+                       String delegationId, String assignmentId) {
         var row = new IamAuthorizationAuditEntity();
-        row.setId(BigInteger.valueOf(auditId));
+        row.setId(new BigInteger(event.id()));
         row.setEventId(UUID.randomUUID().toString());
         row.setActorAccountId(new BigInteger(actor.accountId()));
-        row.setActorMemberId(new BigInteger(actor.memberId()));
+        row.setActorMemberId(new BigInteger(event.actorId()));
         row.setDomain(actor.domain());
-        row.setTenantId(actor.tenantId() == null ? null : new BigInteger(actor.tenantId()));
-        row.setTargetType(targetType);
-        row.setTargetId(targetId);
-        row.setChangeType(changeType);
-        row.setSafeBefore(AuthorizationAuditValues.writeFields(auditId, AuthorizationAuditValues.BEFORE_COLUMN, before));
-        row.setSafeAfter(AuthorizationAuditValues.writeFields(auditId, AuthorizationAuditValues.AFTER_COLUMN, after));
+        row.setTenantId(event.tenantId() == null ? null : new BigInteger(event.tenantId()));
+        row.setTargetType(event.targetType());
+        row.setTargetId(event.targetId());
+        row.setChangeType(AuditChangeType.getEnum(event.action()));
+        row.setSafeBefore(AuthorizationAuditValues.writeFields(event.id(),
+                AuthorizationAuditValues.BEFORE_COLUMN, event.changes().before()));
+        row.setSafeAfter(AuthorizationAuditValues.writeFields(event.id(),
+                AuthorizationAuditValues.AFTER_COLUMN, event.changes().after()));
         row.setRevisions(IamJsonCodec.object(revisions == null ? Map.of() : revisions));
         row.setDelegationId(optionalId(delegationId));
         row.setAssignmentId(optionalId(assignmentId));
-        row.setTraceId(currentTraceId());
-        row.setOccurredAt(LocalDateTime.ofInstant(Instant.now(), ZoneOffset.UTC));
-        mapper.insert(row);
-        if (actor.domain() == AuthorizationDomain.PLATFORM && "assignment".equals(targetType)) {
-            mapper.recordAssignmentOrigin(BigInteger.valueOf(IamIds.require(targetId)), row.getActorMemberId(),
-                    changeType == AuditChangeType.CREATE ? row.getActorMemberId() : null);
+        row.setTraceId(event.traceId());
+        row.setOccurredAt(LocalDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC));
+        int inserted = mapper.insert(row);
+        if (inserted == 1 && actor.domain() == AuthorizationDomain.PLATFORM && ASSIGNMENT.equals(event.targetType())) {
+            mapper.recordAssignmentOrigin(BigInteger.valueOf(IamIds.require(event.targetId())), row.getActorMemberId(),
+                    row.getChangeType() == AuditChangeType.CREATE ? row.getActorMemberId() : null);
         }
+        return inserted;
     }
 
     private static BigInteger optionalId(String value) {

@@ -19,6 +19,7 @@ import com.ingot.cloud.iam.application.authorization.IamAccess;
 import com.ingot.cloud.iam.domain.audit.AuthorizationAuditValues;
 import com.ingot.cloud.iam.application.shared.ResourceDetailFactory;
 import com.ingot.cloud.iam.domain.shared.IamIds;
+import com.ingot.framework.audit.AuditQuery;
 import com.ingot.framework.commons.error.BizException;
 import com.ingot.cloud.iam.application.audit.model.AuditActor;
 import com.ingot.cloud.iam.application.audit.model.PlatformAuditRetention;
@@ -46,9 +47,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthorizationAuditService {
     /** 默认每页条数。 */
-    public static final int DEFAULT_LIMIT = 20;
+    public static final int DEFAULT_LIMIT = AuditQuery.DEFAULT_LIMIT;
     /** 最大每页条数。 */
-    public static final int MAX_LIMIT = 100;
+    public static final int MAX_LIMIT = AuditQuery.MAX_LIMIT;
     private final IamAccess access;
     private final AuthorizationEvaluator evaluator;
     private final IamAuthorizationAuditMapper audits;
@@ -78,18 +79,16 @@ public class AuthorizationAuditService {
                             .lt(IamAuthorizationAuditEntity::getId, after.id())));
         }
         wrapper.orderByDesc(IamAuthorizationAuditEntity::getOccurredAt, IamAuthorizationAuditEntity::getId);
-        List<IamAuthorizationAuditEntity> rows = audits.selectPage(new Page<>(1, limit + 1L, false), wrapper)
-                .getRecords();
-        boolean hasMore = rows.size() > limit;
-        List<IamAuthorizationAuditEntity> page = hasMore ? rows.subList(0, limit) : rows;
-        List<AuditEntry> entries = page.stream().map(AuthorizationAuditService::entry).toList();
+        AuditQuery<IamAuthorizationAuditEntity> records = size ->
+                audits.selectPage(new Page<>(1, size, false), wrapper).getRecords();
+        var page = records.page(limit, row -> new AuditCursor(row.getOccurredAt(), row.getId()).encode());
+        List<AuditEntry> entries = page.items().stream().map(AuthorizationAuditService::entry).toList();
         AuthorizationView view = evaluator.evaluate(actor.context());
         Map<String, AuditReference> references = resolver.resolve(actor, view, entries);
         List<ResourceDetail<AuditEntry>> items = entries.stream()
                 .map(entry -> ResourceDetailFactory.of(withActorName(entry, references), entry.id()))
                 .toList();
-        String next = hasMore ? new AuditCursor(page.getLast().getOccurredAt(), page.getLast().getId()).encode() : null;
-        return new AuditCursorPage(items, next, hasMore, references,
+        return new AuditCursorPage(items, page.nextCursor(), page.hasMore(), references,
                 domain == AuthorizationDomain.PLATFORM ? retention : null);
     }
 

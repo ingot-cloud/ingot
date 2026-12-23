@@ -131,8 +131,7 @@ class FileMigrations {
                     job,to,item.id,target)==1);
         }
         d.db.update("UPDATE file_storage SET revision=revision+1 WHERE storage_id=?",from);
-        String audit=audit(d,request,auth.actor().member(),null,"STORAGE_MIGRATE","QUEUED",reason);
-        d.db.update("INSERT INTO file_storage_audit VALUES(?,?,NULL)",audit,from);
+        FileAuditWriter.storage(d,request,auth.actor().member(),from,null,"STORAGE_MIGRATE","QUEUED",reason);
         return Map.of("jobId",job);
     }
 
@@ -285,8 +284,8 @@ class FileMigrations {
             data.db.update("UPDATE file_replica SET retire_at=? WHERE job_id=? AND storage_id=?",data.fileClock.millis()+DAY,j.id,j.from);
             data.db.update("UPDATE file_replica SET retire_at=? WHERE job_id=? AND storage_id=?",Long.MAX_VALUE,j.id,j.to);
             var meta=data.db.queryForMap("SELECT actor_id,request_id FROM file_migration WHERE job_id=?",j.id);
-            String id=audit(data,(String)meta.get("request_id"),(String)meta.get("actor_id"),null,"STORAGE_MIGRATE",end,null);
-            data.db.update("INSERT INTO file_storage_audit VALUES(?,?,NULL)",id,j.from);
+            FileAuditWriter.storage(data,(String)meta.get("request_id"),(String)meta.get("actor_id"),j.from,null,
+                    "STORAGE_MIGRATE",end,null);
         });
     }
 

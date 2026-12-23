@@ -191,18 +191,8 @@ class FilePolicies {
         }
         if (!"PUBLIC".equals(draft.path("access").textValue()))
             data.db.update("UPDATE file_catalog SET published=false,publication=publication+1,revision=revision+1,updated_at=? WHERE policy_id=? AND published=true",now,id);
-        String auditId=audit(data,request,auth.actor().member(),null,"UPDATE_POLICY","COMMITTED",reason(body));
-        // 只比较 merge 已校验的设置字段。保留显式清空，排除原因、预览凭据和请求元数据。
-        var before=data.json.createObjectNode().put("version",old.version());
-        var after=data.json.createObjectNode().put("version",candidate.version());
-        delta.fieldNames().forEachRemaining(key->{
-            if (!"expectedVersion".equals(key) && !Objects.equals(old.settings().get(key),draft.get(key))) {
-                before.set(key,old.settings().get(key));
-                after.set(key,draft.get(key));
-            }
-        });
-        data.db.update("INSERT INTO file_policy_audit (audit_id,policy_id,changes_json) VALUES(?,?,?)",
-                auditId,id,data.encode(Map.of("before",before,"after",after)));
+        FileAuditWriter.policy(data,request,auth.actor().member(),id,reason(body),
+                old.settings().deepCopy().put("version",old.version()),draft.deepCopy().put("version",candidate.version()));
         return candidate.view(auth,true);
     }
 }

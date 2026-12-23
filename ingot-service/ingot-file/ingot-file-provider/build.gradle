@@ -5,6 +5,7 @@ apply from: rootProject.file('config/docker-assemble.gradle')
 ingotAssemble { serviceName = 'file' }
 
 dependencies {
+    implementation project(ingot.framework_audit)
     implementation project(ingot.framework_file_client)
     implementation project(ingot.framework_access_control)
     implementation project(ingot.framework_feign)

@@ -29,10 +29,11 @@ class AuthorizationAuditValuesTest {
     @Test
     void writerNormalizesStructuredAndNullValuesWithoutChangingText() throws Exception {
         var mapper = mock(IamAuthorizationAuditMapper.class);
+        when(mapper.insert(any(IamAuthorizationAuditEntity.class))).thenReturn(1);
         var fields = new LinkedHashMap<AuditField, Object>();
         fields.put(AuditField.NAME, "名称");
-        fields.put(AuditField.FIELD_CAPABILITIES, List.of(Map.of("key", "displayName")));
-        fields.put(AuditField.SCOPE, Map.of("kind", "ALL"));
+        fields.put(AuditField.FIELD_CAPABILITIES, List.of(Map.of("key", "displayName", "passwordHash", "sensitive")));
+        fields.put(AuditField.SCOPE, "{\"kind\":\"ALL\",\"secretKey\":\"sensitive\"}");
         fields.put(AuditField.STATUS, true);
         fields.put(AuditField.REMARK, null);
         new AuthorizationAuditWriter(mapper).write(new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "2"),
@@ -42,6 +43,7 @@ class AuthorizationAuditValuesTest {
         var stored = new ObjectMapper().readTree(row.getValue().getSafeAfter());
         assertTrue(stored.get("FIELD_CAPABILITIES").isTextual());
         assertTrue(stored.get("SCOPE").isTextual());
+        assertFalse(stored.toString().contains("sensitive"));
         assertEquals("true", stored.get("STATUS").asText());
         assertTrue(stored.get("REMARK").isNull());
         var values = AuthorizationAuditValues.readFields("9", AuthorizationAuditValues.AFTER_COLUMN, row.getValue().getSafeAfter());
@@ -53,12 +55,24 @@ class AuthorizationAuditValuesTest {
     @Test
     void readsExistingArrayObjectScalarAndStringAndDropsUnknownKeys() {
         var values = AuthorizationAuditValues.readFields("1000604", AuthorizationAuditValues.AFTER_COLUMN,
-                "{\"FIELD_CAPABILITIES\":[],\"SCOPE\":{\"kind\":\"ALL\"},\"STATUS\":1,\"NAME\":\"[]\",\"REMARK\":null,\"UNKNOWN\":{\"hidden\":true}}");
+                "{\"FIELD_CAPABILITIES\":[],\"SCOPE\":{\"kind\":\"ALL\",\"access_token\":\"sensitive\"},\"STATUS\":1,\"NAME\":\"[]\",\"REMARK\":null,\"UNKNOWN\":{\"hidden\":true}}");
         assertEquals("[]", values.get(AuditField.FIELD_CAPABILITIES));
         assertEquals("{\"kind\":\"ALL\"}", values.get(AuditField.SCOPE));
         assertEquals("1", values.get(AuditField.STATUS));
         assertEquals("[]", values.get(AuditField.NAME));
         assertEquals(5, values.size());
+    }
+
+    @Test
+    void filtersHistoricalJsonStringsWithoutParsingOrdinaryText() throws Exception {
+        var json = new ObjectMapper().writeValueAsString(Map.of(
+                "FIELD_CAPABILITIES", "[{\"key\":\"name\",\"api_key\":\"sensitive\"}]",
+                "SCOPE", "{\"accessToken\":\"sensitive\"} trailing",
+                "NAME", "[original text]"));
+        var fields = AuthorizationAuditValues.readFields("9", AuthorizationAuditValues.BEFORE_COLUMN, json);
+        assertEquals("[{\"key\":\"name\"}]", fields.get(AuditField.FIELD_CAPABILITIES));
+        assertFalse(fields.containsKey(AuditField.SCOPE));
+        assertEquals("[original text]", fields.get(AuditField.NAME));
     }
 
     @Test

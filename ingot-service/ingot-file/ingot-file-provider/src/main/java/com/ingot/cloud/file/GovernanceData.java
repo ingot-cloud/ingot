@@ -45,11 +45,8 @@ final class GovernanceData {
             """,file,grant.resource(),grant.resourceTenantId(),input.filename(),input.contentType(),input.size(),policy.id(),now,retain);
         FileCapacity.reserve(data,file,input.size());
     }
-    static String audit(FileData data,String request,String actor,String file,String action,String result,String reason) {
-        String id=UUID.randomUUID().toString();
-        data.db.update("INSERT INTO file_audit VALUES(?,?,?,?,?,?,?,?)",id,
-                data.fileClock.millis(),request,actor,file,action,result,reason);
-        return id;
+    static void audit(FileData data,String request,String actor,String file,String action,String result,String reason) {
+        FileAuditWriter.file(data,request,actor,file,action,result,reason);
     }
     static void keys(JsonNode body,String... allowed) {
         input(body!=null && body.isObject());

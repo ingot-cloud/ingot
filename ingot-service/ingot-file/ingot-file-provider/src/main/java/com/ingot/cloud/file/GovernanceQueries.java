@@ -3,6 +3,7 @@ package com.ingot.cloud.file;
 import java.util.*;
 
 import com.ingot.cloud.file.api.FileProtocol.*;
+import com.ingot.framework.audit.AuditQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -56,7 +57,7 @@ class GovernanceQueries {
     Object audit(Actor actor,Map<String,String> q) {
         var auth=gate.check(actor,AUDIT);
         input(Set.of("tenantId","action","fileId","requestId","actorId","from","to","limit","cursor").containsAll(q.keySet()));
-        int limit=positive(q.getOrDefault("limit","20"),100);
+        int limit=positive(q.getOrDefault("limit",String.valueOf(AuditQuery.DEFAULT_LIMIT)),AuditQuery.MAX_LIMIT);
         var scope=directory.scoped(auth,"AUDIT","read",q.get("tenantId"));
         var args=scope.args();
         var sql=new StringBuilder("""
@@ -87,8 +88,8 @@ class GovernanceQueries {
             sql.append(" AND (a.occurred_at<:stamp OR (a.occurred_at=:stamp AND a.audit_id<:cursor))");
         }
         if (scope.empty() && allowed.isEmpty()) return Map.of("retention",retention,"items",List.of());
-        sql.append(" ORDER BY a.occurred_at DESC,a.audit_id DESC LIMIT ").append(limit+1);
-        var rows=new NamedParameterJdbcTemplate(data.db).query(sql.toString(),args,(r,n)->{
+        sql.append(" ORDER BY a.occurred_at DESC,a.audit_id DESC LIMIT ");
+        AuditQuery<Map<String,Object>> records=size->new NamedParameterJdbcTemplate(data.db).query(sql.toString()+size,args,(r,n)->{
             var v=new LinkedHashMap<String,Object>();
             v.put("id",r.getString("audit_id"));
             v.put("occurredAt",iso(r.getLong("occurred_at")));
@@ -100,22 +101,21 @@ class GovernanceQueries {
             if (r.getString("reason_text")!=null && actor.member().equals(r.getString("actor_id"))) v.put("reason",r.getString("reason_text"));
             return v;
         });
-        var page=rows.subList(0,Math.min(rows.size(),limit));
-        enrich(actor,page,POLICY);
-        enrich(actor,page,STORAGE);
+        var page=records.page(limit,last->time((String)last.get("occurredAt"))+"_"+last.get("id"));
+        enrich(actor,page.items(),POLICY);
+        enrich(actor,page.items(),STORAGE);
         scope.check(data.fileClock);
-        if (rows.size()<=limit) return Map.of("retention",retention,"items",rows);
-        var last=rows.get(limit-1);
-        return Map.of("retention",retention,"items",rows.subList(0,limit),"nextCursor",time((String)last.get("occurredAt"))+"_"+last.get("id"));
+        if (!page.hasMore()) return Map.of("retention",retention,"items",page.items());
+        return Map.of("retention",retention,"items",page.items(),"nextCursor",page.nextCursor());
     }
 
     /** 明细沿用所属资源的全局读取权限。每类至多一次鉴权，仅补充本页已授权的记录。 */
-    private void enrich(Actor actor,List<LinkedHashMap<String,Object>> page,String resource) {
+    private void enrich(Actor actor,List<Map<String,Object>> page,String resource) {
         boolean policy=POLICY.equals(resource);
         var targets=new HashMap<String,Map<String,Object>>();
         for (var row:page) {
             String action=(String)row.get("action");
-            if (policy ? "UPDATE_POLICY".equals(action) : action.startsWith("STORAGE_")) {
+            if (policy ? FileAuditWriter.UPDATE_POLICY.equals(action) : action.startsWith(FileAuditWriter.STORAGE_PREFIX)) {
                 targets.put((String)row.get("id"),row);
             }
         }
@@ -134,7 +134,7 @@ class GovernanceQueries {
                 (org.springframework.jdbc.core.RowCallbackHandler)r->{
                     var target=targets.get(r.getString(1));
                     target.put("targetId",r.getString(2));
-                    if (policy) target.put("changes",data.decode(r.getString(3),Object.class));
+                    if (policy) target.put("changes",FileAuditWriter.readChanges(data,r.getString(3)));
                 });
         access(rights.until().isAfter(data.fileClock.instant()));
     }

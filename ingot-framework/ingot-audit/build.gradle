@@ -1,0 +1,11 @@
+apply from: rootProject.file('config/library-base.gradle')
+
+dependencies {
+    api(deps.jackson.data_bind)
+    api(deps.spring.framework_tx)
+    testImplementation(deps.spring.spring_boot.test)
+    testImplementation("org.springframework:spring-jdbc")
+    testRuntimeOnly(deps.h2)
+}
+
+test { useJUnitPlatform() }

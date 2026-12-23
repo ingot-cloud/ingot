@@ -8,6 +8,7 @@ ingotAssemble {
 }
 
 dependencies {
+    implementation project(ingot.framework_audit)
     implementation project(ingot.framework_file_client)
     implementation project(ingot.framework_access_control)
     testRuntimeOnly("com.h2database:h2")

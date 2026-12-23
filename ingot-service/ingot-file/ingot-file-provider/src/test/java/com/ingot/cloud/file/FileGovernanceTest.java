@@ -254,6 +254,7 @@ class FileGovernanceTest {
         var logs=json(queries.audit(actor,Map.of("action","UPDATE_POLICY")));
         var event=logs.at("/items/0");
         assertEquals(180,logs.at("/retention/archiveDays").intValue());
+        assertEquals(5,logs.required("retention").size());
         assertEquals(policy,event.required("targetId").asText());
         assertEquals(7,event.at("/changes/before/trashDays").intValue());
         assertEquals(10,event.at("/changes/after/trashDays").intValue());
@@ -263,6 +264,31 @@ class FileGovernanceTest {
         assertEquals(event.required("id"),limited.required("id"));
         assertFalse(limited.has("changes"));
         assertFalse(limited.has("targetId"));
+    }
+
+    @Test void policyAuditKeepsExplicitClearAndFiltersUnknownHistoricalValues() {
+        retain(7);
+        var draft=node().put("expectedVersion","2").putNull("retentionDays");
+        var preview=json(writes.preview(actor,"PUBLIC_RESOURCE",draft));
+        String request=uuid();
+        writes.change(actor,"policy","PUBLIC_RESOURCE",request,draft.put("previewId",preview.required("previewId").asText())
+                .put("reason","测试"));
+        var filter=Map.of("action","UPDATE_POLICY","requestId",request);
+        var logs=json(queries.audit(actor,filter));
+        assertEquals(1,logs.required("items").size());
+        var event=logs.at("/items/0");
+        assertEquals(7,event.at("/changes/before/retentionDays").intValue());
+        assertTrue(event.at("/changes/after/retentionDays").isNull());
+        assertEquals(2,event.at("/changes/after").size());
+        var stored=data.db.queryForObject("SELECT changes_json FROM file_policy_audit WHERE audit_id=?",
+                String.class,event.required("id").asText());
+        assertFalse(stored.contains("previewId"));
+        assertFalse(stored.contains("reason"));
+        var legacy=data.decode(stored,ObjectNode.class);
+        legacy.put("extra","hidden");
+        ((ObjectNode)legacy.required("before")).put("unknown","hidden").put("previewId","hidden");
+        data.db.update("UPDATE file_policy_audit SET changes_json=? WHERE audit_id=?",data.encode(legacy),event.required("id").asText());
+        assertEquals(event.required("changes"),json(queries.audit(actor,filter)).at("/items/0/changes"));
     }
 
     @Test void configurationProofIsRecheckedAtSaveAndNeverReplacesTenantScope() throws Exception {
