@@ -42,6 +42,7 @@ NESTED_DIRECTORY_VIEW_PATH = 'layout.simple'
 DEVELOPER_APPLICATION = 'platform-developer'
 SECURITY_APPLICATION = 'platform-security'
 MEMBER_APPLICATION = 'platform-member'
+TENANT_AUDIT_NAME = '组织操作审计'
 SECURITY_RESOURCES = {'credential-policy', 'account-lockout-policy', 'login-failure-policy',
                       'session', 'session-concurrency-policy', 'access-policy', 'block-event', 'honeypot-event', 'jwt-key'}
 
@@ -294,7 +295,7 @@ TENANT_MENUS = [
     ('安全与合规', 'org.iam.compliance', 'ep:lock', [
         ('资源字段策略', 'org.iam.field.policies',
          ['iam-tenant:field-policy:read']),
-        ('组织授权审计', 'org.iam.authorization.audit', ['iam-tenant:authorization-audit:read']),
+        (TENANT_AUDIT_NAME, 'org.iam.authorization.audit', ['iam-tenant:authorization-audit:read']),
     ]),
     ('工作台', 'org.iam.workspace', 'ep:grid', [
         ('组织概览', 'org.iam.workbench', ['iam-tenant:workbench:read']),
@@ -383,7 +384,7 @@ def route_name(view_key):
 
 RESOURCE_NAMES = {
     'iam-platform': {'account': '全局账号', 'action': '应用操作', 'application': '应用目录', 'role-assignment': '平台角色分配', 'authorization-audit': '平台授权审计', 'authorization-diagnosis': '平台权限诊断', 'delegation': '平台授权委派', 'dictionary': '字典', 'application-entitlement': '租户应用开通', 'group': '平台用户组', 'member': '平台成员', 'menu': '应用菜单', 'plan': '租户套餐', 'resource': '应用资源', 'role': '平台角色', 'shared-role': '共享角色', 'tenant': '租户'},
-    'iam-tenant': {'application': '已开通应用', 'role-assignment': '组织角色分配', 'application-audience': '应用可用人群', 'authorization-audit': '组织授权审计', 'authorization-diagnosis': '组织权限诊断', 'delegation': '组织授权委派', 'department': '部门', 'field-policy': '资源字段策略', 'group': '组织用户组', 'member': '组织成员', 'role': '组织角色', 'settings': '组织设置', 'workbench': '组织工作台'},
+    'iam-tenant': {'application': '已开通应用', 'role-assignment': '组织角色分配', 'application-audience': '应用可用人群', 'authorization-audit': TENANT_AUDIT_NAME, 'authorization-diagnosis': '组织权限诊断', 'delegation': '组织授权委派', 'department': '部门', 'field-policy': '资源字段策略', 'group': '组织用户组', 'member': '组织成员', 'role': '组织角色', 'settings': '组织设置', 'workbench': '组织工作台'},
     'platform-developer': {'oauth-client': 'OAuth 2.0 客户端', 'id-allocation': '业务 ID 发号', 'qr-code': '二维码', 'social-config': '社会化登录配置'},
     'platform-security': {'credential-policy': '凭证策略', 'account-lockout-policy': '账号锁定策略', 'login-failure-policy': '登录失败防护', 'access-policy': '访问防护策略', 'session': '在线会话', 'session-concurrency-policy': '会话并发策略', 'block-event': '历史封禁记录', 'honeypot-event': '蜜罐命中', 'jwt-key': 'JWT 密钥'},
     'platform-member': {'permission': 'App 权限', 'role': 'App 角色', 'user': 'App 用户'},

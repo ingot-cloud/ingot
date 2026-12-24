@@ -185,6 +185,49 @@ class BootstrapSeedTest(unittest.TestCase):
             WHERE a.code='iam-platform:file-object:read'
         """))
 
+    def test_tenant_operation_audit_init_upgrade_and_rollback(self):
+        # 使用环境初始化入口验证全新数据库，再模拟已有目录。
+        self.database += '_init'
+        self.sql(f"CREATE DATABASE `{self.database}`", database=False)
+        self.sql("SET @ingot_platform_hash='isolated-test';\n" + (ROOT / 'databases/init/iam.sql').read_text())
+        directory = """
+            SELECT m.name,r.name,a.name,m.version,r.version,a.version
+            FROM iam_menu m JOIN iam_application app ON app.id=m.application_id
+            JOIN iam_menu_action ma ON ma.menu_id=m.id
+            JOIN iam_action a ON a.id=ma.action_id
+            JOIN iam_resource r ON r.id=a.resource_id
+            WHERE app.code='iam-tenant' AND m.route_name='org.iam.authorization.audit'
+              AND m.path='/org/authorization-audit' AND m.view_path=m.route_name AND m.enabled
+              AND a.code='iam-tenant:authorization-audit:read' AND r.code='authorization-audit'
+        """
+        self.assertEqual('组织操作审计\t组织操作审计\t查看组织操作审计\t0\t0\t0', self.sql(directory))
+        self.sql("""
+            UPDATE iam_menu SET name='组织授权审计' WHERE route_name='org.iam.authorization.audit';
+            UPDATE iam_resource SET name='组织授权审计' WHERE name='组织操作审计';
+            UPDATE iam_action SET name='查看组织授权审计' WHERE code='iam-tenant:authorization-audit:read';
+        """)
+        stable = """
+            SELECT * FROM iam_menu_action ORDER BY menu_id,action_id;
+            SELECT * FROM iam_role_grant ORDER BY revision_id,action_id;
+            SELECT * FROM iam_menu WHERE route_name='platform.iam.authorization.audit';
+        """
+        before = self.sql(stable)
+        upgrade = (SCHEMA_DIRECTORY / 'migrations/044_tenant_operation_audit.sql').read_text()
+        rollback = (SCHEMA_DIRECTORY / 'migrations/044_tenant_operation_audit.rollback.sql').read_text()
+        for patch, name, version in [(upgrade, '组织操作审计', 1), (rollback, '组织授权审计', 2)]:
+            self.sql(patch)
+            self.sql(patch)
+            self.assertEqual('\t'.join([name, name, '查看' + name] + [str(version)] * 3), self.sql(directory))
+            self.assertEqual(before, self.sql(stable))
+        self.sql("""
+            UPDATE iam_menu SET name='自定义入口' WHERE route_name='org.iam.authorization.audit';
+            UPDATE iam_resource SET name='自定义资源' WHERE name='组织授权审计';
+            UPDATE iam_action SET name='自定义操作' WHERE code='iam-tenant:authorization-audit:read';
+        """)
+        self.sql(upgrade)
+        self.sql(rollback)
+        self.assertEqual('自定义入口\t自定义资源\t自定义操作\t2\t2\t2', self.sql(directory))
+
     def test_unified_audit_menu_upgrade_and_rollback(self):
         self.bootstrap()
         bindings = """
