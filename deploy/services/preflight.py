@@ -18,7 +18,7 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runtime_env import SERVICES, Problem, interpolation, read_env, require, runtime_dir, verify_iam
+from runtime_env import ALL_SERVICES, SERVICES, Problem, interpolation, read_env, require, runtime_dir, verify_iam
 
 try:
     import yaml
@@ -27,6 +27,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 IMPORTS = {
+    "audit": ("common",),
     "auth": ("common", "bff-apps", "database", "service-auth", "security-messages"),
     "bff": ("common", "bff-apps", "security-crypto", "security-policy", "service-bff"),
     "gateway": ("common", "bff-apps", "security-gateway", "service-gateway"),
@@ -54,7 +55,7 @@ class UniqueKeyLoader(yaml.SafeLoader):
 
 def module(service):
     path = Path("ingot-service", "ingot-" + service)
-    if service not in ("gateway", "bff"):
+    if service not in ("gateway", "bff", "audit"):
         path /= "ingot-" + service + "-provider"
     return path
 
@@ -434,6 +435,9 @@ def validate_value(name, value):
 def check(config_dir, env_dir, compose_env, services, process_env=False, group=None):
     """Check selected runtime inputs, return redacted issues, and perform no network or database operations."""
     common = {} if process_env else read_env(env_dir / "common.env")
+    if services is None:
+        mode = (os.environ if process_env else common).get("AUDIT_MODE", "LOCAL")
+        services = ALL_SERVICES if mode == "CENTRAL" else SERVICES
     compose = {} if process_env else interpolation(compose_env)
     environments, configs = {}, {}
     for service in services:
@@ -535,6 +539,37 @@ def file_issues(environments):
     return issues
 
 
+AUDIT_KEYS = {"iam": "AUDIT_IAM_KEY", "file": "AUDIT_FILE_KEY"}
+AUDIT_CREDENTIALS = {*AUDIT_KEYS.values(), "AUDIT_DATABASE_USER", "AUDIT_DATABASE_PASSWORD"}
+
+
+def audit_issues(environments):
+    issues = []
+    for service, values in environments.items():
+        mode = values.get("AUDIT_MODE", "LOCAL")
+        if mode not in ("LOCAL", "OFF", "CENTRAL") or (service == "audit" and mode != "CENTRAL"):
+            issues.append(f"{service}: AUDIT_MODE 与服务范围不一致")
+        allowed = set()
+        if mode == "CENTRAL":
+            if service == "audit":
+                allowed = AUDIT_CREDENTIALS
+            elif service in AUDIT_KEYS:
+                allowed = {AUDIT_KEYS[service]}
+        if allowed != AUDIT_CREDENTIALS.intersection(values) or any(
+                validate_value(k, values.get(k, "")) for k in allowed):
+            issues.append(f"{service}: 集中审计凭据缺失或超出范围")
+        for source, name in AUDIT_KEYS.items():
+            if name not in allowed:
+                continue
+            value = values.get(name, "")
+            if not re.fullmatch(r"[!-~]{32,}", value) or (
+                    service == "audit" and source in environments and value != environments[source].get(name)):
+                issues.append(f"{service}: {name} 无效或与来源不符")
+        if service == "audit" and values.get("AUDIT_IAM_KEY") == values.get("AUDIT_FILE_KEY"):
+            issues.append("audit: 来源密钥不能相同")
+    return issues
+
+
 def validate(configs, environments, group):
     """Same checks for staged, file and process inputs."""
     # 对照导入快照解析实际缺省值，环境显式覆盖优先，不能由未传开关跳过材料校验。
@@ -544,7 +579,7 @@ def validate(configs, environments, group):
         defaults = dict(re.findall(r"\$\{(FC1_[A-Z_]*ENABLED):(true|false)\}", text))
         resolved[service] = {**defaults, **values}
     environments = resolved
-    issues = file_issues(environments)
+    issues = file_issues(environments) + audit_issues(environments)
     checked = lru_cache(maxsize=128)(validate_value)
     pairs = set()
     services = environments.keys()
@@ -607,7 +642,7 @@ def validate(configs, environments, group):
             issues.extend(manifest_issues(service, hybrid))
     if "auth" in environments:
         for service in services:
-            if service == "auth":
+            if service in ("auth", "audit"):
                 continue
             name = service.upper() + "_AUTHORITY_HMAC_KEY"
             left, right = environments["auth"].get(name, ""), environments[service].get(name, "")
@@ -626,7 +661,7 @@ def catalog():
     rows = {STORAGE_MODE_ENV: {"services": {"auth", "iam"}, "required": set()}}
     for env in ("dev", "test", "prod"):
         group = env.upper() + "_GROUP"
-        for service in SERVICES:
+        for service in ALL_SERVICES:
             _, app = profile(service, env)
             text, _ = configuration(ROOT / "nacos" / group, service)
             required = set(REQUIRED.findall(app + text))
@@ -635,7 +670,11 @@ def catalog():
                 row["services"].add(service)
                 if name in required:
                     row["required"].add(env)
+    for source, name in AUDIT_KEYS.items():
+        rows[name] = {"services": {source, "audit"}, "required": set()}
     conditions = {
+        "AUDIT_MODE": "可选，默认 LOCAL。CENTRAL 全量交付包含 audit",
+        **{k: "仅 CENTRAL 必填，由 Setup 按服务分发" for k in AUDIT_CREDENTIALS},
         "NACOS_SERVER_ADDR": "DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写",
         "DRUID_USERNAME": "启用控制台时必填",
         "DRUID_PASSWORD": "启用控制台时必填",
@@ -659,7 +698,7 @@ def main(argv=None):
     parser.add_argument("--config-dir", type=Path, help="matching YAML snapshot to publish or exported from Nacos")
     parser.add_argument("--env-dir", type=Path)
     parser.add_argument("--compose-env", type=Path, default=Path(__file__).parent / ".env")
-    parser.add_argument("--service", choices=SERVICES, action="append", help="repeat to select services; default all seven")
+    parser.add_argument("--service", choices=ALL_SERVICES, action="append", help="repeat to select services; default all enabled services")
     parser.add_argument("--process-env", action="store_true", help="check this process environment, e.g. terminal/IDE launcher")
     parser.add_argument("--catalog", action="store_true", help="print complete variable-name catalog only")
     args = parser.parse_args(argv)
@@ -671,7 +710,7 @@ def main(argv=None):
             raise Problem("--group 与 --config-dir 不匹配")
         folder = None if args.process_env else runtime_dir(interpolation(args.compose_env), args.env_dir)
         issues = check(args.config_dir or ROOT / "nacos" / args.group, folder,
-                       args.compose_env, args.service or SERVICES, args.process_env, args.group)
+                       args.compose_env, args.service, args.process_env, args.group)
     except Problem as failure:
         print(failure, file=sys.stderr)
         return 1

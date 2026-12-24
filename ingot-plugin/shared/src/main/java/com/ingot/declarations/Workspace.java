@@ -15,7 +15,17 @@ public final class Workspace {
     public static final String LOCAL = "local.gradle", FILE = "env.gradle";
     public static final String OPTION = "--env-root", PROPERTY = "ingotEnvRoot", VARIABLE = "INGOT_ENV_ROOT";
     public static final String DEFAULT_ROOT = "../ingot-env", DEFAULT_OUTPUT = "output/releases";
-    public static final List<String> SERVICES = List.of("auth", "bff", "gateway", "iam", "member", "security", "file");
+    public static final List<String> BASE_SERVICES = List.of("auth", "bff", "gateway", "iam", "member", "security", "file");
+    public static final String AUDIT = "audit", AUDIT_MODE = "AUDIT_MODE";
+    public static final List<String> SERVICES = java.util.stream.Stream.concat(BASE_SERVICES.stream(),
+            java.util.stream.Stream.of(AUDIT)).toList();
+
+    /** 镜像、交付和环境插件共用一个服务范围。 */
+    public static List<String> services(String auditMode) {
+        require(Set.of("LOCAL", "OFF", "CENTRAL").contains(auditMode), "AUDIT_MODE 仅支持 OFF、LOCAL、CENTRAL");
+        return "CENTRAL".equals(auditMode) ? SERVICES : BASE_SERVICES;
+    }
+
     public static final List<String> MIDDLEWARE = List.of("mysql", "redis", "minio", "nacos", "xxl-job");
     public static final List<String> PLATFORMS = List.of("linux/amd64", "linux/arm64");
     private static final String ROOT_FIELD = "ingotLocal.environmentRoot", OUTPUT_FIELD = "ingotLocal.releaseOutput";
@@ -133,7 +143,25 @@ public final class Workspace {
     public static Map<String, Object> release(String env, Path file) throws IOException {
         if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) return Map.of();
         require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS), file + " 需要普通文件，不能为链接");
-        return release(env, LiteralDeclarations.read(FILE, Files.readString(file), LiteralDeclarations.environmentGroups()));
+        var declarations = LiteralDeclarations.read(FILE, Files.readString(file), LiteralDeclarations.environmentGroups());
+        var options = release(env, declarations);
+        String mode = (String) declarations.get("ingotEnvironment.overrides." + AUDIT_MODE);
+        if (mode == null && ("IMPORT".equals(declarations.get("ingotEnvironment.mode"))
+                || declarations.containsKey("ingotEnvironment.configDir"))) {
+            // 接管时的实际模式由 Setup 从同一套输入和快照解析，只读取其公开模式值。
+            Path base = "dev".equals(env) ? file.resolveSibling("dev") : file.getParent();
+            Path common = base.resolve("runtime/common.env");
+            require(Files.isRegularFile(common, LinkOption.NOFOLLOW_LINKS), "接管环境请先运行 Setup 和 Check");
+            try (var lines = Files.lines(common)) {
+                mode = lines.filter(line -> line.startsWith(AUDIT_MODE + "="))
+                        .map(line -> line.substring(AUDIT_MODE.length() + 1)).findFirst().orElse("LOCAL");
+            }
+        }
+        if (mode != null) {
+            services(mode);
+            options.put("auditMode", mode);
+        }
+        return options;
     }
 
     /** 从已解析的声明中取出并校验 release 分组，键去掉公共前缀。 */

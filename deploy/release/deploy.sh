@@ -115,7 +115,7 @@ IFS=$'\t' read -r env mode scope < release.tsv
 [[ "$env" == test || "$env" == prod ]] || fail '未知环境'
 [[ "$mode" == external || "$mode" == PUBLIC_KEY || "$mode" == PASSPHRASE ]] || fail '未知配置保护方式'
 if [[ "$scope" == components ]]; then
-    [[ "$op" != install ]] || fail '首次安装需要七服务全量包'
+    [[ "$op" != install ]] || fail '首次安装需要对应审计模式的全量包'
     [[ -z "$input" && -z "$credential" ]] || fail '只含组件的更新沿用已验证配置，不接受配置或解密参数'
 fi
 dest=${dest:-/srv/ingot/$env}

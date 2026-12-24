@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * @since 1.0.0
  */
 public final class InstallScripts {
-    private static final List<String> DATABASES = List.of("iam", "auth", "member", "security", "file");
+    public static final List<String> DATABASES = List.of("iam", "auth", "member", "security", "file", "audit");
 
     private InstallScripts() {
     }
@@ -31,7 +31,7 @@ public final class InstallScripts {
                     "databases/auth/migrations/003_security_outbox_channel.sql",
                     "databases/auth/migrations/004_security_outbox_channel_indexes.sql");
             case "iam" -> List.of("databases/iam/migrations/039_security_mutation_result.sql");
-            case "member", "security", "file" -> List.of();
+            case "member", "security", "file", "audit" -> List.of();
             default -> throw new IllegalArgumentException("未知初装库");
         };
     }
@@ -65,7 +65,7 @@ public final class InstallScripts {
             throw new IllegalStateException(database + " 初装脚本不能删除、创建或切换数据库");
         switch (database) {
             case "iam" -> {
-                if (!text.contains("@ingot_platform_hash") || text.contains("{bcrypt}"))
+                if (!text.contains("fw_audit_outbox") || !text.contains("@ingot_platform_hash") || text.contains("{bcrypt}"))
                     throw new IllegalStateException("IAM 初装口令必须使用会话变量");
             }
             case "auth" -> {
@@ -78,8 +78,12 @@ public final class InstallScripts {
                 if (!text.contains("role_member_user") || text.contains("18612341234"))
                     throw new IllegalStateException("Member 初装包含测试账号");
             }
+            case "audit" -> {
+                if (!text.contains("CREATE TABLE IF NOT EXISTS audit_event ("))
+                    throw new IllegalStateException("Audit 独立库初装缺失");
+            }
             case "file" -> {
-                if (!text.contains("file_upload") || !text.contains("file_reference"))
+                if (!text.contains("fw_audit_outbox") || !text.contains("file_upload") || !text.contains("file_reference"))
                     throw new IllegalStateException("File 独立库初装缺失");
             }
             case "security" -> {

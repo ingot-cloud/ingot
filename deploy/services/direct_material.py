@@ -39,7 +39,7 @@ def collect_release(package, baseline, template):
             if old:
                 preserve_keys(old, history[service])
             rows[service], values[service] = row, env
-        compatible({**baseline, **rows})
+        compatible(rows if manifest["scope"] == "full" else {**baseline, **rows})
         return dict(identity=identity, compose=compose, rows=rows, values=values, fields=fields,
                     template=(package / "services" / template).read_text())
 

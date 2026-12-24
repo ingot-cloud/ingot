@@ -49,11 +49,12 @@ public final class ProtectedExport {
             Path root = Path.of(args[0]).toRealPath();
             String env = args[1];
             var services = new TreeSet<>(List.of(args[3].split(",")));
-            require(Set.of("test", "prod").contains(env) && !services.isEmpty() && Contract.SERVICES.containsAll(services), "交付范围错误");
+            require(Set.of("test", "prod").contains(env) && !services.isEmpty() && Contract.ALL_SERVICES.containsAll(services), "交付范围错误");
             Path base = EnvironmentDirectories.resolve(root, env, args[2].isEmpty() ? null : args[2], System.getenv());
             Path output = Path.of(args[11]).toFile().getCanonicalFile().toPath();
             require(!output.startsWith(base) && !base.startsWith(output), "发布输出与环境目录重叠");
-            var imports = map(json(Files.readString(Path.of(args[10]))).get("imports"));
+            var requirements = json(Files.readString(Path.of(args[10])));
+            var imports = map(requirements.get("imports"));
             var store = new Store(root, base, env);
             Path credential = Path.of(args[6]);
             OS.safe(credential);
@@ -65,11 +66,18 @@ public final class ProtectedExport {
             require(ready != null && ready.matches("READY(?: [0-9a-f]{64})?"), "age 初始化失败");
             try (var tar = new TarArchiveOutputStream(crypto.getOutputStream())) {
                 String instance;
+                boolean managedAuditUser;
                 try (var lock = store.session(true)) {
                     new Preparation(store, env).configured(base.resolve(DevSettings.FILE), true, Map.of("--env", env));
                     var tracked = strings(store.inspect().get("files"));
                     String prefix = "nacos/" + Contract.group(env) + "/";
-                    var contract = new Contract(root, env, base.resolve(prefix));
+                    var contract = new Contract(root, env, base.resolve(prefix),
+                            Formats.parse(OS.read(store.path(Outputs.runtimePath(Environment.COMMON))), Environment.COMMON));
+                    require(contract.auditMode.equals(requirements.getOrDefault("auditMode", "LOCAL")),
+                            "交付包与受控环境的审计模式不一致");
+                    managedAuditUser = services.contains(Contract.AUDIT)
+                            && Boolean.TRUE.equals(json(OS.read(base.resolve(Store.MATERIAL))).get("managedAuditUser"));
+                    require(contract.services.containsAll(services), "交付范围含未启用的服务");
                     if (args.length > 14) {
                         require(args.length == 16, "前端核验参数不完整");
                         verifyFrontend(contract, Long.parseLong(args[14]), args[15]);
@@ -94,9 +102,12 @@ public final class ProtectedExport {
                 control.flush();
                 String digest = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.US_ASCII)).readLine();
                 require(digest != null && digest.matches("[0-9a-f]{64}"), "缺少原应用包摘要");
-                entry(tar, "manifest.json", dump(Map.of("environment",env, "services", services, "files", sums,
-                        "applicationSha256",digest, "customer",args[8], "batch",args[9], "configVersion",version,
-                        "instance",instance, "applicationVersion",args[12], "buildId",args[13])).getBytes(StandardCharsets.UTF_8));
+                entry(tar, "manifest.json", dump(Map.ofEntries(
+                        Map.entry("environment", env), Map.entry("services", services), Map.entry("files", sums),
+                        Map.entry("managedAuditUser", managedAuditUser),
+                        Map.entry("applicationSha256", digest), Map.entry("customer", args[8]), Map.entry("batch", args[9]),
+                        Map.entry("configVersion", version), Map.entry("instance", instance),
+                        Map.entry("applicationVersion", args[12]), Map.entry("buildId", args[13]))).getBytes(StandardCharsets.UTF_8));
             }
             require(crypto.waitFor() == 0, "age 加密未完成");
         } catch (Exception e) {

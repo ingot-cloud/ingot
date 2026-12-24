@@ -14,6 +14,11 @@ PLATFORM = "linux/amd64"
 
 
 class ComponentsScopeTest(unittest.TestCase):
+    def test_components_preserve_audit_mode(self):
+        self.baseline["auditMode"] = "CENTRAL"
+        self.manifest["auditMode"] = "OFF"
+        self.assertEqual(instance.candidate(self.manifest, self.baseline, False)["auditMode"], "CENTRAL")
+
     def setUp(self):
         instance.ctx = SimpleNamespace(
             env="test", platform=PLATFORM, tool=IMAGE, bundle="b" * 64, input=False

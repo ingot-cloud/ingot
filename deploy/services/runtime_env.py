@@ -1,5 +1,6 @@
 """Literal environment files and directory selection shared by deployment and preflight."""
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import sys
 import tempfile
 
 SERVICES = ("auth", "bff", "gateway", "iam", "member", "security", "file")
+ALL_SERVICES = (*SERVICES, "audit")
 DIRECTORY = "INGOT_SERVICE_ENV_DIR"
 HERE = Path(__file__).resolve().parent
 MEMORY_RESERVATION = re.compile(r"\$\{(([A-Z][A-Z_0-9]*_MEMORY)_RESERVATION):-([^{}]+)\}")
@@ -114,13 +116,24 @@ def deployment_env(template, mode):
     require(template.is_file(), f"找不到编排文件 {template}")
     values = interpolation(template.parent / ".env")
     folder = runtime_dir(values, base=template.parent)
-    files = {name: read_env(folder / (name + ".env")) for name in ("common", *SERVICES)}
-    verify_iam(values, {**files["common"], **files["iam"]})
+    text = template.read_text()
+    selected = [s for s in ALL_SERVICES if re.search(r'["\s]ingot-' + s + r'"?\s*:', text)]
+    files = {name: read_env(folder / (name + ".env")) for name in ("common", *(selected or SERVICES))}
+    audit_mode = files["common"].get("AUDIT_MODE", "LOCAL")
+    manifest = template.parent.parent / "manifest.json"
+    if manifest.is_file():
+        release = json.loads(manifest.read_text())
+        require(audit_mode == release.get("auditMode", "LOCAL") and
+                set(selected) == {row["service"] for row in release["services"]},
+                "交付清单与编排或运行配置不符")
+    elif "audit" in selected or set(SERVICES).issubset(selected):
+        require(("audit" in selected) == (audit_mode == "CENTRAL"), "请使用与 AUDIT_MODE 匹配的交付编排")
+    if "iam" in files:
+        verify_iam(values, {**files["common"], **files["iam"]})
     if mode == "check":
         yield None, None
         return
     env = dict(os.environ)
-    text = template.read_text()
     # Export only actual interpolation names. Never execute .env or let it select executables.
     for name in re.findall(r"\$\{([A-Z][A-Z0-9_]*)", text):
         if name in values:

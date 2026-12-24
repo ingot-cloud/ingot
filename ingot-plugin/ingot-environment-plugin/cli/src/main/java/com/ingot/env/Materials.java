@@ -33,7 +33,7 @@ final class Materials {
 
     static String identity(Map<String, Object> material) {
         var fields = new TreeMap<>(material);
-        fields.keySet().retainAll(Set.of("env", INCARNATION, KEYS, RING_VERSIONS, PAIR_VERSIONS));
+        fields.keySet().retainAll(Set.of("env", INCARNATION, KEYS, RING_VERSIONS, PAIR_VERSIONS, AUDIT, "managedAuditUser"));
         return hash(dump(fields));
     }
 

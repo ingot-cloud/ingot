@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from runtime_env import HERE, SERVICES, Problem, bound_stack_reservations, encode_env, read_env, require
+from runtime_env import HERE, ALL_SERVICES, SERVICES, Problem, bound_stack_reservations, encode_env, read_env, require
 import swarm_deploy as swarm
 
 MOUNT = "/run/ingot/field-keys.json"
@@ -71,14 +71,15 @@ def material(args, package, manifest, checksum, before):
             and manifest["environment"] == manifest["profile"] in ("test", "prod")
             and info["state"] == "included", "需要已验包的 TEST 或 PROD 加密客户包")
     names = [image["service"] for image in manifest["services"]]
-    require(names and names == sorted(set(names)) and set(names) <= set(SERVICES), "服务范围错误")
+    enabled = ALL_SERVICES if manifest.get("auditMode") == "CENTRAL" else SERVICES
+    require(names and names == sorted(set(names)) and set(names) <= set(enabled), "服务范围错误")
     credential = {"PUBLIC_KEY": args.identity, "PASSPHRASE": args.passphrase_file}.get(info["mode"])
     require(credential, "请按交付方式提供 --identity 或 --passphrase-file")
     credential = credential.absolute()
     private(credential)
     require(package not in credential.parents and ":" not in str(credential), "解密凭据须单独保存")
     platform = swarm.query("version", "--format", "{{.Server.Os}}/{{.Server.Arch}}")
-    scope = "full" if set(names) == set(SERVICES) else "update-" + "-".join(names)
+    scope = "full" if set(names) == set(enabled) else "update-" + "-".join(names)
     require(manifest["scope"] == scope and all(r["platform"] == platform for r in manifest["services"]),
             "需要服务范围与架构匹配的交付包")
     tools = [r for r in manifest["tools"] if r["platform"] == platform]
@@ -331,11 +332,43 @@ def prepare_compose(args, owner, model, data, rows, package, manifest):
             "ingot-net 网络类型错误")
 
 
+def retire_audit(args, owner, old):
+    if args.stack:
+        name = swarm.service_name("ingot-audit")
+        ids = swarm.query("service", "ls", "--no-trunc", "--filter", "name=" + name,
+                          "--format", "{{.ID}} {{.Name}}")
+        selected = [line.split()[0] for line in ids.splitlines() if line.split()[1] == name]
+    else:
+        selected = swarm.query("ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=ingot-" + owner[:16],
+                               "--filter", "label=com.docker.compose.service=ingot-audit").split()
+    if not selected:
+        return
+    require(len(selected) == 1, "审计服务实例数异常")
+    identifier = selected[0]
+    if args.stack:
+        spec = json.loads(swarm.query("service", "inspect", "--format", "{{json .Spec}}", identifier))
+        config = spec["TaskTemplate"]["ContainerSpec"]
+    else:
+        config = json.loads(swarm.query("inspect", "--format", "{{json .Config}}", identifier))
+    labels = config.get("Labels") or {}
+    require(labels.get(OWNER) == owner and labels.get(REVISION) == old["revision"]
+            and config["Image"] == old["image"], "待停用的审计服务已变化")
+    if args.stack:
+        swarm.query("service", "rm", identifier)
+    else:
+        swarm.query("stop", identifier)
+        swarm.query("rm", identifier)
+
+
 def deploy(args, state, store):
     package = args.release_dir.absolute()
     raw = (package / "manifest.json").read_bytes()
     manifest = json.loads(raw)
     before = state.get("services", {})
+    mode = manifest.get("auditMode", "LOCAL")
+    require(mode in ("OFF", "LOCAL", "CENTRAL"), "未知审计模式")
+    require(not before or state.get("auditMode", "LOCAL") == mode or manifest["scope"] == "full",
+            "切换审计模式需要全量包")
     data = material(args, package, manifest, sha(raw), before)
     owner = fingerprint([args.engine, str(args.root), args.stack, manifest["environment"],
                          manifest["customer"], data["identity"]])
@@ -345,7 +378,7 @@ def deploy(args, state, store):
         s = image["service"]
         row = rows[s]
         row["image"] = image_ref(image, manifest["transport"])
-        if s in before:
+        if s in before and state.get("auditMode", "LOCAL") == mode:
             old = before[s]
             row["previous"] = old["image"] if old["image"] != row["image"] else old.get("previous")
     model = model_for(args, data, owner, rows)
@@ -353,7 +386,14 @@ def deploy(args, state, store):
     pending = state.get("pending", {})
     require(not pending or pending.get("plan") == plan, "有未结部署，请用原包及原参数续办")
     previous = pending.get("rows", {})
-    ready = (live_swarm(owner, before, previous) if args.stack
+    retiring = "audit" in before and mode != "CENTRAL"
+    target = rows if manifest["scope"] == "full" else {**before, **rows}
+    # 已提交停用的续办允许旧服务缺席，仍核对所有存在的容器和服务。
+    expected = before
+    if retiring and pending.get("retiring"):
+        expected = {s: row for s, row in before.items() if s != "audit"}
+        previous = {**previous, "audit": before["audit"]}
+    ready = (live_swarm(owner, expected, previous) if args.stack
              else live_compose(args.root, owner, before, previous))
     for s in DOMAINS.intersection(rows, before):
         if rows[s]["active"] != before[s]["active"] and not pending:
@@ -377,7 +417,7 @@ def deploy(args, state, store):
     if args.command == "check":
         print("加密交付检查通过，未提交部署。")
         return
-    state.update(owner=owner, engine=args.engine, stack=args.stack, pending=dict(plan=plan, rows=rows))
+    state.update(owner=owner, engine=args.engine, stack=args.stack, pending=dict(plan=plan, rows=rows, retiring=bool(pending.get("retiring"))))
     save(store, state)
     if args.stack:
         swarm.network(create=True)
@@ -385,13 +425,33 @@ def deploy(args, state, store):
             ensure_secret(owner, s, rows[s], data["fields"][s], True)
             state.setdefault("secretIds", {})[rows[s]["secret"]] = rows[s]["secretId"]
             save(store, state)
+        if "audit" in rows and len(rows) > 1:
+            receiver = dict(model, services={"ingot-audit": model["services"]["ingot-audit"]})
+            receiver.pop("secrets", None)
+            swarm.query("stack", "deploy", "--resolve-image", "never", "-c", "-", "--detach=true",
+                        swarm.STACK, source=json.dumps(receiver))
+            name = swarm.service_name("ingot-audit")
+            swarm.wait_ready({name: demands[name]})
         swarm.query("stack", "deploy", "--resolve-image", "never", "-c", "-", "--detach=true",
                     swarm.STACK, source=source)
         swarm.wait_ready(demands)
-        live_swarm(owner, {**before, **rows}, {})
+        if not retiring:
+            live_swarm(owner, target, {})
     else:
-        compose(owner, model, "up", "--wait", "--wait-timeout", "600", "--no-build", "--pull", "never")
-    state["services"] = {**before, **rows}
+        up = ("up", "--wait", "--wait-timeout", "600", "--no-build", "--pull", "never")
+        if "audit" in rows and len(rows) > 1:
+            compose(owner, model, *up, "ingot-audit")
+        compose(owner, model, *up)
+    if retiring:
+        state["pending"]["retiring"] = True
+        save(store, state)
+        # 不使用全项目 prune。只允许移除当前实例中、版本与原记录匹配的审计服务。
+        retire_audit(args, owner, before["audit"])
+        if args.stack:
+            live_swarm(owner, target, {})
+        else:
+            live_compose(args.root, owner, target, {})
+    state.update(services=target, auditMode=mode)
     del state["pending"]
     save(store, state)
     print("受保护部署已完成，请复验业务和挂载。")
@@ -458,7 +518,7 @@ def main():
     parser.add_argument("command", choices=["check", "deploy", "rollback", "start", "stop", "restart", "status"])
     parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--state-dir", type=Path)
-    parser.add_argument("--service", choices=SERVICES)
+    parser.add_argument("--service", choices=ALL_SERVICES)
     credentials = parser.add_mutually_exclusive_group()
     credentials.add_argument("--identity", type=Path)
     credentials.add_argument("--passphrase-file", type=Path)

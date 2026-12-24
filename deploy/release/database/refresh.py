@@ -1,4 +1,4 @@
-"""从权威 SQL 在临时无网络 MySQL 实例逐步生成五库结构指纹。"""
+"""从权威 SQL 在临时无网络 MySQL 实例按初装清单生成各库结构指纹。"""
 import argparse
 import hashlib
 import json
@@ -9,9 +9,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/iam"))
 from isolated_mysql import IsolatedMysql
+from service_init import SEQUENCE
 
 DIGEST = lambda b: hashlib.sha256(b).hexdigest()
-DATABASES = ("iam", "auth", "member", "security", "file")
+DATABASES = tuple(json.loads(SEQUENCE)["databases"])
 
 
 def snapshot(mysql, db):
@@ -52,7 +53,7 @@ def main():
                 hashes[path] = DIGEST(raw)
                 sql = raw.decode()
                 # File 初装自带策略种子，建表使用实例默认引擎，不能用 ENGINE= 截断。
-                if db not in ("iam", "file"):
+                if db not in ("iam", "file", "audit"):
                     sql = "\n".join(re.findall(r"(?ims)^CREATE TABLE .*?^\) ENGINE=[^;]+;", sql))
                 mysql.sql(sql, "p5_" + db)
             seeds = {"iam": [iam["initialAccounts"]]}

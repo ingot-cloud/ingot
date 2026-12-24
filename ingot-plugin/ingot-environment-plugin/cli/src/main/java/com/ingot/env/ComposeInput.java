@@ -25,10 +25,10 @@ final class ComposeInput {
         require(PROFILES.contains(profile), "compose.resourceProfile 须为 " + PROFILES);
         var template = parse(file(root.resolve("deploy/services/env-templates/env." + profile + ".template")), profile);
         var allowed = new TreeSet<>(Set.of(PORT));
-        for (String service : SERVICES) {
+        for (String service : ALL_SERVICES) {
             String prefix = service.toUpperCase(Locale.ROOT);
             for (String field : List.of("_CPUS", "_MEMORY", "_REPLICAS"))
-                allowed.add(prefix + field);
+                if (!AUDIT.equals(service) || settings.containsKey(prefix + field)) allowed.add(prefix + field);
             // 缺省时沿用 Swarm 编排的预留，不为其他规格补写开发模板值。
             for (String suffix : List.of(CPU_RESERVATION, MEMORY_RESERVATION)) {
                 String key = prefix + suffix;

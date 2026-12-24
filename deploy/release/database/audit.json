@@ -1,0 +1,10 @@
+{
+  "base": {
+    "audit_event": "dcf73fb432e1094a21abd737205774134f0b13b01119a5555fea5f63906310cc"
+  },
+  "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
+  "migrations": {},
+  "sources": {
+    "databases/init/audit.sql": "dc27c1592091c13ba31b162cb2cebfff1f99c2922860b56ad797c4714d12ec2d"
+  }
+}

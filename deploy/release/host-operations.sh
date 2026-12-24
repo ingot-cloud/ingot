@@ -138,6 +138,13 @@ dispatch() {
     case "$verb" in
         report) printf '%s\n' "$1" >&5;;
         observe) snapshot;;
+        retire-audit)
+            [[ "$rec" =~ ^[a-f0-9]{64}$ ]] || return 1
+            local owned
+            owned=$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$instance-app" \
+                --filter "label=com.docker.compose.service=ingot-audit" --filter "label=io.ingot.instance=$owner_id") || return 1
+            [[ "$owned" == "$rec" ]] || return 1
+            docker stop "$rec" >/dev/null && docker rm "$rec" >/dev/null || return 1;;
         field-match) field_match "$@";;
         port) port_check "$1";;
         network) network_check "$1";;
@@ -161,7 +168,7 @@ dispatch() {
             [[ "$rec" =~ ^deploy-[a-f0-9]{24}$ ]] || return 1
             local action=$2; shift 2
             local -a args=(docker compose --project-name "$instance-app" --env-file /dev/null -f "$dest/releases/$rec/compose.json")
-            for svc in "$@"; do [[ "$svc" =~ ^ingot-(auth|bff|gateway|iam|member|file|security)$ ]] || return 1; done
+            for svc in "$@"; do [[ "$svc" =~ ^ingot-(audit|auth|bff|gateway|iam|member|file|security)$ ]] || return 1; done
             case "$action" in
                 config) "${args[@]}" config --quiet;;
                 up) "${args[@]}" up -d --no-deps --pull never --no-build "$@" >/dev/null;;

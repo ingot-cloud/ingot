@@ -1,0 +1,49 @@
+# 仅由 CENTRAL 交付包合入，使用内部服务名 ingot-audit。
+services:
+  ingot-audit:
+    image: ${REGISTRY_URL}/ingot/audit:${AUDIT_VERSION}
+    networks:
+      - extnet
+    env_file:
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/common.env
+      - ${INGOT_SERVICE_ENV_DIR-services-env}/audit.env
+    environment:
+      - AUDIT_BIND=0.0.0.0
+      - SERVER_PORT=5600
+      - MANAGEMENT_PORT=6600
+    volumes:
+      - ${DOCKER_VOLUME}:/ingot-data
+    deploy:
+      mode: replicated
+      replicas: ${AUDIT_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: '${AUDIT_CPUS:-2}'
+          memory: ${AUDIT_MEMORY:-1g}
+        reservations:
+          cpus: '${AUDIT_CPU_RESERVATION:-1}'
+          memory: ${AUDIT_MEMORY_RESERVATION:-1g}
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+      placement:
+        constraints:
+          - node.role == worker
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      update_config:
+        order: stop-first
+        parallelism: 1
+        delay: 30s
+        failure_action: rollback
+        monitor: 60s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -f http://localhost:6600/actuator/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s

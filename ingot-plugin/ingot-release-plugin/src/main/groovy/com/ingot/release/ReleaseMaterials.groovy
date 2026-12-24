@@ -8,7 +8,6 @@ import static com.ingot.release.ReleaseArchive.*
 
 /** 明确归集公共材料与可选组件；运行凭据由独立的受控快照进程处理。 */
 class ReleaseMaterials {
-    static final List SERVICES = ['auth','bff','file','gateway','iam','member','security'].asImmutable()
     static final List PROXY = ['nginx-domains.conf','nginx-ip.conf','application.locations.conf','application.security.conf','README.md']
     static final Map MIGRATIONS = [auth: com.ingot.bootstrap.InstallScripts.migrations('auth').collect { it.substring('databases/'.length()) },
                                     iam: com.ingot.bootstrap.InstallScripts.migrations('iam').collect { it.substring('databases/'.length()) }]
@@ -24,7 +23,7 @@ class ReleaseMaterials {
         Map shipped = catalog(repo).components
         def versions = [mysql:shipped.mysql.version, redis:shipped.redis.version, minio:'核对实例 API 及对象数据版本',
                         nacos:'3.x OpenAPI', 'xxl-job':'3.3.2']
-        def endpoints = [mysql:'可连通的五库地址及授权账号', redis:'认证地址及持久化策略',
+        def endpoints = [mysql:'所选服务可连通的数据库地址及授权账号', redis:'认证地址及持久化策略',
                          minio:'S3 API、bucket 和持久卷', nacos:'地址、namespace、Group 及读取权限',
                          'xxl-job':'调度中心地址及执行器网络']
         COMPONENTS.collectEntries { name ->
@@ -45,7 +44,7 @@ class ReleaseMaterials {
     }
 
     Map standard(Path dir, List<String> services) {
-        boolean full = ReleaseJob.scope(services) == 'full'
+        boolean full = job.scope(services) == 'full'
         def repo = job.repo
         def deploy = repo.resolve('deploy/services')
         ['README.md','SAME-ORIGIN-LOGIN.md','FILE-CENTER.md','services-env/README.md','preflight.py','runtime_env.py','direct_delivery.py','direct_material.py','swarm_deploy.py','swarm_capacity.py',
@@ -59,13 +58,19 @@ class ReleaseMaterials {
         }
         ['4c8g','8c16g','16c32g'].each { size ->
             def f = "env-templates/env.${size}.template"
-            copy(deploy.resolve(f),dir.resolve('services/' + f))
+            if ('audit' in services) {
+                put(dir, 'services/' + f, Files.readString(deploy.resolve(f)) + '\n# 集中审计\nAUDIT_VERSION=\n')
+            } else copy(deploy.resolve(f),dir.resolve('services/' + f))
         }
         services.each { s -> copy(deploy.resolve("run-${s}.sh"),dir.resolve("services/run-${s}.sh")) }
         ['docker-compose.yml','docker-compose.standalone.yml'].each { f ->
-            if (full) copy(deploy.resolve(f),dir.resolve('services/' + f))
+            if (full && !('audit' in services)) copy(deploy.resolve(f),dir.resolve('services/' + f))
             else {
                 Map model = yaml(deploy.resolve(f))
+                if ('audit' in services) {
+                    def audit = yaml(deploy.resolve("audit/" + f)).services
+                    model.services.putAll(audit)
+                }
                 model.services = model.services.findAll { k,v -> k in services.collect { 'ingot-' + it } }
                 check(model.services.size() == services.size(), '编排缺少所选服务')
                 model.services.values().each { svc ->
@@ -85,25 +90,39 @@ class ReleaseMaterials {
         def imports = services.collectEntries { s ->
             Path profile = job.options.session.modules[s].projectDir.toPath().resolve("src/main/resources/application-${job.env}.yml")
             def names = yaml(profile).spring.config.import.collect {
-                check(it.startsWith('optional:nacos:'), '无法识别的 Nacos 导入')
-                it.substring('optional:nacos:'.length()).replace('${spring.application.name}', 'in-service-' + s)
+                check(it ==~ /(?:optional:)?nacos:.+/, '无法识别的 Nacos 导入')
+                it.substring(it.indexOf('nacos:') + 'nacos:'.length()).replace('${spring.application.name}', 'in-service-' + s)
             }
             names.each { n -> check(n ==~ /in-[a-z-]+\.yml/ && Files.isRegularFile(repo.resolve("nacos/${group}/${n}")), 'Nacos Data ID 不完整') }
             [(s):names]
         }
         // Bootstrap fields are needed before any Data ID can be fetched.
         def bootstrapKeys = new TreeSet<String>()
+        bootstrapKeys.addAll(['AUDIT_MODE', 'AUDIT_ENDPOINT'])
         def variables = services.collectEntries { service ->
             def profile = job.options.session.modules[service].projectDir.toPath().resolve("src/main/resources/application-${job.env}.yml")
             bootstrapKeys.addAll(references(Files.readString(profile)))
             def keys = imports[service].collectMany { n -> references(Files.readString(repo.resolve("nacos/${group}/${n}"))) }.toSet()
+            if (job.options.auditMode == 'CENTRAL') {
+                if (service == 'audit') keys.addAll(references(Files.readString(profile.resolveSibling("application.yml"))))
+                if (service in ['iam','audit']) keys.add('AUDIT_IAM_KEY')
+                if (service in ['file','audit']) keys.add('AUDIT_FILE_KEY')
+            }
             [(service):keys]
         }
         put(dir,'services/runtime-templates/common.env.template',bootstrapKeys.collect { it + '=\n' }.join(''))
         variables.each { service, keys ->
             put(dir,"services/runtime-templates/${service}.env.template",(keys - bootstrapKeys).sort().collect { it + '=\n' }.join(''))
         }
-        put(dir,'nacos/requirements.json',json([group:group, imports:imports, source:'target-or-protected']))
+        def config = [group:group, imports:imports, source:'target-or-protected', auditMode:job.options.auditMode]
+        if ('audit' in services) {
+            def app = job.options.session.modules.audit.projectDir.toPath().resolve('src/main/resources/application.yml')
+            def datasource = yaml(app).spring.datasource
+            check(datasource.username == '${AUDIT_DATABASE_USER}' && datasource.password == '${AUDIT_DATABASE_PASSWORD}',
+                    '审计库凭据必须引用独立环境变量')
+            config.auditDatasource = datasource.subMap(['url', 'username', 'password'])
+        }
+        put(dir,'nacos/requirements.json',json(config))
         def requirements = [:]
         services.each { s ->
             List scripts = MIGRATIONS.getOrDefault(s, [])
@@ -113,7 +132,7 @@ class ReleaseMaterials {
                     dependency:'preserve-unselected-services', upgrade:'requires-verified-source-baseline']
         }
         copy(repo.resolve('deploy/release/database/history.sql'),dir.resolve('databases/history.sql'))
-        services.findAll { it in ['auth','iam','member','security','file'] }.each { service ->
+        services.findAll { it in com.ingot.bootstrap.InstallScripts.DATABASES }.each { service ->
             def contract = repo.resolve("deploy/release/database/${service}.json")
             def snapshot = read(contract)
             if (full) snapshot.sources.each { path, digest ->
@@ -126,6 +145,12 @@ class ReleaseMaterials {
         }
         if (full) {
             com.ingot.bootstrap.InstallScripts.load(repo).each { name, text ->
+                if (name == 'databases/init/audit.sql' && !('audit' in services)) return
+                if (name == 'databases/init/sequence.json' && !('audit' in services)) {
+                    def sequence = new groovy.json.JsonSlurper().parseText(text)
+                    sequence.databases.remove('audit')
+                    text = json(sequence)
+                }
                 relative(name)
                 put(dir, name, text)
             }

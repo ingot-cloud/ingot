@@ -2,13 +2,17 @@ package com.ingot.env;
 
 import at.favre.lib.crypto.bcrypt.BCrypt;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingot.bootstrap.InstallScripts;
 import com.ingot.bootstrap.SchemaGate;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,15 +75,26 @@ final class TargetInit {
         boolean adminPassword = !selected.adminPassword().isBlank();
         require(adminUser == adminPassword, "initialize 的管理账号和密码必须同时填写");
         Map<String, String[]> clients = Map.of();
-        for (String module : selected.databases()) {
+        boolean central = Files.isRegularFile(base.resolve(Outputs.runtimePath(AUDIT)));
+        var modules = new LinkedHashSet<>(selected.databases());
+        require(central || !modules.contains(AUDIT), "仅 CENTRAL 模式可初始化审计库");
+        if (central && InstallScripts.DATABASES.stream().filter(s -> !AUDIT.equals(s)).allMatch(modules::contains))
+            modules.add(AUDIT);
+        for (String module : modules) {
             Map<String, String> service = merged(module, common);
             String database = databaseName(module, service);
             String url = jdbcUrl(service, "", DEV.equals(env));
-            String user = credential(selected.adminUsername(), service.get("MYSQL_USERNAME"), "MySQL 账号");
-            String password = credential(selected.adminPassword(), service.get("MYSQL_PASSWORD"), "MySQL 密码");
+            // 新库的管理连接复用现有初始化入口，运行配置只包含独立账号。
+            var admin = AUDIT.equals(module) ? merged(IAM, common) : service;
+            String user = credential(selected.adminUsername(), admin.get("MYSQL_USERNAME"), "MySQL 账号");
+            String password = credential(selected.adminPassword(), admin.get("MYSQL_PASSWORD"), "MySQL 密码");
             if (AUTH.equals(module) && clients.isEmpty()) clients = clients();
             Map<String, String[]> oauth = clients;
             String result = DatabaseInstaller.apply(root, module, database, url, user, password, () -> platformHash(selected), oauth);
+            if (AUDIT.equals(module)) {
+                boolean managed = Boolean.TRUE.equals(json(OS.read(base.resolve(Store.MATERIAL))).get("managedAuditUser"));
+                auditAccount(service, database, url, user, password, managed);
+            }
             System.out.println(database + (SchemaGate.INITIALIZE.equals(result) ? " 已初装" : " 结构已一致，跳过"));
         }
     }
@@ -229,8 +244,43 @@ final class TargetInit {
         return parse(text, name + ".env");
     }
 
+    /** 只为本实例新生成的随机账号授权。已有账号仅验证连接，不重置密码或扩权。 */
+    private void auditAccount(Map<String, String> service, String database, String url,
+                              String admin, String secret, boolean managed) throws SQLException {
+        String user = service.get(AuditEnvironment.USER);
+        String password = service.get(AuditEnvironment.PASSWORD);
+        String target = jdbcUrl(service, database, DEV.equals(env));
+        try {
+            verifyAuditAccount(target, user, password);
+            return;
+        } catch (SQLException failure) {
+            if (!managed || failure.getErrorCode() != 1045 && failure.getErrorCode() != 1130) throw failure;
+        }
+        require(user.matches("ingot_audit_[a-f0-9]{16}"), "自动创建的审计账号名称不符");
+        String account = "'" + user + "'@'%'";
+        try (var connection = DriverManager.getConnection(url, admin, secret);
+             var create = connection.prepareStatement("CREATE USER " + account + " IDENTIFIED BY ?");
+             var grant = connection.createStatement()) {
+            create.setString(1, password);
+            create.execute();
+            grant.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON `" + database + "`.audit_event TO " + account);
+        }
+        verifyAuditAccount(target, user, password);
+    }
+
+    private static void verifyAuditAccount(String target, String user, String password) throws SQLException {
+        try (var connection = DriverManager.getConnection(target, user, password);
+             var statement = connection.createStatement()) {
+            statement.execute("SELECT event_id FROM audit_event WHERE 1=0");
+        }
+    }
+
     private static String databaseName(String module, Map<String, String> env) {
-        String name = IAM.equals(module) ? env.get(DATABASE) : env.getOrDefault(MYSQL_DATABASE, "ingot_" + module);
+        String name = switch (module) {
+            case IAM -> env.get(DATABASE);
+            case AUDIT -> env.getOrDefault(AuditEnvironment.DATABASE, "ingot_audit");
+            default -> env.getOrDefault(MYSQL_DATABASE, "ingot_" + module);
+        };
         require(name != null && name.matches("[A-Za-z0-9_-]{1,64}"), module + " 数据库名无效");
         return name;
     }

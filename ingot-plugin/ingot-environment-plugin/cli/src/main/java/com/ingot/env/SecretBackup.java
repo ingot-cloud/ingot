@@ -90,6 +90,7 @@ final class SecretBackup {
         var material = json(files.get(MATERIAL));
         var manifest = json(files.get(MANIFEST));
         var names = expected();
+        if (map(manifest.get(FILES)).containsKey(Outputs.runtimePath(AUDIT))) names.add(Outputs.runtimePath(AUDIT));
         if (restoring && !manifest.containsKey(FieldKeyRings.BINDING)) {
             for (String domain : FieldKeyRings.DOMAINS) {
                 String name = FieldKeyRings.fileName(domain);
@@ -117,7 +118,9 @@ final class SecretBackup {
 
     private Map<String, String> files(Path config) throws IOException {
         var result = new TreeMap<String, String>();
-        for (String name : expected()) {
+        var names = expected();
+        if (map(store.inspect().get(FILES)).containsKey(Outputs.runtimePath(AUDIT))) names.add(Outputs.runtimePath(AUDIT));
+        for (String name : names) {
             String value = OS.read(name.equals(DevSettings.FILE) ? config : store.path(name));
             require(value != null, "准备材料有缺失");
             result.put(name, value);
@@ -145,6 +148,7 @@ final class SecretBackup {
     private Map<String, String> unpack(byte[] data) throws IOException {
         var result = new TreeMap<String, String>();
         var allowed = expected();
+        allowed.add(Outputs.runtimePath(AUDIT));
         try (var in = new TarArchiveInputStream(new ByteArrayInputStream(data))) {
             TarArchiveEntry entry;
             while ((entry = in.getNextEntry()) != null) {

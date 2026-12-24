@@ -34,11 +34,12 @@
     "file_upload": "6c3cfca37f4ec700ecd14727efb1513c82ac07f1ff9745adcd4be5d2b147084c",
     "file_upload_part": "4fde4fd4a347fba7b1b3540a130be51d2f7ac3706f69e39466f52006df7ee076",
     "file_variant": "32a9ceee2f5c21a9c9ce7fdbb75011ac502e2d3391508a7891fbfa070f20337e",
-    "file_variant_put": "c4e77858af739a39ff91d5e6a8d2fd47959787acdcb21697e6939c6a10e2eb36"
+    "file_variant_put": "c4e77858af739a39ff91d5e6a8d2fd47959787acdcb21697e6939c6a10e2eb36",
+    "fw_audit_outbox": "0de57533abec970f5b2b3aff00e9fd6b888b40fdad5c9586cb9759e983ea5855"
   },
   "history": "9da43246f069a823d459d0953a4f064964f1fa13309848100cdaa1faf8a7017b",
   "migrations": {},
   "sources": {
-    "databases/init/file.sql": "758bf311af3837dac868f540598824e012f0bff64444bad03ae18faeb28349ab"
+    "databases/init/file.sql": "2041b2a8fdc143746eabbcc9b22f3f8a29fe533b1738063f9395858a63fbd3dc"
   }
 }

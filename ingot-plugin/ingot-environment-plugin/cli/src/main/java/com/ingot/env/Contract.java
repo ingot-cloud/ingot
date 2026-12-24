@@ -1,5 +1,7 @@
 package com.ingot.env;
 
+import com.ingot.declarations.Workspace;
+
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -27,7 +29,12 @@ final class Contract {
     static final String ACTIVE_KID = "active-kid", TRUSTED_ROOTS = "trusted-roots", KEY_SET = "key-set";
     static final String SUITE = "suite", PRIVATE_KEY = "private-key";
     static final String PUBLIC_KEY = "public-key", INCARNATION = "incarnation";
-    static final List<String> SERVICES = List.of(AUTH, BFF, GATEWAY, IAM, MEMBER, SECURITY_SERVICE, "file");
+    static final List<String> SERVICES = Workspace.BASE_SERVICES;
+    static final String AUDIT = Workspace.AUDIT;
+    // SERVICES 同时定义 Auth 的调用方。独立审计只使用按来源分配的凭据。
+    static final List<String> ALL_SERVICES = Workspace.SERVICES;
+    final List<String> services;
+    final String auditMode;
     static final Set<String> ENVS = Set.of(DEV, "test", "prod");
     static final Pattern REQUIRED = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)[}]");
     static final Pattern REFERENCE = Pattern.compile("[$][{]([A-Z][A-Z0-9_]*)(?=[:}])");
@@ -59,7 +66,7 @@ final class Contract {
     }
 
     static String module(String s) {
-        return "ingot-service/ingot-" + s + (Set.of(BFF, GATEWAY).contains(s) ? "" : "/ingot-" + s + "-provider");
+        return "ingot-service/ingot-" + s + (Set.of(BFF, GATEWAY, AUDIT).contains(s) ? "" : "/ingot-" + s + "-provider");
     }
 
     static List<String> names(Path root, String group) throws IOException {
@@ -71,6 +78,10 @@ final class Contract {
     }
 
     Contract(Path root, String env, Path source) throws IOException {
+        this(root, env, source, Map.of());
+    }
+
+    Contract(Path root, String env, Path source, Map<String, String> inputs) throws IOException {
         this.root = root;
         this.env = env;
         this.source = source;
@@ -104,7 +115,9 @@ final class Contract {
         for (var versions : List.of(ring, pairs))
             for (String name : versions.values())
                 require(keys.add(name), "不同版本须独立引用");
-        for (String s : SERVICES) profile(s, known);
+        auditMode = AuditEnvironment.mode(docs.get("in-common.yml"), inputs);
+        services = Workspace.services(auditMode);
+        for (String s : services) profile(s, known);
         roles();
     }
 
@@ -136,6 +149,7 @@ final class Contract {
 
     private static List<String> expectedImports(String s) {
         var names = switch (s) {
+            case AUDIT -> List.of("common");
             case "file" -> List.of("common", "bff-apps", "security-gateway", "database", "security-policy", "service-file");
             case AUTH -> List.of("common", "bff-apps", "database", "service-auth", "security-messages");
             case BFF -> List.of("common", "bff-apps", "security-crypto", "security-policy", "service-bff");
@@ -169,8 +183,13 @@ final class Contract {
         registered.addAll(keys);
         var names = refs(input, REFERENCE);
         require(registered.containsAll(names), s + " 快照含未登记变量");
+        require(Collections.disjoint(names, Set.of(AuditEnvironment.IAM_KEY, AuditEnvironment.FILE_KEY)),
+                "审计来源密钥不可通过公共配置分发");
+        if (services.contains(AUDIT)) names.addAll(AuditEnvironment.credentials(s));
         var expected = new HashSet<String>();
-        if (AUTH.equals(s)) {
+        if (AUDIT.equals(s)) {
+            require(Collections.disjoint(keys, names), "审计服务不接收业务身份材料");
+        } else if (AUTH.equals(s)) {
             expected.addAll(keys);
             expected.removeAll(pairs.values());
         } else expected.add(caller(s));
@@ -182,6 +201,8 @@ final class Contract {
         if (Set.of(AUTH, IAM).contains(s)) names.add(MODE);
         allowed.put(s, names);
         required.put(s, refs(input, REQUIRED));
+        if (services.contains(AUDIT)) required.get(s).addAll(AuditEnvironment.credentials(s));
+        if (AUDIT.equals(s)) return;
         var security = security(s);
         if (!AUTH.equals(s))
             require(Set.of("storage-mode").containsAll(map(security.getOrDefault("ledger", Map.of())).keySet()),

@@ -35,9 +35,9 @@ class ReleaseJob {
         return resolved
     }
 
-    static String scope(List services) {
+    String scope(List services) {
         if (!services) return 'components'
-        services == ReleaseMaterials.SERVICES ? 'full' : 'update-' + services.join('-')
+        services == com.ingot.declarations.Workspace.services(options.auditMode).sort(false) ? 'full' : 'update-' + services.join('-')
     }
 
     private static String platformId(List rows, String fallback = null) {
@@ -91,12 +91,13 @@ class ReleaseJob {
                 m.components.values().every { it.state == 'external' }, '已有标准包含客户材料声明')
         List rows = m.services
         def original = rows*.service
-        check(original && original == original.unique(false).sort(false) && ReleaseMaterials.SERVICES.containsAll(original) &&
+        check(m.getOrDefault('auditMode', 'LOCAL') == options.auditMode, '已有包与目标环境的审计模式不一致')
+        check(original && original == original.unique(false).sort(false) && options.session.enabled(env).containsAll(original) &&
                 (!services || original == services) && m.scope == scope(original) && m.platformId == platformId(rows), '已有包范围或平台映射不符')
         services = original
         check(!root.hasProperty('ingotBuildId') || root.property('ingotBuildId') == m.buildId, '已有包构建编号冲突')
         def overrides = root.providers.gradlePropertiesPrefixedBy('ingotPlatform.').get()
-        check(ReleaseMaterials.SERVICES.containsAll(overrides.keySet().collect { it.substring('ingotPlatform.'.size()) }), '未知的平台覆盖服务')
+        check(com.ingot.declarations.Workspace.SERVICES.containsAll(overrides.keySet().collect { it.substring('ingotPlatform.'.size()) }), '未知的平台覆盖服务')
         rows.each { r ->
             String target = overrides["ingotPlatform.${r.service}".toString()] ?: options.local('platforms.' + r.service) ?:
                     root.findProperty('ingotPlatform') ?: options.local('platform')
@@ -163,7 +164,7 @@ class ReleaseJob {
             if (choices.protect) startExporter(work)
         }
         def ends = components?.findAll { k,v -> v.state == 'included' }?.keySet() ?: []
-        root.logger.lifecycle("交付预检 ${env} ${scope(services)} ${platforms}，方式 ${choices.mode ?: actions}，交付 ${transport}，来源 ${reuse ? '可信标准包' : '本次检出'}，服务 ${services}，中间件 ${choices.middleware ?: []}，前端 ${ends}，推送 ${'Publish' in actions}")
+        root.logger.lifecycle("交付预检 ${env} ${scope(services)} 审计 ${options.auditMode} ${platforms}，方式 ${choices.mode ?: actions}，交付 ${transport}，来源 ${reuse ? '可信标准包' : '本次检出'}，服务 ${services}，中间件 ${choices.middleware ?: []}，前端 ${ends}，推送 ${'Publish' in actions}")
         if (!delivering || !options.exported()) finishPreparation()
     }
 
@@ -259,7 +260,7 @@ class ReleaseJob {
         }
         return """# Ingot ${m.version} ${m.environment} 交付包
 
-构建 ${m.buildId}，范围 ${m.scope}，方式 ${m.mode} / ${m.transport}，配置 `${configuration}`${fieldNote}。Git ${m.commit}，dirty=${m.dirty}。
+构建 ${m.buildId}，范围 ${m.scope}，审计 ${m.scope == 'components' ? '沿用实例' : m.getOrDefault('auditMode', 'LOCAL')}，方式 ${m.mode} / ${m.transport}，配置 `${configuration}`${fieldNote}。Git ${m.commit}，dirty=${m.dirty}。
 
 ## 运维开始
 
@@ -300,7 +301,7 @@ ${services}
         Map plan = plan()
         Map batch = read(output.resolve(".work/${env}/${plan.buildId}/plan.json"))
         Map manifest = [schema:1,kind:'standard',version:plan.rootVersion,environment:env,profile:env,
-                        buildId:plan.buildId,scope:scope(services),platformId:platformId(rows, plan.platform),transport:transport,
+                        buildId:plan.buildId,scope:scope(services),auditMode:options.auditMode,platformId:platformId(rows, plan.platform),transport:transport,
                         mode:transport.toUpperCase(Locale.ROOT),commit:plan.commit,dirty:plan.dirty,createdAt:batch.createdAt,
                         services:rows,tools:tools.collectInto(dir,transport),compatibility:compatibility,
                         environmentMaterial:[state:'external',source:'target'],phase:'P5',deploymentReady:true,

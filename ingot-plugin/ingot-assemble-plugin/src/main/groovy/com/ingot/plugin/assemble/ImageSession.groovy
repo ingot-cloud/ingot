@@ -85,13 +85,20 @@ class ImageSession {
         return Utils.resolveDockerCmd(module, module.extensions.getByName('ingotAssemble').docker.dockerCmd)
     }
 
-    List<String> selected() {
+    List<String> enabled(String env) {
+        def mode = release(env).getOrDefault('auditMode', 'LOCAL')
+        def configured = settings { Workspace.services(mode) }
+        return modules.keySet().findAll { it in configured }.toList()
+    }
+
+    List<String> selected(String env) {
         String scope = root.findProperty('ingotServices')
-        if (scope == null) return modules.keySet().toList()
+        if (scope == null) return enabled(env)
         if (scope == 'none') return []
         def items = scope.split(',', -1).collect { it.trim() }
-        require(items.every { modules.containsKey(it) } && items.unique(false).size() == items.size(),
-                "ingotServices 含空项、未知或重复服务。可选 ${modules.keySet()}")
+        def available = enabled(env)
+        require(items.every { it in available } && items.unique(false).size() == items.size(),
+                "ingotServices 含空项、未启用或重复服务。可选 ${available}")
         return items.sort()
     }
 
@@ -103,7 +110,7 @@ class ImageSession {
                     // 推送是常用入口。构建和导出由推送、交付自动带上，不占常用分组。
                     if (action == 'Push') group = 'ingot'
                     description = action == 'Push' ? "构建并推送所选服务的 ${suffix} 镜像" : "对选定服务执行 docker${action}${suffix}"
-                    dependsOn { selected().collect { modules[it].tasks.named("docker${action}${suffix}") } }
+                    dependsOn { selected(env).collect { modules[it].tasks.named("docker${action}${suffix}") } }
                 }
             }
         }
@@ -195,13 +202,12 @@ class ImageSession {
         ServiceImages.ENVIRONMENTS.each { env ->
             ['Build', 'Save', 'Push'].each { action ->
                 if (graph.hasTask(":ingot${action}${env.capitalize()}")) {
-                    require(selected().every { service -> active.any { it.service == service && it.env == env &&
+                    require(selected(env).every { service -> active.any { it.service == service && it.env == env &&
                             it.step == action.toLowerCase(Locale.ROOT) } }, '根镜像入口不能排除选定服务')
                 }
             }
         }
         if (!active) return
-        List<String> explicit = root.hasProperty('ingotServices') ? selected() : null
         root.providers.gradlePropertiesPrefixedBy('ingotPlatform.').get().keySet().each {
             require(modules.containsKey(it.substring('ingotPlatform.'.size())), 'ingotPlatform 指定了未知服务')
             platform(root.findProperty(it))
@@ -229,6 +235,8 @@ class ImageSession {
         pushing = active.findAll { it.step == 'push' }
         active.groupBy { it.env }.each { env, ops ->
             def services = ops.collect { it.service }.unique().sort()
+            List<String> explicit = root.hasProperty('ingotServices') ? selected(env) : null
+            require(enabled(env).containsAll(services), '所选镜像与环境审计模式不符')
             require(explicit == null || explicit == services, '模块镜像入口与 ingotServices 范围冲突')
             release(env).findAll { k,v -> k.startsWith('platforms.') }.each { k,v ->
                 require(modules.containsKey(k.substring('platforms.'.size())), 'env.gradle 的平台映射含未知服务')

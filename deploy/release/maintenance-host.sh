@@ -16,7 +16,7 @@ maintenance_run() {
         if [[ "$bff" == "$revision" ]]; then bff_cfg=$cfg; fi
     else [[ "$record" =~ ^deploy-[a-f0-9]{24}$ && "$bundle" =~ ^[a-f0-9]{64}$ ]] || return 1; fi
     [[ "$revision" =~ ^[0-9a-f]{64}$ &&
-       "$service" =~ ^(auth|iam|member|file|security|bff|gateway)$ ]] || return 1
+       "$service" =~ ^(audit|auth|iam|member|file|security|bff|gateway)$ ]] || return 1
     local -a private=() snapshots=()
     local field rel
     IFS=, read -r -a snapshots <<<"$imports"
@@ -29,6 +29,9 @@ maintenance_run() {
     for rel in runtime/common.env "runtime/$service.env"; do
         private+=(-v "$cfg/$rel:/cfg/$rel:ro")
     done
+    if [[ "$kind" == db && "$service" == audit && -f "$cfg/managed-audit-user" ]]; then
+        private+=(-v "$cfg/managed-audit-user:/cfg/managed-audit-user:ro")
+    fi
     if [[ "$kind" == db && "$service" == iam ]]; then
         private+=(-v "$cfg/compose.env:/cfg/compose.env:ro")
     fi

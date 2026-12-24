@@ -41,8 +41,8 @@ RELEASES = BASE / "releases"
 ARTIFACTS = BASE / "artifacts"
 REVISIONS = BASE / "config/revisions"
 PENDING = STATE / "pending.json"
-SERVICES = {"auth", "iam", "gateway", "security", "bff", "member", "file"}
-ORDER = ["security", "iam", "auth", "member", "file", "bff", "gateway"]
+ORDER = ["audit", "security", "iam", "auth", "member", "file", "bff", "gateway"]
+SERVICES = set(ORDER) - {"audit"}
 SIGNIN = {
     "platform-login",
     "platform-authorize",
@@ -77,7 +77,7 @@ def observe():
         need(len(fields) == 8, "实例下存在无法识别的容器")
         s, cid, image, status, health, started, owner, revision = fields
         s = s.removeprefix("ingot-")
-        need(s in SERVICES and s not in rows and owner == ctx.owner, "Compose 项目资源所有权或副本数冲突")
+        need(s in ORDER and s not in rows and owner == ctx.owner, "Compose 项目资源所有权或副本数冲突")
         rows[s] = dict(id=cid, image=image, status=status, health=health, started=started, revision=revision)
     return rows
 
@@ -132,19 +132,27 @@ def drift(previous, actual, skip=()):
             )
 
 
+def audit_mode(record):
+    # 旧版七服务包没有模式字段，按原默认 LOCAL 兼容。
+    mode = record.get("auditMode", "LOCAL")
+    need(mode in ("OFF", "LOCAL", "CENTRAL"), "未知审计模式")
+    return mode
+
+
 def validate_manifest(m):
     rows = m["services"]
     names = [r["service"] for r in rows]
+    enabled = SERVICES | ({"audit"} if audit_mode(m) == "CENTRAL" else set())
     need(
         m["schema"] == 1
         and m["environment"] == ctx.env == m["profile"]
         and m["transport"] in ("online", "offline")
-        and set(names) <= SERVICES
+        and set(names) <= enabled
         and names == sorted(set(names)),
         "包环境或服务范围无效",
     )
     if names:
-        scope = "full" if set(names) == SERVICES else "update-" + "-".join(names)
+        scope = "full" if set(names) == enabled else "update-" + "-".join(names)
     else:
         # 只带中间件或前端的包不改动任何服务。
         scope = "components"
@@ -190,6 +198,9 @@ def cfg_files(cfg):
 def configuration(m, previous, src):
     spec, _ = contract(PKG, m)
     need(ctx.input or m["environmentMaterial"]["state"] == "external", "受保护交付缺少解密输入")
+    if previous and audit_mode(previous) != audit_mode(m):
+        need(m["scope"] == "full", "切换审计模式需要全量包")
+        need(ctx.input, "切换审计模式需要对应的新配置")
     if ctx.input:
         collect(PKG, m, src)
     else:
@@ -245,6 +256,7 @@ def security_inputs(cfg, inputs):
             name: key(value)
             for name, value in env.items()
             if name.endswith(("_AUTHORITY_HMAC_KEY", "_MUTATION_HMAC_KEY"))
+            or name in ("AUDIT_IAM_KEY", "AUDIT_FILE_KEY")
         }
         keys = {}
         for name in files:
@@ -268,7 +280,10 @@ def preserve_keys(before, after):
 
 def compatible(rows):
     shared, used = {}, set()
+    audit_db = rows.get("audit", {}).get("targets", {}).get("audit/mysql")
     for s, row in rows.items():
+        if audit_db and s != "audit":
+            need(audit_db != row.get("targets", {}).get(s + "/mysql"), "审计库必须独立")
         for name, fingerprint in row.get("historical", {}).items():
             if name == "field/scope":
                 need(shared.setdefault(name, fingerprint) == fingerprint, "字段密钥作用域不一致")
@@ -345,6 +360,8 @@ def build_candidate(m, previous, src, compose, inputs, identity, targets, revisi
 
     models = yaml.safe_load((PKG / "services/docker-compose.standalone.yml").read_text())["services"]
     rows = copy.deepcopy(previous["services"]) if previous else {}
+    if audit_mode(m) != "CENTRAL":
+        rows.pop("audit", None)
     peers, historical = security_inputs(src, inputs)
     common = read_env(src / "runtime/common.env")
     nacos, fields = {}, {}
@@ -366,7 +383,7 @@ def build_candidate(m, previous, src, compose, inputs, identity, targets, revisi
         s = image["service"]
         allowance = m["compatibility"][s]
         migrations = {name: m["files"][name]["sha256"] for name in allowance.get("migrations", [])}
-        if previous:
+        if s in rows:
             preserve_keys(rows[s], historical[s])
             old = rows[s]["image"]["version"]
             need(
@@ -409,7 +426,8 @@ def assemble(m, previous, rows, identity):
     for n in ("platform", "tenant", "proxy"):
         if m["components"].get(n, {}).get("state") == "included":
             frontend[n] = dict(bundle=ctx.bundle, definition=m["components"][n])
-    result = dict(services=rows, incarnation=identity, frontend=frontend, tool=ctx.bundle)
+    mode = audit_mode(m if m["services"] else previous)
+    result = dict(services=rows, incarnation=identity, frontend=frontend, tool=ctx.bundle, auditMode=mode)
     if m.get("phase") == "P5":
         result["maintenanceProtocol"] = 1
         result["middleware"] = components.merge(m, previous, ctx.bundle)
@@ -539,7 +557,7 @@ def external(a, r, prior):
         incarnation=r["incarnation"],
         target=key(paths(r)),
         nacos=expected,
-        databases={s: "" for s in ("auth", "iam", "member", "security", "file")},
+        databases={s: "" for s in r["services"] if s not in ("bff", "gateway")},
         ledger="",
         switchStopped=False,
         compatible=False,
@@ -610,9 +628,13 @@ def proceed(a):
     )
     actual = observe()
     scope = a["selected"]
-    drift(prior, actual, scope)
+    retiring = "audit" in a["before"] and "audit" not in r["services"]
+    managed = set(scope) | ({"audit"} if retiring else set())
+    if retiring and ("audit" in actual or "audit" not in a["changed"]):
+        need(container_ids(actual).get("audit") == a["before"]["audit"], "待停用审计容器已变化")
+    drift(prior, actual, managed)
     need(
-        all(container_ids(actual).get(s) == v for s, v in a["before"].items() if s not in scope),
+        all(container_ids(actual).get(s) == v for s, v in a["before"].items() if s not in managed),
         "范围外容器身份或启动时间已变化",
     )
     for s in scope:
@@ -659,20 +681,30 @@ def proceed(a):
         if s not in scope:
             continue
         row = r["services"][s]
-        if live_matches(row, actual.get(s)) and actual[s]["status"] == "running":
-            continue
-        if s not in a["changed"]:
-            a["changed"].append(s)
-        journal(a, "replacing")
-        host("compose", a["id"], "up", "ingot-" + s)
+        if not (live_matches(row, actual.get(s)) and actual[s]["status"] == "running"):
+            if s not in a["changed"]:
+                a["changed"].append(s)
+            journal(a, "replacing")
+            host("compose", a["id"], "up", "ingot-" + s)
+        if s == "audit":
+            # 等接收端就绪后再替换事件来源。
+            deadline = time.monotonic() + ctx.timeout
+            while True:
+                live_audit = observe().get(s)
+                if live_matches(row, live_audit) and live_audit["health"] == "healthy":
+                    break
+                if time.monotonic() >= deadline:
+                    journal(a, "failed-health")
+                    raise Invalid("健康检查超时 audit")
+                time.sleep(ctx.interval)
     journal(a, "verifying")
     deadline = time.monotonic() + ctx.timeout
     streak = 0
     while True:
         actual = observe()
-        drift(prior, actual, scope)
+        drift(prior, actual, managed)
         need(
-            all(container_ids(actual).get(s) == v for s, v in a["before"].items() if s not in scope),
+            all(container_ids(actual).get(s) == v for s, v in a["before"].items() if s not in managed),
             "范围外容器已变化",
         )
         missing = [
@@ -687,9 +719,19 @@ def proceed(a):
             journal(a, "failed-health")
             raise Invalid("健康检查超时 " + ",".join(missing))
         time.sleep(min(ctx.interval, max(0, deadline - time.monotonic())))
+    if retiring and "audit" in actual:
+        need(container_ids(actual)["audit"] == a["before"]["audit"], "待停用审计容器已变化")
+        if "audit" not in a["changed"]:
+            a["changed"].append("audit")
+        journal(a, "retiring-audit")
+        host("retire-audit", actual["audit"]["id"])
+        del actual["audit"]
+        need(container_ids(observe()) == container_ids(actual), "停用审计服务后现场已变化")
     checks = {"affected-calls", "gateway-routing"}
     if set(scope) & {"gateway", "bff", "auth", "iam", "security"}:
         checks |= SIGNIN
+    if "audit" in managed:
+        checks.add("audit-mode-and-delivery")
     if "auth" in scope:
         checks.add("auth-ledger-readiness")
     if "iam" in scope:
@@ -813,8 +855,8 @@ def rollback(prior, active):
             all(
                 s not in actual
                 or (
-                    live_matches(attempted["services"][s], actual[s])
-                    or live_matches(prior["services"][s], actual[s])
+                    (s in attempted["services"] and live_matches(attempted["services"][s], actual[s]))
+                    or (s in prior["services"] and live_matches(prior["services"][s], actual[s]))
                 )
                 for s in allowed
             ),
@@ -833,7 +875,8 @@ def rollback(prior, active):
                 if h["id"] != prior["id"]
                 and (
                     not service
-                    or h["services"][service]["signature"] != prior["services"][service]["signature"]
+                    or (audit_mode(h) == audit_mode(prior) and service in h["services"]
+                        and h["services"][service]["signature"] != prior["services"][service]["signature"])
                 )
             ),
             None,
@@ -844,18 +887,22 @@ def rollback(prior, active):
         r["maintenanceProtocol"] = prior["maintenanceProtocol"]
         r["middleware"] = copy.deepcopy(prior.get("middleware", {}))
     if service:
+        need(audit_mode(old) == audit_mode(prior) and service in old["services"], "切换审计模式需要整套恢复")
         need(old["frontend"] == prior["frontend"], "前端变化需整套恢复或提供联动计划")
         r["services"][service] = copy.deepcopy(old["services"][service])
     need(old["incarnation"] == prior["incarnation"], "历史账本实例不同")
     selected = [service] if service else sorted(r["services"])
     for s in selected:
         latest = attempted if s in allowed else prior
-        retain_field(s, r["services"][s], latest["services"][s])
-        preserve_keys(prior["services"][s], r["services"][s]["historical"])
+        if s in latest["services"]:
+            retain_field(s, r["services"][s], latest["services"][s])
+        if s in prior["services"]:
+            preserve_keys(prior["services"][s], r["services"][s]["historical"])
     compatible(r["services"])
     validate_assets(r, selected)
     need(
         active
+        or audit_mode(r) != audit_mode(prior)
         or r["frontend"] != prior["frontend"]
         or any(r["services"][s]["signature"] != prior["services"][s]["signature"] for s in selected),
         "目标已生效，无需恢复",
@@ -986,7 +1033,7 @@ def execute():
         if ctx.op != "logs":
             drift(prior, actual, set(selected) if ctx.op == "start" else ())
             for s in selected:
-                need(s not in actual or live_matches(prior["services"][s], actual[s]), "服务身份漂移")
+                need(s not in actual or (s in prior["services"] and live_matches(prior["services"][s], actual[s])), "服务身份漂移")
             validate_assets(prior, selected)
             if ctx.op in ("start", "restart"):
                 ensure_images(prior, selected)
@@ -1018,7 +1065,7 @@ def execute():
     if ctx.ci:
         ci_authorization(m, prior, active)
     if ctx.op == "install":
-        need(m["scope"] == "full", "首次安装需要七服务全量包")
+        need(m["scope"] == "full", "首次安装需要对应审计模式的全量包")
         if prior and not active:
             need(prior["tool"] == ctx.bundle, "实例已安装，请使用 upgrade")
             drift(prior, observe())
@@ -1045,7 +1092,7 @@ def execute():
             if r.get("maintenanceProtocol"):
                 for kind in ("db", "nacos"):
                     for service, row, req, bff in change_plan.requests(
-                        kind, selected, r["services"], prior, lambda row: PKG, prior is None
+                        kind, selected, r["services"], prior, lambda row: PKG, prior is None, prior is not None
                     ):
                         req["record"] = "check"
                         actual = change_plan.probe(host, kind, service, row, "check", req, bff)

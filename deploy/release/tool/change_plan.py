@@ -27,7 +27,7 @@ def probe(host, kind, service, row, record, req, bff):
     need(False, service + " " + reply.get("error", "外部工具未返回结果"))
 
 
-def requests(kind, selected, services, prior, package, fresh):
+def requests(kind, selected, services, prior, package, fresh, upgrade=False):
     seen = set()
     for service in sorted(selected):
         row = services[service]
@@ -39,7 +39,8 @@ def requests(kind, selected, services, prior, package, fresh):
             service=service,
             imports=spec["imports"][service],
             group=group,
-            fresh=fresh,
+            fresh=fresh or (upgrade and kind == "db" and service == "audit" and prior is not None
+                            and service not in prior["services"] and set(selected) == set(services)),
             apply=False,
         )
         bff = "-"
@@ -164,6 +165,7 @@ def process(ctx, a, r, prior, artifacts, folder, host, authorize, pending):
                 prior,
                 lambda row: artifacts / row["bundle"],
                 a["kind"] == "install",
+                a["kind"] == "upgrade",
             ):
                 req["record"] = r["id"]
                 if bootstrap and kind == "nacos":

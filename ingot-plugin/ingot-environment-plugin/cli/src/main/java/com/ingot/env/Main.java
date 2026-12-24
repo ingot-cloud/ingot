@@ -112,9 +112,9 @@ public final class Main {
             return;
         }
         if (options.containsKey(PROCESS)) {
-            require(options.keySet().equals(Set.of(ENV, PROCESS, SERVICE, CONFIG)) && SERVICES.contains(options.get(SERVICE)),
+            require(options.keySet().equals(Set.of(ENV, PROCESS, SERVICE, CONFIG)) && ALL_SERVICES.contains(options.get(SERVICE)),
                     "直注需要 --env、--service、--config-dir");
-            var contract = new Contract(root, env, absolute(options.get(CONFIG)).toRealPath());
+            var contract = new Contract(root, env, absolute(options.get(CONFIG)).toRealPath(), System.getenv());
             new Environment(contract).process(options.get(SERVICE), System.getenv());
             System.out.println("单进程检查通过。跨服务配对仍需核对。" + STATUS);
             return;

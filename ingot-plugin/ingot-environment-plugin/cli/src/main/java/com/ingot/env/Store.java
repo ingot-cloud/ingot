@@ -30,7 +30,7 @@ final class Store {
         idea = root.resolve(".idea/runConfigurations");
         dev = DEV.equals(env);
         generated.add(runtimePath(COMMON));
-        for (String s : SERVICES) {
+        for (String s : ALL_SERVICES) {
             generated.add(runtimePath(s));
             if (dev) generated.add(ideaPath(s));
         }
@@ -110,6 +110,7 @@ final class Store {
         var manifest = raw == null ? Map.<String, Object>of() : json(raw);
         var previous = raw == null ? Map.<String, String>of() : strings(manifest.get("files"));
         var expected = new TreeSet<>(generated);
+        if (!previous.containsKey(runtimePath(AUDIT))) expected.removeAll(Set.of(runtimePath(AUDIT), ideaPath(AUDIT)));
         if (manifest.containsKey(DevSettings.STATE)
                 && DevSettings.Idea.DISABLED.name().equals(map(manifest.get(DevSettings.STATE)).get("idea")))
             expected.removeIf(k -> k.startsWith(IDEA));
@@ -182,6 +183,10 @@ final class Store {
                 && Files.notExists(base.resolve(PREVIOUS)) && Files.notExists(base.resolve(PENDING));
     }
 
+    private static boolean removable(String key) {
+        return key.startsWith(IDEA) || key.equals(runtimePath(AUDIT));
+    }
+
     void save(Map<String, String> files) throws IOException {
         var changes = new TreeMap<String, Object>();
         for (var entry : files.entrySet()) {
@@ -189,7 +194,7 @@ final class Store {
             String old = OS.read(path);
             if (Files.exists(path.getParent())) OS.verify(path.getParent());
             if (Objects.equals(entry.getValue(), old)) continue;
-            if (entry.getValue() == null) require(entry.getKey().startsWith(IDEA), "仅允许移除已托管运行项");
+            if (entry.getValue() == null) require(removable(entry.getKey()), "仅允许移除已托管运行项");
             var change = new TreeMap<String, Object>();
             change.put("before", old);
             change.put("after", entry.getValue());
@@ -223,7 +228,7 @@ final class Store {
             Path path = path(key), stage = path.resolveSibling(".ingot-" + id + "-" + path.getFileName());
             String next = (String) change.get("after");
             if (next != null) OS.recover(path, stage, next);
-            else require(change.containsKey("after") && key.startsWith(IDEA) && change.get("before") instanceof String,
+            else require(change.containsKey("after") && removable(key) && change.get("before") instanceof String,
                     "无效的运行项移除记录");
             String current = OS.read(path);
             if (next == null && current != null) {

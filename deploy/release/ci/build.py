@@ -12,7 +12,7 @@ import tempfile
 from handoff import Invalid, manifest, plain, read, require, segment, sha, stage, write
 
 SERVICES = {"auth", "iam", "member", "security", "gateway", "bff", "file"}
-PUBLIC = {"registry", "platform", "immutableTags"}
+PUBLIC = {"registry", "platform", "immutableTags", "envRoot"}
 CUSTOMER = {
     "customer",
     "deliveryBatch",
@@ -71,15 +71,16 @@ def choices(e):
     require(mode in (("OFFLINE", "ONLINE", "REUSE") if action == "deliver" else ("",)), "动作与交付模式冲突")
     selected = e.get("INGOT_SERVICES", "")
     services = selected.split(",") if selected else []
-    require(set(services) <= SERVICES and len(set(services)) == len(services), "服务范围无效")
+    require(set(services) <= SERVICES | {"audit"} and len(set(services)) == len(services), "服务范围无效")
     require(env != "prod" or e.get("CI_COMMIT_REF_PROTECTED") == "true", "PROD 需要受控来源")
     ids = [e["CI_" + v + "_ID"] for v in ("PROJECT", "PIPELINE", "JOB")]
     require(all(re.fullmatch(r"[0-9]+", i) for i in ids), "CI 来源编号无效")
     return env, action, mode, sorted(services), "ci-" + "-".join(ids)
 
 
-def service_scope(services):
-    return "full" if not services or set(services) == SERVICES else "update-" + "-".join(services)
+def service_scope(services, mode=None):
+    enabled = SERVICES | ({"audit"} if mode == "CENTRAL" or (mode is None and "audit" in services) else set())
+    return "full" if not services or set(services) == enabled else "update-" + "-".join(services)
 
 
 def push_results(work):
@@ -155,7 +156,8 @@ def build(e, audit):
         require(
             original["kind"] == "standard"
             and original["environment"] == env
-            and (not services or original["scope"] == scope),
+            and (not services or (original["scope"] == service_scope(services, original.get("auditMode", "LOCAL"))
+                                  and [row["service"] for row in original["services"]] == services)),
             "复用来源环境或范围不符",
         )
         scope, build_id = original["scope"], original["buildId"]
@@ -186,8 +188,14 @@ def build(e, audit):
     audit["phase"] = "handoff"
     kind = "delivery" if action == "deliver" else "standard"
     pattern = "deliveries/*/*" if kind == "delivery" else "standard"
-    results = list(work.glob(f"{env}/*/{segment(build_id)}/*/*/{scope}/{pattern}/result.json"))
+    # 显式选择七个基础服务时，范围由 Gradle 实际读取的模式决定。
+    scopes = {scope}
+    if mode != "REUSE" and set(services) == SERVICES:
+        scopes.add(service_scope(services, "CENTRAL"))
+    results = [p for name in scopes for p in work.glob(f"{env}/*/{segment(build_id)}/*/*/{name}/{pattern}/result.json")]
     require(len(results) == 1, "本次作业的发布结果缺失或不唯一")
+    scope = results[0].relative_to(work).parts[5]
+    audit["scope"] = scope
     report = stage(
         results[0],
         Path("output/ci-transfer"),

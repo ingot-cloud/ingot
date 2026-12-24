@@ -1,5 +1,6 @@
 {
   "base": {
+    "fw_audit_outbox": "0de57533abec970f5b2b3aff00e9fd6b888b40fdad5c9586cb9759e983ea5855",
     "fw_file_binding": "8c460487b4407e98b4868ff83057fb6d27182d071ee2578f3d5ce59793b71cad",
     "fw_file_nonce": "3b6c78880ea08cc01ea56ff631d27fc5583f1cff8078ee382e9f3e47c3214f9a",
     "fw_file_operation": "ebdb6e5f4abbbdac68ae913183434c6baeec090868791abb01293c020d156333",
@@ -20,8 +21,8 @@
     "iam_audience_department": "1e264897d19bf45dd8030cbbc61617a96eb6dd0cdd9fe30ba655b34e7df40ad1",
     "iam_audience_group": "6435ea5b8d9f20a9a2528b6f3da91249a567f414870d4c96d036e741960eb848",
     "iam_audience_member": "15638f71afbad43019307943d5b81c91d7eaafae658ef72e17351df2386773ef",
-    "iam_authorization_audit": "8d1d5fec5cfd1f4f366e48bcf05a8871046563c5b70afc61a041ee7b1ad22e66",
-    "iam_authorization_audit_archive": "4048c76ba27537653940374624b311bb8971df9b7761653159d9eef67c9072ad",
+    "iam_authorization_audit": "098af52868e2987e09a135602d7e76b8e02f533aef202ce80da4270800833284",
+    "iam_authorization_audit_archive": "d1479080e3e6226df60550bb5924cbce632ef51a49c547bdfe245a6f1415e870",
     "iam_default_policy_revision": "6eb51c4722f3cba8689cb988d16b8a96278f0b9418df3ce5dbd546a630a4380c",
     "iam_delegation_action_ceiling": "8ea0fe0604abe0c63d5d8265281730d33ca19e5f03fffbc5e1e27303ff56f851",
     "iam_delegation_grant": "69ff5aa2b1ca61d883b8c73475462a0668f4658207ace560c5f842ba8d2d2bec",
@@ -81,10 +82,11 @@
     }
   },
   "sources": {
+    "databases/audit/outbox.sql": "881b5e337d63bef36b67039f02a055e85808d7593aae027929054b85fa0645fd",
     "databases/iam/001_identity.sql": "0a15faa16c058dbadb2c97d67d2b9fe4da24d686fff97dee4c4844f781f844b5",
     "databases/iam/002_catalog_role.sql": "7b8340b21c17469ce477e4090c46bba796a8621c42fe2612e9224e40d6a24bd5",
     "databases/iam/003_assignment_delegation.sql": "831ef720e8181ebf24c0895c47f5a4868694132e010608ebdb734c15b57ed31c",
-    "databases/iam/004_policy_audit_migration.sql": "e9e70a61ce2a99a1a1b9f8c5d94a1e119b12acc450f51745315f7ffa734a43d8",
+    "databases/iam/004_policy_audit_migration.sql": "ba203e51ca7db2ba0024bbe0adbf04484807ea9dc4a5e6d5b9dcd6187dc63636",
     "databases/iam/005_auxiliary.sql": "1e24c4ea059e57fce53020265248294c5c952d73467ebfe831d02bb0e1cd82e1",
     "databases/iam/006_bootstrap.sql": "9260678c14e086d197a584da39be2b9cfaccdc106f2a81d286addd9c0e22fffd",
     "databases/iam/007_initial_platform_account.sql": "2f1be3563b6739c80bf45bdafdb7c946d25fb0da440e1ef529e0a5a0d52592f7",

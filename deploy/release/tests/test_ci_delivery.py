@@ -33,6 +33,10 @@ class Delivery(unittest.TestCase):
 
         previous = "gateway,auth,iam,security,member,bff"
         self.assertEqual(scope("file"), "update-file")
+        self.assertEqual(scope("audit"), "update-audit")
+        self.assertEqual(scope(previous + ",file,audit"), "full")
+        self.assertEqual(service_scope(sorted((previous + ",file").split(",")), "CENTRAL"),
+                         "update-auth-bff-file-gateway-iam-member-security")
         self.assertEqual(scope(previous), "update-auth-bff-gateway-iam-member-security")
         self.assertEqual(scope(previous + ",file"), "full")
         self.assertEqual(scope(""), "full")
@@ -96,6 +100,8 @@ class Delivery(unittest.TestCase):
                        frontendTrust=str(self.base / "policy.json"), frontend={})
         props = profile_properties(profile, "deliver", "REUSE", audit)
         self.assertEqual(props["envRoot"], str(self.base))
+        self.assertEqual(profile_properties({"envRoot": str(self.base)}, "package", "", {})["envRoot"],
+                         str(self.base))
         self.assertEqual(props["frontendTrust"], profile["frontendTrust"])
         self.assertNotIn("frontend", props)
         self.assertEqual(props["ageTool"], str(tool.resolve()))

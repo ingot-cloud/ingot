@@ -14,7 +14,7 @@ import static com.ingot.env.Contract.*;
 import static com.ingot.env.Formats.*;
 
 /**
- * <p>从通过本地一致性检查的七服务分发结果生成脱敏清单。外部凭据单列复核，不推断线上生效状态。</p>
+ * <p>从通过本地一致性检查的服务分发结果生成脱敏清单。外部凭据单列复核，不推断线上生效状态。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -44,8 +44,9 @@ final class SecretInventory {
         var holders = new TreeMap<String, List<String>>();
         var names = new TreeSet<>(CREDENTIALS);
         names.addAll(c.keys);
+        if (c.services.contains(AUDIT)) names.addAll(AuditEnvironment.CREDENTIALS);
         for (String name : names) {
-            holders.put(name, SERVICES.stream().filter(s -> rows.get(s).containsKey(name)).toList());
+            holders.put(name, c.services.stream().filter(s -> rows.get(s).containsKey(name)).toList());
         }
         report.put("holders", holders);
         var directions = new TreeMap<String, List<String>>();

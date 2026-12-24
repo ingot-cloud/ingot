@@ -16,6 +16,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / p) for p in ("deploy/release/tool", "deploy/services", "services-env")]
+import direct_delivery
+import direct_material
 import instance
 import materials
 import preflight
@@ -94,20 +96,26 @@ class FieldDelivery(unittest.TestCase):
         self.enterContext(patch.object(instance, "ctx", self.ctx, create=True))
         self.enterContext(patch.object(materials, "CREDENTIAL", self.credential))
 
-    def prepare(self, env="test", suite="SM4GCM"):
+    def prepare(self, env="test", suite="SM4GCM", audit_mode="LOCAL"):
         self.ctx.env = env
         self.base = self.work / "environment" / env
-        self.base.mkdir(mode=0o700, parents=True)
+        self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.audit_mode = audit_mode
         self.fx.configure(f"mode = 'NEW'; fieldCrypto {{ suite = '{suite}' }}",
-                          dict(fixture.INPUT, NACOS_SERVER_ADDR="fixture:8848"), path=self.base / "env.gradle")
+                          dict(fixture.INPUT, NACOS_SERVER_ADDR="fixture:8848", AUDIT_MODE=audit_mode), path=self.base / "env.gradle")
         self.fx.cmd("setup", "--env", env, "--env-root", self.base.parent)
 
     def export(self, services=instance.SERVICES, mode="PUBLIC_KEY", version="1"):
         selected = sorted(services)
         env = self.ctx.env
         requirements = self.pkg / "nacos/requirements.json"
-        materials.write(requirements, dict(group=env.upper()+"_GROUP",
-                                          imports={s: preflight.profile(s, env)[0] for s in selected}))
+        spec = dict(group=env.upper()+"_GROUP", auditMode=self.audit_mode,
+                    imports={s: preflight.profile(s, env)[0] for s in selected})
+        enabled = instance.SERVICES | ({"audit"} if self.audit_mode == "CENTRAL" else set())
+        if "audit" in selected:
+            app = ROOT / preflight.module("audit") / "src/main/resources/application.yml"
+            spec["auditDatasource"] = preflight.load_yaml(app.read_text(), "audit")["spring"]["datasource"]
+        materials.write(requirements, spec)
         if mode == "PASSPHRASE":
             self.credential.write_text(secrets.token_urlsafe(36))
         credential = self.credential if mode == "PASSPHRASE" else self.recipient
@@ -122,7 +130,7 @@ class FieldDelivery(unittest.TestCase):
                     fieldKeys=sorted(set(selected) & materials.FIELD_SERVICES),
                     sha256=materials.filehash(self.source), file="protected/environment.tar.age")
         return dict(schema=1, phase="P5", environment=env, profile=env, transport="offline",
-                    scope="full" if set(selected) == instance.SERVICES else "update-" + "-".join(selected),
+                    auditMode=self.audit_mode, scope="full" if set(selected) == enabled else "update-" + "-".join(selected),
                     services=[dict(service=s, imageId="sha256:"+materials.key([s, version]),
                                    platform=self.ctx.platform, version=version) for s in selected],
                     components={}, tools=[dict(platform=self.ctx.platform, imageId=self.ctx.tool)],
@@ -154,6 +162,60 @@ class FieldDelivery(unittest.TestCase):
                                 input=stream.getvalue(), capture_output=True, check=True)
         self.source.write_bytes(result.stdout)
         info["sha256"] = materials.filehash(self.source)
+
+    def test_audit_full_upgrade_and_partial_scope(self):
+        resources = preflight.module("audit") / "src/main/resources"
+        shutil.copytree(ROOT / resources, self.fx.root / resources)
+        for name in ("docker-compose.yml", "docker-compose.standalone.yml"):
+            target = self.pkg / "services" / name
+            doc = preflight.load_yaml(target.read_text(), name)
+            optional = preflight.load_yaml((fixture.DEPLOY / "audit" / name).read_text(), name)
+            doc["services"].update(optional["services"])
+            target.write_text(json.dumps(doc))
+        self.prepare()
+        original = self.export()
+        local = instance.candidate(original, None, True)
+        materials.write(self.pkg / "manifest.json", dict(original, kind="delivery"))
+        direct_baseline = direct_material.collect_release(self.pkg, {}, "docker-compose.yml")["rows"]
+        self.prepare(audit_mode="CENTRAL")
+        with self.assertRaisesRegex(materials.Invalid, "全量包"):
+            instance.candidate(self.export(["iam"]), local, True)
+        central = self.export(instance.ORDER)
+        self.assertEqual(central["scope"], "full")
+        upgraded = instance.candidate(central, local, True)
+        self.assertEqual(upgraded["auditMode"], "CENTRAL")
+        audit = upgraded["services"]["audit"]
+        self.assertEqual(audit["targets"]["audit/mysql"], ["mysql-db", 3306, "ingot_audit"])
+        self.assertTrue((self.revisions / audit["config"] / "managed-audit-user").is_file())
+        self.assertNotIn("ports", audit["model"])
+        materials.write(self.pkg / "manifest.json", dict(central, kind="delivery"))
+        for stack in (False, True):
+            template = "docker-compose.yml" if stack else "docker-compose.standalone.yml"
+            data = direct_material.collect_release(self.pkg, direct_baseline, template)
+            args = SimpleNamespace(stack=stack, internal_gateway=stack, root=self.work,
+                                   data_dir="/srv/data", virtual_host="")
+            for row in data["rows"].values():
+                row["image"] = "fixture:1"
+            direct = direct_delivery.model_for(args, data, self.ctx.owner, data["rows"])
+            self.assertEqual(len(direct["services"]), 8)
+            self.assertNotIn("ports", direct["services"]["ingot-audit"])
+            self.assertNotIn("AUDIT_DATABASE_PASSWORD", data["values"]["iam"])
+            self.assertNotIn("AUDIT_IAM_KEY", data["values"]["file"])
+        for service in ("iam", "audit"):
+            partial = self.export([service], version="2")
+            self.assertEqual(partial["scope"], "update-" + service)
+            result = instance.candidate(partial, upgraded, True)
+            for other in set(instance.ORDER) - {service}:
+                self.assertEqual(result["services"][other], upgraded["services"][other])
+        self.prepare(audit_mode="OFF")
+        with self.assertRaisesRegex(materials.Invalid, "全量包"):
+            instance.candidate(self.export(["iam"]), upgraded, True)
+        off = instance.candidate(self.export(), upgraded, True)
+        self.assertEqual(off["auditMode"], "OFF")
+        self.assertEqual(set(off["services"]), instance.SERVICES)
+        self.prepare(audit_mode="CENTRAL")
+        again = instance.candidate(self.export(instance.ORDER), off, True)
+        self.assertEqual(again["services"]["audit"]["inputs"], audit["inputs"])
 
     def test_full_and_update(self):
         self.prepare()

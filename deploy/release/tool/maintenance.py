@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 from urllib.parse import parse_qs, urlsplit
-from materials import need, Invalid, Unavailable, interpolate
+from materials import read, need, Invalid, Unavailable, interpolate
 from urllib.error import HTTPError, URLError
 import pymysql
 from database import Database
@@ -24,6 +24,9 @@ def run(req):
         if service == "iam":
             env["IAM_DATABASE"] = verify_iam(read_env(cfg / "compose.env"), env)
         database = {}
+        if service == "audit":
+            database = read(Path("/release/nacos/requirements.json"))["auditDatasource"]
+            req["managedAuditUser"] = (cfg / "managed-audit-user").is_file()
         for item in req["imports"]:
             doc = yaml.safe_load((cfg / "nacos" / req["group"] / item).read_text())
             database.update(doc.get("spring", {}).get("datasource", {}))

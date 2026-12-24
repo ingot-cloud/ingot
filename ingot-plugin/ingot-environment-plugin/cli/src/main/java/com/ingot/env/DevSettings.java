@@ -26,7 +26,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
             "nacos", Map.of("serverAddr", Contract.ADDRESS, "namespace", Contract.NAMESPACE,
                     "username", "NACOS_USERNAME", "password", "NACOS_PASSWORD"),
             "mysql", Map.of("host", "MYSQL_HOST", "port", "MYSQL_PORT", "username", "MYSQL_USERNAME",
-                    "password", "MYSQL_PASSWORD", "iamDatabase", DATABASE,
+                    "password", "MYSQL_PASSWORD", "iamDatabase", DATABASE, "auditDatabase", AuditEnvironment.DATABASE,
                     "authDatabase", scopedInput(AUTH, MYSQL_DATABASE),
                     "memberDatabase", scopedInput(MEMBER, MYSQL_DATABASE),
                     "fileDatabase", scopedInput("file", MYSQL_DATABASE),
@@ -51,7 +51,7 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
     /**
      * <p>显式初始化选择。缺省分组不连接数据库或 Nacos。</p>
      *
-     * @param databases 要处理的 iam、auth、member、security、file
+     * @param databases 要处理的业务库和可选的 audit 库
      * @param present 配置文件里是否写了 initialize 分组的字段
      * @author jy
      * @since 1.0.0
@@ -159,8 +159,8 @@ record DevSettings(Mode mode, Path runtime, Path config, Idea idea, String confi
         for (String name : picked.getOrDefault("databases", "").split(",")) {
             String database = name.trim();
             if (database.isEmpty()) continue;
-            require(Set.of("iam", "auth", "member", "security", "file").contains(database) && seen.add(database),
-                    "initialize.databases 只能填写 iam、auth、member、security、file，且不能重复");
+            require(com.ingot.bootstrap.InstallScripts.DATABASES.contains(database) && seen.add(database),
+                    "initialize.databases 只能填写 iam、auth、member、security、file、audit，且不能重复");
             databases.add(database);
         }
         String password = picked.getOrDefault("platformPassword", "");

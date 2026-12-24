@@ -21,6 +21,8 @@ class ReleaseOptions {
         prefs = session.release(env)
     }
 
+    String getAuditMode() { prefs.getOrDefault('auditMode', 'LOCAL') }
+
     Object local(String field) { prefs[field] }
 
     Object option(String key, String field, Object fallback = null) {
@@ -48,11 +50,11 @@ class ReleaseOptions {
      */
     List<String> scope(boolean reuse) {
         List explicit = null
-        if (root.hasProperty('ingotServices')) explicit = session.selected()
-        else if (local('delivery.services') != null) explicit = names(local('delivery.services'), session.modules.keySet(), 'delivery.services')
+        if (root.hasProperty('ingotServices')) explicit = session.selected(env)
+        else if (local('delivery.services') != null) explicit = names(local('delivery.services'), session.enabled(env), 'delivery.services')
         check(!reuse || explicit == null || !explicit.empty, 'REUSE 不能指定空服务范围，请改用 OFFLINE 或 ONLINE')
         if (explicit != null) return explicit
-        return reuse ? [] : session.modules.keySet().toList().sort()
+        return reuse ? [] : session.enabled(env)
     }
 
     /** 本次选中的中间件。 */

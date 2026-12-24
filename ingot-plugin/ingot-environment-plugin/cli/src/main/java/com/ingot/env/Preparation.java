@@ -71,7 +71,7 @@ final class Preparation {
             if (!store.dev) System.out.println("编排输入 " + store.base.resolve(ComposeInput.FILE));
             if (settings.idea() != Idea.DISABLED) {
                 String group = settings.idea() == Idea.SPRING_BOOT ? "Spring Boot" : "Application";
-                System.out.println("刷新 IDEA，选择 Ingot DEV 的七个独立运行项。Services 未显示时用 + → Run Configuration → " + group);
+                System.out.println("刷新 IDEA，选择 Ingot DEV 的对应运行项。Services 未显示时用 + → Run Configuration → " + group);
             }
             System.out.println("首次部署请核对数据库、账本和 14 个 Data ID " + store.base.resolve("nacos").resolve(group(env)));
         }
@@ -79,7 +79,7 @@ final class Preparation {
     }
 
     private void requireEmptyOutputs() {
-        for (String owner : SERVICES)
+        for (String owner : ALL_SERVICES)
             require(Files.notExists(store.base.resolve(owner + ".env")), "发现已有运行材料，请成套导入");
         for (String name : List.of(MATERIAL, MANIFEST, PREVIOUS, RUNTIME, "nacos", FieldKeyRings.DIRECTORY, COMMON + ".env"))
             require(Files.notExists(store.base.resolve(name)), "已有环境请恢复或导入原材料");
@@ -143,7 +143,13 @@ final class Preparation {
         Path source = absolute(selected).toRealPath();
         require(!source.startsWith(store.base.resolve(RUNTIME)) && !source.startsWith(store.base.resolve("nacos")),
                 "请使用独立基础快照");
-        var c = new Contract(store.root, env, source);
+        inputs = new TreeMap<>(inputs);
+        if (importing) {
+            var common = parse(file(folder.resolve(COMMON + ".env")), COMMON);
+            if (common.containsKey(AuditEnvironment.MODE))
+                inputs.putIfAbsent(AuditEnvironment.MODE, common.get(AuditEnvironment.MODE));
+        }
+        var c = new Contract(store.root, env, source, inputs);
         var environment = new Environment(c);
         Environment.Imported imported = null;
         if (importing) {
@@ -175,6 +181,7 @@ final class Preparation {
             keys.put(caller("file"), Base64.getEncoder().encodeToString(secret));
             material.put(KEYS, keys);
         }
+        AuditEnvironment.prepare(c, inputs, material, !checking && !importing);
         var next = new TreeMap<String, Object>();
         String inputText = env(inputs);
         require(Formats.parse(inputText, INPUT).equals(inputs), "接入值不能无损生成 inputs.env");
@@ -196,6 +203,10 @@ final class Preparation {
         var snapshot = render(c, material);
         var keys = strings(material.get(KEYS));
         var rows = environment.expand(inputs);
+        if (c.services.contains(AUDIT)) {
+            var credentials = strings(material.get(AUDIT));
+            rows.forEach((s, row) -> AuditEnvironment.credentials(s).forEach(k -> row.put(k, credentials.get(k))));
+        }
         rows.forEach((s, row) -> {
             keys.forEach((k, v) -> {
                 if (c.allowed.get(s).contains(k)) row.put(k, v);
@@ -228,8 +239,9 @@ final class Preparation {
         var hashes = new TreeMap<String, String>();
         files.forEach((k, v) -> hashes.put(k, hash(v)));
         updates.putAll(files);
-        if (settings.idea() == Idea.DISABLED && manifest.containsKey(FILES))
-            strings(manifest.get(FILES)).keySet().stream().filter(k -> k.startsWith(Outputs.IDEA))
+        if (manifest.containsKey(FILES))
+            strings(manifest.get(FILES)).keySet().stream().filter(k -> !files.containsKey(k)
+                            && (k.startsWith(Outputs.IDEA) || k.equals(Outputs.runtimePath(AUDIT))))
                     .forEach(k -> updates.put(k, null));
         next.put(IDENTITY, identity(material));
         next.put(FILES, hashes);

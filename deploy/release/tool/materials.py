@@ -206,6 +206,9 @@ def collect(pkg, manifest, dst):
             encoded = json.dumps(record["files"], sort_keys=True, indent=2) + "\n"
             need(digest(encoded.encode()) == info["configVersion"], "私有配置版本不符")
             (dst / "incarnation").write_text(record["instance"])
+            if record.get("managedAuditUser") is True:
+                need("audit" in spec["imports"], "托管审计账号不在本包范围内")
+                (dst / "managed-audit-user").touch(mode=0o600)
 
 
 def interpolate(text, values):
@@ -224,6 +227,10 @@ def validate_config(pkg, manifest, cfg):
 
     spec, names = contract(pkg, manifest)
     common = read_env(cfg / "runtime/common.env")
+    mode = manifest.get("auditMode", "LOCAL")
+    need(mode == spec.get("auditMode", "LOCAL") == common.get("AUDIT_MODE", "LOCAL"),
+         "交付包与运行配置的审计模式不一致")
+    need(not preflight.AUDIT_CREDENTIALS.intersection(common), "审计凭据不能放入共享配置")
     compose = read_env(cfg / "compose.env")
     configs, environments, signatures, docs = {}, {}, {}, {}
     for service, imports in spec["imports"].items():
@@ -239,6 +246,19 @@ def validate_config(pkg, manifest, cfg):
         rel = [f"nacos/{spec['group']}/{name}" for name in imports]
         content = [preflight.load_yaml((cfg / n).read_text(), n) for n in rel]
         need(all(isinstance(d, dict) for d in content), "Nacos 快照格式无效")
+        configured = preflight.effective_field(content, ("ingot", "audit", "mode"), "LOCAL")
+        need(variables.get("AUDIT_MODE", "LOCAL") == mode == interpolate(configured, variables)
+             and "INGOT_AUDIT_MODE" not in variables, "审计模式与公共配置不一致")
+        if mode == "CENTRAL" and service in ("file", "iam"):
+            endpoint = preflight.effective_field(content, ("ingot", "audit", "endpoint"), "")
+            uri = urlsplit(interpolate(endpoint, variables))
+            need(uri.scheme in ("http", "https") and uri.hostname
+                 and uri.hostname not in ("localhost", "127.0.0.1", "0.0.0.0", "::1")
+                 and not uri.username and not uri.password, "请配置容器可达的 AUDIT_ENDPOINT")
+        if service == "audit":
+            need(not any(k.startswith("SPRING_DATASOURCE_") for k in variables)
+                 and not any("datasource" in d.get("spring", {}) for d in content), "审计库须使用独立配置")
+            content.insert(0, {"spring": {"datasource": spec["auditDatasource"]}})
         configs[service] = (json.dumps(content), content)
         environments[service] = variables
         docs[service] = content
@@ -254,7 +274,11 @@ def validate_config(pkg, manifest, cfg):
     if (cfg / "incarnation").is_file():
         ledger_ids.add((cfg / "incarnation").read_text())
     need(len(ledger_ids) <= 1, "配置来自不同账本实例")
-    return compose, signatures, next(iter(ledger_ids), ""), targets(docs, environments)
+    addresses = targets(docs, environments)
+    if "audit/mysql" in addresses:
+        need(all(addr != addresses["audit/mysql"] for name, addr in addresses.items()
+                 if name.endswith("/mysql") and name != "audit/mysql"), "审计库必须独立")
+    return compose, signatures, next(iter(ledger_ids), ""), addresses
 
 
 def targets(docs, environments):

@@ -32,6 +32,8 @@ final class Environment {
     Map<String, String> databaseInputs(Map<String, String> requested, String previous, boolean newInstance) {
         var inputs = new TreeMap<>(requested);
         var old = previous == null ? Map.<String, String>of() : parse(previous, INPUT);
+        if (old.containsKey(AuditEnvironment.DATABASE))
+            inputs.putIfAbsent(AuditEnvironment.DATABASE, old.get(AuditEnvironment.DATABASE));
         for (String service : List.of(AUTH, IAM, MEMBER, SECURITY_SERVICE, "file")) {
             boolean iam = IAM.equals(service);
             String key = iam ? DATABASE : MYSQL_DATABASE;
@@ -50,14 +52,17 @@ final class Environment {
 
     Map<String, Map<String, String>> assign(Map<String, String> inputs) {
         var rows = new TreeMap<String, Map<String, String>>();
-        SERVICES.forEach(s -> rows.put(s, new TreeMap<>()));
+        c.services.forEach(s -> rows.put(s, new TreeMap<>()));
         for (boolean scoped : List.of(false, true))
             for (var entry : inputs.entrySet()) {
                 String key = entry.getKey(), value = entry.getValue();
                 int cut = key.lastIndexOf("__");
                 if ((cut >= 0) != scoped) continue;
                 String name = scoped ? key.substring(cut + 2) : key;
-                var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)
+                // 暂停集中模式时保留可选地址和库名，不把它们写进业务进程。
+                if (!scoped && !c.services.contains(AUDIT)
+                        && Set.of(AuditEnvironment.DATABASE, "AUDIT_BIND").contains(name)) continue;
+                var targets = c.services.stream().filter(s -> c.allowed.get(s).contains(name)
                         && (!scoped || key.substring(0, cut).equals(s.toUpperCase(Locale.ROOT)))).toList();
                 require(!targets.isEmpty() && !c.keys.contains(name) && !(scoped && Set.of(GROUP, NAMESPACE).contains(name)),
                         INPUT + " " + key + " 未登记或不允许覆盖");
@@ -85,6 +90,11 @@ final class Environment {
             conditions(s, row).forEach((k, active) -> {
                 if (!active) row.remove(k);
             });
+            if (!"LOCAL".equals(c.auditMode)) row.put(AuditEnvironment.MODE, c.auditMode);
+            if (!DEV.equals(c.env) && c.services.contains(AUDIT)) {
+                row.putIfAbsent("AUDIT_ENDPOINT", "http://ingot-audit:5600");
+                if (AUDIT.equals(s)) row.putIfAbsent("MYSQL_HOST", "mysql-db");
+            }
             row.putIfAbsent(GROUP, c.group);
             row.putIfAbsent(NAMESPACE, "ingot");
             if (DEV.equals(c.env)) row.putIfAbsent(ADDRESS, "localhost:8848,localhost:18848,localhost:28848");
@@ -98,10 +108,14 @@ final class Environment {
         conditions(s, row).forEach((k, on) -> {
             if (on) names.add(k);
         });
-        if (beforeGeneration) names.removeAll(c.keys);
+        if (beforeGeneration) {
+            names.removeAll(c.keys);
+            names.removeAll(AuditEnvironment.CREDENTIALS);
+        }
         var missing = names.stream().filter(n -> row.getOrDefault(n, "").isBlank()
                 || PLACEHOLDER.matcher(row.get(n)).find()).toList();
         require(missing.isEmpty(), s + " 请补齐 " + missing);
+        if (!beforeGeneration && c.services.contains(AUDIT)) AuditEnvironment.validate(s, row);
         require(c.group.equals(row.getOrDefault(GROUP, c.group)), s + " NACOS_GROUP 冲突");
         require(c.env.equals(row.getOrDefault("SPRING_PROFILES_ACTIVE", c.env)), s + " profile 冲突");
         require(row.getOrDefault("SPRING_APPLICATION_JSON", "").isEmpty(), s + " 请移除额外 Spring JSON 覆盖");
@@ -123,13 +137,15 @@ final class Environment {
     void process(String s, Map<String, String> row) throws IOException {
         FieldKeyRings.process(c, s, row);
         var allowed = c.allowed.get(s);
+        require(allowed != null, "当前模式没有启用此服务");
         var expected = new TreeSet<>(c.keys);
         expected.retainAll(allowed);
         var all = new HashSet<String>();
         c.allowed.values().forEach(all::addAll);
         for (String name : row.keySet()) {
-            if (c.keys.contains(name) || all.contains(name) && name.matches(".*(PASSWORD|SECRET|ACCESS_KEY|FC1_[A-Z_]+_KEY).*")
-                    || name.matches("(SPRING_CLOUD_NACOS_|SPRING_DATASOURCE_|SPRING_CONFIG_|INGOT_SECURITY_).*"))
+            if (AuditEnvironment.CREDENTIALS.contains(name) || c.keys.contains(name)
+                    || all.contains(name) && name.matches(".*(PASSWORD|SECRET|ACCESS_KEY|FC1_[A-Z_]+_KEY).*")
+                    || name.matches("(SPRING_CLOUD_NACOS_|SPRING_DATASOURCE_|SPRING_CONFIG_|INGOT_AUDIT_|INGOT_SECURITY_).*"))
                 require(allowed.contains(name), s + " 进程含越权变量或直接覆盖 " + name);
         }
         validate(s, row, false);
@@ -152,7 +168,7 @@ final class Environment {
         var rows = assign(filled);
         var keys = new TreeMap<String, String>();
         var files = new TreeMap<String, String>();
-        var origins = new ArrayList<>(SERVICES);
+        var origins = new ArrayList<>(c.services);
         origins.addFirst(COMMON);
         for (String origin : origins) {
             Path path = folder.resolve(origin + ".env");
@@ -163,6 +179,7 @@ final class Environment {
             if (!COMMON.equals(origin)) {
                 var expected = new TreeSet<>(c.keys);
                 expected.retainAll(c.allowed.get(origin));
+                if (c.services.contains(AUDIT)) expected.addAll(AuditEnvironment.credentials(origin));
                 expected.removeIf(k -> !values.getOrDefault(k, "").isBlank() && !PLACEHOLDER.matcher(values.get(k)).find());
                 require(expected.isEmpty(), path.getFileName() + " 缺少配套材料 " + expected);
             }
@@ -177,10 +194,11 @@ final class Environment {
                         continue;
                     }
                 }
-                var targets = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)
+                var targets = c.services.stream().filter(s -> c.allowed.get(s).contains(name)
                         && (COMMON.equals(origin) || origin.equals(s))).toList();
                 require(!targets.isEmpty(), origin + ".env " + name + " 未登记或超出服务范围");
                 if (value.isEmpty() || PLACEHOLDER.matcher(value).find()) continue;
+                require(!COMMON.equals(origin) || !AuditEnvironment.CREDENTIALS.contains(name), "审计凭据请按服务提供");
                 if (c.keys.contains(name)) {
                     require(!COMMON.equals(origin), name + " 请按服务提供");
                     put(keys, name, value);
@@ -191,7 +209,7 @@ final class Environment {
         var names = new TreeSet<String>();
         rows.values().forEach(row -> names.addAll(row.keySet()));
         for (String name : names) {
-            var owners = SERVICES.stream().filter(s -> c.allowed.get(s).contains(name)).toList();
+            var owners = c.services.stream().filter(s -> c.allowed.get(s).contains(name)).toList();
             var values = owners.stream().map(s -> rows.get(s).get(name)).distinct().toList();
             if (values.size() == 1) merged.put(name, values.getFirst());
             else for (String s : owners)
@@ -199,6 +217,7 @@ final class Environment {
                     merged.put(scopedInput(s, name), rows.get(s).get(name));
         }
         var material = Materials.of(c, (String) c.ledger.get(INCARNATION), keys);
+        AuditEnvironment.prepare(c, merged, material, false);
         return new Imported(merged, material, fingerprint(files));
     }
 

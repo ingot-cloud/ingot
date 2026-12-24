@@ -64,18 +64,29 @@ def verify(args):
     assert services == sorted(set(services))
     assert bool([n for n in index if n.startswith("databases/init/")]) == (m["scope"] == "full")
     all_services = {"auth", "bff", "file", "gateway", "iam", "member", "security"}
+    mode = m.get("auditMode", "LOCAL")
+    assert mode in ("LOCAL", "OFF", "CENTRAL")
+    if mode == "CENTRAL":
+        all_services.add("audit")
+    assert set(services) <= all_services
     assert (set(services) == all_services) == (m["scope"] == "full")
     if services:
-        imports = json.loads(data["nacos/requirements.json"])["imports"]
+        requirements = json.loads(data["nacos/requirements.json"])
+        assert requirements.get("auditMode", "LOCAL") == mode
+        assert ("auditDatasource" in requirements) == ("audit" in services)
+        imports = requirements["imports"]
         assert set(imports) == set(services)
         if "file" in services:
             assert "in-service-file.yml" in imports["file"]
     if m["scope"] == "full":
         assert len({n for names in imports.values() for n in names}) == 14
         assert "databases/init/sequence.json" in index
-        for name in ("auth", "iam", "member", "security", "file"):
+        for name in all_services - {"bff", "gateway"}:
             assert f"databases/init/{name}.sql" in index
             assert f"databases/contracts/{name}.json" in index
+    for name in ("services/run-audit.sh", "services/runtime-templates/audit.env.template", "databases/contracts/audit.json"):
+        assert (name in index) == ("audit" in services)
+    assert ("databases/init/audit.sql" in index) == (m["scope"] == "full" and mode == "CENTRAL")
     if "file" in services:
         assert "databases/contracts/file.json" in index
         for name in ("run-file.sh", "runtime-templates/file.env.template", "file_pool.py",

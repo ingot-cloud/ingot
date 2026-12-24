@@ -12,7 +12,7 @@ import yaml
 from materials import Invalid, Unavailable, filehash, key, need, read
 
 HISTORY = "ingot_schema_history"
-DBS = {"auth", "iam", "member", "security", "file"}
+DBS = {"audit", "auth", "iam", "member", "security", "file"}
 BASELINE = "initial-v1"
 
 
@@ -48,6 +48,9 @@ class Database:
     def __init__(self, req, env, root):
         self.req, self.root = req, root
         self.module = req["service"]
+        self.audit_account = None
+        if self.module == "audit" and req.get("managedAuditUser"):
+            self.audit_account = (env["AUDIT_DATABASE_USER"], env["AUDIT_DATABASE_PASSWORD"])
         need(self.module in DBS, "未知受管业务库")
         host, port, self.name = req["address"]
         ident(self.name)
@@ -200,7 +203,7 @@ class Database:
                 )
 
     def shared_install(self, tables, live):
-        if not (self.req["fresh"] and self.files and HISTORY in tables):
+        if self.module == "audit" or not (self.req["fresh"] and self.files and HISTORY in tables):
             return False
         # 只允许同一初装记录已经核验的兄弟模块占用此新库。
         rows = self.query("SELECT DISTINCT module,deployment,status FROM ingot_schema_history")
@@ -211,7 +214,7 @@ class Database:
             return False
         known = {}
         for module, _, _ in rows:
-            need(module in DBS, "共享库存在未知模块")
+            need(module in DBS and module != "audit", "共享库存在未知模块或独立审计库")
             contract = read(self.root / f"databases/contracts/{module}.json")
             objects = contract["base"].copy()
             for m in contract["migrations"].values():
@@ -316,6 +319,13 @@ class Database:
         _, actual = self.snapshots()
         need(actual == self.contract["base"], "初装结构与权威结构不同")
         self.seeds(initial=True)
+        if self.module == "audit" and self.audit_account:
+            # 仅初装新库时为受保护快照中自动生成的随机账号授权。冲突时停止，不接管已有账号。
+            user, password = self.audit_account
+            need(re.fullmatch(r"ingot_audit_[a-f0-9]{16}", user), "托管审计账号名称不符")
+            self.query("CREATE USER %s@%s IDENTIFIED BY %s", (user, "%", password))
+            self.query("GRANT SELECT, INSERT, UPDATE, DELETE ON " + ident(self.name) + ".audit_event TO %s@%s",
+                       (user, "%"))
 
     def apply(self, approved):
         lock = "ingot-db-" + key(self.name.lower())[:48]

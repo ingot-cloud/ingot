@@ -24,7 +24,7 @@ public final class SetupSmoke {
                 nacos { username = 'test'; password = '%s' }
                 redis { password = 'redis' }
                 mysql { username = 'db'; password = 'example' }
-                minio { accessKey = 'sample'; secretKey = 'sample' }
+                minio { endpoint = 'http://fixture:9000'; accessKey = 'sample'; secretKey = 'sample' }
             }
             """.formatted(VALUE).replace("\n", "\r\n");
     private static final String CUSTOM_DATABASES = "iamDatabase = 'fixture_iam'; authDatabase = 'fixture_auth'; "
@@ -60,9 +60,9 @@ public final class SetupSmoke {
         }
         for (String size : List.of("4c8g", "8c16g", "16c32g"))
             copy(root, ROOT.resolve("deploy/services/env-templates/env." + size + ".template"));
-        for (String s : List.of("auth", "iam", "member", "security", "file", "gateway", "bff")) {
+        for (String s : List.of("auth", "iam", "member", "security", "file", "gateway", "bff", "audit")) {
             Path module = ROOT.resolve("ingot-service/ingot-" + s);
-            if (!Set.of("gateway", "bff").contains(s)) module = module.resolve("ingot-" + s + "-provider");
+            if (!Set.of("gateway", "bff", "audit").contains(s)) module = module.resolve("ingot-" + s + "-provider");
             for (String file : List.of("application.yml", "application-dev.yml", "application-test.yml", "application-prod.yml"))
                 copy(root, module.resolve("src/main/resources").resolve(file));
         }
@@ -120,6 +120,54 @@ public final class SetupSmoke {
                     .contains("MYSQL_DATABASE=fixture_" + service), "incorrect custom database for " + service);
         require(Files.readString(base.resolve("runtime/iam.env")).contains("IAM_DATABASE=fixture_iam"),
                 "incorrect custom IAM database");
+    }
+
+    private static void auditModes(Path parent) throws Exception {
+        Path root = checkout(parent, "审计 DEV");
+        String central = DATA.replace("mysql {", "overrides { AUDIT_MODE = 'CENTRAL' }\n    mysql { auditDatabase = 'fixture_audit';");
+        Path config = root.resolve(CONFIG);
+        gradle(root, false, SETUP);
+        Path runtime = root.resolve(DEV + "runtime");
+        Path idea = root.resolve(".idea/runConfigurations/Ingot_DEV_audit.xml");
+        Files.writeString(config, DATA);
+        gradle(root, true, SETUP);
+        require(Files.notExists(runtime.resolve("audit.env")), "local created audit service");
+        Files.writeString(config, central);
+        gradle(root, true, SETUP);
+        gradle(root, true, CHECK);
+        String audit = Files.readString(runtime.resolve("audit.env"));
+        require(audit.contains("AUDIT_DATABASE=fixture_audit") && audit.contains("AUDIT_DATABASE_PASSWORD=")
+                && !audit.contains("MYSQL_PASSWORD=") && Files.readString(idea).contains("InAuditApplication"),
+                "missing isolated audit credentials or launch file");
+        for (String service : List.of("common", "auth", "iam", "member", "security", "file", "gateway", "bff")) {
+            String row = Files.readString(runtime.resolve(service + ".env"));
+            require(!row.contains("AUDIT_DATABASE_PASSWORD="), "audit credentials leaked");
+            for (String source : List.of("iam", "file")) {
+                String key = "AUDIT_" + source.toUpperCase(Locale.ROOT) + "_KEY=";
+                String entry = audit.lines().filter(line -> line.startsWith(key)).findFirst().orElseThrow();
+                require(row.contains(key) == service.equals(source) && (!service.equals(source) || row.contains(entry)),
+                        "unexpected audit key scope");
+            }
+        }
+        Path imported = checkout(parent, "导入审计 DEV");
+        gradle(imported, false, SETUP);
+        Files.writeString(imported.resolve(CONFIG), "ingotEnvironment { mode = 'IMPORT'; importDir = '"
+                + root.resolve(DEV).toString().replace('\\', '/') + "' }");
+        gradle(imported, true, SETUP);
+        gradle(imported, true, CHECK);
+        require(audit.equals(Files.readString(imported.resolve(DEV + "runtime/audit.env"))), "audit import drift");
+        Files.writeString(config, central.replace("CENTRAL", "OFF"));
+        gradle(root, true, SETUP);
+        gradle(root, true, CHECK);
+        require(Files.notExists(runtime.resolve("audit.env")) && Files.notExists(idea)
+                && !Files.readString(runtime.resolve("file.env")).contains("AUDIT_FILE_KEY"), "disabled audit credentials");
+        Files.writeString(config, central.replace("auditDatabase = 'fixture_audit';", ""));
+        gradle(root, true, SETUP);
+        gradle(root, true, CHECK);
+        require(audit.equals(Files.readString(runtime.resolve("audit.env"))), "audit material rotated");
+        Files.writeString(config, central.replace("AUDIT_MODE", "FILE__AUDIT_MODE"));
+        gradle(root, false, SETUP);
+        require(audit.equals(Files.readString(runtime.resolve("audit.env"))), "invalid scope modified runtime");
     }
 
     private static void releaseEnvironments(Path parent, Path root) throws Exception {
@@ -208,6 +256,7 @@ public final class SetupSmoke {
     }
 
     private static void exercise(Path parent) throws Exception {
+        auditModes(parent);
         Path first = checkout(parent, "独立 DEV");
         gradle(first, true, "help");
         require(Files.notExists(first.resolve(DEV)), "ordinary Gradle invocation wrote DEV");

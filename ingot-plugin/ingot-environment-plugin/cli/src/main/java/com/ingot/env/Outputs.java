@@ -69,7 +69,7 @@ final class Outputs {
                   </configuration>
                 </component>
                 """.formatted(MANAGED_MARK, TITLE + s, spring ? "SpringBootApplicationConfigurationType" : "Application",
-                spring ? "Spring Boot" : "Application", module(s).replace('/', '.'),
+                spring ? "Spring Boot" : "Application", module(s).replace('/', '.') + (AUDIT.equals(s) ? "-service" : ""),
                 spring ? "SPRING_BOOT_MAIN_CLASS" : "MAIN_CLASS_NAME", s,
                 s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1), module(s),
                 spring ? "ACTIVE_PROFILES" : "VM_PARAMETERS", spring ? DEV : "-Dspring.profiles.active=dev", entries);
@@ -81,7 +81,7 @@ final class Outputs {
             if (Files.notExists(dir)) continue;
             try (var stream = Files.newDirectoryStream(dir, dir.equals(idea) ? "*.xml" : "*.run.xml")) {
                 for (Path path : stream) {
-                    if (!dir.equals(idea) || SERVICES.stream().noneMatch(s -> path.getFileName().toString()
+                    if (!dir.equals(idea) || ALL_SERVICES.stream().noneMatch(s -> path.getFileName().toString()
                             .equals(ideaPath(s).substring(IDEA.length())))) files.add(path);
                 }
             }
@@ -98,7 +98,7 @@ final class Outputs {
                     if (reader.next() != XMLStreamConstants.START_ELEMENT || !"configuration".equals(reader.getLocalName()))
                         continue;
                     String name = reader.getAttributeValue(null, "name");
-                    require(SERVICES.stream().noneMatch(s -> (TITLE + s).equals(name)), "IDEA 同名配置冲突，请另存 " + path);
+                    require(ALL_SERVICES.stream().noneMatch(s -> (TITLE + s).equals(name)), "IDEA 同名配置冲突，请另存 " + path);
                 }
                 reader.close();
             } catch (XMLStreamException e) {
