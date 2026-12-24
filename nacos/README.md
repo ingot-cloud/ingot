@@ -109,9 +109,9 @@
 
 先准备 DEV_GROUP 中匹配版本的配置、Redis、MinIO 和相应数据库；在 in-database.yml 显式选择实际存储模式，本机单库使用 standalone。Auth 仍需要已迁移并初始化的持久账本，IAM需要安全变更结果表；两模式均检查落盘、UTC与时钟。普通 dev 不自动建表或初始化；只连通数据库或添加模式字段不代表账本已就绪。
 
-在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成七个独立 dev 运行项。下表供核对每个进程的实际输入。
+在 IDEA 运行根项目 Gradle 任务 `ingotSetupDev`，或使用 `services-env/setup.sh`、Windows 的 `services-env/setup.bat`，按[手册](../services-env/README.md)生成七个基础 DEV 运行项，CENTRAL 还生成审计服务运行项。下表供核对每个进程的实际输入。
 
-五个数据库服务的目标库都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security、File 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
+五个基础库及可选审计库（`auditDatabase`）都可在 `env.gradle` 的 `mysql` 分组配置。新建环境采用各自的 `ingot_*` 默认名，已有环境沿用原库名。Setup 把解析后的 IAM 库名显式写入运行材料，Auth、Member、Security、File 的自定义库名作为各自进程的 `MYSQL_DATABASE` 下发。 [库名字段与默认值](../services-env/README.md#全新独立-dev)
 
 | IDE 入口 | 在通用项之外添加 |
 |---|---|
@@ -122,6 +122,7 @@
 | InMemberApplication | MYSQL 凭据；MEMBER_AUTHORITY_HMAC_KEY；HYBRID 私钥、对应的 File 业务密钥 |
 | InSecurityApplication | MYSQL 凭据；SECURITY_AUTHORITY_HMAC_KEY |
 | InFileApplication | MYSQL 凭据、FILE_AUTHORITY_HMAC_KEY，按启用能力补齐独立入口、来源及存储配置 |
+| InAuditApplication（仅 CENTRAL） | 独立审计库凭据和两份来源密钥。IAM 和 File 分别持有本来源密钥，BFF 不持有来源密钥 |
 
 DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sentinel`，事件父目录 `${user.home}/.ingot/security-recording/spool`；BFF 有自己的可写目录特例。可用 LOG_PATH、SENTINEL_LOG_DIR、SECURITY_EVENT_SPOOL_DIRECTORY 或 BFF_SECURITY_SPOOL_DIRECTORY 覆盖。spool 运行时追加 application.name；同服务多实例必须用独立父目录/卷，迁移不能删除旧状态。
 
@@ -201,7 +202,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 ## 平台操作审计与文件日志
 
-通过[环境初始化](../services-env/README.md#可选审计服务)的 `AUDIT_MODE` 统一选择模式。[in-common.yml](./DEV_GROUP/in-common.yml) 的 `ingot.audit.mode` 引用这一变量。缺省为 `LOCAL`。直接编辑 YAML 时使用带引号的值，例如 `mode: "OFF"`，避免被解析为布尔值。模式在启动时确定，变更后统一重启 IAM、File、BFF 和已部署的审计服务。前端通过 BFF 读取能力与授权范围，无需构建不同版本。
+通过[环境初始化](../services-env/README.md#可选审计服务)的 `AUDIT_MODE` 统一选择模式。[in-common.yml](./DEV_GROUP/in-common.yml) 的 `ingot.audit.mode` 引用这一变量。缺省为 `LOCAL`。保留 `mode: ${AUDIT_MODE:LOCAL}`。初始化、交付与预检均校验此引用，不在 YAML 或单个服务中另设模式。模式在启动时确定，变更后统一重启 IAM、File、BFF 和已部署的审计服务。前端通过 BFF 读取能力与授权范围，无需构建不同版本。
 
 | 模式 | 业务审计写入与查询 | 额外部署 |
 | --- | --- | --- |
@@ -209,7 +210,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `LOCAL` | IAM、File 分别在业务库保存和查询，平台按已授权来源切换 | 无 |
 | `CENTRAL` | 两个服务在业务事务内登记待发事件，异步送达独立的 `ingot_audit` 库。平台具备两项权限时可查看「全部」 | [审计服务、建表和回退步骤](../ingot-service/ingot-audit/README.md) |
 
-**升级时保留现场期限**。将原 `in-service-iam.yml` 与 `in-service-file.yml` 的 `audit-retention` 配置按原层级移入 `in-common.yml`，清除重复覆盖。两个模式沿用同一套天数。前端只展示期限。租户授权审计使用独立配置。安全事件不参加以下过期任务。
+**升级时保留现场期限**。将原 `in-service-iam.yml` 与 `in-service-file.yml` 的 `audit-retention` 配置按原层级移入 `in-common.yml`，清除重复覆盖。两个模式沿用同一套天数。前端只展示期限。组织操作审计使用独立配置。安全事件不参加以下过期任务。
 
 | Data ID | 配置项 | 默认天数 | 范围 |
 | --- | --- | ---: | --- |
@@ -247,7 +248,7 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 ## 新项目文件接入
 
-先按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)核对交付范围、五库初始化、入口与回退条件。三组模板的 `FC1_ENABLED`、`FC1_BUSINESS_ENABLED`、`FC1_MANAGEMENT_ENABLED` 均默认 true。独立部署时由拓扑覆盖各池开关并开启隔离。仅设置这三个开关无法代替证书、凭据、站点映射和接收端隔离。本机见 [DEV 文件入口](../services-env/README.md#dev-文件入口)。
+先按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)核对交付范围、所选库的初始化、入口与回退条件。三组模板的 `FC1_ENABLED`、`FC1_BUSINESS_ENABLED`、`FC1_MANAGEMENT_ENABLED` 均默认 true。独立部署时由拓扑覆盖各池开关并开启隔离。仅设置这三个开关无法代替证书、凭据、站点映射和接收端隔离。本机见 [DEV 文件入口](../services-env/README.md#dev-文件入口)。
 
 平台治理默认启用。使用新库的 IAM 和 File 初始化脚本，部署含文件管理、文件策略、存储管理、文件回收站、文件操作日志和分享管理的平台前端及配套入口。分享管理另受分享开关控制。先就绪 File，再启动 IAM 并刷新平台会话。一级「文件中心」按可见子页显示，保留原页面地址。回收站要求文件读取及回收两项，分享关闭时最多显示五页。目录不授予内容访问或其他操作。关闭时先收回写操作并停自动清理，再关闭 File 和 IAM 的管理开关。管理关闭时不再提供匿名公开地址。保留治理记录、禁用状态和已经排队的作业，重新启用前核对作业队列。
 

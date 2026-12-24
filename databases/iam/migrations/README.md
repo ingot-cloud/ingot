@@ -209,6 +209,14 @@ python3 tools/iam/schema_key_upgrade.py --database ingot_iam --defaults-file /ab
 
 [升级脚本](041_platform_audit_retention.sql) 在暂停所有旧版写入时执行。脚本新建归档表和分配来源表，按旧审计回填，并更新平台审计菜单名称。请核对平台分配与来源记录的覆盖率，检查原有本人授权排除和创建人显示。已有操作记录不在升级期间删除。使用 [恢复脚本](041_platform_audit_retention.rollback.sql) 前请阅读[保留与回滚说明](../../../nacos/README.md#平台操作审计与文件日志)。
 
+## 042 租户审计保留期限
+
+在 041 之后执行[升级脚本](042_tenant_audit_retention.sql)。分开核对平台与租户的归档范围。仅在满足[数据保护条件](../../README.md#审计升级与回退)时执行[回退脚本](042_tenant_audit_retention.rollback.sql)。
+
+## 043 统一平台审计菜单
+
+在 042 之后按[发布顺序](../../README.md#统一平台审计菜单)执行[升级脚本](043_unified_audit_menu.sql)，刷新会话后在「平台操作审计」核对已授权来源。回退旧管理台前先按该说明执行[菜单回退](043_unified_audit_menu.rollback.sql)。
+
 ## 044 组织操作审计
 
 空库使用正式种子，无需应用本补丁。已有库在 043 后，先备份 IAM 的 iam_menu、iam_resource 和 iam_action 相关记录，选中目标库执行 [044 升级](044_tenant_operation_audit.sql)，再刷新租户登录会话。

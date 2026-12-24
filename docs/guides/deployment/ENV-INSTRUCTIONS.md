@@ -57,7 +57,7 @@ ingotEnvironment {
 2. **全新独立 DEV** 先运行 Setup 生成快照和运行文件，再按 `initialize` 执行 `ingotInitDev`。它读取已生成的运行文件，初装所选空库、发布缺失或相同的 Nacos Data ID，并对空账本执行 initialize 和 promote。结构或配置不一致时停止，不删除已有库。账本拓扑读取 `in-database.yml` 的 `storage-mode`，三个环境都可以选择 `standalone` 或 `group-replication`。TEST 和 PROD 初装 IAM 必须填写 `initialize.platformPassword`。空库脚本位于 `databases/init/`。不要手工执行会删除重建的 `ingot_iam.sql`。 [数据库初始化](../../../databases/README.md) · [环境参数](../../../services-env/README.md#initialize) · [Nacos 配置](../../../nacos/README.md) · [Auth 账本](../../../databases/auth/README.md)
 3. 在 IDEA 刷新项目，进入 **Services → Spring Boot**，选择生成的 `Ingot DEV auth`、`iam`、`member`、`security`、`file`、`bff` 和 `gateway`，按需 Run 或 Debug。若选择了 `APPLICATION`，在 Services 中使用 Application 分组。
 
-终端也可以启动单个服务。以下示例在 macOS/Linux 从仓库根执行，需要 Python 3，用项目的 dotenv 解析器读取 common 和 gateway 文件。七服务联调时为每个服务传入对应的服务名和 `bootRun` 任务全路径，分别启动。Gateway、BFF 的任务位于各自项目，Auth、IAM、Member、Security、File 位于各自的 `ingot-<服务>-provider` 子项目。
+终端也可以启动单个服务。以下示例在 macOS/Linux 从仓库根执行，需要 Python 3，用项目的 dotenv 解析器读取 common 和 gateway 文件。按[审计模式](../../../services-env/README.md#可选审计服务)联调时为每个服务传入对应的服务名和 `bootRun` 任务全路径，分别启动。Gateway、BFF 和可选的 Audit 的任务位于各自项目（CENTRAL 先运行 `:ingot-service:ingot-audit:bootRun`），Auth、IAM、Member、Security、File 位于各自的 `ingot-<服务>-provider` 子项目。
 
 ```bash
 python3 - gateway :ingot-service:ingot-gateway:bootRun <<'PY'

@@ -39,6 +39,7 @@ The project is designed for teams building business systems on the Spring ecosys
 | `ingot-member-provider` | Member and user-domain capabilities |
 | `ingot-security-provider` | Central security policy and security event capabilities |
 | `ingot-file-provider` | File references, authorized transfers, storage management and sharing · [File Center deployment and rollback](./deploy/services/FILE-CENTER.md) |
+| `ingot-audit` | Optional central audit service for IAM and File · [Audit modes](./services-env/README.md#可选审计服务) |
 
 ## Technology stack
 
@@ -83,7 +84,7 @@ To inspect all available modules and tasks:
 
 ### Run locally
 
-The seven services use MySQL, Redis, Nacos, and MinIO. Prepare the corresponding databases and configuration:
+The seven base services use MySQL, Redis, Nacos, and MinIO. Setting `AUDIT_MODE` to `CENTRAL` adds the audit service and its own MySQL database. Prepare the following resources before startup.
 
 - Middleware definitions: [`deploy/middleware/standalone`](./deploy/middleware/standalone/)
 - Database schemas and migrations: [`databases`](./databases/)
@@ -103,7 +104,7 @@ For a direct Gradle launch, load the common and service-specific variables into 
 ./gradlew :ingot-service:ingot-gateway:bootRun --args='--spring.profiles.active=dev'
 ```
 
-For direct deployment with Docker Compose or Swarm, see the [seven-service deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
+For direct deployment with Docker Compose or Swarm, see the [service deployment guide](./deploy/services/README.md). Review all sample credentials, secrets, network settings, and storage paths before using the supplied configuration outside a local environment.
 
 ### Package, publish, and deliver
 

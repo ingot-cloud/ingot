@@ -37,7 +37,7 @@ python3 tools/iam/generate_database.py --check
 
 目录种子按 UTF-8 保存，`006_bootstrap.sql` 开头显式设置 `SET NAMES utf8mb4`。单独执行增量片段时也要为 MySQL 客户端指定 `--default-character-set=utf8mb4`。导入后用新连接复核菜单、资源和操作的中文名称。种子会跳过已有记录，重放不会修复已写入的乱码。
 
-全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成五库指纹，再检查差异和初装结果。
+全量交付会比对 [IAM 交付契约](../../deploy/release/database/iam.json) 中每个 SQL 来源的 SHA-256。仅修改目录种子也要同步摘要。可先在仓库根目录运行 `python3 databases/iam/test_bootstrap_seed.py ReleaseSourceTest`，无需启动数据库。若来源有预期变动，使用本地已有的 `mysql:8.4` 镜像在隔离容器中重新生成全部结构指纹（含可选审计库），再检查差异和初装结果。
 
 ```sh
 python3 deploy/release/database/refresh.py

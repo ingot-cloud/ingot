@@ -69,6 +69,8 @@ ingotEnvironment {
 
 上半部分是服务运行时连接的地址和账号。随包中间件在服务器实例网络里的名字是 `mysql`、`redis`、`minio`、`nacos`，所以示例这样填。服务器已有自己的中间件时，填它们的实际地址，并从 `middleware` 里去掉。`release` 分组决定出什么包，全部字段见[配置参考](../../../services-env/README.md#release)。
 
+首次交付在同一份 `env.gradle` 里按[审计模式](../../../services-env/README.md#可选审计服务)设置 `overrides.AUDIT_MODE`，省略 `release.delivery.services`。核对[全量包范围](../../../deploy/release/README.md#审计服务范围)和运行材料。启用文件专用入口时再按[文件中心手册](../../../deploy/services/FILE-CENTER.md)生成对应隔离拓扑。
+
 ## 2. 生成环境材料
 
 运行 `ingotSetupTest`。看到「已完成」后，`ingot-env/test/` 下会有以下材料。

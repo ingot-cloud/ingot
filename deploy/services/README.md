@@ -182,6 +182,8 @@ cd deploy/services
 | `env.8c16g.template` | 1 | 5.5 核 | 10 GiB |
 | `env.16c32g.template` | 2 | 11 核 | 20 GiB |
 
+表中仅计基础服务。CENTRAL 还需按审计模板的副本、CPU 和内存预留核算容量。
+
 `*_CPU_RESERVATION` 和 `*_MEMORY_RESERVATION` 控制 Swarm 调度，`*_CPUS` 和 `*_MEMORY` 控制单容器上限。4 核模板用于低负载开发测试，所有上限之和可能超过主机容量。生产模板默认双副本，旧 .env 不会自动更新。升级时对照新模板合并预留和副本数，保留原目录及版本配置，按实际峰值和节点故障预留余量。
 
 `check`、`deploy`、`update` 和 `scale` 逐台核算可用资源。脚本从节点总量扣除其他任务的预留，保留未变副本的位置，并按 CPU 和内存从大到小尝试放置目标副本。试排失败时先复核实际资源分布，再调整预留或增加 Worker。仅支持普通 replicated 服务及默认 Worker 约束。额外的节点约束或每节点副本上限会阻止提交。估算不覆盖瞬时负载、独立容器、系统开销和并发调度。两个副本仍可能在同一台机器上，节点容灾须另行设计并实测。
@@ -276,7 +278,9 @@ python3 file_pool.py compose.pinned.yml --business-cpus 0,1,2 --file-cpus 4,5,6 
 
 按[文件中心交付顺序](../../specs/current/framework/file-center/SPEC.md#交付与回退)准备独立文件库、私有桶和受管别名。只给 File 分发存储凭据。部门及成员导入原件和错误报告由 IAM 加密后交 File 私有保存，初始密码文件保留 IAM 一次性领取。使用可丢弃工作簿验证成功行、错误报告和清理，分别核对下载中心导出。
 
-在受控目录复制 [清单样例](./file-topology.example.json)，将 images 换成七个已验包镜像的实际摘要，按环境替换 group 和容量。缺少摘要的样例会拒绝生成。用 Python 3.10+、PyYAML 和 Compose v2，保留一份只读的原清单。命令不启动服务、不更新 Nacos、不接触数据库。
+在受控目录复制 [清单样例](./file-topology.example.json)，按[交付范围](./FILE-CENTER.md#核对拓扑并接入两站)填写实际镜像摘要和每个服务的连接池上限，按环境替换 group 和容量。缺少摘要的样例会拒绝生成。用 Python 3.10+、PyYAML 和 Compose v2，保留一份只读的原清单。命令不启动服务、不更新 Nacos、不接触数据库。
+
+CENTRAL 复用单机审计模板。标准版和增强版把审计服务放在业务侧，独立版仅在 `business.yml` 中生成一份。`pools.audit` 计入业务 MySQL 总预算，不占 File 专用额度。独立版需配置两台主机均可达的审计内网地址。审计服务不发布宿主机端口。线上切换前核对来源投递和查询。
 
 ```sh
 python3 file_topology.py plan.json staged

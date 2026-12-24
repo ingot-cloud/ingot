@@ -2,9 +2,9 @@
 
 Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
 
-空库初装执行 [init](init/) 里的五份 SQL：`iam.sql`、`auth.sql`、`member.sql`、`security.sql`、`file.sql`。DEV 初始化和交付包都读这五份文件，不删除、不创建、不切换数据库；目标库由执行器创建并选中。平台口令和两个 BFF 客户端的 ID、回调、scope 由执行器写入会话变量。已有库的结构变化仍走各自的 `migrations`，不要重复执行初装文件。
+空库初装按[初始化序列](init/sequence.json)和[审计模式](../services-env/README.md#可选审计服务)选库。`LOCAL` 和 `OFF` 准备 IAM、Auth、Member、Security、File，`CENTRAL` 全量初装另含 [Audit](init/audit.sql)。DEV 初始化和交付插件共用这套脚本，目标库由执行器创建并选中。平台口令和两个 BFF 客户端的 ID、回调、scope 由执行器写入会话变量。已有库的结构变化仍走各自的 `migrations`，不要重复执行初装文件。
 
-初装前可在仓库根目录运行 `python3 deploy/release/database/refresh.py --check` 核对五库结构指纹。程序使用本地 MySQL 8.4 镜像启动临时无网络实例。修改 File 初装 SQL 后，使用 `--database file` 单独生成 [File 结构契约](../deploy/release/database/file.json)，审查来源与表结构变化后再核对五库。指纹更新不执行存量库迁移。
+初装前可在仓库根目录运行 `python3 deploy/release/database/refresh.py --check` 核对全部六份结构契约（含可选审计库）。程序使用本地 MySQL 8.4 镜像启动临时无网络实例。修改 File 初装 SQL 后，使用 `--database file` 单独生成 [File 结构契约](../deploy/release/database/file.json)，审查来源与表结构变化后再核对全部契约。指纹更新不执行存量库迁移。
 
 [ingot_iam.sql](ingot_iam.sql) 仍会删除并重建固定库名 `ingot_iam`，只用于明确要清空该库的手工重建。默认 platform/11111111，首次登录强制改密。空库初装文件本身不保存口令；DEV 未填写平台口令时，执行器才使用这个默认值。
 

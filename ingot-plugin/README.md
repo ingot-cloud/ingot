@@ -11,6 +11,8 @@ Ingot 的 Gradle 插件集中在本目录。根项目从同一次检出加载环
 
 使用方法不在这里：本机开发看[环境准备手册](../services-env/README.md)，交付到服务器看[服务器交付手册](../docs/guides/deployment/SERVER-DELIVERY.md)。本页说明有哪些任务、它们之间如何依赖、配置从哪里读。
 
+环境、镜像和发布插件共用 [Workspace](shared/src/main/java/com/ingot/declarations/Workspace.java) 的模式校验与服务范围。只在[环境配置](../services-env/README.md#可选审计服务)选择 `AUDIT_MODE`，无需在 release 中重复声明。全量、局部和复用包按[交付范围](../deploy/release/README.md#审计服务范围)核验。
+
 ## 任务一览
 
 `ingot` 分组只放日常入口。根项目有 14 个常用任务。

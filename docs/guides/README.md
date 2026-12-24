@@ -34,8 +34,8 @@
 | [目标机部署与回退](../../deploy/release/TARGET.md) | 验包、安装、升级、续办和回退 |
 | [首次安装与维护](../../deploy/release/MAINTENANCE.md) | 中间件、数据库、Nacos 和账本操作 |
 | [CI 发布与运维交接](../../deploy/release/ci/README.md) | GitLab Runner、制品归档和可选 SSH 部署 |
-| [文件中心部署与回退](../../deploy/services/FILE-CENTER.md) | 七服务五库、隔离入口、双站联验与回退 |
-| [七服务部署指南](../../deploy/services/README.md) | 使用 Docker Compose 或 Swarm 直接部署七服务 |
+| [文件中心部署与回退](../../deploy/services/FILE-CENTER.md) | 按审计模式选择服务和库、隔离入口、双站联验与回退 |
+| [服务部署指南](../../deploy/services/README.md) | 使用 Docker Compose 或 Swarm 直接部署服务 |
 | [DOCKER-MULTI-ENVIRONMENT.md](./deployment/DOCKER-MULTI-ENVIRONMENT.md) | Docker 多环境构建 |
 | [DOCKERFILE-MULTI-ENV.md](./deployment/DOCKERFILE-MULTI-ENV.md) | Dockerfile 多环境配置 |
 | [DOCKERFILE-MIGRATION-GUIDE.md](./deployment/DOCKERFILE-MIGRATION-GUIDE.md) | Dockerfile 迁移 |

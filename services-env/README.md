@@ -110,10 +110,10 @@ ingotEnvironment {
 
 ### 可选审计服务
 
-在当前环境 `env.gradle` 已有的 `overrides` 中设置 `AUDIT_MODE = 'CENTRAL'`。未填写时默认 `LOCAL`，关闭时填 `'OFF'`。保留公共 Nacos 模板中的 `${AUDIT_MODE:LOCAL}`，无需再改各服务。期限只维护在 [in-common.yml](../nacos/README.md#平台操作审计与文件日志)。
+在当前环境 `env.gradle` 已有的 `overrides` 中设置 `AUDIT_MODE = 'CENTRAL'`。未填写时默认 `LOCAL`，关闭时填 `'OFF'`。保留公共 Nacos 模板中的 `${AUDIT_MODE:LOCAL}`。Setup、Check 与交付预检拒绝写死模式的快照和冲突的服务覆盖。IMPORT 未显式选择时继承已导入的公共模式。期限只维护在 [in-common.yml](../nacos/README.md#平台操作审计与文件日志)。
 
 - **Setup 和 Check** 沿用原入口。首次集中部署自动生成两份来源密钥和独立数据库账号口令，随现有实例材料保存。IAM、File 各持自己的密钥，Audit 持两份，BFF 无密钥。导入时从同一套 runtime 核对配对关系。DEV 默认只监听回环。TEST、PROD 的集中交付默认使用容器内网 `http://ingot-audit:5600`，可用 `AUDIT_ENDPOINT` 指定可达地址。
-- **初装** 时选择五个基础库会自动包含审计库。已有业务库升级请先按[增量步骤](../databases/README.md#审计升级与回退)准备，再用 `initialize.databases = ['audit']` 单独初始化中心库。自动建账号需要初始化账号具备建用户与对目标表授权的权限。生成账号只授予 `audit_event` 表的增删改查权限。
+- **初装** 时仅在 CENTRAL 下选择全部五个基础库会自动包含审计库。已有业务库升级请先按[增量步骤](../databases/README.md#审计升级与回退)准备，再用 `initialize.databases = ['audit']` 单独初始化中心库。自动建账号需要初始化账号具备建用户与对目标表授权的权限。生成账号只授予 `audit_event` 表的增删改查权限。
 - **已有凭据** 在首次接管时可在私有 overrides 中成对填写 `AUDIT_IAM_KEY`、`AUDIT_FILE_KEY` 或 `AUDIT_DATABASE_USER`、`AUDIT_DATABASE_PASSWORD`。接管成功后移除这几行，运行 Check。已有账号仅验证连接和读取，不自动改密码或授权。
 - **切换模式** 后重新 Setup、Check 并按[启停顺序](../ingot-service/ingot-audit/README.md)重启。OFF 和 LOCAL 不分发中心凭据，不生成审计运行项，保留原实例材料和库表。使用[交付包](../deploy/release/README.md#审计服务范围)时，切换模式用全量包，CENTRAL 自动加入审计中心。
 
