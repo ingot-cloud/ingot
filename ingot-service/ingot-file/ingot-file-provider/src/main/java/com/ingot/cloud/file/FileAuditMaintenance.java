@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.ingot.framework.audit.AuditMaintenance;
+import com.ingot.framework.audit.AuditMode;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -39,7 +40,7 @@ class FileAuditMaintenance extends AuditMaintenance<String> {
     /** 未分类的新操作按关键变更保留。归档到期仅从归档时间计算。 */
     @Scheduled(cron = "0 15 * * * *", zone = "UTC")
     void maintain() {
-        runBatches(retention, data.fileClock, data.tx);
+        if (data.audit.mode() == AuditMode.LOCAL) runBatches(retention, data.fileClock, data.tx);
     }
 
     @Override

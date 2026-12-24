@@ -1,6 +1,7 @@
 package com.ingot.cloud.iam.application.audit.model;
 
 import com.ingot.cloud.iam.application.catalog.model.ResourceDetail;
+import com.ingot.framework.audit.IamAuditPolicies;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,7 +23,7 @@ import jakarta.validation.constraints.NotNull;
  * @param items 本页审计
  * @param nextCursor 下一页游标；仅在还有更多时返回
  * @param hasMore 是否还有下一页
- * @param retention 平台操作审计保留期限，租户域不返回
+ * @param retention 当前授权域的保留期限
  * @param references 以 {@code type:id} 为键的对象名称
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -36,8 +37,8 @@ public record AuditCursorPage(
         boolean hasMore,
         @NotNull @Schema(description = "以 type:id 为键的对象名称", requiredMode = Schema.RequiredMode.REQUIRED)
         Map<@NotBlank String, @NotNull @Valid AuditReference> references,
-        @Schema(description = "平台操作审计的在线及归档期限，单位天")
-        PlatformAuditRetention retention) {
+        @Schema(description = "当前授权域的在线及归档期限，单位天")
+        IamAuditPolicies.Policy retention) {
 
     /**
      * 复制集合，避免外部修改响应视图。

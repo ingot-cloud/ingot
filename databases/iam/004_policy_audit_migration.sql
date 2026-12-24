@@ -208,7 +208,8 @@ CREATE TABLE iam_authorization_audit (
     KEY idx_iam_audit_actor (actor_account_id, occurred_at, id),
     KEY idx_iam_audit_assignment_create (assignment_id, change_type, occurred_at, id),
     KEY idx_iam_audit_delivery (delivered_at, id),
-    CONSTRAINT ck_iam_audit_context CHECK ((domain = 'PLATFORM' AND tenant_id IS NULL) OR (domain = 'TENANT' AND tenant_id IS NOT NULL))
+    KEY idx_iam_audit_domain_time (domain, occurred_at, id),
+    CONSTRAINT ck_iam_audit_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='授权与组织操作脱敏审计及投递状态';
 
 CREATE TABLE IF NOT EXISTS iam_assignment_provenance (
@@ -240,8 +241,9 @@ CREATE TABLE IF NOT EXISTS iam_authorization_audit_archive (
     PRIMARY KEY (id),
     UNIQUE KEY uk_iam_archive_event (event_id),
     KEY idx_iam_archive_expiry (archived_at, id),
-    CONSTRAINT ck_iam_archive_platform CHECK (domain = 'PLATFORM' AND tenant_id IS NULL)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台操作审计归档';
+    KEY idx_iam_archive_domain_time (domain, archived_at, id),
+    CONSTRAINT ck_iam_archive_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='IAM 操作审计归档';
 
 -- 持久角色版本应用：平台域，明细不展开组成员。
 CREATE TABLE IF NOT EXISTS iam_role_application_task (

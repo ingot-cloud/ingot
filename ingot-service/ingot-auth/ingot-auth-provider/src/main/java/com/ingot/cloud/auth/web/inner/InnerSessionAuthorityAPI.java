@@ -69,17 +69,21 @@ public class InnerSessionAuthorityAPI {
     @PostMapping(SessionAuthorityConstants.RESOLVE_ACCESS)
     public R<AuthorityIdentity> access(@RequestBody AuthorityAccessProof proof, HttpServletRequest request) {
         var role = services.verify(request, proof);
-        if (role != AuthorityServiceRole.RESOURCE && role != AuthorityServiceRole.GATEWAY)
+        if (role != AuthorityServiceRole.RESOURCE && role != AuthorityServiceRole.GATEWAY
+                && role != AuthorityServiceRole.BFF)
             throw new BizException(BffErrorCode.IDENTITY_UNAVAILABLE);
         if (proof == null || proof.accessToken() == null || proof.sid() == null) throw new BizException(BffErrorCode.TOKEN_INVALID);
-        return ledger.onlineTransaction(() -> resolve(proof));
+        return ledger.onlineTransaction(() -> resolve(proof, role));
     }
 
-    private R<AuthorityIdentity> resolve(AuthorityAccessProof proof) {
+    private R<AuthorityIdentity> resolve(AuthorityAccessProof proof, AuthorityServiceRole role) {
         var jwt = decoder.decode(proof.accessToken());
         if (!Objects.equals(proof.sid(), JwtClaimNamesExtension.getSid(jwt))) throw new BizException(BffErrorCode.TOKEN_INVALID);
         var actual = authorizations.resolveAccessToken(proof.accessToken(), proof.sid()).orElse(null);
-        return R.ok(actual == null ? null : identity(jwt, actual));
+        if (actual == null) return R.ok(null);
+        if (role == AuthorityServiceRole.BFF && !bff.isRegisteredSession(actual))
+            throw new BizException(BffErrorCode.IDENTITY_UNAVAILABLE);
+        return R.ok(identity(jwt, actual));
     }
 
     AuthorityIdentity identity(org.springframework.security.oauth2.jwt.Jwt jwt, OnlineToken actual) {

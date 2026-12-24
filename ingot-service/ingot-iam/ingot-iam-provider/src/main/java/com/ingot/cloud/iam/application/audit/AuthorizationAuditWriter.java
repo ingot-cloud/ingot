@@ -16,6 +16,9 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAuthorizationAud
 import com.ingot.cloud.iam.domain.audit.AuditChangeType;
 import com.ingot.cloud.iam.domain.audit.AuditField;
 import com.ingot.framework.audit.AuditChanges;
+import com.ingot.framework.audit.AuditClient;
+import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditDocument;
 import com.ingot.framework.audit.AuditEvent;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
@@ -30,12 +33,18 @@ import org.springframework.stereotype.Service;
  * @since 1.0.0
  */
 @Service
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @org.springframework.beans.factory.annotation.Autowired)
 public class AuthorizationAuditWriter {
     private static final String ASSIGNMENT = "assignment";
     private static final String TRACE_ID = "traceId";
     private static final int TRACE_LIMIT = 128;
     private final IamAuthorizationAuditMapper mapper;
+    private final AuditClient client;
+
+    /** 沿用本地存储适配器。 */
+    public AuthorizationAuditWriter(IamAuthorizationAuditMapper mapper) {
+        this(mapper, AuditClient.local());
+    }
 
     /**
      * 写入一条审计。调用方必须已处于业务事务中。
@@ -72,6 +81,13 @@ public class AuthorizationAuditWriter {
     public void write(AuthorizationContext actor, long auditId, String targetType, String targetId,
                       AuditChangeType changeType, Map<AuditField, ?> before, Map<AuditField, ?> after,
                       Map<String, String> revisions, String delegationId, String assignmentId) {
+        // 分配来源决定自授权判断，任何审计模式下都属于业务事务。
+        if (actor.domain() == AuthorizationDomain.PLATFORM && ASSIGNMENT.equals(targetType)) {
+            BigInteger member = new BigInteger(actor.memberId());
+            mapper.recordAssignmentOrigin(BigInteger.valueOf(IamIds.require(targetId)), member,
+                    changeType == AuditChangeType.CREATE ? member : null);
+        }
+        if (client.mode() == AuditMode.OFF) return;
         var changes = new AuditChanges(
                 AuthorizationAuditValues.snapshot(auditId, AuthorizationAuditValues.BEFORE_COLUMN, before),
                 AuthorizationAuditValues.snapshot(auditId, AuthorizationAuditValues.AFTER_COLUMN, after));
@@ -103,12 +119,15 @@ public class AuthorizationAuditWriter {
         row.setAssignmentId(optionalId(assignmentId));
         row.setTraceId(event.traceId());
         row.setOccurredAt(LocalDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC));
-        int inserted = mapper.insert(row);
-        if (inserted == 1 && actor.domain() == AuthorizationDomain.PLATFORM && ASSIGNMENT.equals(event.targetType())) {
-            mapper.recordAssignmentOrigin(BigInteger.valueOf(IamIds.require(event.targetId())), row.getActorMemberId(),
-                    row.getChangeType() == AuditChangeType.CREATE ? row.getActorMemberId() : null);
-        }
-        return inserted;
+        if (client.mode() == AuditMode.LOCAL) return mapper.insert(row);
+        var detail = new java.util.LinkedHashMap<String, String>();
+        detail.put("account", row.getActorAccountId().toString());
+        detail.put("before", row.getSafeBefore());
+        detail.put("after", row.getSafeAfter());
+        detail.put("revisions", row.getRevisions());
+        if (row.getAssignmentId() != null) detail.put("assignment", row.getAssignmentId().toString());
+        if (row.getDelegationId() != null) detail.put("delegation", row.getDelegationId().toString());
+        return client.enqueue(AuditDocument.of(event, actor.domain().name(), detail));
     }
 
     private static BigInteger optionalId(String value) {

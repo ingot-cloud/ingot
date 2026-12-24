@@ -2,6 +2,7 @@ package com.ingot.cloud.iam.interfaces.http;
 
 import java.util.Map;
 
+import com.ingot.framework.audit.AuditUnavailable;
 import com.ingot.framework.commons.error.BizException;
 import jakarta.servlet.http.HttpServletRequest;
 import com.ingot.framework.commons.model.iam.IamReasonCode;
@@ -35,6 +36,12 @@ import org.springframework.web.servlet.HandlerMapping;
 @RestControllerAdvice(basePackages = "com.ingot.cloud.iam.interfaces.http",
         assignableTypes = com.ingot.cloud.iam.interfaces.inner.InnerResourceAuthorizationAPI.class)
 public class IamErrorHandler {
+    /** 集中审计读故障保留 503 语义。 */
+    @ExceptionHandler(AuditUnavailable.class)
+    public ResponseEntity<R<?>> auditUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(R.error("AuditUnavailable", "审计服务暂时不可用"));
+    }
+
     private static final String CURRENT_PASSWORD = CurrentSessionAPI.BASE_PATH + CurrentSessionAPI.PASSWORD_PATH;
     private static final Map<String, String> DETAIL_OBJECTS = Map.ofEntries(
             Map.entry("/v1/platform/applications/{id}", "应用"),

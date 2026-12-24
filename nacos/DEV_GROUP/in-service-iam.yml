@@ -9,12 +9,6 @@ spring:
 
 # Ingot业务配置
 ingot:
-  iam:
-    # 仅平台操作审计。默认永久在线，归档期从实际归档起算，0 表示永久。
-    audit-retention:
-      enabled: true
-      online-days: 0
-      archive-days: 180
   file-isolation:
     # 单机 DEV 专用预算，目标环境由部署清单按实际副本与连接额度注入。
     requests: { total: 232, reserved: 200, overhead: 0, file: 32, replicas: 1 }

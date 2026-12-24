@@ -913,7 +913,8 @@ CREATE TABLE iam_authorization_audit (
     KEY idx_iam_audit_actor (actor_account_id, occurred_at, id),
     KEY idx_iam_audit_assignment_create (assignment_id, change_type, occurred_at, id),
     KEY idx_iam_audit_delivery (delivered_at, id),
-    CONSTRAINT ck_iam_audit_context CHECK ((domain = 'PLATFORM' AND tenant_id IS NULL) OR (domain = 'TENANT' AND tenant_id IS NOT NULL))
+    KEY idx_iam_audit_domain_time (domain, occurred_at, id),
+    CONSTRAINT ck_iam_audit_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='授权与组织操作脱敏审计及投递状态';
 
 CREATE TABLE IF NOT EXISTS iam_assignment_provenance (
@@ -945,8 +946,9 @@ CREATE TABLE IF NOT EXISTS iam_authorization_audit_archive (
     PRIMARY KEY (id),
     UNIQUE KEY uk_iam_archive_event (event_id),
     KEY idx_iam_archive_expiry (archived_at, id),
-    CONSTRAINT ck_iam_archive_platform CHECK (domain = 'PLATFORM' AND tenant_id IS NULL)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台操作审计归档';
+    KEY idx_iam_archive_domain_time (domain, archived_at, id),
+    CONSTRAINT ck_iam_archive_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='IAM 操作审计归档';
 
 -- 持久角色版本应用：平台域，明细不展开组成员。
 CREATE TABLE IF NOT EXISTS iam_role_application_task (
@@ -1244,6 +1246,18 @@ CREATE TABLE IF NOT EXISTS fw_file_nonce (
   expires_at BIGINT NOT NULL COMMENT '过期毫秒',
   INDEX expiry(expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='来源委托防重放记录';
+
+-- ====================================================================
+-- Source: databases/audit/outbox.sql
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS fw_audit_outbox (
+    event_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY COMMENT '来源事件唯一编号',
+    payload MEDIUMTEXT NOT NULL COMMENT '待发送的审计事件',
+    created_at BIGINT NOT NULL COMMENT '入队时间，UTC 毫秒',
+    retry_at BIGINT NOT NULL COMMENT '下次投递时间，UTC 毫秒',
+    attempts INT NOT NULL DEFAULT 0 COMMENT '重试次数',
+    KEY idx_audit_due (retry_at, created_at, event_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='集中审计待投递事件';
 
 -- ====================================================================
 -- Source: databases/iam/006_bootstrap.sql

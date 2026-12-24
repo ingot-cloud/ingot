@@ -9,6 +9,8 @@ import com.ingot.cloud.iam.application.diagnose.AuthorizationAuditService;
 import com.ingot.cloud.iam.application.diagnose.DiagnoseAuditService;
 import com.ingot.cloud.iam.application.diagnose.AuthorizationAuditQuery;
 import com.ingot.cloud.iam.application.audit.model.AuditCursorPage;
+import com.ingot.framework.audit.AuditMode;
+import jakarta.servlet.http.HttpServletResponse;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.cloud.iam.application.diagnosis.model.Decision;
 import com.ingot.cloud.iam.application.diagnosis.model.DiagnoseInput;
@@ -52,9 +54,17 @@ public class PlatformAuthorizationAPI implements RShortcuts {
         return ok(diagnoses.diagnose(AuthorizationDomain.PLATFORM, input));
     }
 
+    /** 按当前管理域核验审计来源权限。 */
+    @GetMapping("/audits/capability")
+    @AdminOrHasAnyAuthority(IamAction.VALUE_PLATFORM_AUDIT_READ)
+    public R<AuditMode> auditCapability() {
+        return ok(audits.capability(AuthorizationDomain.PLATFORM));
+    }
+
     /**
      * 按游标列出平台脱敏审计，不返回总数。
      *
+     * @param response 写入当前实例的审计模式
      * @param limit 每页条数，1–100
      * @param cursor 上一页返回的 nextCursor，空表示第一页
      * @param actorMemberId 操作者成员 ID，精确匹配
@@ -69,6 +79,7 @@ public class PlatformAuthorizationAPI implements RShortcuts {
     @GetMapping("/audits")
     @AdminOrHasAnyAuthority(IamAction.VALUE_PLATFORM_AUDIT_READ)
     public R<AuditCursorPage> audits(
+            HttpServletResponse response,
             @RequestParam(defaultValue = "" + AuthorizationAuditService.DEFAULT_LIMIT) int limit,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) String actorMemberId,
@@ -77,7 +88,9 @@ public class PlatformAuthorizationAPI implements RShortcuts {
             @RequestParam(required = false) String changeType,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant until) {
-        return ok(audits.list(AuthorizationDomain.PLATFORM, limit, cursor,
-                AuthorizationAuditQuery.of(actorMemberId, targetType, targetId, changeType, from, until)));
+        var page = audits.list(AuthorizationDomain.PLATFORM, limit, cursor,
+                AuthorizationAuditQuery.of(actorMemberId, targetType, targetId, changeType, from, until));
+        response.setHeader(AuditMode.RESPONSE_HEADER, audits.mode().name());
+        return ok(page);
     }
 }

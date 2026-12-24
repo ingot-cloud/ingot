@@ -4,6 +4,10 @@ import java.util.*;
 
 import com.ingot.cloud.file.api.FileProtocol.*;
 import com.ingot.framework.audit.AuditQuery;
+import com.ingot.framework.audit.AuditDocument;
+import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditSearch;
+import com.ingot.framework.audit.AuditUnavailable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -56,6 +60,7 @@ class GovernanceQueries {
 
     Object audit(Actor actor,Map<String,String> q) {
         var auth=gate.check(actor,AUDIT);
+        if (data.audit.mode()==AuditMode.OFF) return Map.of("items",List.of());
         input(Set.of("tenantId","action","fileId","requestId","actorId","from","to","limit","cursor").containsAll(q.keySet()));
         int limit=positive(q.getOrDefault("limit",String.valueOf(AuditQuery.DEFAULT_LIMIT)),AuditQuery.MAX_LIMIT);
         var scope=directory.scoped(auth,"AUDIT","read",q.get("tenantId"));
@@ -88,6 +93,13 @@ class GovernanceQueries {
             sql.append(" AND (a.occurred_at<:stamp OR (a.occurred_at=:stamp AND a.audit_id<:cursor))");
         }
         if (scope.empty() && allowed.isEmpty()) return Map.of("retention",retention,"items",List.of());
+        if (data.audit.mode()==AuditMode.CENTRAL) {
+            try {
+                return central(actor, q, scope, allowed, !q.containsKey("tenantId") && auth.permits("read",null), limit);
+            } catch (AuditUnavailable unavailable) {
+                throw new FileFailure(503,"AuditUnavailable");
+            }
+        }
         sql.append(" ORDER BY a.occurred_at DESC,a.audit_id DESC LIMIT ");
         AuditQuery<Map<String,Object>> records=size->new NamedParameterJdbcTemplate(data.db).query(sql.toString()+size,args,(r,n)->{
             var v=new LinkedHashMap<String,Object>();
@@ -102,15 +114,86 @@ class GovernanceQueries {
             return v;
         });
         var page=records.page(limit,last->time((String)last.get("occurredAt"))+"_"+last.get("id"));
-        enrich(actor,page.items(),POLICY);
-        enrich(actor,page.items(),STORAGE);
+        enrich(actor,page.items(),POLICY,null);
+        enrich(actor,page.items(),STORAGE,null);
         scope.check(data.fileClock);
         if (!page.hasMore()) return Map.of("retention",retention,"items",page.items());
         return Map.of("retention",retention,"items",page.items(),"nextCursor",page.nextCursor());
     }
 
+    // 中心只返回候选，是否可见仍由当前目录、来源和组织权限共同决定。
+    private Object central(Actor actor, Map<String,String> q, FileDirectory.Filter scope, List<String> allowed,
+                           boolean global, int limit) {
+        List<Map<String,Object>> rows = new ArrayList<>();
+        Map<String,AuditDocument> documents = new HashMap<>();
+        Long stamp = micros((Long)scope.args().get("stamp"));
+        String cursor = q.get("cursor") == null ? null : q.get("cursor").split("_")[1];
+        var range = new AuditSearch.FileRange(global, allowed);
+        while (rows.size() <= limit) {
+            scope.check(data.fileClock);
+            var query = new AuditSearch("PLATFORM", null, q.get("actorId"), q.containsKey("fileId") ? OBJECT : null,
+                    q.get("fileId"), q.get("action"), q.get("requestId"), micros(time(q.get("from"))),
+                    micros(time(q.get("to"))), stamp, cursor, AuditQuery.MAX_LIMIT, range);
+            var batch = data.audit.search(query);
+            var visible = visibleFiles(scope, batch);
+            for (var event : batch) {
+                if (!"PLATFORM".equals(event.domain())) throw new AuditUnavailable();
+                boolean file = OBJECT.equals(event.targetType());
+                if (!file && !POLICY.equals(event.targetType()) && !STORAGE.equals(event.targetType())) {
+                    throw new AuditUnavailable();
+                }
+                if (file ? !visible.contains(event.targetId())
+                        : event.tenant() == null ? !global : !allowed.contains(event.tenant())) continue;
+                var item = new LinkedHashMap<String,Object>();
+                item.put("id", event.id());
+                item.put("occurredAt", iso(event.micros()/1000));
+                item.put("requestId", event.trace());
+                item.put("action", event.action());
+                item.put("result", event.result());
+                item.put("actorLabel", event.actor());
+                if (file) item.put("fileId", event.targetId());
+                if (actor.member().equals(event.actor()) && event.detail().containsKey("reason")) {
+                    item.put("reason", event.detail().get("reason"));
+                }
+                rows.add(item);
+                documents.put(event.id(), event);
+                if (rows.size()>limit) break;
+            }
+            if (batch.size()<AuditQuery.MAX_LIMIT) break;
+            stamp = batch.getLast().micros();
+            cursor = batch.getLast().id();
+        }
+        AuditQuery<Map<String,Object>> records = size -> rows;
+        var page = records.page(limit, last -> time((String)last.get("occurredAt"))+"_"+last.get("id"));
+        enrich(actor,page.items(),POLICY,documents);
+        enrich(actor,page.items(),STORAGE,documents);
+        scope.check(data.fileClock);
+        if (!page.hasMore()) return Map.of("retention",retention,"items",page.items());
+        return Map.of("retention",retention,"items",page.items(),"nextCursor",page.nextCursor());
+    }
+
+    private static Long micros(Long millis) {
+        if (millis == null) return null;
+        try {
+            return Math.multiplyExact(millis, 1000L);
+        } catch (ArithmeticException invalid) {
+            throw new FileFailure(400, "InvalidArgument");
+        }
+    }
+
+    private Set<String> visibleFiles(FileDirectory.Filter scope, List<AuditDocument> events) {
+        var files = events.stream().filter(e -> OBJECT.equals(e.targetType())).map(AuditDocument::targetId).distinct().toList();
+        if (files.isEmpty() || scope.empty()) return Set.of();
+        var args = new HashMap<>(scope.args());
+        args.put("files", files);
+        return new HashSet<>(new NamedParameterJdbcTemplate(data.db).queryForList("""
+                SELECT c.file_id FROM file_catalog c LEFT JOIN file_upload u ON u.file_id=c.file_id
+                WHERE c.file_id IN (:files) AND
+                """ + scope.where(), args, String.class));
+    }
+
     /** 明细沿用所属资源的全局读取权限。每类至多一次鉴权，仅补充本页已授权的记录。 */
-    private void enrich(Actor actor,List<Map<String,Object>> page,String resource) {
+    private void enrich(Actor actor,List<Map<String,Object>> page,String resource,Map<String,AuditDocument> documents) {
         boolean policy=POLICY.equals(resource);
         var targets=new HashMap<String,Map<String,Object>>();
         for (var row:page) {
@@ -128,6 +211,16 @@ class GovernanceQueries {
             throw failure;
         }
         if (!rights.permits("read",null)) return;
+        if (documents != null) {
+            targets.forEach((id, target) -> {
+                var event = documents.get(id);
+                if (!resource.equals(event.targetType())) throw new AuditUnavailable();
+                target.put("targetId",event.targetId());
+                if (policy) target.put("changes",FileAuditWriter.readChanges(data,event.detail().get("changes")));
+            });
+            access(rights.until().isAfter(data.fileClock.instant()));
+            return;
+        }
         var sql=policy ? "SELECT audit_id,policy_id,changes_json FROM file_policy_audit WHERE audit_id IN (:ids)"
                 : "SELECT audit_id,storage_id FROM file_storage_audit WHERE audit_id IN (:ids)";
         new NamedParameterJdbcTemplate(data.db).query(sql,Map.of("ids",targets.keySet()),

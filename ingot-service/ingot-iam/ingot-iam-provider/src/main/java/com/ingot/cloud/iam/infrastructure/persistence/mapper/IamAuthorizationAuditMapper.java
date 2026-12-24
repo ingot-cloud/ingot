@@ -34,12 +34,12 @@ public interface IamAuthorizationAuditMapper extends BaseMapper<IamAuthorization
     void recordAssignmentOrigin(@Param("assignment") BigInteger assignment, @Param("actor") BigInteger actor,
                                 @Param("creator") BigInteger creator);
 
-    /** 仅锁定平台域的到期记录，多实例跳过对方的批次。 */
+    /** 仅锁定指定域的到期记录，多实例跳过对方的批次。 */
     @Select("""
-            SELECT id FROM iam_authorization_audit WHERE tenant_id IS NULL AND domain='PLATFORM'
+            SELECT id FROM iam_authorization_audit WHERE domain=#{domain}
              AND occurred_at<=#{cutoff} ORDER BY occurred_at,id LIMIT #{limit} FOR UPDATE SKIP LOCKED
             """)
-    List<BigInteger> lockPlatformAudit(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
+    List<BigInteger> lockAudit(@Param("domain") String domain, @Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
 
     /** 逐列复制脱敏数据和原有投递状态。 */
     @Insert("""
@@ -48,32 +48,32 @@ public interface IamAuthorizationAuditMapper extends BaseMapper<IamAuthorization
                 safe_before,safe_after,revisions,delegation_id,assignment_id,trace_id,occurred_at,delivered_at,archived_at)
             SELECT id,event_id,actor_account_id,actor_member_id,domain,tenant_id,target_type,target_id,change_type,
                    safe_before,safe_after,revisions,delegation_id,assignment_id,trace_id,occurred_at,delivered_at,#{now}
-              FROM iam_authorization_audit WHERE tenant_id IS NULL AND domain='PLATFORM'
+              FROM iam_authorization_audit WHERE domain=#{domain}
                AND id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
             </script>
             """)
-    int archivePlatform(@Param("ids") List<BigInteger> ids, @Param("now") LocalDateTime now);
+    int archiveAudit(@Param("domain") String domain, @Param("ids") List<BigInteger> ids, @Param("now") LocalDateTime now);
 
-    /** 清除本事务已经完整复制的平台记录。 */
+    /** 清除本事务已经完整复制的本域记录。 */
     @Delete("""
-            <script>DELETE FROM iam_authorization_audit WHERE tenant_id IS NULL AND domain='PLATFORM'
+            <script>DELETE FROM iam_authorization_audit WHERE domain=#{domain}
               AND id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
             </script>
             """)
-    int removeArchivedPlatform(@Param("ids") List<BigInteger> ids);
+    int removeArchivedAudit(@Param("domain") String domain, @Param("ids") List<BigInteger> ids);
 
     /** 归档期从复制时间起算。 */
     @Select("""
-            SELECT id FROM iam_authorization_audit_archive WHERE tenant_id IS NULL AND domain='PLATFORM'
+            SELECT id FROM iam_authorization_audit_archive WHERE domain=#{domain}
              AND archived_at<=#{cutoff} ORDER BY archived_at,id LIMIT #{limit} FOR UPDATE SKIP LOCKED
             """)
-    List<BigInteger> lockExpiredPlatformArchive(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
+    List<BigInteger> lockExpiredArchive(@Param("domain") String domain, @Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
 
-    /** 仅清理本批已锁定并到期的平台归档。 */
+    /** 仅清理本批已锁定并到期的本域归档。 */
     @Delete("""
-            <script>DELETE FROM iam_authorization_audit_archive WHERE tenant_id IS NULL AND domain='PLATFORM'
+            <script>DELETE FROM iam_authorization_audit_archive WHERE domain=#{domain}
               AND id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
             </script>
             """)
-    int purgePlatformArchive(@Param("ids") List<BigInteger> ids);
+    int purgeArchive(@Param("domain") String domain, @Param("ids") List<BigInteger> ids);
 }

@@ -10,6 +10,7 @@ import com.ingot.cloud.iam.application.diagnose.DiagnoseAuditService;
 import com.ingot.cloud.iam.application.diagnose.TenantDiagnoseCandidates;
 import com.ingot.cloud.iam.interfaces.http.platform.PlatformAuthorizationAPI;
 import com.ingot.cloud.iam.interfaces.http.tenant.TenantAuthorizationAPI;
+import com.ingot.framework.audit.AuditMode;
 import com.ingot.framework.commons.jackson.ApiTimeFormatterRegistrar;
 import com.ingot.cloud.iam.application.audit.model.AuditCursorPage;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
@@ -44,8 +45,10 @@ class AuthorizationAuditAPITest {
                 .setConversionService(conversion)
                 .setControllerAdvice(new IamErrorHandler(), new GlobalExceptionHandlerResolver()).build();
         for (var domain : AuthorizationDomain.values()) {
+            when(service.mode()).thenReturn(AuditMode.LOCAL);
             String path = "/v1/" + domain.name().toLowerCase(java.util.Locale.ROOT) + "/authorization/audits";
             mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.hasMore").value(false))
+                    .andExpect(header().string(AuditMode.RESPONSE_HEADER, "LOCAL"))
                     .andExpect(jsonPath("$.data.total").doesNotExist());
             verify(service).list(domain, AuthorizationAuditService.DEFAULT_LIMIT, null,
                     new AuthorizationAuditQuery(null, null, null, null, null, null));

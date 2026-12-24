@@ -16,6 +16,7 @@ NOTES = {
 'fw_file_reference': '业务键摘要定位代次和确认水位，活动引用唯一，解除后保留墓碑。',
 'fw_file_outbox': '事件号唯一，按确认时间和下次投递时间轮询。未确认事件持续重试。',
 'fw_file_source_request': '按原主体和操作号查询用途与目标，支持复核写入资格。',
+'fw_audit_outbox': '来源事件主键用于确认投递，按重试时间、入队时间与事件编号提取待发批次。确认后删除。',
 'fw_file_nonce': '按通道和随机数摘要原子拒绝重放，到期后允许清理。',
 'iam_security_mutation': '操作ID定位安全变更本地事务，账号域、版本与租约决定恢复边界。',
 'iam_account': '全局账号按ID及登录名摘要定位，手机号与邮箱使用独立 HMAC 索引。账号、成员和外部用户标识不可混用。',
@@ -79,7 +80,7 @@ NOTES = {
 'fw_security_password_history': '保留原自增主键及user_id/sequence_number业务唯一键；经隔离MySQL三态对照后删除重叠idx_user_id。实际PasswordHistoryServiceImpl按用户查询/覆盖槽位/删除；最近历史仍按created_at排序，本轮不改变环形历史行为。',
 'fw_security_password_expiration': '自增ID，user_id唯一，expires_at和next_warning_at服务到期和提醒扫描；宽时效扫描成本需实际用户量及调度统计。',
 }
-RUNTIME = {'iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','iam_authorization_audit_archive','fw_security_event','fw_security_password_expiration','iam_account_social_binding'}
+RUNTIME = {'fw_audit_outbox','iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','iam_authorization_audit_archive','fw_security_event','fw_security_password_expiration','iam_account_social_binding'}
 CANDIDATES = set()
 REWRITES = {'iam_member_department':'已改为共享差量写入', 'iam_department_leader':'已为差量；本轮跳过不变主标记',
  'iam_platform_group_member':'已改为差量写入','iam_tenant_group_member':'已改为差量写入','iam_tenant_group_department':'已改为差量写入及属性UPDATE',

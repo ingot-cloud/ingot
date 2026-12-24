@@ -1,0 +1,17 @@
+spring:
+  # Nacos 与独立审计库的凭据由部署环境注入。
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:localhost:8848,localhost:18848,localhost:28848}
+      username: ${NACOS_USERNAME}
+      password: ${NACOS_PASSWORD}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:ingot}
+        group: ${NACOS_GROUP:DEV_GROUP}
+      config:
+        namespace: ${NACOS_NAMESPACE:ingot}
+        group: ${NACOS_GROUP:DEV_GROUP}
+  # 与业务来源共用模式及保留期限。
+  config:
+    import:
+      - nacos:in-common.yml

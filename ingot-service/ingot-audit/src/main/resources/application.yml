@@ -1,0 +1,18 @@
+server:
+  port: ${SERVER_PORT:5600}
+  address: ${AUDIT_BIND:127.0.0.1}
+spring:
+  application:
+    name: in-service-audit
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${AUDIT_DATABASE:ingot_audit}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&useSSL=${MYSQL_SSL:true}&allowPublicKeyRetrieval=true
+    username: ${AUDIT_DATABASE_USER}
+    password: ${AUDIT_DATABASE_PASSWORD}
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+management:
+  server:
+    port: ${MANAGEMENT_PORT:6600}
+    address: 127.0.0.1

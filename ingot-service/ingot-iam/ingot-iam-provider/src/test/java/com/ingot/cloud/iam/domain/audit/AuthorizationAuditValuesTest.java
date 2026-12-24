@@ -14,6 +14,9 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAuthorizationAud
 import com.ingot.framework.commons.error.BizException;
 import com.ingot.framework.commons.model.iam.*;
 import com.ingot.framework.commons.model.status.BaseErrorCode;
+import com.ingot.framework.audit.AuditClient;
+import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditDocument;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -88,5 +91,26 @@ class AuthorizationAuditValuesTest {
         assertEquals(BaseErrorCode.INTERNAL_SERVER_ERROR.getCode(), error.getCode());
         assertEquals(Map.of("role", "1"), AuthorizationAuditValues.readRevisions("9", "{\"role\":\"1\"}"));
         assertEquals(500, new com.ingot.cloud.iam.interfaces.http.IamErrorHandler().bizException(error, new org.springframework.mock.web.MockHttpServletRequest()).getStatusCode().value());
+    }
+
+    @Test
+    void disablingAuditsPreservesAssignmentProvenanceAndCentralSkipsLocalAudit() {
+        var mapper = mock(IamAuthorizationAuditMapper.class);
+        var client = mock(AuditClient.class);
+        var actor = new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "2");
+        var writer = new AuthorizationAuditWriter(mapper, client);
+        when(client.mode()).thenReturn(AuditMode.OFF);
+        writer.write(actor, 9, "assignment", "3", AuditChangeType.CREATE, Map.of(), Map.of(), Map.of());
+        var member = java.math.BigInteger.TWO;
+        verify(mapper).recordAssignmentOrigin(java.math.BigInteger.valueOf(3), member, member);
+        verify(client, never()).enqueue(any());
+        when(client.mode()).thenReturn(AuditMode.CENTRAL);
+        when(client.enqueue(any())).thenReturn(1);
+        writer.write(actor, 10, "role", "4", AuditChangeType.UPDATE, Map.of(), Map.of(AuditField.NAME, "角色"), Map.of());
+        var event = ArgumentCaptor.forClass(AuditDocument.class);
+        verify(client).enqueue(event.capture());
+        assertEquals("PLATFORM", event.getValue().domain());
+        assertTrue(event.getValue().detail().get("after").contains("角色"));
+        verifyNoMoreInteractions(mapper);
     }
 }

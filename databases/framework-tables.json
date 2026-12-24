@@ -71,10 +71,22 @@
         "ingot_iam",
         "ingot_member"
       ]
+    },
+    {
+      "module": "ingot-audit",
+      "schema": "databases/audit/outbox.sql",
+      "tables": [
+        "fw_audit_outbox"
+      ],
+      "services": [
+        "ingot_iam",
+        "ingot_file"
+      ]
     }
   ],
   "serviceBundles": {
     "ingot_member": "databases/init/member.sql",
-    "ingot_security": "databases/init/security.sql"
+    "ingot_security": "databases/init/security.sql",
+    "ingot_file": "databases/init/file.sql"
   }
 }

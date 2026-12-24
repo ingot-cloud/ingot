@@ -11,6 +11,12 @@ import java.util.*;
  */
 public final class FileManagement {
     private FileManagement() {}
+
+    /** 供 BFF 在业务端口读取平台文件审计，不能用于浏览器控制入口。 */
+    public static final String AUDIT_QUERY = "/inner/file/v1/platform/audits";
+    /** 只核验当前平台会话的文件审计读取权限并返回审计模式。 */
+    public static final String AUDIT_CAPABILITY = AUDIT_QUERY + "/capability";
+
     /** 内网复核只返回一项固定裁决及失效边界。 */
     public static final String SHARE_AUTHORITY="/inner/file/v1/shares/authority";
     /** 仅由 File 从已落库的分享记录还原。 */

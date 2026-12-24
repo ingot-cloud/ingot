@@ -64,7 +64,8 @@ class AuthorizationAuditPageTest {
         when(resolver.resolve(any(), any(), any())).thenReturn(Map.of());
         service = new AuthorizationAuditService(access, evaluator,
                 IamMybatisTestAccess.mapper(source, IamAuthorizationAuditMapper.class), resolver,
-                new com.ingot.cloud.iam.application.audit.model.PlatformAuditRetention(true, 0, 180));
+                com.ingot.framework.audit.IamAuditPolicies.from(new org.springframework.mock.env.MockEnvironment()
+                        .withProperty("ingot.iam.tenant-audit-retention.enabled", "true")));
     }
 
     @Test
@@ -97,7 +98,9 @@ class AuthorizationAuditPageTest {
         var query = AuthorizationAuditQuery.of("101", "resource", "88", "UPDATE",
                 Instant.parse("2026-10-11T09:00:00+08:00"), START.plusSeconds(2));
         AuditCursorPage first = service.list(AuthorizationDomain.TENANT, 1, null, query);
-        assertNull(first.retention());
+        assertTrue(first.retention().enabled());
+        assertEquals(180, first.retention().onlineDays());
+        assertEquals(180, first.retention().archiveDays());
         assertEquals("2", first.items().getFirst().record().id());
         assertEquals("[]", first.items().getFirst().record().after().get(AuditField.FIELD_CAPABILITIES));
         assertTrue(first.hasMore());

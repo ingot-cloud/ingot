@@ -20,6 +20,9 @@ import com.ingot.framework.oss.common.S3Client;
 import com.ingot.framework.oss.minio.service.MinioService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import com.ingot.framework.audit.AuditClient;
+import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -1440,5 +1443,32 @@ class FileGovernanceTest {
         assertThrows(org.springframework.dao.DataAccessException.class,()->new FileAuditMaintenance(data,retention).maintain());
         assertEquals(1,data.db.queryForObject("SELECT COUNT(*) FROM file_policy_audit",Integer.class));
         assertEquals(1,data.db.queryForObject("SELECT COUNT(*) FROM file_audit",Integer.class));
+    }
+
+    @Test
+    void centralAuditRechecksCatalogAndMasksOtherActorsReasons() throws Exception {
+        var file = upload();
+        var client = mock(AuditClient.class);
+        when(client.mode()).thenReturn(AuditMode.CENTRAL);
+        var remoteData = new FileData(data.db, data.tx, data.json, data.fileClock, data.spaces, client);
+        var remoteQueries = new GovernanceQueries(gate, remoteData, dir, retention);
+        when(client.enqueue(any())).thenReturn(1);
+        FileAuditWriter.file(remoteData, uuid(), actor.member(), file, "UPLOAD", "COMMITTED", null);
+        var queued = org.mockito.ArgumentCaptor.forClass(AuditDocument.class);
+        verify(client).enqueue(queued.capture());
+        assertEquals(file, queued.getValue().targetId());
+        assertEquals(0, queued.getValue().micros() % 1000);
+        var hidden = new AuditDocument(uuid(), "PLATFORM", null, "3", FileManagement.OBJECT, uuid(),
+                "UPLOAD", "COMMITTED", "request", 1000L, Map.of("reason", "隐藏文件"));
+        var visible = new AuditDocument(uuid(), "PLATFORM", null, "3", FileManagement.OBJECT, file,
+                "UPLOAD", "COMMITTED", "request", 1000L, Map.of("reason", "其他操作者"));
+        when(client.search(any())).thenReturn(List.of(hidden, visible));
+        var items = json(remoteQueries.audit(actor, Map.of())).required("items");
+        assertEquals(1, items.size());
+        assertEquals(file, items.get(0).required("fileId").asText());
+        assertFalse(items.get(0).has("reason"));
+        when(client.mode()).thenReturn(AuditMode.OFF);
+        assertTrue(json(remoteQueries.audit(actor, Map.of())).required("items").isEmpty());
+        verify(client, times(1)).search(any());
     }
 }

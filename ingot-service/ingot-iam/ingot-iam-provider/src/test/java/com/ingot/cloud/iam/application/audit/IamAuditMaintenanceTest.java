@@ -6,7 +6,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-import com.ingot.cloud.iam.application.audit.model.PlatformAuditRetention;
+import com.ingot.framework.audit.AuditClient;
+import com.ingot.framework.audit.IamAuditPolicies;
+import com.ingot.framework.audit.IamAuditPolicies.Policy;
 import com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAuthorizationAuditMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author jy
  * @since 1.0.0
  */
-class PlatformAuditMaintenanceTest {
+class IamAuditMaintenanceTest {
     private JdbcTemplate jdbc;
     private TransactionTemplate tx;
     private IamAuthorizationAuditMapper audits;
@@ -53,22 +55,40 @@ class PlatformAuditMaintenanceTest {
                 """, now.minusDays(800), now.minusDays(800), now);
     }
 
+    private IamAuditMaintenance platform(Policy policy) {
+        return new IamAuditMaintenance(new IamAuditPolicies(policy, new Policy(false, 180, 180)),
+                audits, tx, AuditClient.local());
+    }
+
+    @Test
+    void tenantRetentionPreservesOrganizationAndPlatform() {
+        jdbc.update("INSERT INTO iam_authorization_audit (id,domain,tenant_id,occurred_at) VALUES (4,'TENANT',43,?)", now);
+        var maintenance = new IamAuditMaintenance(new IamAuditPolicies(new Policy(true, 0, 0),
+                new Policy(true, 180, 180)), audits, tx, AuditClient.local());
+        maintenance.maintain();
+        assertEquals(42, jdbc.queryForObject("SELECT tenant_id FROM iam_authorization_audit_archive", Integer.class));
+        jdbc.update("UPDATE iam_authorization_audit_archive SET archived_at=?", now.minusDays(181));
+        maintenance.maintain();
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit_archive", Integer.class));
+        assertEquals(java.util.List.of(1, 3, 4), jdbc.queryForList("SELECT id FROM iam_authorization_audit ORDER BY id", Integer.class));
+    }
+
     @Test
     void keepsTenantEventsAndAssignmentEvidenceEvenAfterExpiry() {
         var assignment = BigInteger.valueOf(11);
         audits.recordAssignmentOrigin(assignment, BigInteger.ONE, BigInteger.ONE);
         audits.recordAssignmentOrigin(assignment, BigInteger.TWO, null);
         audits.recordAssignmentOrigin(assignment, BigInteger.ONE, null);
-        new PlatformAuditMaintenance(new PlatformAuditRetention(true, 0, 180), audits, tx).maintain();
-        new PlatformAuditMaintenance(new PlatformAuditRetention(false, 1, 1), audits, tx).maintain();
+        platform(new Policy(true, 0, 180)).maintain();
+        platform(new Policy(false, 1, 1)).maintain();
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit", Integer.class));
-        var maintenance = new PlatformAuditMaintenance(new PlatformAuditRetention(true, 365, 180), audits, tx);
+        var maintenance = platform(new Policy(true, 365, 180));
         maintenance.maintain();
         maintenance.maintain();
         assertEquals(List.of(2, 3), jdbc.queryForList("SELECT id FROM iam_authorization_audit ORDER BY id", Integer.class));
         assertEquals("old", jdbc.queryForObject("SELECT trace_id FROM iam_authorization_audit_archive", String.class));
         jdbc.update("UPDATE iam_authorization_audit_archive SET archived_at=?", now.minusDays(181));
-        new PlatformAuditMaintenance(new PlatformAuditRetention(true, 365, 0), audits, tx).maintain();
+        platform(new Policy(true, 365, 0)).maintain();
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit_archive", Integer.class));
         maintenance.maintain();
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit_archive", Integer.class));
@@ -79,7 +99,7 @@ class PlatformAuditMaintenanceTest {
     void failedOnlineDeleteAlsoRollsBackCopy() {
         jdbc.execute("CREATE TABLE hold_reference(audit_id BIGINT, FOREIGN KEY(audit_id) REFERENCES iam_authorization_audit(id))");
         jdbc.update("INSERT INTO hold_reference VALUES (1)");
-        var maintenance = new PlatformAuditMaintenance(new PlatformAuditRetention(true, 365, 180), audits, tx);
+        var maintenance = platform(new Policy(true, 365, 180));
         assertThrows(org.springframework.dao.DataAccessException.class, maintenance::maintain);
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit_archive", Integer.class));

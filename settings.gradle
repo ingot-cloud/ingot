@@ -113,6 +113,8 @@ include 'ingot-service:ingot-member:ingot-member-api'
 findProject(':ingot-service:ingot-member:ingot-member-api')?.name = 'ingot-member-api'
 include 'ingot-service:ingot-member:ingot-member-provider'
 findProject(':ingot-service:ingot-member:ingot-member-provider')?.name = 'ingot-member-provider'
+include 'ingot-service:ingot-audit-service'
+project(':ingot-service:ingot-audit-service').projectDir = file('ingot-service/ingot-audit')
 include 'ingot-service:ingot-bff'
 findProject(':ingot-service:ingot-bff')?.name = 'ingot-bff'
 include 'ingot-service:ingot-test'

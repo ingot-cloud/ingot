@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / 'databases/framework-tables.json'
-CREATE = re.compile(r'^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?([a-z_0-9]+)`?[^\n]*\([\s\S]*?^\)\s*ENGINE[^;]*;', re.M)
+CREATE = re.compile(r'^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?([a-z_0-9]+)`?[^\n]*\((?:(?!^CREATE TABLE )[\s\S])*?^\)\s*ENGINE[^;]*;', re.M)
 
 
 def catalog():

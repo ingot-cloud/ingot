@@ -39,6 +39,19 @@ public final class LedgerBffTransactions {
     private final LedgerOperationCodec operations = new LedgerOperationCodec();
     private final LedgerContextCodec contexts = new LedgerContextCodec();
 
+    /** 仅接受在线账本为已交付会话生成的绑定。应用、客户端和管理域均由服务端确定。 */
+    public boolean isRegisteredSession(OnlineToken online) {
+        var binding = online.getSessionBinding();
+        if (binding == null || binding.appId() == null || binding.sessionGeneration() == null) return false;
+        var app = settings.apps().get(binding.appId());
+        return app != null && matchesApp(app, online);
+    }
+
+    private static boolean matchesApp(LedgerBffSettings.App app, OnlineToken online) {
+        return app.clientId() != null && app.clientId().equals(online.getClientId())
+                && online.getAuthorizationContext() != null && online.getAuthorizationContext().domain() == app.domain();
+    }
+
     /** 外部RPC只接受已知命令；已完成结果统一重验后交付，IAM及策略外呼不占行锁。 */
     public BffLedgerResult execute(BffLedgerCommand command) {
         if (command == null || command.getAction() == null) throw error(BffErrorCode.INVALID_REQUEST);
@@ -294,7 +307,7 @@ public final class LedgerBffTransactions {
         String rootId = pending.fields().get(LedgerField.ROOT_ID);
         var root = tx.read(LedgerTable.CONTEXT, rootId, true).orElseThrow(() -> error(BffErrorCode.RESULT_UNAVAILABLE));
         var online = authorizations.candidate(supplied.getSid(), supplied.getAccessToken()).orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
-        if (!app.clientId().equals(online.getClientId()) || online.getAuthorizationContext() == null || online.getAuthorizationContext().domain() != app.domain()) throw error(BffErrorCode.TOKEN_INVALID);
+        if (!matchesApp(app, online)) throw error(BffErrorCode.TOKEN_INVALID);
         String sourceTenantId = null;
         long generation = 0; long bindingEpoch = Math.addExact(data.getSourceBindingEpoch(), 1);
         if (current.getKind() == BffTransactionKind.ORGANIZATION_SWITCH) {
@@ -461,7 +474,7 @@ public final class LedgerBffTransactions {
         var supplied = command.getSession();
         if (supplied == null || supplied.getSid() == null || supplied.getAccessToken() == null) throw error(BffErrorCode.INVALID_REQUEST);
         var online = authorizations.candidate(supplied.getSid(), supplied.getAccessToken()).orElseThrow(() -> error(BffErrorCode.TOKEN_INVALID));
-        if (!app.clientId().equals(online.getClientId()) || online.getAuthorizationContext() == null || online.getAuthorizationContext().domain() != app.domain()) throw error(BffErrorCode.TOKEN_INVALID);
+        if (!matchesApp(app, online)) throw error(BffErrorCode.TOKEN_INVALID);
         var value = json.decode(json.encode(supplied), BffSession.class);
         value.setUserId(online.getUserId()); value.setTenantId(online.getTenantId() == null ? null : online.getTenantId().toString());
         value.setClientId(app.clientId()); value.setAppId(command.getAppId()); value.setDomain(app.domain().getValue());

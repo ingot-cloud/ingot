@@ -9,8 +9,8 @@ from generate_framework_databases import ROOT, CREATE, catalog, definitions, bui
 class FrameworkSchemaTest(unittest.TestCase):
     def test_module_scripts_are_pure_repeatable_ddl_with_exact_ownership(self):
         data = catalog()
-        self.assertEqual(5, len(data['modules']))
-        self.assertEqual(11, len(definitions()))
+        self.assertEqual(6, len(data['modules']))
+        self.assertEqual(12, len(definitions()))
         for entry in data['modules']:
             sql = (ROOT / entry['schema']).read_text()
             self.assertNotRegex(sql, r'(?mi)^\s*(?:USE|DROP|INSERT|UPDATE|DELETE|ALTER|GRANT|CREATE DATABASE|CREATE USER)\b')
@@ -25,7 +25,8 @@ class FrameworkSchemaTest(unittest.TestCase):
         local = {t for p in sources('schemas') for t in CREATE_TABLE.findall(read_source(p))}
         shared = set(definitions())
         self.assertTrue(local.isdisjoint(shared))
-        self.assertEqual(54, len(local))
+        self.assertEqual(56, len(local))
+        self.assertIn('fw_audit_outbox', shared)
         self.assertIn('iam_security_mutation', local)
         self.assertNotIn('iam_security_mutation', shared)
         self.assertTrue({'iam_dictionary', 'iam_social_config', 'iam_account_social_binding'} <= local)

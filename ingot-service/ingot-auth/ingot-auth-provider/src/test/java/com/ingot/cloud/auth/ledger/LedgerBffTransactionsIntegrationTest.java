@@ -130,6 +130,22 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    void bffAccessRequiresDeliveryAndStopsAtRevocation() {
+        var session = finish(prepareLogin("2", "1", null));
+        var token = session.getAccessToken();
+        var sid = session.getSid();
+        assertFalse(bff.isRegisteredSession(authorizations.resolveAccessToken(token, sid).orElseThrow()));
+
+        var confirm = command(BffLedgerAction.CONFIRM);
+        confirm.setSession(session);
+        assertTrue(bff.execute(confirm).isAccepted());
+        assertTrue(bff.isRegisteredSession(authorizations.resolveAccessToken(token, sid).orElseThrow()));
+
+        authorizations.revoke(sid);
+        assertTrue(authorizations.resolveAccessToken(token, sid).isEmpty());
+    }
+
+    @Test
     void actualTokenMustBelongToSameCookieRootAppAndGeneration() {
         var session = login("2", "1");
         var sid = session.getSid();

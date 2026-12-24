@@ -1,16 +1,19 @@
 package com.ingot.cloud.file;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ingot.cloud.file.api.FileManagement;
 import com.ingot.framework.audit.AuditChanges;
+import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditDocument;
 import com.ingot.framework.audit.AuditEvent;
 import com.ingot.framework.audit.AuditRecorder;
 import com.ingot.framework.audit.InAudit;
 
 /**
- * <p>文件、策略与存储的本地审计适配器。主记录与扩展行复用调用方的连接和事务。</p>
+ * <p>文件、策略与存储的审计适配器。主记录或待发快照复用调用方的连接和事务。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -26,12 +29,17 @@ final class FileAuditWriter {
     }
 
     static void file(FileData data, String request, String actor, String file, String action, String result, String reason) {
+        if (data.audit.mode() == AuditMode.OFF) return;
         var event = event(data, request, actor, action, result, reason).targetType(FileManagement.OBJECT).targetId(file);
+        if (data.audit.mode() == AuditMode.CENTRAL) {
+            event.tenantId(data.db.queryForObject("SELECT tenant_id FROM file_catalog WHERE file_id=?", String.class, file));
+        }
         AUDIT.record(event, AuditChanges.EMPTY, entry -> append(data, entry));
     }
 
     static void storage(FileData data, String request, String actor, String storage, String tenant,
                         String action, String result, String reason) {
+        if (data.audit.mode() == AuditMode.OFF) return;
         var event = event(data, request, actor, action, result, reason)
                 .targetType(FileManagement.STORAGE).targetId(storage).tenantId(tenant);
         AUDIT.record(event, AuditChanges.EMPTY, entry -> append(data, entry));
@@ -39,6 +47,7 @@ final class FileAuditWriter {
 
     static void policy(FileData data, String request, String actor, String policy, String reason,
                        ObjectNode before, ObjectNode after) {
+        if (data.audit.mode() == AuditMode.OFF) return;
         var event = event(data, request, actor, UPDATE_POLICY, AuditEvent.COMMITTED, reason)
                 .targetType(FileManagement.POLICY).targetId(policy);
         AUDIT.record(event, AUDIT.diff(before, after), entry -> append(data, entry));
@@ -57,10 +66,16 @@ final class FileAuditWriter {
     private static AuditEvent.AuditEventBuilder event(FileData data, String request, String actor, String action,
                                                       String result, String reason) {
         return AuditEvent.builder().id(UUID.randomUUID().toString()).actorId(actor).traceId(request)
-                .action(action).result(result).reason(reason).occurredAt(data.fileClock.instant());
+                .action(action).result(result).reason(reason).occurredAt(Instant.ofEpochMilli(data.fileClock.millis()));
     }
 
     private static int append(FileData data, AuditEvent event) {
+        if (data.audit.mode() == AuditMode.CENTRAL) {
+            var detail = new java.util.LinkedHashMap<String, String>();
+            if (event.reason() != null) detail.put("reason", event.reason());
+            if (FileManagement.POLICY.equals(event.targetType())) detail.put("changes", data.encode(event.changes()));
+            return data.audit.enqueue(AuditDocument.of(event, "PLATFORM", detail));
+        }
         // 策略和存储操作用独立扩展表标识对象，避免误入按文件关联的租户查询。
         boolean file = FileManagement.OBJECT.equals(event.targetType());
         int inserted = data.db.update("""

@@ -112,6 +112,28 @@ management:
       threshold: ${HEALTH_DISK_THRESHOLD:10GB}
 
 ingot:
+  audit:
+    mode: ${AUDIT_MODE:LOCAL}
+    endpoint: ${AUDIT_ENDPOINT:http://127.0.0.1:5600}
+  iam:
+    # 仅平台操作审计。默认永久在线，归档期从实际归档起算，0 表示永久。
+    audit-retention:
+      enabled: true
+      online-days: 0
+      archive-days: 180
+    # 租户授权操作，按组织隔离。归档期从实际归档起算。
+    tenant-audit-retention:
+      enabled: true
+      online-days: 180
+      archive-days: 180
+  file:
+    # 在线期满后归档，归档期从实际归档起算。0 表示对应阶段永久保留。升级前先完成建表。
+    audit-retention:
+      enabled: true
+      read-days: 90
+      operation-days: 180
+      critical-days: 365
+      archive-days: 180
   security:
     # 消费者的 Auth 内部 HTTP/HTTPS 根入口，无业务路径；与 OAuth issuer 分开。
     # TEST/PROD 示例私网地址必须按实际部署核对，并使用 TLS 或等效加密通道。

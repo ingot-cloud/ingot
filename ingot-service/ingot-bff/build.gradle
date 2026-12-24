@@ -6,6 +6,7 @@ ingotAssemble {
 }
 
 dependencies {
+    implementation project(ingot.framework_audit)
     implementation(deps.spring.spring_boot.web_starter)
     implementation(deps.spring.spring_boot.actuator_starter)
     implementation(deps.spring.spring_boot.configuration_processor)
@@ -22,6 +23,7 @@ dependencies {
     implementation project(ingot.framework_security_account_core)
     implementation project(ingot.auth_api)
     implementation project(ingot.iam_api)
+    implementation project(ingot.file_api)
     implementation project(ingot.security_api)
     implementation project(ingot.framework_security_recording)
     implementation project(ingot.framework_security_event_transport_feign)

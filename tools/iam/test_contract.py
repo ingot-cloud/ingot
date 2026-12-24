@@ -208,6 +208,9 @@ class ContractTest(unittest.TestCase):
         published -= retired
         operation = ('/v1/file-operations/{}', 'get')
         published.add(operation)
+        # 集中审计的来源权限探测与列表使用同一域，已归档的 IAM 快照保持不变。
+        for domain in ('platform', 'tenant'):
+            published.add((f'/v1/{domain}/authorization/audits/capability', 'get'))
         controllers = controller_operations()
         sdk = ROOT / 'ingot-framework/ingot-file-client/src/main/java/com/ingot/framework/file/SourceFiles.java'
         controllers.update((normalize_path(path), method.lower()) for method, path in METHOD_MAPPING.findall(sdk.read_text())

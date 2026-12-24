@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.*;
 import java.util.function.Function;
 
+import com.ingot.framework.audit.AuditClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.cloud.file.api.FileProtocol.*;
@@ -21,7 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * @since 1.0.0
  */
 @Component
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @org.springframework.beans.factory.annotation.Autowired)
 @ConditionalOnProperty(name="ingot.file.enabled", havingValue="true")
 class FileData {
     final JdbcTemplate db;
@@ -29,6 +30,11 @@ class FileData {
     final ObjectMapper json;
     final Clock fileClock;
     final FileConfiguration.Spaces spaces;
+    final AuditClient audit;
+
+    FileData(JdbcTemplate db, TransactionTemplate tx, ObjectMapper json, Clock fileClock, FileConfiguration.Spaces spaces) {
+        this(db, tx, json, fileClock, spaces, AuditClient.local());
+    }
 
     /** 存储定位从服务端分配的 fileId 计算，调用方不能指定。 */
     record Row(String id,String file,String actor,String source,UploadInput input,Grant grant,

@@ -4,7 +4,9 @@ dependencies {
     api(deps.jackson.data_bind)
     api(deps.spring.framework_tx)
     testImplementation(deps.spring.spring_boot.test)
-    testImplementation("org.springframework:spring-jdbc")
+    api("org.springframework:spring-jdbc")
+    implementation(deps.spring.framework_context)
+    implementation("org.slf4j:slf4j-api")
     testRuntimeOnly(deps.h2)
 }
 

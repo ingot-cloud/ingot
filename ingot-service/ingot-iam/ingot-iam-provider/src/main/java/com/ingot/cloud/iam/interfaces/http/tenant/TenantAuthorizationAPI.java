@@ -10,6 +10,8 @@ import com.ingot.cloud.iam.application.diagnose.AuthorizationAuditQuery;
 import com.ingot.cloud.iam.application.diagnose.TenantDiagnoseCandidates;
 import com.ingot.cloud.iam.application.shared.IamPages;
 import com.ingot.cloud.iam.application.audit.model.AuditCursorPage;
+import com.ingot.framework.audit.AuditMode;
+import jakarta.servlet.http.HttpServletResponse;
 import com.ingot.cloud.iam.domain.shared.AuthorizationCandidateKind;
 import com.ingot.framework.commons.model.iam.AuthorizationCandidatePage;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
@@ -78,9 +80,16 @@ public class TenantAuthorizationAPI implements RShortcuts {
         return ok(candidates.list(kind, applicationId, actionId, keyword, ids, page, pageSize));
     }
 
+    /** 按当前管理域核验审计来源权限。 */
+    @GetMapping("/audits/capability")
+    public R<AuditMode> auditCapability() {
+        return ok(audits.capability(AuthorizationDomain.TENANT));
+    }
+
     /**
      * 按游标列出租户脱敏审计，不返回总数。
      *
+     * @param response 写入当前实例的审计模式
      * @param limit 每页条数，1–100
      * @param cursor 上一页返回的 nextCursor，空表示第一页
      * @param actorMemberId 操作者成员 ID，精确匹配
@@ -94,6 +103,7 @@ public class TenantAuthorizationAPI implements RShortcuts {
     @Operation(summary = "租户审计")
     @GetMapping("/audits")
     public R<AuditCursorPage> audits(
+            HttpServletResponse response,
             @RequestParam(defaultValue = "" + AuthorizationAuditService.DEFAULT_LIMIT) int limit,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) String actorMemberId,
@@ -102,7 +112,9 @@ public class TenantAuthorizationAPI implements RShortcuts {
             @RequestParam(required = false) String changeType,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant until) {
-        return ok(audits.list(AuthorizationDomain.TENANT, limit, cursor,
-                AuthorizationAuditQuery.of(actorMemberId, targetType, targetId, changeType, from, until)));
+        var page = audits.list(AuthorizationDomain.TENANT, limit, cursor,
+                AuthorizationAuditQuery.of(actorMemberId, targetType, targetId, changeType, from, until));
+        response.setHeader(AuditMode.RESPONSE_HEADER, audits.mode().name());
+        return ok(page);
     }
 }

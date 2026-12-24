@@ -2,6 +2,7 @@ package com.ingot.cloud.file;
 
 import java.util.*;
 
+import com.ingot.framework.audit.AuditMode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ingot.cloud.file.api.FileProtocol.*;
 import com.ingot.framework.security.config.annotation.web.configuration.Permit;
@@ -89,7 +90,11 @@ class FileManagementController {
         return ok(writes.change(identity.current(),"batch","batch",key,body));
     }
     @GetMapping(ROOT+"/audits")
-    Object audits(@RequestParam Map<String,String> q) { return ok(queries.audit(identity.current(),q)); }
+    Object audits(@RequestParam Map<String,String> q, HttpServletResponse response) {
+        var page = queries.audit(identity.current(),q);
+        response.setHeader(AuditMode.RESPONSE_HEADER, data.audit.mode().name());
+        return ok(page);
+    }
     @GetMapping(ROOT+"/storages")
     Object storage(@RequestParam Map<String,String> q) { return ok(spaces.list(identity.current(),q,false)); }
     @GetMapping(ROOT+"/quotas")
