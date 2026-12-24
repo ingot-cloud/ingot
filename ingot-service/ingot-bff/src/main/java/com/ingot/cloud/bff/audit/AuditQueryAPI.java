@@ -3,6 +3,7 @@ package com.ingot.cloud.bff.audit;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -10,6 +11,7 @@ import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ingot.framework.audit.AuditMode;
 import com.ingot.framework.audit.AuditQuery;
 import com.ingot.framework.audit.AuditUnavailable;
@@ -79,13 +81,45 @@ class AuditQueryAPI {
         }
         if (FILE.equals(source)) {
             if (!FILE_FILTERS.containsAll(query.keySet())) return invalid();
-            return ok(read(() -> file.page(query)));
+            return ok(filePage(query));
         }
         if (mode != AuditMode.CENTRAL || !Set.of("limit","cursor").containsAll(query.keySet())) return invalid();
         var paging = AuditOverview.parse(limit, query.get("cursor"));
         JsonNode governance = read(() -> iam.page(path, paging.query(paging.iam())));
-        JsonNode files = read(() -> file.page(paging.query(paging.file())));
+        JsonNode files = filePage(paging.query(paging.file()));
         return ok(paging.merge(governance, files));
+    }
+
+    // File 的原始 actorLabel 是事件主体标识，不能将浏览器传入的过滤值当作待查成员。
+    private JsonNode filePage(Map<String, String> filters) {
+        var page = read(() -> file.page(filters));
+        var items = page.path("items");
+        if (!items.isArray() || items.size() > AuditQuery.MAX_LIMIT) throw new AuditUnavailable();
+        var ids = new LinkedHashSet<String>();
+        for (var item : items) {
+            if (!item.isObject()) throw new AuditUnavailable();
+            String id = item.path("actorLabel").asText("");
+            if (id.matches("[1-9][0-9]{0,19}")) ids.add(id);
+        }
+        var references = ids.isEmpty() ? json.createObjectNode()
+                : read(() -> iam.fileActors(String.join(",", ids)), false);
+        for (var item : items) {
+            var row = (ObjectNode) item;
+            row.remove("actorId");
+            String id = row.path("actorLabel").asText("");
+            String label = switch (id) {
+                case "anonymous" -> "匿名用户";
+                case "file-cleanup" -> "系统自动清理";
+                default -> {
+                    if (!ids.contains(id)) yield "未知操作者";
+                    var ref = references.path("member:" + id);
+                    if (AuditOverview.visible(ref)) row.put("actorId", id);
+                    yield AuditOverview.memberLabel(ref);
+                }
+            };
+            row.put("actorLabel", label);
+        }
+        return page;
     }
 
     private static String domainPath(String domain) {

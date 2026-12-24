@@ -44,7 +44,7 @@ class FileAuditReaderTest {
                     if (request.url().endsWith("/capability")) return success(request, "\"CENTRAL\"");
                     return success(request, """
                             {"items":[{"id":"a1","occurredAt":"2026-12-20T00:00:00Z","action":"UPLOAD",
-                            "fileId":"f1","result":"COMMITTED","reason":"private"}]}
+                            "fileId":"f1","result":"COMMITTED","actorLabel":"17","reason":"private"}]}
                             """);
                 }).target(FileAuditReader.class, "http://file");
         var inbound = new MockHttpServletRequest();
@@ -56,6 +56,9 @@ class FileAuditReaderTest {
             var request = Request.create(Request.HttpMethod.GET, "http://iam", Map.of(), null, StandardCharsets.UTF_8, null);
             when(iam.capability("platform")).thenReturn(success(request, "\"CENTRAL\""));
             when(iam.page("platform", Map.of("limit", "20"))).thenReturn(success(request, "{\"items\":[]}"));
+            when(iam.fileActors("17")).thenAnswer(call -> success(request, """
+                    {"member:17":{"state":"VISIBLE","name":"文件管理员"}}
+                    """));
             var mapper = new ObjectMapper();
             var api = new AuditQueryAPI(AuditMode.CENTRAL, iam, reader, mapper);
             JsonNode capability = mapper.valueToTree(api.capabilities("PLATFORM").getBody());
@@ -65,6 +68,9 @@ class FileAuditReaderTest {
             JsonNode all = mapper.valueToTree(api.page(Map.of("source", "ALL", "limit", "20")).getBody());
             assertEquals("FILE", all.at("/data/items/0/source").asText());
             assertFalse(all.at("/data/items/0").has("reason"));
+            assertEquals("文件管理员", file.at("/data/items/0/actorLabel").asText());
+            assertEquals("文件管理员", all.at("/data/items/0/actor").asText());
+            assertEquals("17", all.at("/data/items/0/actorId").asText());
             assertEquals(List.of("http://file/inner/file/v1/platform/audits/capability",
                     "http://file/inner/file/v1/platform/audits?fileId=f1",
                     "http://file/inner/file/v1/platform/audits?limit=20"), paths);

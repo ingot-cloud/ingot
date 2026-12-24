@@ -81,6 +81,36 @@ class AuditQueryAPITest {
     }
 
     @Test
+    void fileActorsComeOnlyFromVisiblePageAndUseOneScopedLookup() {
+        var query = Map.of("actorId", "99");
+        when(file.page(query)).thenReturn(response(200, """
+                {"items":[{"actorLabel":"11"},{"actorLabel":"11"},{"actorLabel":"12"},{"actorLabel":"13"},
+                 {"actorLabel":"file-cleanup"},{"actorLabel":"anonymous"},{"actorLabel":"unknown"}],"nextCursor":"after"}
+                """));
+        when(iam.fileActors("11,12,13")).thenReturn(response(200, """
+                {"member:11":{"state":"VISIBLE","name":"张三"},"member:12":{"state":"DELETED"},
+                 "member:13":{"state":"HIDDEN","name":"不可展示"}}
+                """));
+        var page = data(api(AuditMode.LOCAL).page(Map.of("source","FILE","actorId","99")));
+        assertEquals("after", page.path("nextCursor").asText());
+        var items = page.path("items");
+        var names = java.util.List.of("张三", "张三", "已删除的成员", "无权查看的成员", "系统自动清理", "匿名用户", "未知操作者");
+        for (int n = 0; n < names.size(); n++) {
+            assertEquals(names.get(n), items.get(n).path("actorLabel").asText());
+            assertEquals(n < 2, items.get(n).has("actorId"));
+        }
+        verify(iam).fileActors("11,12,13");
+        verifyNoMoreInteractions(iam);
+    }
+
+    @Test
+    void actorLookupFailureDoesNotDiscloseRawIds() {
+        when(file.page(Map.of())).thenReturn(response(200, "{\"items\":[{\"actorLabel\":\"42\"}]}"));
+        when(iam.fileActors("42")).thenReturn(response(503, "null"));
+        assertThrows(AuditUnavailable.class, () -> api(AuditMode.LOCAL).page(Map.of("source","FILE")));
+    }
+
+    @Test
     void cursorMovesOnlyForConsumedRecordsAndRetainsMicroseconds() throws Exception {
         var left = mapper.readTree("""
                 {"items":[{"record":{"id":"10","timestamp":"2026-03-01T00:00:00.000001Z","actor":{"memberId":"8"},
@@ -93,9 +123,16 @@ class AuditQueryAPITest {
         var page = AuditOverview.parse(1, null).merge(left, right);
         var next = AuditOverview.parse(1, (String) page.get("nextCursor"));
         assertEquals("", next.file());
+        assertEquals("无权查看的成员", mapper.valueToTree(page).at("/items/0/actor").asText());
         assertEquals("1772323200000001.10", new String(java.util.Base64.getUrlDecoder().decode(next.iam()),
                 StandardCharsets.US_ASCII));
         assertFalse(page.toString().contains("hidden"));
+        assertFalse(mapper.valueToTree(page).at("/items/0").has("actorId"));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) left).putObject("references")
+                .putObject("member:8").put("state", "VISIBLE").put("name", "审计员");
+        var named = mapper.valueToTree(AuditOverview.parse(1, null).merge(left, right));
+        assertEquals("审计员", named.at("/items/0/actor").asText());
+        assertEquals("8", named.at("/items/0/actorId").asText());
         var last = next.merge(mapper.readTree("{\"items\":[]}"), right);
         assertFalse(last.containsKey("nextCursor"));
         assertFalse(last.toString().contains("hidden"));

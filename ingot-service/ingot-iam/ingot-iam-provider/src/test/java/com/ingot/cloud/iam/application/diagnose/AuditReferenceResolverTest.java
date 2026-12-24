@@ -65,6 +65,7 @@ class AuditReferenceResolverTest {
             new AuthorizationContext(AuthorizationDomain.TENANT, "10", "1", "101"), "0", "0", null);
     private AuditReferenceMapper references;
     private IamTenantMemberMapper tenantMembers;
+    private final IamPlatformMemberMapper platformMembers = mock(IamPlatformMemberMapper.class);
     private IamDepartmentMapper departments;
     private ResourceScopeAccessService scopes;
     private FieldAccessEvaluator fieldAccess;
@@ -82,8 +83,35 @@ class AuditReferenceResolverTest {
         departments = mock(IamDepartmentMapper.class);
         scopes = mock(ResourceScopeAccessService.class);
         fieldAccess = mock(FieldAccessEvaluator.class);
-        resolver = new AuditReferenceResolver(new FixtureFields(), references, tenantMembers, mock(IamPlatformMemberMapper.class),
+        resolver = new AuditReferenceResolver(new FixtureFields(), references, tenantMembers, platformMembers,
                 departments, scopes, fieldAccess);
+    }
+
+    @Test
+    void filePageResolvesMembersInScopeOnlyAndSkipsLookupWithoutPermission() {
+        var actor = new ActiveIdentity(new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "101"), "0", "0", null);
+        var ids = List.of("101", "102", "103", "101");
+        var hidden = resolver.members(actor, view(), ids);
+        assertEquals(AuditReferenceState.HIDDEN, hidden.get("member:101").state());
+        verifyNoInteractions(platformMembers, tenantMembers);
+        var visible = new IamPlatformMemberEntity();
+        visible.setId(BigInteger.valueOf(101));
+        visible.setDisplayName("甲");
+        visible.setStatus(MemberStatus.ACTIVE);
+        var outside = new IamPlatformMemberEntity();
+        outside.setId(BigInteger.valueOf(102));
+        outside.setDisplayName("乙");
+        outside.setStatus(MemberStatus.ACTIVE);
+        when(scopes.memberRead(any(), eq(IamAction.PLATFORM_MEMBER_READ))).thenReturn(ObjectScope.all());
+        when(platformMembers.selectList(any())).thenReturn(List.of(visible, outside)).thenReturn(List.of(visible));
+        var rows = resolver.members(actor, view(IamAction.PLATFORM_MEMBER_READ), ids);
+        assertEquals(3, rows.size());
+        assertEquals("甲", rows.get("member:101").name());
+        assertEquals(AuditReferenceState.HIDDEN, rows.get("member:102").state());
+        assertNull(rows.get("member:102").name());
+        assertEquals(AuditReferenceState.DELETED, rows.get("member:103").state());
+        verify(platformMembers, times(2)).selectList(any());
+        verifyNoInteractions(tenantMembers);
     }
 
     @Test

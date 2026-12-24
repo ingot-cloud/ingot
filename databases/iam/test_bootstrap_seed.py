@@ -173,7 +173,7 @@ class BootstrapSeedTest(unittest.TestCase):
         # 模拟未指定字符集的 MySQL 客户端，另开 UTF-8 连接核对实际存储值。
         self.sql("SET NAMES latin1;\n" + BOOTSTRAP.read_text(encoding="utf-8"))
         self.assertEqual([
-            "文件中心", "文件管理", "文件策略", "存储管理", "文件回收站", "文件操作日志", "分享管理"
+            "文件中心", "文件管理", "文件策略", "存储管理", "文件回收站", "分享管理"
         ], self.sql("""
             SELECT m.name FROM iam_menu m JOIN iam_application app ON m.application_id=app.id
             WHERE app.code='iam-platform' AND (m.route_name='platform.file.center'
@@ -185,6 +185,31 @@ class BootstrapSeedTest(unittest.TestCase):
             WHERE a.code='iam-platform:file-object:read'
         """))
 
+    def test_unified_audit_menu_upgrade_and_rollback(self):
+        self.bootstrap()
+        bindings = """
+            SELECT m.route_name FROM iam_menu m JOIN iam_menu_action ma ON ma.menu_id=m.id
+            JOIN iam_action a ON a.id=ma.action_id WHERE m.enabled AND m.match_mode='ANY'
+              AND a.code='iam-platform:file-audit:read' ORDER BY m.route_name
+        """
+        unified = ['platform.iam.authorization.audit', 'platform.iam.manage']
+        legacy = ['platform.file.center', 'platform.settings.file.audits']
+        self.assertEqual(unified, self.sql(bindings).splitlines())
+        self.sql("""
+            INSERT INTO iam_menu (id,application_id,parent_id,name,path,view_path,route_name,kind,match_mode,access_mode,sort_order,enabled)
+            SELECT 131404,application_id,id,'文件操作日志','/platform/settings/file-audits','platform.settings.file.audits',
+              'platform.settings.file.audits','PAGE','ANY','ACTION',5,TRUE FROM iam_menu WHERE route_name='platform.file.center';
+            INSERT INTO iam_menu_action (application_id,menu_id,action_id)
+            SELECT application_id,131404,id FROM iam_action WHERE code='iam-platform:file-audit:read';
+        """)
+        grants = self.count("iam_role_grant")
+        for suffix, expected in [('rollback.sql', legacy), ('sql', unified), ('rollback.sql', legacy)]:
+            patch = (SCHEMA_DIRECTORY / ('migrations/043_unified_audit_menu.' + suffix)).read_text()
+            self.sql(patch)
+            self.sql(patch)
+            self.assertEqual(expected, self.sql(bindings).splitlines())
+            self.assertEqual(grants, self.count("iam_role_grant"))
+
     def test_file_management_is_platform_only_with_separate_trash_and_read(self):
         self.bootstrap()
         self.assertEqual('27', self.sql("""
@@ -195,13 +220,13 @@ class BootstrapSeedTest(unittest.TestCase):
             SELECT COUNT(*) FROM iam_resource r JOIN iam_application a ON r.application_id=a.id
              WHERE r.code LIKE 'file-%' AND a.domain='TENANT'
         """))
-        self.assertEqual(['platform.file.center\t6'], self.sql("""
+        self.assertEqual(['platform.file.center\t5', 'platform.iam.manage\t1'], self.sql("""
             SELECT m.route_name, COUNT(*) FROM iam_menu m JOIN iam_menu_action ma ON ma.menu_id=m.id
             JOIN iam_action a ON a.id=ma.action_id WHERE m.parent_id IS NULL AND m.match_mode='ANY'
-              AND a.code LIKE 'iam-platform:file-%' GROUP BY m.route_name
+              AND a.code LIKE 'iam-platform:file-%' GROUP BY m.route_name ORDER BY m.route_name
         """).splitlines())
         self.assertEqual([
-            'platform.settings.file.audits', 'platform.settings.file.policies', 'platform.settings.file.shares',
+            'platform.settings.file.policies', 'platform.settings.file.shares',
             'platform.settings.file.storages',
             'platform.settings.file.trash', 'platform.settings.files'
         ], self.sql("""
@@ -373,9 +398,10 @@ class BootstrapSeedTest(unittest.TestCase):
             self.assertEqual(definitions[table], self.sql(f'SHOW CREATE TABLE `{table}`'), table)
             self.assertEqual(counts[table], self.count(table), table)
         self.assertIn('iam_security_mutation', tables)
-        self.assertEqual(67, len(tables))
+        self.assertIn("fw_audit_outbox", tables)
+        self.assertEqual(68, len(tables))
         self.assertEqual(212, self.count('iam_action'))
-        self.assertEqual(49, self.count('iam_menu'))
+        self.assertEqual(48, self.count('iam_menu'))
         for table in ['iam_tenant', 'iam_tenant_member', 'iam_authorization_audit',
                       'fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration', 'fw_security_event']:
             self.assertEqual(0, self.count(table), table)
@@ -470,7 +496,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(5, self.count("iam_application"))
         self.assertEqual(51, self.count("iam_resource"))
         self.assertEqual(212, self.count("iam_action"))
-        self.assertEqual(49, self.count("iam_menu"))
+        self.assertEqual(48, self.count("iam_menu"))
         self.assertEqual('FULL', self.sql("""
             SELECT JSON_UNQUOTE(JSON_EXTRACT(revision.resource_field_permissions,
                 CONCAT('$."',resource.id,'".visibility.phone')))
@@ -503,7 +529,8 @@ class BootstrapSeedTest(unittest.TestCase):
         self.assertEqual(len(expected_tables) + 8, len(self.sql('SHOW TABLES').splitlines()))
         self.initialize()
         self.assertEqual(expected_tables, self.sql('SHOW TABLES').splitlines())
-        self.assertEqual(67, len(expected_tables))
+        self.assertIn("fw_audit_outbox", expected_tables)
+        self.assertEqual(68, len(expected_tables))
         self.assertEqual(1, self.count('iam_account'))
         self.assertEqual(0, self.count('iam_tenant'))
 
@@ -758,7 +785,7 @@ class BootstrapSeedTest(unittest.TestCase):
                 """).splitlines())
         self.assertEqual(len(fixtures) + 1, self.count('iam_role_assignment'))
         self.assertEqual(97, self.count('iam_menu_action'))
-        self.assertEqual(36, self.count('iam_menu', "kind = 'PAGE'"))
+        self.assertEqual(35, self.count('iam_menu', "kind = 'PAGE'"))
         self.assertEqual(0, self.count('iam_action', "code IN ('platform:develop:client:query', "
                                       "'iam-tenant:role:upgrade', 'iam-platform:authorization:diagnose')"))
 

@@ -23,6 +23,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SessionMenuAssemblerTest {
 
     @Test
+    void eitherAuditPermissionOpensOnePlatformPage() {
+        var rows = List.of(page(3, 2, null, MenuAccessMode.ACTION, ActionMatchMode.ANY));
+        var required = List.of("iam-platform:authorization-audit:read", "iam-platform:file-audit:read");
+        var bindings = Map.of(3L, required);
+        assertTrue(SessionMenuAssembler.assemble(rows, Set.of(2L), Set.of(), bindings).isEmpty());
+        for (var actions : List.of(Set.of(required.getFirst()), Set.of(required.getLast()), Set.copyOf(required))) {
+            assertEquals(1, SessionMenuAssembler.assemble(rows, Set.of(2L), actions, bindings).size());
+        }
+    }
+
+    @Test
     void hiddenParameterizedPageRemainsAuthorizedAndReceivesStableRouteName() {
         var row = new SessionMenuAssembler.MenuRow(4, 2, null, "详情", MenuKind.PAGE, "/orders/", "orders.detail",
                 null, null, 0, ActionMatchMode.ANY, MenuAccessMode.ACTION, true, true, true,

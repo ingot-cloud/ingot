@@ -9,6 +9,10 @@ import com.ingot.cloud.iam.application.diagnose.AuthorizationAuditService;
 import com.ingot.cloud.iam.application.diagnose.DiagnoseAuditService;
 import com.ingot.cloud.iam.application.diagnose.TenantDiagnoseCandidates;
 import com.ingot.cloud.iam.interfaces.http.platform.PlatformAuthorizationAPI;
+import com.ingot.cloud.iam.interfaces.http.platform.FileAuditActorAPI;
+import com.ingot.cloud.iam.application.audit.model.AuditReference;
+import com.ingot.cloud.iam.domain.audit.AuditReferenceType;
+import com.ingot.framework.commons.constants.SecurityConstants;
 import com.ingot.cloud.iam.interfaces.http.tenant.TenantAuthorizationAPI;
 import com.ingot.framework.audit.AuditMode;
 import com.ingot.framework.commons.jackson.ApiTimeFormatterRegistrar;
@@ -32,6 +36,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class AuthorizationAuditAPITest {
     private static final AuditCursorPage EMPTY = new AuditCursorPage(List.of(), null, false, Map.of(), null);
+
+    @Test
+    void actorLookupRequiresInternalOriginAndBindsAWholePage() throws Exception {
+        var service = mock(AuthorizationAuditService.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new FileAuditActorAPI(service)).build();
+        String path = "/inner/iam/v1/platform/audits/file-actors";
+        mvc.perform(get(path).param("ids", "17,18")).andExpect(status().isNotFound());
+        verifyNoInteractions(service);
+        when(service.fileActors(List.of("17", "18"))).thenReturn(Map.of(
+                "member:17", AuditReference.visible(AuditReferenceType.MEMBER, "17", "甲"),
+                "member:18", AuditReference.hidden(AuditReferenceType.MEMBER, "18")));
+        mvc.perform(get(path).header(SecurityConstants.HEADER_FROM, SecurityConstants.HEADER_FROM_INSIDE_VALUE)
+                        .param("ids", "17,18"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data['member:17'].name").value("甲"))
+                .andExpect(jsonPath("$.data['member:18'].state").value("HIDDEN"))
+                .andExpect(jsonPath("$.data['member:18'].name").doesNotExist());
+        verify(service).fileActors(List.of("17", "18"));
+    }
 
     @Test
     void optionalFiltersCursorAndOffsetTimeReachBothDomains() throws Exception {

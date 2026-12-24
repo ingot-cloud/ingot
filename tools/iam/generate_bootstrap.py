@@ -252,7 +252,6 @@ FILE_PAGES = [
     ('文件策略', 'platform.settings.file.policies', ['iam-platform:file-policy:read']),
     ('存储管理', 'platform.settings.file.storages', ['iam-platform:file-storage:read']),
     ('文件回收站', 'platform.settings.file.trash', ['iam-platform:file-object:read', 'iam-platform:file-object:trash']),
-    ('文件操作日志', 'platform.settings.file.audits', ['iam-platform:file-audit:read']),
     ('分享管理', 'platform.settings.file.shares', ['iam-platform:file-share:read']),
 ]
 
@@ -270,7 +269,7 @@ PLATFORM_MENUS = [
         ('平台成员与用户组', 'platform.iam.personnel', ['iam-platform:member:read', 'iam-platform:group:read']),
         ('角色与授权', 'platform.iam.authorization',
          ['iam-platform:role:read', 'iam-platform:role-assignment:read', 'iam-platform:delegation:read', 'iam-platform:authorization-diagnosis:run']),
-        ('平台操作审计', 'platform.iam.authorization.audit', ['iam-platform:authorization-audit:read']),
+        ('平台操作审计', 'platform.iam.authorization.audit', ['iam-platform:authorization-audit:read', 'iam-platform:file-audit:read']),
     ]),
     ('系统设置', 'platform.settings', 'ep:setting', [
         ('字典管理', 'platform.settings.dictionaries', ['iam-platform:dictionary:read']),
@@ -575,6 +574,8 @@ def build(check=False):
     # 增量菜单使用单独的保留 ID，避免改变既有初始化记录的主键。
     reserved_pages = {'security.jwt.keys': 131301}
     reserved_pages.update({page: 131400 + i for i, (_, page, _) in enumerate(FILE_PAGES)})
+    # 131404 为升级前的文件操作日志入口，分享管理的保留 ID 不变。
+    reserved_pages['platform.settings.file.shares'] = 131405
     menu_count = 0
     menu_links = []
 

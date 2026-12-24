@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.session;
 
+import com.ingot.cloud.file.api.FileManagement;
 import com.ingot.cloud.iam.domain.authorization.AuthorizationView;
 
 import java.util.ArrayList;
@@ -88,6 +89,8 @@ public class SessionService {
                 && environment.getProperty("ingot.file.management-enabled", Boolean.class, false);
         for (SessionMenuRow row : sessions.menus(actor.context().domain(), accessibleAppIds)) {
             if (!files && row.getViewPath() != null && FILE_PAGES.contains(row.getViewPath())) continue;
+            if (!files && "platform.iam.authorization.audit".equals(row.getViewPath())
+                    && FileManagement.code(FileManagement.AUDIT, "read").equals(row.getRequiredActionCode())) continue;
             if ("platform.settings.file.shares".equals(row.getViewPath()) && (!files
                     || !environment.getProperty("ingot.file.sharing-enabled", Boolean.class, false))) continue;
             long menuId = row.getId().longValueExact();

@@ -45,6 +45,8 @@ class AuthorizationAuditPageTest {
     private JdbcTemplate jdbc;
     private AuthorizationAuditService service;
     private AuditReferenceResolver resolver;
+    private final IamAccess access = mock(IamAccess.class);
+    private final AuthorizationEvaluator evaluator = mock(AuthorizationEvaluator.class);
 
     @BeforeEach
     void setUp() {
@@ -52,8 +54,6 @@ class AuthorizationAuditPageTest {
         source.setUrl("jdbc:h2:mem:audit_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE iam_authorization_audit (id BIGINT PRIMARY KEY, actor_account_id BIGINT, actor_member_id BIGINT, domain VARCHAR(16), tenant_id BIGINT, target_type VARCHAR(64), target_id VARCHAR(128), change_type VARCHAR(64), safe_before VARCHAR(2000), safe_after VARCHAR(2000), revisions VARCHAR(2000), delegation_id BIGINT, assignment_id BIGINT, trace_id VARCHAR(128), occurred_at TIMESTAMP(6))");
-        var access = mock(IamAccess.class);
-        var evaluator = mock(AuthorizationEvaluator.class);
         when(evaluator.evaluate(any())).thenReturn(new AuthorizationView(
                 List.of(), List.of(), Map.of(), "1", START.plusSeconds(30)));
         when(access.require(AuthorizationDomain.TENANT, IamAction.TENANT_AUDIT_READ))
@@ -66,6 +66,25 @@ class AuthorizationAuditPageTest {
                 IamMybatisTestAccess.mapper(source, IamAuthorizationAuditMapper.class), resolver,
                 com.ingot.framework.audit.IamAuditPolicies.from(new org.springframework.mock.env.MockEnvironment()
                         .withProperty("ingot.iam.tenant-audit-retention.enabled", "true")));
+    }
+
+    @Test
+    void fileActorsRequirePlatformFileReadAndABoundedPage() {
+        var platform = new ActiveIdentity(new AuthorizationContext(AuthorizationDomain.PLATFORM, null, "1", "101"), "0", "0", null);
+        var tenant = new ActiveIdentity(new AuthorizationContext(AuthorizationDomain.TENANT, "10", "1", "101"), "0", "0", null);
+        var ids = List.of("8", "9");
+        when(access.requireCurrent()).thenReturn(platform);
+        assertThrows(BizException.class, () -> service.fileActors(ids));
+        var view = new AuthorizationView(List.of("iam-platform:file-audit:read"), List.of(), Map.of(), "1", START.plusSeconds(30));
+        when(evaluator.evaluate(any())).thenReturn(view);
+        assertThrows(BizException.class, () -> service.fileActors(List.of("anonymous")));
+        assertThrows(BizException.class, () -> service.fileActors(java.util.Collections.nCopies(101, "8")));
+        when(access.requireCurrent()).thenReturn(tenant);
+        assertThrows(BizException.class, () -> service.fileActors(ids));
+        verifyNoInteractions(resolver);
+        when(access.requireCurrent()).thenReturn(platform);
+        service.fileActors(ids);
+        verify(resolver).members(platform, view, ids);
     }
 
     @Test

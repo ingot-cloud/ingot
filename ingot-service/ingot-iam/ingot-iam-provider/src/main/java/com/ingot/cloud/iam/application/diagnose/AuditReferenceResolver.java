@@ -91,6 +91,15 @@ public class AuditReferenceResolver {
         return page.result;
     }
 
+    /** 仅解析本页文件操作者，复用授权审计的成员范围与名称投影。 */
+    Map<String, AuditReference> members(ActiveIdentity actor, AuthorizationView view, List<String> ids) {
+        var collector = new AuditReferenceCollector();
+        ids.forEach(id -> collector.add(AuditReferenceType.MEMBER, id));
+        var page = new Page(actor, view, collector);
+        page.members();
+        return page.result;
+    }
+
     private final class Page {
         private final ActiveIdentity actor;
         private final AuthorizationView view;

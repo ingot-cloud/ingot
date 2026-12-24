@@ -20,6 +20,7 @@ import com.ingot.cloud.iam.application.authorization.IamAccess;
 import com.ingot.cloud.iam.domain.audit.AuthorizationAuditValues;
 import com.ingot.cloud.iam.application.shared.ResourceDetailFactory;
 import com.ingot.cloud.iam.domain.shared.IamIds;
+import com.ingot.cloud.file.api.FileManagement;
 import com.ingot.framework.audit.AuditClient;
 import com.ingot.framework.audit.AuditDocument;
 import com.ingot.framework.audit.AuditMode;
@@ -78,6 +79,27 @@ public class AuthorizationAuditService {
     /** 当前实例在查询时使用的存储模式。 */
     public AuditMode mode() {
         return client.mode();
+    }
+
+    /**
+     * 为已通过文件审计授权的页面批量解析平台成员。文件所属组织不改变操作者所在域。
+     *
+     * @param ids 当前页成员编号
+     * @return 按引用键索引的可披露名称和状态
+     */
+    public Map<String, AuditReference> fileActors(List<String> ids) {
+        var actor = access.requireCurrent();
+        if (actor.context().domain() != AuthorizationDomain.PLATFORM || actor.context().tenantId() != null) {
+            throw new BizException(IamReasonCode.ACTION_DENIED);
+        }
+        var view = evaluator.evaluate(actor.context());
+        if (!view.actionCodes().contains(FileManagement.code(FileManagement.AUDIT, "read"))) {
+            throw new BizException(IamReasonCode.ACTION_DENIED);
+        }
+        if (ids.isEmpty() || ids.size() > MAX_LIMIT || ids.stream().anyMatch(id -> !id.matches("[1-9][0-9]{0,19}"))) {
+            throw new BizException(IamReasonCode.INVALID_ARGUMENT);
+        }
+        return resolver.members(actor, view, ids);
     }
 
     private ActiveIdentity requireReader(AuthorizationDomain domain) {
