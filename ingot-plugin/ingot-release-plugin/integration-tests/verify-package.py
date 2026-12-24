@@ -48,7 +48,8 @@ def verify(args):
             assert name not in index
             stream = archive.extractfile(entry)
             if name.startswith("references/") or name in {"manifest.json", "tools.tsv", "release.tsv", "SHA256SUMS", "provenance/application-manifest.json",
-                        "provenance/application-SHA256SUMS", "protected/environment.tar.age", "nacos/requirements.json", "frontend/web.json"}:
+                        "provenance/application-SHA256SUMS", "services/file-topology.example.json",
+                        "databases/init/sequence.json", "protected/environment.tar.age", "nacos/requirements.json", "frontend/web.json"}:
                 data[name] = stream.read()
                 digest = hashlib.sha256(data[name]).hexdigest()
             else:
@@ -81,6 +82,9 @@ def verify(args):
     if m["scope"] == "full":
         assert len({n for names in imports.values() for n in names}) == 14
         assert "databases/init/sequence.json" in index
+        topology = json.loads(data["services/file-topology.example.json"])
+        assert set(topology["images"]) == set(topology["pools"]) == all_services
+        assert set(json.loads(data["databases/init/sequence.json"])["databases"]) == all_services - {"bff", "gateway"}
         for name in all_services - {"bff", "gateway"}:
             assert f"databases/init/{name}.sql" in index
             assert f"databases/contracts/{name}.json" in index

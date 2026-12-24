@@ -86,7 +86,7 @@ class ImageSession {
     }
 
     List<String> enabled(String env) {
-        def mode = release(env).getOrDefault('auditMode', 'LOCAL')
+        def mode = release(env).getOrDefault('auditMode', Workspace.DEFAULT_AUDIT_MODE)
         def configured = settings { Workspace.services(mode) }
         return modules.keySet().findAll { it in configured }.toList()
     }

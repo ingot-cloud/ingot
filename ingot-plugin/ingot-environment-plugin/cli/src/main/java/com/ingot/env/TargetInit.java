@@ -4,6 +4,7 @@ import at.favre.lib.crypto.bcrypt.BCrypt;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingot.bootstrap.InstallScripts;
 import com.ingot.bootstrap.SchemaGate;
+import com.ingot.declarations.Workspace;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -70,16 +71,25 @@ final class TargetInit {
         return job;
     }
 
+    /** 只有全选基础库时才自动补齐集中审计库，显式单库操作保持原范围。 */
+    static List<String> databaseModules(List<String> selected, String mode) {
+        boolean central = AuditEnvironment.services(mode).contains(AUDIT);
+        var modules = new LinkedHashSet<>(selected);
+        require(central || !modules.contains(AUDIT), "仅 CENTRAL 模式可初始化审计库");
+        if (central && InstallScripts.DATABASES.stream().filter(s -> !AUDIT.equals(s)).allMatch(modules::contains))
+            modules.add(AUDIT);
+        return List.copyOf(modules);
+    }
+
     private void databases(DevSettings.Initialize selected, Map<String, String> common) throws Exception {
         boolean adminUser = !selected.adminUsername().isBlank();
         boolean adminPassword = !selected.adminPassword().isBlank();
         require(adminUser == adminPassword, "initialize 的管理账号和密码必须同时填写");
         Map<String, String[]> clients = Map.of();
-        boolean central = Files.isRegularFile(base.resolve(Outputs.runtimePath(AUDIT)));
-        var modules = new LinkedHashSet<>(selected.databases());
-        require(central || !modules.contains(AUDIT), "仅 CENTRAL 模式可初始化审计库");
-        if (central && InstallScripts.DATABASES.stream().filter(s -> !AUDIT.equals(s)).allMatch(modules::contains))
-            modules.add(AUDIT);
+        String mode = common.getOrDefault(Workspace.AUDIT_MODE, Workspace.DEFAULT_AUDIT_MODE);
+        var modules = databaseModules(selected.databases(), mode);
+        require(!modules.contains(AUDIT) || Files.isRegularFile(base.resolve(Outputs.runtimePath(AUDIT))),
+                "缺少集中审计运行配置，请重新执行 Setup 和 Check");
         for (String module : modules) {
             Map<String, String> service = merged(module, common);
             String database = databaseName(module, service);

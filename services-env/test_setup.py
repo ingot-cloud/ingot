@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from contract import Contract, DEPLOY, GROUPS, ROOT, module, yaml
-from runtime_env import SERVICES, Problem, encode_env, memory_bytes, parse_env, read_env
+from runtime_env import ALL_SERVICES, SERVICES, Problem, encode_env, memory_bytes, parse_env, read_env
 
 PLUGIN = Path("ingot-plugin/ingot-environment-plugin")
 INTEGRATION_TESTS = ROOT / PLUGIN / "integration-tests"
@@ -114,7 +114,7 @@ class SetupTest(unittest.TestCase):
                      "run-iam.sh", "standalone-deploy.sh", "swarm-deploy.sh"]:
             shutil.copy2(DEPLOY / name, self.deploy)
         shutil.copytree(DEPLOY / "env-templates", self.deploy / "env-templates")
-        for s in SERVICES:
+        for s in ALL_SERVICES:
             src = module(s) / "src/main"
             for path in [*(ROOT / src / "resources").glob("application*.yml"), *(ROOT / src / "docker").glob("*/Dockerfile")]:
                 target = self.root / path.relative_to(ROOT)
@@ -951,33 +951,29 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(catalog.strip(), doc.split("<!-- VARIABLE_CATALOG_START -->")[1].split(
             "<!-- VARIABLE_CATALOG_END -->")[0].strip())
 
-    @unittest.skipUnless(os.environ.get("INGOT_TEST_BOOT_JARS") == "1", "Build seven bootJar artifacts to test Spring binding")
+    @unittest.skipUnless(os.environ.get("INGOT_TEST_BOOT_JARS") == "1", "Build all bootJar artifacts to test Spring binding")
     def test_packaged_spring_binding(self):
         classes = self.root / "probe"
         classes.mkdir()
-        material = Contract("dev", ROOT / "nacos/DEV_GROUP").generate()
         cases = {}
         for env, group in GROUPS.items():
-            source = self.root / "nacos" / group
-            crypto = source / "in-security-crypto.yml"
-            crypto.write_text(re.sub(r"public-key: \S+", "public-key: REPLACE_WITH_PUBLIC_KEY", crypto.read_text()))
-            c = Contract(env, source)
-            supplied = c.material(material["incarnation"], material["keys"])
-            supplied["provision"] = True
-            snapshot = self.root / "snapshot" / group
-            snapshot.mkdir(parents=True)
-            text = c.render(supplied)
-            for name, content in text.items():
-                (snapshot / name).write_text(content)
-            rows = c.expand(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
-            for s, row in rows.items():
-                row.update({k: v for k, v in material["keys"].items() if k in c.allowed[s]})
-            c.validate(text, rows)
-            cases[env] = snapshot, rows
+            inputs = dict(INPUT, NACOS_SERVER_ADDR="fixture:8848", AUDIT_MODE="CENTRAL")
+            if env == "dev":
+                self.fresh(dict(inputs, AUDIT_DATABASE="fixture_audit"))
+                base = self.dev
+            else:
+                base = self.root.parent / "environment" / env
+                base.mkdir(mode=0o700, parents=True)
+                self.configure("mode = 'NEW'", inputs, path=base / "env.gradle")
+                self.cmd("setup", "--env", env, "--env-root", base.parent)
+            runtime = base / "runtime"
+            common = read_env(runtime / "common.env")
+            rows = {s: {**common, **read_env(runtime / f"{s}.env")} for s in ALL_SERVICES}
+            cases[env] = base / "nacos" / group, rows
         probe = self.root / "boot-archives.gradle"
         probe.write_text("""gradle.projectsEvaluated {
             gradle.rootProject.tasks.register('listFixtureBootArchives') {
-                // Keep the binding probe on the same seven assemblies as this checkout.
+                // Check all assembled services, including the optional audit service.
                 dependsOn gradle.rootProject.allprojects.findAll { p ->
                     p.extensions.findByName('ingotAssemble')?.serviceName
                 }.collect { p -> p.tasks.named('bootJar') }
@@ -993,8 +989,8 @@ class SetupTest(unittest.TestCase):
                                           str(probe), "listFixtureBootArchives"], cwd=ROOT, text=True)
         archives = dict(line.removeprefix("INGOT_BOOT_JAR ").split(" ", 1) for line in report.splitlines()
                         if line.startswith("INGOT_BOOT_JAR "))
-        self.assertEqual(set(SERVICES), set(archives))
-        for s in SERVICES:
+        self.assertEqual(set(ALL_SERVICES), set(archives))
+        for s in ALL_SERVICES:
             resources = classes / s
             resources.mkdir()
             with zipfile.ZipFile(archives[s]) as jar:
@@ -1410,6 +1406,7 @@ esac
     def test_delivery_excludes_local_state(self):
         delivery = self.unpack_delivery()
         self.assertTrue((delivery / "runtime_env.py").is_file())
+        self.assertTrue((delivery / "audit/docker-compose.standalone.yml").is_file())
         self.assertTrue((delivery / "swarm_deploy.py").is_file())
         self.assertTrue((delivery / "swarm_capacity.py").is_file())
         self.assertTrue((delivery / "direct_delivery.py").is_file())

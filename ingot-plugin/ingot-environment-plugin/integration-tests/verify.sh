@@ -20,12 +20,13 @@ java "$tests/SetupSmoke.java"
     :ingot-service:ingot-member:ingot-member-provider:bootJar \
     :ingot-service:ingot-file:ingot-file-provider:bootJar \
     :ingot-service:ingot-security:ingot-security-provider:bootJar \
+    :ingot-service:ingot-audit:bootJar \
     :ingot-service:ingot-bff:bootJar \
     :ingot-service:ingot-gateway:bootJar
 
 # Python 用例读取本次制品中的资源和 Spring 库。设置 IDEA_HOME 后还会加载本机 IDE 的配置解析器。
 unset IAM_DATABASE INGOT_SERVICE_ENV_DIR
-python3 -B deploy/services/test_preflight.py
+python3 -B -m unittest discover -s deploy/services
 python3 -B tools/iam/test_service_naming.py
 python3 -B services-env/test_lifecycle.py
 python3 -B services-env/test_secrets_ops.py

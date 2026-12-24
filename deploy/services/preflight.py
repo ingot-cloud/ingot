@@ -18,7 +18,8 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runtime_env import ALL_SERVICES, SERVICES, Problem, interpolation, read_env, require, runtime_dir, verify_iam
+from runtime_env import (ALL_SERVICES, SERVICES, AUDIT_MODES, AUDIT_MODE_REFERENCE, DEFAULT_AUDIT_MODE, Problem,
+                         interpolation, read_env, require, runtime_dir, services_for_mode, verify_iam)
 
 try:
     import yaml
@@ -435,13 +436,15 @@ def validate_value(name, value):
 def check(config_dir, env_dir, compose_env, services, process_env=False, group=None):
     """Check selected runtime inputs, return redacted issues, and perform no network or database operations."""
     common = {} if process_env else read_env(env_dir / "common.env")
+    mode = (os.environ if process_env else common).get("AUDIT_MODE", DEFAULT_AUDIT_MODE)
     if services is None:
-        mode = (os.environ if process_env else common).get("AUDIT_MODE", "LOCAL")
-        services = ALL_SERVICES if mode == "CENTRAL" else SERVICES
+        services = services_for_mode(mode)
     compose = {} if process_env else interpolation(compose_env)
     environments, configs = {}, {}
     for service in services:
         values = dict(os.environ) if process_env else {**common, **read_env(env_dir / f"{service}.env")}
+        if values.get("AUDIT_MODE", DEFAULT_AUDIT_MODE) != mode:
+            return [f"{service}: 审计模式与 common.env 不一致"]
         if service == "iam" and not process_env:
             values["IAM_DATABASE"] = verify_iam(compose, values)
         environments[service] = values
@@ -545,9 +548,11 @@ AUDIT_CREDENTIALS = {*AUDIT_KEYS.values(), "AUDIT_DATABASE_USER", "AUDIT_DATABAS
 
 def audit_issues(environments):
     issues = []
+    if len({row.get("AUDIT_MODE", DEFAULT_AUDIT_MODE) for row in environments.values()}) > 1:
+        issues.append("各服务的 AUDIT_MODE 必须一致")
     for service, values in environments.items():
-        mode = values.get("AUDIT_MODE", "LOCAL")
-        if mode not in ("LOCAL", "OFF", "CENTRAL") or (service == "audit" and mode != "CENTRAL"):
+        mode = values.get("AUDIT_MODE", DEFAULT_AUDIT_MODE)
+        if mode not in AUDIT_MODES or service not in AUDIT_MODES[mode] or "INGOT_AUDIT_MODE" in values:
             issues.append(f"{service}: AUDIT_MODE 与服务范围不一致")
         allowed = set()
         if mode == "CENTRAL":
@@ -585,6 +590,8 @@ def validate(configs, environments, group):
     services = environments.keys()
     for service, values in environments.items():
         text, documents = configs[service]
+        if effective_field(documents, ("ingot", "audit", "mode")) != AUDIT_MODE_REFERENCE:
+            issues.append(f"{service}: 公共审计模式须引用 {AUDIT_MODE_REFERENCE}")
         if service == "file" and values.get("FC1_ENABLED", "false").lower() == "true":
             if effective_field(documents, ("ingot", "security", "file-entry-policy-version"), None) != "fc1-v1":
                 issues.append("file: missing shared entry security policy fc1-v1")

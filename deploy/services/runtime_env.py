@@ -10,6 +10,9 @@ import tempfile
 
 SERVICES = ("auth", "bff", "gateway", "iam", "member", "security", "file")
 ALL_SERVICES = (*SERVICES, "audit")
+DEFAULT_AUDIT_MODE = "LOCAL"
+AUDIT_MODES = {DEFAULT_AUDIT_MODE: SERVICES, "OFF": SERVICES, "CENTRAL": ALL_SERVICES}
+AUDIT_MODE_REFERENCE = "${AUDIT_MODE:" + DEFAULT_AUDIT_MODE + "}"
 DIRECTORY = "INGOT_SERVICE_ENV_DIR"
 HERE = Path(__file__).resolve().parent
 MEMORY_RESERVATION = re.compile(r"\$\{(([A-Z][A-Z_0-9]*_MEMORY)_RESERVATION):-([^{}]+)\}")
@@ -22,6 +25,12 @@ class Problem(ValueError):
 def require(condition, message):
     if not condition:
         raise Problem(message)
+
+
+def services_for_mode(mode):
+    """环境预检、直部署和文件隔离拓扑共用相同的完整服务范围。"""
+    require(isinstance(mode, str) and mode in AUDIT_MODES, "AUDIT_MODE 仅支持 OFF、LOCAL、CENTRAL")
+    return AUDIT_MODES[mode]
 
 
 def parse_env(text, source):
@@ -119,15 +128,18 @@ def deployment_env(template, mode):
     text = template.read_text()
     selected = [s for s in ALL_SERVICES if re.search(r'["\s]ingot-' + s + r'"?\s*:', text)]
     files = {name: read_env(folder / (name + ".env")) for name in ("common", *(selected or SERVICES))}
-    audit_mode = files["common"].get("AUDIT_MODE", "LOCAL")
+    audit_mode = files["common"].get("AUDIT_MODE", DEFAULT_AUDIT_MODE)
+    enabled = services_for_mode(audit_mode)
+    require(all(env.get("AUDIT_MODE", audit_mode) == audit_mode and "INGOT_AUDIT_MODE" not in env
+                for env in files.values()), "审计模式只能通过公共 AUDIT_MODE 配置")
     manifest = template.parent.parent / "manifest.json"
     if manifest.is_file():
         release = json.loads(manifest.read_text())
-        require(audit_mode == release.get("auditMode", "LOCAL") and
+        require(audit_mode == release.get("auditMode", DEFAULT_AUDIT_MODE) and set(selected) <= set(enabled) and
                 set(selected) == {row["service"] for row in release["services"]},
                 "交付清单与编排或运行配置不符")
     elif "audit" in selected or set(SERVICES).issubset(selected):
-        require(("audit" in selected) == (audit_mode == "CENTRAL"), "请使用与 AUDIT_MODE 匹配的交付编排")
+        require(set(selected) == set(enabled), "请使用与 AUDIT_MODE 匹配的交付编排")
     if "iam" in files:
         verify_iam(values, {**files["common"], **files["iam"]})
     if mode == "check":

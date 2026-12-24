@@ -1,5 +1,8 @@
 package com.ingot.env;
 
+import com.ingot.bootstrap.InstallScripts;
+import com.ingot.declarations.Workspace;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +24,45 @@ class DevSettingsTest {
 
     private DevSettings read(String body) {
         return DevSettings.parse(root.resolve(DevSettings.FILE), "ingotEnvironment {\n" + body + "\n}", Contract.DEV);
+    }
+
+    @Test
+    void auditModeIsSharedWithDelivery() throws Exception {
+        var file = root.resolve(Workspace.FILE);
+        Map<String, Object> common = Map.of("ingot", Map.of("audit", Map.of("mode", Workspace.AUDIT_MODE_REFERENCE)));
+        for (String mode : List.of("", "LOCAL", "OFF", "CENTRAL")) {
+            String body = "mode = 'NEW'\n" + (mode.isEmpty() ? "" : "overrides { AUDIT_MODE = '" + mode + "' }");
+            Files.writeString(file, "ingotEnvironment { " + body + " }");
+            String actual = AuditEnvironment.mode(common, read(body).inputs());
+            assertEquals(mode.isEmpty() ? "LOCAL" : mode, actual);
+            assertEquals(actual, Workspace.release("dev", file).getOrDefault("auditMode", Workspace.DEFAULT_AUDIT_MODE));
+            assertEquals(mode.equals("CENTRAL"), Workspace.services(actual).contains(Workspace.AUDIT));
+        }
+        for (String override : List.of("AUDIT_MODE = 'UNKNOWN'", "FILE__AUDIT_MODE = 'OFF'", "INGOT_AUDIT_MODE = 'OFF'")) {
+            String body = "mode = 'NEW'\n overrides { " + override + " }";
+            Files.writeString(file, "ingotEnvironment { " + body + " }");
+            assertThrows(Formats.Problem.class, () -> read(body));
+            assertThrows(IllegalArgumentException.class, () -> Workspace.release("dev", file));
+        }
+        assertThrows(Formats.Problem.class, () -> AuditEnvironment.mode(
+                Map.of("ingot", Map.of("audit", Map.of("mode", "CENTRAL"))), Map.of("AUDIT_MODE", "CENTRAL")));
+        Files.writeString(file, "ingotEnvironment { mode = 'IMPORT' }");
+        assertThrows(IllegalArgumentException.class, () -> Workspace.release("dev", file));
+        Files.writeString(Files.createDirectories(root.resolve("dev/runtime")).resolve("common.env"), "AUDIT_MODE=CENTRAL\n");
+        assertEquals("CENTRAL", Workspace.release("dev", file).get("auditMode"));
+    }
+
+    @Test
+    void databaseSelectionFollowsTheCommonMode() {
+        var base = InstallScripts.DATABASES.stream().filter(s -> !s.equals("audit")).toList();
+        var audit = List.of("audit");
+        assertEquals(InstallScripts.DATABASES, TargetInit.databaseModules(base, "CENTRAL"));
+        assertEquals(audit, TargetInit.databaseModules(audit, "CENTRAL"));
+        assertEquals(List.of("iam"), TargetInit.databaseModules(List.of("iam"), "CENTRAL"));
+        for (String mode : List.of("OFF", "LOCAL")) {
+            assertEquals(base, TargetInit.databaseModules(base, mode));
+            assertThrows(Formats.Problem.class, () -> TargetInit.databaseModules(audit, mode));
+        }
     }
 
     @Test

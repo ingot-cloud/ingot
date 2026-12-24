@@ -1,5 +1,7 @@
 package com.ingot.env;
 
+import com.ingot.declarations.Workspace;
+
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -90,7 +92,7 @@ final class Environment {
             conditions(s, row).forEach((k, active) -> {
                 if (!active) row.remove(k);
             });
-            if (!"LOCAL".equals(c.auditMode)) row.put(AuditEnvironment.MODE, c.auditMode);
+            if (!Workspace.DEFAULT_AUDIT_MODE.equals(c.auditMode)) row.put(AuditEnvironment.MODE, c.auditMode);
             if (!DEV.equals(c.env) && c.services.contains(AUDIT)) {
                 row.putIfAbsent("AUDIT_ENDPOINT", "http://ingot-audit:5600");
                 if (AUDIT.equals(s)) row.putIfAbsent("MYSQL_HOST", "mysql-db");

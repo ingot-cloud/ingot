@@ -116,7 +116,7 @@ final class Contract {
             for (String name : versions.values())
                 require(keys.add(name), "不同版本须独立引用");
         auditMode = AuditEnvironment.mode(docs.get("in-common.yml"), inputs);
-        services = Workspace.services(auditMode);
+        services = AuditEnvironment.services(auditMode);
         for (String s : services) profile(s, known);
         roles();
     }

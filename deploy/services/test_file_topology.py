@@ -18,7 +18,7 @@ import yaml
 from preflight import file_issues, required_names
 
 
-def fixture(layout, group="DEV_GROUP"):
+def fixture(layout, group="DEV_GROUP", mode="LOCAL"):
     data = {
         "layout": layout,
         "group": group,
@@ -58,6 +58,9 @@ def fixture(layout, group="DEV_GROUP"):
             },
         },
     }
+    if mode == "CENTRAL":
+        data["images"]["audit"] = "lab.invalid/ingot/audit@sha256:" + "b" * 64
+        data["pools"]["audit"] = 8
     if layout != "standard":
         data.update(fileMysql=50, fileMysqlOther=8)
     if layout == "enhanced":
@@ -66,6 +69,40 @@ def fixture(layout, group="DEV_GROUP"):
 
 
 class TopologyTest(unittest.TestCase):
+    def test_audit_budget_and_full_package(self):
+        for layout in ("standard", "enhanced", "independent"):
+            base = fc.budget(fixture(layout))[1]
+            plan = fixture(layout, mode="CENTRAL")
+            self.assertEqual(fc.budget(plan)[1], dict(base, mysql=base["mysql"] + 8))
+            with self.assertRaisesRegex(ValueError, "共享 MySQL"):
+                fc.budget(dict(plan, mysql=base["mysql"] + 7))
+            del plan["pools"]["audit"]
+            with self.assertRaisesRegex(ValueError, "连接池"):
+                fc.budget(plan)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            work = root / "services"
+            work.mkdir()
+            compose = "docker-compose.standalone.yml"
+            model = yaml.safe_load((fc.HERE / compose).read_text())
+            model["services"].update(yaml.safe_load((fc.HERE / "audit" / compose).read_text())["services"])
+            (work / compose).write_text(json.dumps(model))
+            manifest = root / "manifest.json"
+            release = dict(scope="full", auditMode="CENTRAL", services=[{"service": s} for s in fc.ALL_SERVICES])
+            with patch.object(fc, "HERE", work):
+                manifest.write_text(json.dumps(release))
+                with self.assertRaisesRegex(ValueError, "制品"):
+                    fc.generate(fixture("standard"))
+                plan = fixture("standard", mode="CENTRAL")
+                self.assertIn("ingot-audit", fc.generate(plan)["services"])
+                manifest.write_text(json.dumps(dict(release, scope="update-file")))
+                with self.assertRaisesRegex(ValueError, "完整交付"):
+                    fc.generate(plan)
+                manifest.write_text(json.dumps(dict(release, auditMode="OFF")))
+                with self.assertRaisesRegex(ValueError, "审计模式"):
+                    fc.generate(plan)
+
     def test_only_dual_file_event_sources_receive_a_replica_address(self):
         for layout in ("standard", "enhanced"):
             plan = fixture(layout)
@@ -338,16 +375,22 @@ class TopologyTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("docker"), "需 Docker Compose CLI")
     def test_expanded_profiles_and_drift(self):
-        for layout, dedicated in (
-            ("standard", False),
-            ("enhanced", False),
-            ("independent", False),
-            ("enhanced", True),
-            ("enhanced", "dual"),
+        for layout, dedicated, mode in (
+            ("standard", False, "LOCAL"),
+            ("enhanced", False, "LOCAL"),
+            ("independent", False, "LOCAL"),
+            ("enhanced", True, "LOCAL"),
+            ("enhanced", "dual", "LOCAL"),
+            ("standard", False, "OFF"),
+            ("standard", False, "CENTRAL"),
+            ("enhanced", "dual", "CENTRAL"),
+            ("independent", False, "CENTRAL"),
         ):
-            with self.subTest(layout=layout), tempfile.TemporaryDirectory() as folder:
+            with self.subTest(layout=layout, mode=mode), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
-                plan = fixture(layout)
+                plan = fixture(layout, mode=mode)
+                if mode == "CENTRAL":
+                    plan["mysql"] += plan["pools"]["audit"]
                 if layout == "enhanced":
                     plan["receiverLogging"] = "capacity"
                 if dedicated:
@@ -373,7 +416,9 @@ class TopologyTest(unittest.TestCase):
                 }
                 runtime = root / "services-env"
                 runtime.mkdir()
-                (runtime / "common.env").write_text("MYSQL_HOST=db\nREDIS_HOST=redis\n")
+                (runtime / "common.env").write_text(f"MYSQL_HOST=db\nREDIS_HOST=redis\nAUDIT_MODE={mode}\n")
+                if mode == "CENTRAL":
+                    (runtime / "audit.env").write_text("AUDIT_DATABASE_USER=fixture-audit\n")
                 for name in fc.SERVICES:
                     (runtime / (name + ".env")).write_text(
                         f"MYSQL_USERNAME={name}\nMYSQL_DATABASE=ingot_{name}\n"
@@ -392,6 +437,7 @@ class TopologyTest(unittest.TestCase):
                     ("business", "file") if layout == "independent" else ("all",)
                 ):
                     template = fc.generate(plan, part)
+                    self.assertEqual("ingot-audit" in template["services"], mode == "CENTRAL" and part != "file")
                     text = yaml.safe_dump(template)
                     self.assertNotIn("store-password", text)
                     data = subprocess.run(
@@ -417,6 +463,16 @@ class TopologyTest(unittest.TestCase):
                 with patch.object(fc.preflight, "validate", return_value=[]):
                     cfg = fc.HERE.parents[1] / "nacos/DEV_GROUP"
                     fc.verify_runtime(plan, services, cfg)
+                    if mode == "CENTRAL":
+                        audit = services["ingot-audit"]
+                        self.assertEqual("fixture-audit", audit["environment"]["AUDIT_DATABASE_USER"])
+                        self.assertNotIn("AUDIT_DATABASE_USER", services["ingot-file"]["environment"])
+                        settings = json.loads(audit["environment"]["SPRING_APPLICATION_JSON"])
+                        self.assertEqual(8, settings["spring.datasource.hikari.maximum-pool-size"])
+                        bad = deepcopy(services)
+                        bad["ingot-audit"]["ports"] = [{"published": "5600"}]
+                        with self.assertRaisesRegex(ValueError, "内部端口"):
+                            fc.verify_runtime(plan, bad, cfg)
                     self.assertIn("ingot-iam", services["ingot-gateway"]["depends_on"])
                     for key in ("ingot-file", "ingot-file-2"):
                         if key not in services:

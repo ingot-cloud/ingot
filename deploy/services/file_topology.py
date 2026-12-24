@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import preflight
 import yaml
 from file_pool import HERE, PORTS, TRUST, cpu_plan, health_probe
-from runtime_env import SERVICES, Problem, require
+from runtime_env import ALL_SERVICES, DEFAULT_AUDIT_MODE, SERVICES, Problem, require, services_for_mode
 
 CONTROL = {"auth": 5543, "file": 5544, "iam": 5546, "member": 5547}
 RECEIVERS = ("auth", "iam", "member")
@@ -178,6 +178,25 @@ def dedicated_slots(plan, role):
     return result
 
 
+def release_mode():
+    """标准交付使用已验包的模式。源码和直接部署工具不另设模式开关。"""
+    manifest = HERE.parent / "manifest.json"
+    if not manifest.is_file():
+        return None
+    release = json.loads(manifest.read_text())
+    require(release["scope"] == "full", "文件隔离拓扑需要完整交付包")
+    mode = release.get("auditMode", DEFAULT_AUDIT_MODE)
+    require(
+        {row["service"] for row in release["services"]} == set(services_for_mode(mode)),
+        "交付服务范围与审计模式不一致",
+    )
+    return mode
+
+
+def planned_services(plan):
+    return ALL_SERVICES if "audit" in plan["images"] else SERVICES
+
+
 def budget(plan):
     layout = plan["layout"]
     require(layout in ("standard", "enhanced", "independent"), "未知布局")
@@ -195,7 +214,9 @@ def budget(plan):
     )
     sets = cpu_plan(plan.get("businessCpus"), plan.get("fileCpus"))
     require(bool(sets) == (layout == "enhanced"), "仅增强版须显式划分两个 CPU 集合")
-    require(set(plan["images"]) == set(SERVICES), "缺少服务制品")
+    mode = release_mode()
+    expected = set(services_for_mode(mode) if mode is not None else planned_services(plan))
+    require(set(plan["images"]) == expected, "服务制品与完整拓扑不一致，请核对 AUDIT_MODE")
     for service, ref in plan["images"].items():
         require(
             re.fullmatch(
@@ -203,7 +224,7 @@ def budget(plan):
             ),
             "请按服务锁定实际镜像摘要",
         )
-    require(set(plan["pools"]) == set(SERVICES), "须汇总全部业务池和 File")
+    require(set(plan["pools"]) == expected, "须为每个已启用服务提供连接池预算")
     free = plan.get("noJdbcJars", {})
     require(
         isinstance(free, dict) and set(free) <= {"gateway", "bff"},
@@ -237,7 +258,8 @@ def budget(plan):
         numbers.extend([plan["fileMysql"], plan["fileMysqlOther"]])
     require(all(type(v) is int and v > 0 for v in numbers), "资源清单缺少正整数预算")
     require(plan["heapMiB"] < plan["memoryMiB"], "堆须保留非堆空间")
-    db = plan["mysqlOther"] + sum(plan["pools"][k] for k in OTHER_PORTS)
+    # 接收端按下方 Q 计费，File 依布局单列。其他业务服务（含审计）按连接池上限计费。
+    db = plan["mysqlOther"] + sum(plan["pools"][k] for k in expected - CONTROL.keys())
     redis = plan["redisOther"]
     require(set(plan["slots"]) == set(RECEIVERS), "须列明所有接收端")
     for service in RECEIVERS:
@@ -299,7 +321,7 @@ def underlying(name):
 
 
 def instances(plan):
-    return [*SERVICES, *(role + "-file" for role in dedicated_roles(plan))]
+    return [*planned_services(plan), *(role + "-file" for role in dedicated_roles(plan))]
 
 
 def options(name, plan):
@@ -319,6 +341,9 @@ def options(name, plan):
         apply_groups(settings, name, plan, original_steps(plan))
     if role not in plan.get("noJdbcJars", {}):
         settings["spring.datasource.druid.max-active"] = plan["pools"][role]
+    if role == "audit":
+        # 审计独立使用 Boot JDBC，不导入业务库的 in-database.yml。
+        settings["spring.datasource.hikari.maximum-pool-size"] = plan["pools"][role]
     if role in ("auth", "iam") and capacity_logging(plan):
         settings.update({"logging.level." + k: v for k, v in RECEIVER_LEVELS.items()})
     if name == "auth":
@@ -426,8 +451,15 @@ def generate(plan, part="all"):
         part in (("business", "file") if split else ("all",)),
         "独立版必须按主机分别生成",
     )
-    result = yaml.safe_load((HERE / "docker-compose.standalone.yml").read_text())
+    compose = HERE / "docker-compose.standalone.yml"
+    result = yaml.safe_load(compose.read_text())
     templates = result["services"]
+    if "audit" in plan["images"] and "ingot-audit" not in templates:
+        # 正式全量包已合入同一模板，直接部署工具从源码片段补入。
+        fragment = HERE / "audit" / compose.name
+        require(release_mode() is None and fragment.is_file(), "缺少集中审计编排")
+        templates.update(yaml.safe_load(fragment.read_text())["services"])
+    require(set(templates) == {"ingot-" + s for s in planned_services(plan)}, "编排服务范围不符")
     result["services"] = {}
     for name in instances(plan):
         role = underlying(name)
@@ -609,7 +641,10 @@ def verify_runtime(plan, services, directory):
                 "File 卷重叠",
             )
     file = values["file"]
-    for name in SERVICES:
+    mode = file.get("AUDIT_MODE", DEFAULT_AUDIT_MODE)
+    require(release_mode() in (None, mode) and planned_services(plan) == services_for_mode(mode),
+            "运行 AUDIT_MODE 与交付拓扑不一致")
+    for name in planned_services(plan):
         env = values[name]
         for param in (
             "NACOS_NAMESPACE",
@@ -619,6 +654,11 @@ def verify_runtime(plan, services, directory):
             "REDIS_DATABASE",
         ):
             require(env.get(param) == file.get(param), "共享依赖不一致 " + param)
+        if name == "audit":
+            require(env.get("AUDIT_BIND") == "0.0.0.0" and env.get("SERVER_PORT") == "5600",
+                    "审计服务内部监听漂移")
+            require(env.get("AUDIT_DATABASE", "ingot_audit") != file["MYSQL_DATABASE"]
+                    and env["AUDIT_DATABASE_USER"] != file["MYSQL_USERNAME"], "须独立审计库及账号")
         if name not in RECEIVERS:
             continue
         shared = (env["MYSQL_HOST"].lower(), env.get("MYSQL_PORT", "3306")) == (
@@ -633,7 +673,7 @@ def verify_runtime(plan, services, directory):
             "须独立 File 库及账号",
         )
     require(directory.name == plan["group"], "Nacos 目录与清单不符")
-    for service in SERVICES:
+    for service in planned_services(plan):
         configs[service] = preflight.configuration(directory, service)
         if service in GROUP_ROLES and mysql_groups(plan):
             require(

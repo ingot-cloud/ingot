@@ -63,6 +63,15 @@ public final class SpringConfigCheck {
         expect("spring.cloud.nacos.discovery.group", snapshot.getFileName().toString());
         fromProcess("spring.cloud.nacos.password", "NACOS_PASSWORD");
         fromProcess("spring.data.redis.password", "REDIS_PASSWORD");
+        fromProcess("ingot.audit.mode", "AUDIT_MODE");
+        if (service.equals("audit")) {
+            fromProcess("spring.datasource.username", "AUDIT_DATABASE_USER");
+            fromProcess("spring.datasource.password", "AUDIT_DATABASE_PASSWORD");
+            if (!value("spring.datasource.url").contains("/" + System.getenv().getOrDefault("AUDIT_DATABASE", "ingot_audit") + "?")) {
+                throw new AssertionError("audit database");
+            }
+            return;
+        }
         if (!Set.of("gateway", "bff").contains(service)) {
             fromProcess("spring.datasource.username", "MYSQL_USERNAME");
             fromProcess("spring.datasource.password", "MYSQL_PASSWORD");

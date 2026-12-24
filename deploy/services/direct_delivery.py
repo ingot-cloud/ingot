@@ -12,7 +12,8 @@ import subprocess
 import sys
 import tempfile
 
-from runtime_env import HERE, ALL_SERVICES, SERVICES, Problem, bound_stack_reservations, encode_env, read_env, require
+from runtime_env import (HERE, ALL_SERVICES, DEFAULT_AUDIT_MODE, Problem, bound_stack_reservations,
+                         encode_env, read_env, require, services_for_mode)
 import swarm_deploy as swarm
 
 MOUNT = "/run/ingot/field-keys.json"
@@ -71,7 +72,7 @@ def material(args, package, manifest, checksum, before):
             and manifest["environment"] == manifest["profile"] in ("test", "prod")
             and info["state"] == "included", "需要已验包的 TEST 或 PROD 加密客户包")
     names = [image["service"] for image in manifest["services"]]
-    enabled = ALL_SERVICES if manifest.get("auditMode") == "CENTRAL" else SERVICES
+    enabled = services_for_mode(manifest.get("auditMode", DEFAULT_AUDIT_MODE))
     require(names and names == sorted(set(names)) and set(names) <= set(enabled), "服务范围错误")
     credential = {"PUBLIC_KEY": args.identity, "PASSPHRASE": args.passphrase_file}.get(info["mode"])
     require(credential, "请按交付方式提供 --identity 或 --passphrase-file")
@@ -365,9 +366,9 @@ def deploy(args, state, store):
     raw = (package / "manifest.json").read_bytes()
     manifest = json.loads(raw)
     before = state.get("services", {})
-    mode = manifest.get("auditMode", "LOCAL")
-    require(mode in ("OFF", "LOCAL", "CENTRAL"), "未知审计模式")
-    require(not before or state.get("auditMode", "LOCAL") == mode or manifest["scope"] == "full",
+    mode = manifest.get("auditMode", DEFAULT_AUDIT_MODE)
+    same_mode = state.get("auditMode", DEFAULT_AUDIT_MODE) == mode
+    require(not before or same_mode or manifest["scope"] == "full",
             "切换审计模式需要全量包")
     data = material(args, package, manifest, sha(raw), before)
     owner = fingerprint([args.engine, str(args.root), args.stack, manifest["environment"],
@@ -378,7 +379,7 @@ def deploy(args, state, store):
         s = image["service"]
         row = rows[s]
         row["image"] = image_ref(image, manifest["transport"])
-        if s in before and state.get("auditMode", "LOCAL") == mode:
+        if s in before and same_mode:
             old = before[s]
             row["previous"] = old["image"] if old["image"] != row["image"] else old.get("previous")
     model = model_for(args, data, owner, rows)

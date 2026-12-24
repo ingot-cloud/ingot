@@ -164,8 +164,6 @@ class FieldDelivery(unittest.TestCase):
         info["sha256"] = materials.filehash(self.source)
 
     def test_audit_full_upgrade_and_partial_scope(self):
-        resources = preflight.module("audit") / "src/main/resources"
-        shutil.copytree(ROOT / resources, self.fx.root / resources)
         for name in ("docker-compose.yml", "docker-compose.standalone.yml"):
             target = self.pkg / "services" / name
             doc = preflight.load_yaml(target.read_text(), name)

@@ -17,13 +17,20 @@ public final class Workspace {
     public static final String DEFAULT_ROOT = "../ingot-env", DEFAULT_OUTPUT = "output/releases";
     public static final List<String> BASE_SERVICES = List.of("auth", "bff", "gateway", "iam", "member", "security", "file");
     public static final String AUDIT = "audit", AUDIT_MODE = "AUDIT_MODE";
+    /** 环境和交付未设置 AUDIT_MODE 时采用本地审计。 */
+    public static final String DEFAULT_AUDIT_MODE = "LOCAL";
+    /** Nacos 只引用公共环境变量，避免在快照里另设部署范围。 */
+    public static final String AUDIT_MODE_REFERENCE = "${" + AUDIT_MODE + ":" + DEFAULT_AUDIT_MODE + "}";
     public static final List<String> SERVICES = java.util.stream.Stream.concat(BASE_SERVICES.stream(),
             java.util.stream.Stream.of(AUDIT)).toList();
 
     /** 镜像、交付和环境插件共用一个服务范围。 */
     public static List<String> services(String auditMode) {
-        require(Set.of("LOCAL", "OFF", "CENTRAL").contains(auditMode), "AUDIT_MODE 仅支持 OFF、LOCAL、CENTRAL");
-        return "CENTRAL".equals(auditMode) ? SERVICES : BASE_SERVICES;
+        return switch (auditMode) {
+            case DEFAULT_AUDIT_MODE, "OFF" -> BASE_SERVICES;
+            case "CENTRAL" -> SERVICES;
+            default -> throw new IllegalArgumentException("AUDIT_MODE 仅支持 OFF、LOCAL、CENTRAL");
+        };
     }
 
     public static final List<String> MIDDLEWARE = List.of("mysql", "redis", "minio", "nacos", "xxl-job");
@@ -145,19 +152,16 @@ public final class Workspace {
         require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS), file + " 需要普通文件，不能为链接");
         var declarations = LiteralDeclarations.read(FILE, Files.readString(file), LiteralDeclarations.environmentGroups());
         var options = release(env, declarations);
-        String mode = (String) declarations.get("ingotEnvironment.overrides." + AUDIT_MODE);
-        if (mode == null && ("IMPORT".equals(declarations.get("ingotEnvironment.mode"))
-                || declarations.containsKey("ingotEnvironment.configDir"))) {
-            // 接管时的实际模式由 Setup 从同一套输入和快照解析，只读取其公开模式值。
+        String mode = (String) options.get("auditMode");
+        if (mode == null && "IMPORT".equals(declarations.get("ingotEnvironment.mode"))) {
+            // 接管未显式设置模式时，沿用 Setup 从导入材料生成的公开模式。
             Path base = "dev".equals(env) ? file.resolveSibling("dev") : file.getParent();
             Path common = base.resolve("runtime/common.env");
             require(Files.isRegularFile(common, LinkOption.NOFOLLOW_LINKS), "接管环境请先运行 Setup 和 Check");
             try (var lines = Files.lines(common)) {
                 mode = lines.filter(line -> line.startsWith(AUDIT_MODE + "="))
-                        .map(line -> line.substring(AUDIT_MODE.length() + 1)).findFirst().orElse("LOCAL");
+                        .map(line -> line.substring(AUDIT_MODE.length() + 1)).findFirst().orElse(DEFAULT_AUDIT_MODE);
             }
-        }
-        if (mode != null) {
             services(mode);
             options.put("auditMode", mode);
         }
@@ -167,6 +171,14 @@ public final class Workspace {
     /** 从已解析的声明中取出并校验 release 分组，键去掉公共前缀。 */
     public static Map<String, Object> release(String env, Map<String, Object> declarations) {
         var result = new TreeMap<String, Object>();
+        String overrides = "ingotEnvironment.overrides.";
+        require(declarations.keySet().stream().noneMatch(k -> k.startsWith(overrides)
+                && (k.contains("__AUDIT_") || k.contains("INGOT_AUDIT_"))), "审计参数必须统一配置");
+        Object mode = declarations.get(overrides + AUDIT_MODE);
+        if (mode != null) {
+            services(mode.toString());
+            result.put("auditMode", mode.toString());
+        }
         declarations.forEach((key, value) -> {
             if (!key.startsWith(RELEASE)) return;
             String name = key.substring(RELEASE.length());

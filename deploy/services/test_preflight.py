@@ -34,6 +34,28 @@ class EnvironmentPreflightTest(unittest.TestCase):
         self.key = base64.b64encode(bytes(range(32))).decode()
         (self.env / "gateway.env").write_text("GATEWAY_AUTHORITY_HMAC_KEY=" + self.key + "\n")
 
+    def test_audit_mode_is_shared_and_cannot_be_overridden_in_yaml(self):
+        with self.assertRaisesRegex(ValueError, "AUDIT_MODE"):
+            preflight.services_for_mode("central")
+        env = {"iam": {"AUDIT_MODE": "OFF"}, "file": {}}
+        self.assertTrue(preflight.audit_issues(env))
+        self.assertTrue(preflight.audit_issues({"iam": {"INGOT_AUDIT_MODE": "LOCAL"}}))
+        self.assertTrue(preflight.audit_issues({"audit": {}}))
+        for mode in ("LOCAL", "OFF", "CENTRAL"):
+            services = preflight.services_for_mode(mode)
+            self.assertEqual("audit" in services, mode == "CENTRAL")
+            env = {s: {"AUDIT_MODE": mode} for s in services}
+            if mode == "CENTRAL":
+                env["audit"].update(AUDIT_DATABASE_USER="audit", AUDIT_DATABASE_PASSWORD="db-password")
+                for s, key in preflight.AUDIT_KEYS.items():
+                    env["audit"][key] = env[s][key] = (s + "-") * 10
+            self.assertEqual([], preflight.audit_issues(env))
+        env["file"]["AUDIT_FILE_KEY"] = "b" * 40
+        self.assertTrue(preflight.audit_issues(env))
+        config = {"audit": ("", [{"ingot": {"audit": {"mode": "CENTRAL"}}}])}
+        issues = preflight.validate(config, {"audit": env["audit"]}, "TEST_GROUP")
+        self.assertTrue(any("AUDIT_MODE" in issue for issue in issues))
+
     def test_file_governance_needs_both_services_and_cleanup_is_opt_in(self):
         file = {"FC1_ENABLED":"true", "FC1_BUSINESS_ENABLED":"true"}
         iam = {"FC1_BUSINESS_ENABLED":"true"}
@@ -124,7 +146,7 @@ class EnvironmentPreflightTest(unittest.TestCase):
         pair = {"private-key": "${" + name + "}", "public-key": base64.b64encode(point).decode(), "suite": "SM2_SM4GCM"}
         hybrid = {"key-pairs": {"sm": pair}, "active-kid": "sm", "trusted-roots": [base64.b64encode(public).decode()],
                   "key-set": preflight._sign_jws(root, json.dumps(payload).encode())}
-        doc = {"ingot": {"security": {"crypto": {"hybrid": hybrid}}}}
+        doc = {"ingot": {"audit": {"mode": preflight.AUDIT_MODE_REFERENCE}, "security": {"crypto": {"hybrid": hybrid}}}}
         values = preflight.read_env(self.env / "common.env")
 
         def validate(scalar):

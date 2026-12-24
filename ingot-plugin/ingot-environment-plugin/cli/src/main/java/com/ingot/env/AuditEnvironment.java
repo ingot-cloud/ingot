@@ -1,5 +1,7 @@
 package com.ingot.env;
 
+import com.ingot.declarations.Workspace;
+
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.*;
@@ -14,7 +16,7 @@ import static com.ingot.env.Formats.*;
  * @since 1.0.0
  */
 final class AuditEnvironment {
-    static final String MODE = com.ingot.declarations.Workspace.AUDIT_MODE, DATABASE = "AUDIT_DATABASE";
+    static final String MODE = Workspace.AUDIT_MODE, DATABASE = "AUDIT_DATABASE";
     static final String USER = "AUDIT_DATABASE_USER", PASSWORD = "AUDIT_DATABASE_PASSWORD";
     static final String IAM_KEY = "AUDIT_IAM_KEY", FILE_KEY = "AUDIT_FILE_KEY";
     static final Set<String> CREDENTIALS = Set.of(USER, PASSWORD, IAM_KEY, FILE_KEY);
@@ -24,14 +26,17 @@ final class AuditEnvironment {
     }
 
     static String mode(Map<String, Object> common, Map<String, String> inputs) {
-        String configured = String.valueOf(at(common, "ingot.audit.mode"));
-        String mode = inputs.getOrDefault(MODE, "LOCAL");
-        if (!ref(MODE + ":LOCAL").equals(configured)) {
-            require(!inputs.containsKey(MODE) || configured.equals(mode), "公共配置与 AUDIT_MODE 不一致");
-            mode = configured;
+        require(Workspace.AUDIT_MODE_REFERENCE.equals(at(common, "ingot.audit.mode")),
+                "in-common.yml 请保留 " + Workspace.AUDIT_MODE_REFERENCE + "，在 env.gradle 中设置 AUDIT_MODE");
+        return inputs.getOrDefault(MODE, Workspace.DEFAULT_AUDIT_MODE);
+    }
+
+    static List<String> services(String mode) {
+        try {
+            return Workspace.services(mode);
+        } catch (IllegalArgumentException ex) {
+            throw new Problem(ex.getMessage());
         }
-        require(Set.of("OFF", "LOCAL", "CENTRAL").contains(mode), "AUDIT_MODE 仅支持 OFF、LOCAL、CENTRAL");
-        return mode;
     }
 
     static Set<String> credentials(String service) {

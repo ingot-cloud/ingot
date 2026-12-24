@@ -1,5 +1,6 @@
 package com.ingot.release
 
+import com.ingot.declarations.Workspace
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -52,9 +53,16 @@ class ReleaseMaterials {
             copy(deploy.resolve(f),dir.resolve('services/' + f))
         }
         if ('file' in services) {
-            ['file_pool.py','file_topology.py','file-topology.example.json'].each { f ->
+            ['file_pool.py','file_topology.py'].each { f ->
                 copy(deploy.resolve(f),dir.resolve('services/' + f))
             }
+            String example = 'file-topology.example.json'
+            Map topology = read(deploy.resolve(example))
+            if (full && 'audit' in services) {
+                topology.images.audit = topology.images.file.replace('/file@', '/audit@')
+                topology.pools.audit = topology.pools.file
+            }
+            put(dir, 'services/' + example, json(topology))
         }
         ['4c8g','8c16g','16c32g'].each { size ->
             def f = "env-templates/env.${size}.template"
@@ -87,6 +95,8 @@ class ReleaseMaterials {
             copy(repo.resolve('deploy/release/' + f),dir.resolve('services/' + f))
         }
         String group = job.env.toUpperCase(Locale.ROOT) + '_GROUP'
+        check(yaml(repo.resolve("nacos/${group}/in-common.yml")).ingot?.audit?.mode == Workspace.AUDIT_MODE_REFERENCE,
+                "in-common.yml 请保留 ${Workspace.AUDIT_MODE_REFERENCE}，在 env.gradle 中设置 AUDIT_MODE")
         def imports = services.collectEntries { s ->
             Path profile = job.options.session.modules[s].projectDir.toPath().resolve("src/main/resources/application-${job.env}.yml")
             def names = yaml(profile).spring.config.import.collect {
@@ -98,7 +108,7 @@ class ReleaseMaterials {
         }
         // Bootstrap fields are needed before any Data ID can be fetched.
         def bootstrapKeys = new TreeSet<String>()
-        bootstrapKeys.addAll(['AUDIT_MODE', 'AUDIT_ENDPOINT'])
+        bootstrapKeys.addAll([Workspace.AUDIT_MODE, 'AUDIT_ENDPOINT'])
         def variables = services.collectEntries { service ->
             def profile = job.options.session.modules[service].projectDir.toPath().resolve("src/main/resources/application-${job.env}.yml")
             bootstrapKeys.addAll(references(Files.readString(profile)))

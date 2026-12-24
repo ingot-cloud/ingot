@@ -1,5 +1,6 @@
 package com.ingot.release
 
+import com.ingot.declarations.Workspace
 import org.gradle.api.Project
 import java.nio.file.*
 import static com.ingot.release.ReleaseArchive.*
@@ -21,7 +22,7 @@ class ReleaseOptions {
         prefs = session.release(env)
     }
 
-    String getAuditMode() { prefs.getOrDefault('auditMode', 'LOCAL') }
+    String getAuditMode() { prefs.getOrDefault('auditMode', Workspace.DEFAULT_AUDIT_MODE) }
 
     Object local(String field) { prefs[field] }
 
