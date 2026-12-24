@@ -4,6 +4,7 @@
 
 | 文件 | 执行前提 | 新建库对应来源 |
 |---|---|---|
+| 044_tenant_operation_audit.sql | 租户审计仍使用“组织授权审计”预设名称。见 [044 升级说明](#044-组织操作审计)。 | 006 |
 | 040_jwt_key_management.sql | 平台安全中心已有根菜单时，在已选中的 IAM 库增补 JWT 密钥只读菜单和三项操作。可重复执行，已有角色按需发布新版本。回退时禁用菜单和操作，保留授权与审计记录。 | 006 |
 | 007_member_export.sql | 还没有iam_member_export表；一次建表。 | 004 |
 | 029_member_workbook.sql | 还没有iam_member_workbook表；一次建表。 | 004 |
@@ -207,3 +208,11 @@ python3 tools/iam/schema_key_upgrade.py --database ingot_iam --defaults-file /ab
 ## 041 平台操作审计
 
 [升级脚本](041_platform_audit_retention.sql) 在暂停所有旧版写入时执行。脚本新建归档表和分配来源表，按旧审计回填，并更新平台审计菜单名称。请核对平台分配与来源记录的覆盖率，检查原有本人授权排除和创建人显示。已有操作记录不在升级期间删除。使用 [恢复脚本](041_platform_audit_retention.rollback.sql) 前请阅读[保留与回滚说明](../../../nacos/README.md#平台操作审计与文件日志)。
+
+## 044 组织操作审计
+
+空库使用正式种子，无需应用本补丁。已有库在 043 后，先备份 IAM 的 iam_menu、iam_resource 和 iam_action 相关记录，选中目标库执行 [044 升级](044_tenant_operation_audit.sql)，再刷新租户登录会话。
+
+只更新 iam-tenant 下 org.iam.authorization.audit 菜单、authorization-audit 资源和 iam-tenant:authorization-audit:read 操作的原预设名称。新名称分别为“组织操作审计”“组织操作审计”“查看组织操作审计”。自定义名称、路由、授权关系与日志保持原样。只有实际改名的记录递增版本，重复执行无额外变动。
+
+需要恢复已升级的标准名称时执行 [044 回退](044_tenant_operation_audit.rollback.sql)。若升级前已有同名定制，请对照备份仅恢复本次修改的记录。
