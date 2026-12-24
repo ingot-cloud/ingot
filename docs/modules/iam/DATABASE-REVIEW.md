@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部67张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部68张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -716,7 +716,7 @@
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
 - 主要访问/写入：[IamAuthorizationAuditEntity.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/entity/IamAuthorizationAuditEntity.java), [IamAuthorizationAuditMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAuthorizationAuditMapper.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_audit_actor` (`actor_account_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_assignment_create` (`assignment_id`,`change_type`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_delivery` (`delivered_at`,`id`)``；``KEY `idx_iam_audit_tenant_actor_time` (`tenant_id`,`actor_member_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_target_time` (`tenant_id`,`target_type`,`target_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_time` (`tenant_id`,`occurred_at`,`id`)``；``UNIQUE KEY `uk_iam_audit_event` (`event_id`)``。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_audit_actor` (`actor_account_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_assignment_create` (`assignment_id`,`change_type`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_delivery` (`delivered_at`,`id`)``；``KEY `idx_iam_audit_domain_time` (`domain`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_actor_time` (`tenant_id`,`actor_member_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_target_time` (`tenant_id`,`target_type`,`target_id`,`occurred_at`,`id`)``；``KEY `idx_iam_audit_tenant_time` (`tenant_id`,`occurred_at`,`id`)``；``UNIQUE KEY `uk_iam_audit_event` (`event_id`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -741,12 +741,12 @@
 
 ### iam_authorization_audit_archive — 需要运行数据验证（P2）
 
-平台操作审计归档
+IAM 操作审计归档
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
 - 主要访问/写入：[IamAuthorizationAuditMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAuthorizationAuditMapper.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_archive_expiry` (`archived_at`,`id`)``；``UNIQUE KEY `uk_iam_archive_event` (`event_id`)``。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_archive_domain_time` (`domain`,`archived_at`,`id`)``；``KEY `idx_iam_archive_expiry` (`archived_at`,`id`)``；``UNIQUE KEY `uk_iam_archive_event` (`event_id`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -984,3 +984,19 @@ Leaf业务号段分配高水位；所属模块：ingot-id
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
 - 判断：按通道和随机数摘要原子拒绝重放，到期后允许清理。
 - DDL证据：[file-binding.sql](../../../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_file_nonce)。
+
+### fw_audit_outbox — 需要运行数据验证（P2）
+
+集中审计待投递事件
+
+- 主键：`event_id`；宽度：64 字节（最大键值，不含记录头及变长开销）。
+- 标识来源：组合关系/业务配置键，由绑定对象或受控工具提供。
+- 主要访问/写入：[AuditClient.java](../../../ingot-framework/ingot-audit/src/main/java/com/ingot/framework/audit/AuditClient.java), [service_init.py](../../../tools/iam/service_init.py)。
+- 有效二级索引/业务唯一键：``KEY `idx_audit_due` (`retry_at`,`created_at`,`event_id`)``。
+- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
+- 被其他表引用：未声明入向外键。
+- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
+- 判断：来源事件主键用于确认投递，按重试时间、入队时间与事件编号提取待发批次。确认后删除。
+- DDL证据：[outbox.sql](../../../databases/audit/outbox.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_audit_outbox)。
+
+后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。

@@ -20,7 +20,7 @@ include:
 | INGOT_ENV | 必选 test 或 prod |
 | INGOT_ACTION | 默认 package，生成离线标准包。publish 推送并生成在线标准包。deliver 加入客户材料 |
 | INGOT_MODE | deliver 可选 OFFLINE、ONLINE、REUSE，默认 OFFLINE。其他动作留空 |
-| INGOT_SERVICES | 按逗号分隔填写 auth、bff、file、gateway、iam、member、security。默认全量，REUSE 留空继承原范围。单填 file 生成 update-file，首次装机必须使用七服务全量包 |
+| INGOT_SERVICES | 按逗号分隔填写 auth、bff、file、gateway、iam、member、security，CENTRAL 还可选择 audit。默认按[审计模式](../README.md#审计服务范围)全量，REUSE 留空继承原范围。单填 file 生成 update-file，首次装机及切换模式使用全量包 |
 | INGOT_ENABLE_SSH | 显式设为 true 才显示手动 SSH 作业 |
 | INGOT_TARGET、INGOT_DEPLOY_ACTION、INGOT_TICKET | 目标清单标识、install / upgrade / status、目标机审批号。只查询状态时可省略审批号 |
 

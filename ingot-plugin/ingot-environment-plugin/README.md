@@ -8,7 +8,7 @@
 
 | 任务 | 使用时机 |
 |---|---|
-| `ingotSetupDev` | 读取 services-env/env.gradle，生成并核对运行文件。默认生成七个独立 Spring Boot 配置 |
+| `ingotSetupDev` | 读取 services-env/env.gradle，生成并核对运行文件。默认生成七个独立 Spring Boot 配置，按[审计模式](../../services-env/README.md#可选审计服务)增补 Audit |
 | `ingotInitDev` | 按 `initialize` 初装所选空库、发布 DEV 快照或启用空账本。先完成 Setup |
 | `ingotSecretsDev`、`ingotSecretsTest`、`ingotSecretsProd` | 只读健康报告。需设置或操作时按报告提示打开[终端向导](../../services-env/README.md#密钥日常操作) |
 | `ingotSecretsInventoryDev`、`ingotSecretsInventoryTest`、`ingotSecretsInventoryProd` | 在只读检查后输出[密钥和凭据清单](../../docs/guides/deployment/SECRETS-INVENTORY.md)，CLI 用 `inventory --env dev` |

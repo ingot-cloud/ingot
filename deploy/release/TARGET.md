@@ -1,12 +1,16 @@
 # Linux 单机目标实例
 
-首次安装核对七服务、五库和 14 个 Data ID。普通安装保持文件入口关闭。启用 FC1 前按全量包中的 `services/FILE-CENTER.md` 核对独立拓扑与双站代理。单独更新 File 不包含初装 SQL，不能用来引入缺失的库或服务。
+首次安装按[审计模式](README.md#审计服务范围)核对七服务五库或八服务六库。两种范围均使用原有 14 个 Data ID。普通安装保持文件入口关闭。启用 FC1 前按全量包中的 `services/FILE-CENTER.md` 核对独立拓扑与双站代理。单独更新 File 不包含初装 SQL，不能用来引入缺失的库或服务。
 
 含 `components.proxy.web` 的交付请在后端就绪后按站点手册 `frontend/README.md` 在 `frontend/` 目录核对入口与清单摘要后执行 `bash deploy.sh install` 首装 HTTPS 入口，后续更新使用 `apply`。运维镜像随包交付或按摘要拉取，前端无需宿主机 Python，再执行前端验收。变更入口和回退时要协调 Nacos、证书与双端版本。
 
 适用于 Linux amd64 / arm64 单机。准备 Bash、GNU 基础文件工具、tar/gzip、Docker Engine 和 Compose v2。Docker Engine 架构必须与主机、服务镜像和包内工具匹配。由同一维护账号操作，安装根目录权限为 `0700`，凭据和回执为 `0600`。首次安装使用全量包。按包内 README 确认已随包提供的组件和由目标方负责的组件。
 
 收到加密交付包时，对照包内 README 和清单 `environmentMaterial.fieldKeys` 核对 IAM、Member 范围。只需另行取得 age 解密凭据，**无需复制数据库字段密钥**。首次使用普通包时请按下文准备外置文件。
+
+集中审计复用 `in-common.yml`。准备与包内 `auditMode` 一致的 `runtime/common.env`，按服务分发受控凭据。首次建库须先准备[维护账号](MAINTENANCE.md#审计库)。中心在实例网络监听 5600，健康检查使用容器回环 6600，均无需发布宿主机端口。
+
+升级到 CENTRAL 时，部署工具先等中心健康再替换来源服务。退出时，等其余服务健康后只移除已核验的本实例审计容器。跨模式回退须整套执行，保留配置版本和数据库。验收时核对 BFF 返回的模式，在 IAM 和 File 各触发一次授权操作，确认 CENTRAL 下可查询且待发表排空，LOCAL 下可按来源查询，OFF 下停止采集。
 
 ## 1. 接收并验证归档
 
@@ -108,7 +112,7 @@ cd "${RELEASE_DIR:?请先验包和解包}" &&
 
 ## 既有基础设施交接
 
-安装计划逐项核对中间件、五库及 Nacos，出现差异时按[完整交付手册](./MAINTENANCE.md)的实际计划号执行。外部设施就绪后，如输出 `pending-external`、`plan` 和 `record`，可在 `releases/<record>/external.example.json` 找到核验模板。环境负责人核对五库实际迁移位点、Nacos 对应 Group / Data ID 的逐项回读摘要、实例与账本状态、备份位置及目标兼容性。填写受控回执中的数据库位点、账本 PREPARE / REQUIRED、compatible、backup、operator、reference 及 expiresUnix（核验失效的 Unix 秒数）。回退 REQUIRED 实例前另行协调 stop-switch 并记录 switchStopped。回执中的目标、快照和计划必须与现场一致。保留签发及复查依据，使用 `--evidence /受控文件` 重跑原命令。外部状态有变化应暂停。
+安装计划逐项核对中间件、所选数据库及 Nacos，出现差异时按[完整交付手册](./MAINTENANCE.md)的实际计划号执行。外部设施就绪后，如输出 `pending-external`、`plan` 和 `record`，可在 `releases/<record>/external.example.json` 找到核验模板。环境负责人核对各库实际迁移位点、Nacos 对应 Group / Data ID 的逐项回读摘要、实例与账本状态、备份位置及目标兼容性。填写受控回执中的数据库位点、账本 PREPARE / REQUIRED、compatible、backup、operator、reference 及 expiresUnix（核验失效的 Unix 秒数）。回退 REQUIRED 实例前另行协调 stop-switch 并记录 switchStopped。回执中的目标、快照和计划必须与现场一致。保留签发及复查依据，使用 `--evidence /受控文件` 重跑原命令。外部状态有变化应暂停。
 
 工具在专属实例网络验证连接，宿主机按范围创建或替换服务。健康满足配置的连续次数后返回 pending-acceptance。在 releases/<record>/acceptance.example.json 中核对记录、运行指纹和完整检查列表。执行列出的调用和双端登录、鉴权、注销等业务检查后，负责人填写 operator、reference，再以 --acceptance /受控文件 续办。只有验收通过才切换 current。可同时携带两份已经签发且仍匹配的回执。退出码 0 表示完成，3 表示待外部核验，4 表示待业务验收，其他非零表示失败。所有凭据只用文件传入。
 

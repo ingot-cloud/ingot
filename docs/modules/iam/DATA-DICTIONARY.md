@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 67 张表、571 个字段。
+manifest 管理 68 张表、576 个字段。
 
 ## 阅读约定
 
@@ -1409,7 +1409,8 @@ KEY idx_iam_audit_tenant_target_time (tenant_id, target_type, target_id, occurre
 KEY idx_iam_audit_actor (actor_account_id, occurred_at, id)
 KEY idx_iam_audit_assignment_create (assignment_id, change_type, occurred_at, id)
 KEY idx_iam_audit_delivery (delivered_at, id)
-CONSTRAINT ck_iam_audit_context CHECK ((domain = 'PLATFORM' AND tenant_id IS NULL) OR (domain = 'TENANT' AND tenant_id IS NOT NULL))
+KEY idx_iam_audit_domain_time (domain, occurred_at, id)
+CONSTRAINT ck_iam_audit_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
 ```
 
 ## iam_assignment_provenance
@@ -1432,7 +1433,7 @@ PRIMARY KEY (assignment_id)
 
 ## iam_authorization_audit_archive
 
-平台操作审计归档
+IAM 操作审计归档
 
 权威来源：[databases/iam/004_policy_audit_migration.sql](../../../databases/iam/004_policy_audit_migration.sql)
 
@@ -1463,7 +1464,8 @@ PRIMARY KEY (assignment_id)
 PRIMARY KEY (id)
 UNIQUE KEY uk_iam_archive_event (event_id)
 KEY idx_iam_archive_expiry (archived_at, id)
-CONSTRAINT ck_iam_archive_platform CHECK (domain = 'PLATFORM' AND tenant_id IS NULL)
+KEY idx_iam_archive_domain_time (domain, archived_at, id)
+CONSTRAINT ck_iam_archive_context CHECK ((domain = _ascii'PLATFORM' AND tenant_id IS NULL) OR (domain = _ascii'TENANT' AND tenant_id IS NOT NULL))
 ```
 
 ## iam_role_application_task
@@ -1900,4 +1902,24 @@ PRIMARY KEY(actor_hash,request_id)
 
 ```sql
 INDEX expiry(expires_at)
+```
+
+## fw_audit_outbox
+
+集中审计待投递事件
+
+权威来源：[databases/audit/outbox.sql](../../../databases/audit/outbox.sql)
+
+| 字段 | 定义 | 说明 |
+|---|---|---|
+| `event_id` | ``event_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY`` | 来源事件唯一编号 |
+| `payload` | ``payload MEDIUMTEXT NOT NULL`` | 待发送的审计事件 |
+| `created_at` | ``created_at BIGINT NOT NULL`` | 入队时间，UTC 毫秒 |
+| `retry_at` | ``retry_at BIGINT NOT NULL`` | 下次投递时间，UTC 毫秒 |
+| `attempts` | ``attempts INT NOT NULL DEFAULT 0`` | 重试次数 |
+
+约束与索引：
+
+```sql
+KEY idx_audit_due (retry_at, created_at, event_id)
 ```

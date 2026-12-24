@@ -1,6 +1,6 @@
 # Ingot 环境准备与配置
 
-涉及 File 时先核对五库初始化选择。服务启动后还须按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)验证来源、私有入口与双站代理，Setup 不会自动开放文件通道。
+涉及 File 时先核对业务库初始化选择。服务启动后还须按[文件中心部署与回退](../deploy/services/FILE-CENTER.md)验证来源、私有入口与双站代理，Setup 不会自动开放文件通道。
 
 Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/deployment/FIELD-CRYPTO.md)。新库默认 SM4GCM，可选 AES256GCM。Init 先检查，开启自动备份后两份文件随环境一并加密归档。TEST、PROD 启用加密随包交付后，单机部署会自动安装并按服务只读挂载。
 
@@ -72,7 +72,7 @@ ingotEnvironment {
 }
 ```
 
-目录内要有 `runtime/common.env`、七份服务文件、`field-keys/iam.json`、`field-keys/member.json` 及 `nacos/DEV_GROUP/` 下的 14 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
+目录内要有 `runtime/common.env`、七份基础服务文件（CENTRAL 另含 audit.env）、`field-keys/iam.json`、`field-keys/member.json` 及 `nacos/DEV_GROUP/` 下的 14 份 YAML。请向环境负责人取得这些匹配材料，再运行 Setup。分开存放、来源确认及字段默认值见[高级配置与参数](#高级配置与参数)。
 
 已有导出覆盖的接入值沿用导出内容。来源是更早部署留下的运行文件时，先按[旧配置迁移](../nacos/README.md#旧配置迁移)补齐变量。要为其他实例准备 DEV 时使用独立检出。
 
@@ -97,7 +97,7 @@ ingotEnvironment {
 | `redis` | `password` | `host`、`port` |
 | `minio` | `accessKey`、`secretKey` | `endpoint`，DEV 默认 `http://127.0.0.1:9000` |
 
-五个库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已经准备过的环境留空时沿用上次的库名，IMPORT 取导入来源里的库名。
+库名字段写在 `mysql` 分组内。新建环境留空时使用下表的库名。已经准备过的环境留空时沿用上次的库名，IMPORT 取导入来源里的库名。
 
 | 字段 | 新建环境默认库名 |
 |---|---|
@@ -106,6 +106,16 @@ ingotEnvironment {
 | `memberDatabase` | `ingot_member` |
 | `securityDatabase` | `ingot_security` |
 | `fileDatabase` | `ingot_file` |
+| `auditDatabase` | `ingot_audit`（仅 CENTRAL） |
+
+### 可选审计服务
+
+在当前环境 `env.gradle` 已有的 `overrides` 中设置 `AUDIT_MODE = 'CENTRAL'`。未填写时默认 `LOCAL`，关闭时填 `'OFF'`。保留公共 Nacos 模板中的 `${AUDIT_MODE:LOCAL}`，无需再改各服务。期限只维护在 [in-common.yml](../nacos/README.md#平台操作审计与文件日志)。
+
+- **Setup 和 Check** 沿用原入口。首次集中部署自动生成两份来源密钥和独立数据库账号口令，随现有实例材料保存。IAM、File 各持自己的密钥，Audit 持两份，BFF 无密钥。导入时从同一套 runtime 核对配对关系。DEV 默认只监听回环。TEST、PROD 的集中交付默认使用容器内网 `http://ingot-audit:5600`，可用 `AUDIT_ENDPOINT` 指定可达地址。
+- **初装** 时选择五个基础库会自动包含审计库。已有业务库升级请先按[增量步骤](../databases/README.md#审计升级与回退)准备，再用 `initialize.databases = ['audit']` 单独初始化中心库。自动建账号需要初始化账号具备建用户与对目标表授权的权限。生成账号只授予 `audit_event` 表的增删改查权限。
+- **已有凭据** 在首次接管时可在私有 overrides 中成对填写 `AUDIT_IAM_KEY`、`AUDIT_FILE_KEY` 或 `AUDIT_DATABASE_USER`、`AUDIT_DATABASE_PASSWORD`。接管成功后移除这几行，运行 Check。已有账号仅验证连接和读取，不自动改密码或授权。
+- **切换模式** 后重新 Setup、Check 并按[启停顺序](../ingot-service/ingot-audit/README.md)重启。OFF 和 LOCAL 不分发中心凭据，不生成审计运行项，保留原实例材料和库表。使用[交付包](../deploy/release/README.md#审计服务范围)时，切换模式用全量包，CENTRAL 自动加入审计中心。
 
 例如，仓库单机编排默认把 MinIO API 暴露在 9000，此时在 `minio` 中填 `endpoint = 'http://localhost:9000'`。文件填好后重跑 Setup，再核对远端依赖。
 
@@ -115,7 +125,7 @@ ingotEnvironment {
 
 1. 使用 JDK 21、OpenSSL 3 或更新版、Python 3、Docker Desktop 和同级的 ingot-admin 仓库。确认 MinIO API 位于本机 9000，Docker 能访问 host.docker.internal，已备好带 njs 的 `nginx:stable-alpine` 镜像。
 2. 在后端仓库执行 `python3 -B services-env/dev_file.py prepare`。只需一次，已有目录会拒绝覆盖。将 `~/.ingot/file-dev/overrides.gradle` 内容合入本机 `services-env/env.gradle` 的 overrides 分组，按需覆盖 `FILE__MYSQL_USERNAME`、`FILE__MYSQL_PASSWORD`。材料均留在本机，不提交、不复制到其他环境。
-3. 执行下节 Setup 和 Check，依第 3 节核对五库与 14 个 DEV_GROUP 配置，启动七个运行项。文件控制与数据监听分别为 5544、5545，独立接收端使用双向 TLS。仅 DEV 的签名内网调用使用回环 5500。服务端口只允许本机或受控开发网络访问。
+3. 执行下节 Setup 和 Check，依第 3 节核对所选库与 14 个 DEV_GROUP 配置，启动对应运行项。文件控制与数据监听分别为 5544、5545，独立接收端使用双向 TLS。仅 DEV 的签名内网调用使用回环 5500。服务端口只允许本机或受控开发网络访问。
 4. 首次 Setup、切换实例或轮换清单根及最低世代后，在 `./gradlew ingotCheckDev` 通过后执行 `python3 -B services-env/dev_file.py trust`。该命令核对本机 DEV 快照，原子写入 `~/.ingot/file-dev/web/h2-public.txt`，只含 DEV 标记、当前清单世代和公开验签根。随后重启两个 Vite 服务。登录时清单验签失败应核对实例、快照与导出，禁止把服务端密钥文件交给前端。这一步不改变 HTTPS 证书或系统信任。
 5. 在后端仓库执行 `python3 -B services-env/dev_file.py start`，先验配置再启动回环 5590。已有容器可用 `docker start ingot-dev-file-edge`，停用执行 `docker stop ingot-dev-file-edge`。更新代理模板时先核对容器归属，再重建此专用容器。
 6. 前端使用 Node 22.17.0，打开 https://platform.localhost:5799 或 https://tenant.localhost:5798。开发站点证书位于 `~/.ingot/file-dev/web`。脚本不会修改系统信任。按本机策略核验并信任公开根证书 `~/.ingot/file-dev/edge/ca.crt`，或使用 `curl --cacert ~/.ingot/file-dev/edge/ca.crt https://platform.localhost:5799/api/file/v1/uploads` 确认未登录返回 401。证书到期前整套更新并重新执行 Setup。
@@ -125,7 +135,7 @@ ingotEnvironment {
 
 运行上表任一准备入口。工具生成文件后自动执行本地一致性检查。看到「已完成」后不用再单独运行 Check。看到「待填写」「待确认」或其他错误时，按提示处理并重跑。只读检查可用于判断编辑后的配置是否已应用。Check 只读本机文件。Setup 默认只准备本地环境。仅当 NEW 显式设置 `initialize.apply = true` 时，Setup 才会接着初始化所选目标。也可以在准备完成后单独运行同一环境的 init。
 
-默认生成七个独立 **Spring Boot** 运行项。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
+默认生成七个独立 **Spring Boot** 运行项，CENTRAL 另外生成 `Ingot DEV audit`。刷新项目文件，在 IDEA 的 Services → Spring Boot 选择 `Ingot DEV …`。若分组未显示，在 Services 左上角选择 **+ → Run Configuration → Spring Boot**。同名主类的旧手工项仍保留，请使用带 Ingot DEV 前缀的项。
 
 需要调整时，在 `ingotEnvironment` 内修改以下分组并重新准备。
 
@@ -144,7 +154,7 @@ idea {
 | dev/inputs.env | 自动生成，勿手改 |
 | dev/secrets.json、原始配套导出 | 稳定实例、历史版本和来源，必须成套受控备份 |
 | dev/field-keys/ | iam.json 与 member.json 各自含独立数据密钥环和索引密钥，必须备份，丢失不能补造 |
-| dev/runtime/ | 自动分发的 common.env 与七份服务文件，可重建 |
+| dev/runtime/ | 自动分发的 common.env 与启用的服务文件，可重建 |
 | dev/nacos/DEV_GROUP/ | 14 份待比对的配置，保留注释和环境引用 |
 | .idea/runConfigurations/Ingot_DEV_*.xml | 本地运行配置，含明文环境值，只在 DEV 生成 |
 | dev/.manifest.json、.pending.json、.previous.json | 托管校验、未完成写入和上次变更前内容。后两者可能含秘密，不能用作长期备份 |
@@ -222,8 +232,9 @@ Unix 托管目录权限 700，私有文件 600。Windows 使用受保护的 NTFS
 | `memberDatabase` | 否 | 新建环境为 `ingot_member`。已有环境沿用原值。 |
 | `fileDatabase` | 否 | 新建环境默认为 `ingot_file`。 |
 | `securityDatabase` | 否 | 新建环境为 `ingot_security`。已有环境沿用原值。 |
+| `auditDatabase` | 否 | 独立审计库，默认 `ingot_audit`。CENTRAL 时写入审计进程的 `AUDIT_DATABASE`。 |
 
-五个库名都要在执行 init 前确定。留空的 Auth、Member、Security、File 会落到默认的 `ingot_*`，可能连上已经在用的库。
+各库名都要在执行 init 前确定。留空的 Auth、Member、Security、File 会落到默认的 `ingot_*`，可能连上已经在用的库。
 
 ### redis
 
@@ -294,7 +305,7 @@ release {
 
 | 字段 | `-P` 参数 | 缺省 | 说明 |
 |---|---|---|---|
-| `services` | `ingotServices` | 全部七个服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`，关闭 `includeEnvironment` 并选择 OFFLINE 或 ONLINE。REUSE 省略此项时继承标准包范围。 |
+| `services` | `ingotServices` | 当前模式全部服务 | 列表。只更新个别服务时列出，例如 `['iam']`。只交付中间件或前端时写 `[]`，命令行写 `-PingotServices=none`，关闭 `includeEnvironment` 并选择 OFFLINE 或 ONLINE。REUSE 省略此项时继承标准包范围。 |
 | `middleware` | `ingotMiddleware` | 不带 | 本次随包带上的中间件：`mysql`、`redis`、`minio`、`nacos`、`xxl-job`。前四个由交付任务按 `platform` 自动导出，`xxl-job` 需要 `middlewareDir`。 |
 | `mode` | `ingotDeliveryMode` | `OFFLINE` | `OFFLINE` 生成带镜像 TAR 的离线包。`ONLINE` 先推送再交付仓库摘要。`REUSE` 复用已有标准包。 |
 | `customer`、`batch` | `ingotCustomer`、`ingotDeliveryBatch` | `generic`、随机 | 交付对象和批次，进入包名和输出路径。 |

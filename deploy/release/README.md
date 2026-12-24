@@ -1,10 +1,23 @@
 # Ingot 构建、发版与交付
 
-全量包包含七服务及五库初装材料。使用 `-PingotServices=file` 或 CI 的 `INGOT_SERVICES=file` 仅生成 File 更新包。已有实例先核对来源基线。FC1 需要同版全量编排、私有入口与两宿主，参见[文件中心部署与回退](../services/FILE-CENTER.md)。
+全量包按 [AUDIT_MODE](../../services-env/README.md#可选审计服务) 自动选择服务和初装材料。使用 `-PingotServices=file` 或 CI 的 `INGOT_SERVICES=file` 仅生成 File 更新包。已有实例先核对来源基线。FC1 需要同版全量编排、私有入口与两宿主，参见[文件中心部署与回退](../services/FILE-CENTER.md)。
 
 第一次交付请先看[服务器交付手册](../../docs/guides/deployment/SERVER-DELIVERY.md)，它按步骤覆盖从填写配置到服务器安装的全过程。本页是参数、包结构和高级用法的参考。开发到部署的完整路径见[开发与离线发布操作手册](../../docs/guides/deployment/ENV-INSTRUCTIONS.md)。
 
 GitLab 发布人和目标机运维人员可按[CI 发布与运维交接](./ci/README.md)配置 Runner、交接制品、单独补传或续办 SSH 部署。
+
+## 审计服务范围
+
+只需在对应环境的 `env.gradle` 中配置 `overrides { AUDIT_MODE = 'CENTRAL' }`。省略 `release.delivery.services` 和 `-PingotServices` 即可生成全量包。标准包、客户包和目标机按同一模式核验。
+
+| 模式 | 全量服务 | 初装数据库 |
+| --- | --- | --- |
+| `LOCAL`（默认）、`OFF` | 7 个基础服务 | 5 个业务库 |
+| `CENTRAL` | 7 个基础服务和 `ingot-audit` | 5 个业务库和 `ingot_audit` |
+
+- **首次安装或切换模式**须用全量包和同一实例重新执行 Setup、Check 得到的配置。切换前暂停写入，退出 CENTRAL 前确认 IAM、File 待发送记录已排空。保留旧库、历史记录及实例凭据，不自动搬迁历史数据。详见[目标机操作](TARGET.md)。
+- **同模式升级**只更新指定服务。CENTRAL 下 `-PingotServices=iam` 仅更新 IAM，`-PingotServices=audit` 仅更新中心。显式列出七个基础服务仍属局部更新。仅中间件或前端的包沿用实例模式。
+- **复用标准包**时核对来源包 `auditMode`。未标注模式的旧版包按 LOCAL 处理。模式不匹配时重新构建。已有业务库仍需按[审计升级与回退](../../databases/README.md#审计升级与回退)核对迁移和结构历史。
 
 ## 1. 准备构建机和本机配置
 
@@ -240,4 +253,4 @@ python3 deploy/release/frontend-trust.py "${POLICY:?}" > "${FRONTEND:?}/packages
 
 工具默认按平台从 [Dockerfile](./tool/Dockerfile) 构建。已有同版本工具时，可用前文的 `ingotToolImage` 参数指定。目标方核对整包摘要并解包，在冷机上先运行 `./deploy.sh prepare-tools`，再执行 `./deploy.sh check`。离线读取已校验的 TAR，在线按固定摘要拉取。工具运行于临时只读容器。
 
-Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。五库初装、增量、Nacos 发布、账本交接、空实例 `--bootstrap` 与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。
+Linux 目标机入口支持首次安装、按服务升级、按计划回退及清理。安装根保存已验证的整套运行记录和离线恢复材料。外部核验与业务验收的续办见[目标机操作手册](./TARGET.md)。数据库初装、增量、Nacos 发布、账本交接、空实例 `--bootstrap` 与双端前端的操作见[完整交付手册](./MAINTENANCE.md)。

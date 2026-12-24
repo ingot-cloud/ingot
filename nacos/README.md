@@ -1,6 +1,6 @@
 # Nacos 配置使用手册
 
-首次使用请从[七服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
+首次使用请从[服务环境准备](../services-env/README.md)开始。本页维护配置归属、发布核对和变量目录。
 
 这里是配置归属和环境使用的总入口。仓库 `DEV_GROUP`、`TEST_GROUP`、`PROD_GROUP` 每组保留相同的 14 个 Data ID；文件内容需发布到对应 namespace/Group 后才被服务读取。仓库 YAML 是配置真源，历史 `databases/archive/exports/ingot_nacos_config.sql` 不用于覆盖现有环境。
 
@@ -129,11 +129,11 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 ## TEST / PROD：容器和环境文件
 
-[部署目录](../deploy/services/README.md)中的两个 Compose 模板均包含七服务。目录 `.env` 是 Compose 插值输入；`services-env/common.env` 和各服务 `.env` 是注入 Java 进程的输入，二者不同。
+[部署目录](../deploy/services/README.md)中的两个基础 Compose 模板均包含七服务，CENTRAL 全量交付时自动合入审计服务。目录 `.env` 是 Compose 插值输入；`services-env/common.env` 和各服务 `.env` 是注入 Java 进程的输入，二者不同。
 
 按[部署与迁移手册](../services-env/README.md)准备运行目录。用 INGOT_SERVICE_ENV_DIR 显式选择绝对路径。省略时只读编排旁旧目录。实际环境文件保留本地，按受控来源迁移。
 
-填入本环境接入值和秘密；CHANGE_ME_* 不能作为运行值。common 只放七服务确需的接入项，MYSQL/OSS/Crypto/HMAC 等专属秘密留给实际消费服务。环境文件可能被 Docker dotenv 解析，包含 `$` 等特殊字符的值按 dotenv 引号规则填写；不能将其当 Shell 脚本执行。
+填入本环境接入值和秘密；CHANGE_ME_* 不能作为运行值。common 只放所有服务共享的接入项，MYSQL/OSS/Crypto/HMAC 等专属秘密留给实际消费服务。环境文件可能被 Docker dotenv 解析，包含 `$` 等特殊字符的值按 dotenv 引号规则填写；不能将其当 Shell 脚本执行。
 
 | 项目 | TEST | PROD |
 |---|---|---|
@@ -148,7 +148,7 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 
 各 Group 的内部 URL/Redis/MySQL/MinIO 地址是环境配置入口；TEST/PROD 的 Docker DNS 地址仅为接线示例，实际部署前必须核对。issuer、Origin 和 OAuth 回调各有自身契约，不能从内部 base-url 推导或自动重写。TEST 与 PROD 的 `in-bff-apps.yml` 模板使用相同的 origin 和回调。部署前逐环境比对实际入口、Auth 注册与回读结果。首次部署准备匹配本环境的公私钥。
 
-复制资源模板为部署 `.env` 后，填写七服务镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
+复制资源模板为部署 `.env` 后，填写所选服务的镜像版本、资源、挂载、Gateway 公开端口和显式 IAM_DATABASE。Security 构建镜像名称为 `ingot/security`，运行应用名为 `in-service-security`，不靠改配置切换制品。
 
 单机模板默认每服务一实例。Swarm 新部署的 spool 父目录按 `{{.Service.Name}}/{{.Task.Slot}}` 隔离；升级已有部署前必须先对照原有目录和挂载，保留/有界迁移旧状态，不能直接切空目录。任务重调度还需可访问相应持久卷。已有 BFF_SECURITY_SPOOL_DIRECTORY 会优先于公共路径，多副本时也必须单独核对。
 
@@ -201,22 +201,33 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 
 ## 平台操作审计与文件日志
 
-在对应环境的 Nacos Group 中调整下表配置，发布后重启对应服务的全部实例。列表显示该实例实际使用的值，前端不提供修改入口。安全事件及租户授权审计另行管理。
+通过[环境初始化](../services-env/README.md#可选审计服务)的 `AUDIT_MODE` 统一选择模式。[in-common.yml](./DEV_GROUP/in-common.yml) 的 `ingot.audit.mode` 引用这一变量。缺省为 `LOCAL`。直接编辑 YAML 时使用带引号的值，例如 `mode: "OFF"`，避免被解析为布尔值。模式在启动时确定，变更后统一重启 IAM、File、BFF 和已部署的审计服务。前端通过 BFF 读取能力与授权范围，无需构建不同版本。
+
+| 模式 | 业务审计写入与查询 | 额外部署 |
+| --- | --- | --- |
+| `OFF` | 停止采集和本地维护，查询返回空页并提示未启用。保留授权来源事实、独立安全事件、历史表及已有待发记录 | 无 |
+| `LOCAL` | IAM、File 分别在业务库保存和查询，平台按已授权来源切换 | 无 |
+| `CENTRAL` | 两个服务在业务事务内登记待发事件，异步送达独立的 `ingot_audit` 库。平台具备两项权限时可查看「全部」 | [审计服务、建表和回退步骤](../ingot-service/ingot-audit/README.md) |
+
+**升级时保留现场期限**。将原 `in-service-iam.yml` 与 `in-service-file.yml` 的 `audit-retention` 配置按原层级移入 `in-common.yml`，清除重复覆盖。两个模式沿用同一套天数。前端只展示期限。租户授权审计使用独立配置。安全事件不参加以下过期任务。
 
 | Data ID | 配置项 | 默认天数 | 范围 |
 | --- | --- | ---: | --- |
-| in-service-file.yml | `ingot.file.audit-retention.read-days` | 90 | 预览、下载授权 |
-| in-service-file.yml | `ingot.file.audit-retention.operation-days` | 180 | 上传、启停、文件配置、回收、恢复、分享和公开发布等 |
-| in-service-file.yml | `ingot.file.audit-retention.critical-days` | 365 | 模板修改、存储、迁移、永久删除及未分类操作 |
-| in-service-file.yml | `ingot.file.audit-retention.archive-days` | 180 | 文件日志归档期 |
-| in-service-iam.yml | `ingot.iam.audit-retention.online-days` | 0 | 平台域授权、成员、目录等操作 |
-| in-service-iam.yml | `ingot.iam.audit-retention.archive-days` | 180 | 平台域操作归档期 |
+| in-common.yml | `ingot.file.audit-retention.read-days` | 90 | 预览、下载授权 |
+| in-common.yml | `ingot.file.audit-retention.operation-days` | 180 | 上传、启停、文件配置、回收、恢复、分享和公开发布等 |
+| in-common.yml | `ingot.file.audit-retention.critical-days` | 365 | 模板修改、存储、迁移、永久删除及未分类操作 |
+| in-common.yml | `ingot.file.audit-retention.archive-days` | 180 | 文件日志归档期 |
+| in-common.yml | `ingot.iam.audit-retention.online-days` | 0 | 平台域授权、成员、目录等操作 |
+| in-common.yml | `ingot.iam.audit-retention.archive-days` | 180 | 平台域操作归档期 |
+| in-common.yml | `ingot.iam.tenant-audit-retention.online-days` | 180 | 租户授权操作在线期，列表仅可查询当前组织 |
+| in-common.yml | `ingot.iam.tenant-audit-retention.archive-days` | 180 | 租户授权操作归档期 |
 
 - 各自配置块下的 `enabled: false` 暂停归档和清理。仓库配置启用，未提供开关的旧环境默认暂停。天数填非负整数，0 表示在对应阶段永久保留。在线改为 0 不会恢复已归档数据，已有归档仍按归档期处理。
-- 在线期从操作时间计算，每天按 24 小时计。归档期从实际移入归档表时开始计算。缩短期限也会影响历史记录，先核对存量并备份，再发布。归档后不在在线列表中显示。清理不可撤销。
-- File 每小时 UTC 第 15 分钟执行，IAM 第 25 分钟执行。每实例每阶段每轮最多 10 批，每批 200 条。到期量超过处理能力会积压，需监控各库到期行数和调度错误。批次失败回滚，下轮重试。
-- 新装使用初始化脚本。已有环境先停止旧节点写入并备份，在各自业务库执行 [文件 001](../databases/file/migrations/001_audit_retention.sql) 和 [IAM 041](../databases/iam/migrations/041_platform_audit_retention.sql)。后者回填平台分配创建人和本人操作标记。禁止旧实例在回填后继续写入。核对后发布服务、Nacos 配置及前端。
-- 降级需先停写和调度，使用遇错即停的客户端依次在对应库执行 [文件恢复](../databases/file/migrations/001_audit_retention.rollback.sql) 和 [IAM 恢复](../databases/iam/migrations/041_platform_audit_retention.rollback.sql)。脚本恢复尚未清理的归档并保留新增表。若 IAM 检查发现旧版依赖的本人授权证据缺失，先从备份补齐并复核权限，禁止直接降级。
+- 在线期从操作时间计算，每天按 24 小时计。归档期从实际归档时开始计算。缩短期限也会影响历史记录，先核对存量并备份，再发布。归档后不在在线列表中显示。清理不可撤销。
+- `CENTRAL` 由中心每分钟按类别维护，每类每阶段最多 1000 行。原表标记归档，保留去重键，到期才删除。切换模式后，旧库的历史记录需单独管理。
+- `LOCAL` 下 File 每小时 UTC 第 15 分钟执行，IAM 第 25 分钟执行。每实例每阶段每轮最多 10 批，每批 200 条。到期量超过处理能力会积压，需监控各库到期行数和调度错误。批次失败回滚，下轮重试。
+- 以下为本地审计基线的安装与降级步骤。新装使用初始化脚本。已有环境先停止旧节点写入并备份，在各自业务库执行 [文件 001](../databases/file/migrations/001_audit_retention.sql) 和 [IAM 041](../databases/iam/migrations/041_platform_audit_retention.sql)。后者回填平台分配创建人和本人操作标记。禁止旧实例在回填后继续写入。继续执行 [042 与待发表升级](../databases/README.md#审计升级与回退)，核对后发布服务、Nacos 配置及前端。
+- 降级需先停写和调度，先核对 [042 回退限制](../databases/README.md#审计升级与回退)，使用遇错即停的客户端依次在对应库执行 [文件恢复](../databases/file/migrations/001_audit_retention.rollback.sql) 和 [IAM 恢复](../databases/iam/migrations/041_platform_audit_retention.rollback.sql)。脚本恢复尚未清理的归档并保留新增表。若 IAM 检查发现旧版依赖的本人授权证据缺失，先从备份补齐并复核权限，禁止直接降级。
 
 ## 旧配置迁移
 
@@ -266,6 +277,14 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | 变量 | 消费服务 | 条件 |
 |---|---|---|
 | `ACCOUNT_LOCKOUT_ENABLED` | iam, member | 可选覆盖 |
+| `AUDIT_BIND` | audit | 可选覆盖 |
+| `AUDIT_DATABASE` | audit | 可选覆盖 |
+| `AUDIT_DATABASE_PASSWORD` | audit | 仅 CENTRAL 必填，由 Setup 按服务分发 |
+| `AUDIT_DATABASE_USER` | audit | 仅 CENTRAL 必填，由 Setup 按服务分发 |
+| `AUDIT_ENDPOINT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `AUDIT_FILE_KEY` | audit, file | 仅 CENTRAL 必填，由 Setup 按服务分发 |
+| `AUDIT_IAM_KEY` | audit, iam | 仅 CENTRAL 必填，由 Setup 按服务分发 |
+| `AUDIT_MODE` | audit, auth, bff, file, gateway, iam, member, security | 可选，默认 LOCAL。CENTRAL 全量交付包含 audit |
 | `AUTH_LEDGER_ADAPTIVE_OUTBOX` | auth | 可选覆盖 |
 | `AUTH_LEDGER_CLUSTER_OUTBOX` | auth | 可选覆盖 |
 | `AUTH_LEDGER_ENCRYPTION_KEY_V1` | auth | 必填 |
@@ -336,35 +355,35 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `FC1_SPACE_LIMIT_BYTES` | file | 可选覆盖 |
 | `FC1_STORE_PASSWORD` | auth, file, iam, member | 可选覆盖 |
 | `FC1_TRUST_STORE` | auth, file, iam, member | 可选覆盖 |
-| `FEIGN_CONNECT_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_LOGGER_LEVEL` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_READ_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `FEIGN_SENTINEL_ENABLED` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_CONNECT_TIMEOUT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_LOGGER_LEVEL` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_READ_TIMEOUT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `FEIGN_SENTINEL_ENABLED` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `FILE_AUTHORITY_HMAC_KEY` | auth, file | 必填 |
 | `FILE_ENTRY_AUTHORITY_HMAC_KEY` | auth, file | 可选覆盖 |
 | `GATEWAY_AUTHORITY_HMAC_KEY` | auth, gateway | 必填 |
-| `HEALTH_DISK_THRESHOLD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `HEALTH_SHOW_DETAILS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `HEALTH_DISK_THRESHOLD` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `HEALTH_SHOW_DETAILS` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `IAM_AUTHORITY_HMAC_KEY` | auth, iam | 必填 |
 | `IAM_DATABASE` | iam | 必填 |
 | `IAM_MUTATION_HMAC_KEY` | auth, iam | 必填 |
 | `INGOT_SECURITY_LEDGER_STORAGE_MODE` | auth, iam | 可选实例覆盖，默认读对应 Group 的显式拓扑 |
 | `INITIAL_PASSWORD_FIXED_VALUE` | bff, file, iam, member, security | FIXED 时必填 |
-| `LOG_FILE_MAX_HISTORY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_FILE_MAX_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_FILE_TOTAL_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_ALIBABA_CLOUD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_APP` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_CLOUD` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_NACOS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_ROOT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_SECURITY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_LEVEL_WEB` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `LOG_PATH` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `MANAGEMENT_ENDPOINTS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `MANAGEMENT_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `MAX_FILE_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `MAX_REQUEST_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_MAX_HISTORY` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_MAX_SIZE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_FILE_TOTAL_SIZE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ALIBABA_CLOUD` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_APP` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_CLOUD` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_NACOS` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_ROOT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_SECURITY` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_LEVEL_WEB` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `LOG_PATH` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_ENDPOINTS` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MANAGEMENT_PORT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MAX_FILE_SIZE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `MAX_REQUEST_SIZE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `MEMBER_AUTHORITY_HMAC_KEY` | auth, member | 必填 |
 | `MINIO_ACCESS_KEY` | file | 必填 |
 | `MINIO_SECRET_KEY` | file | 必填 |
@@ -373,42 +392,42 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `MYBATIS_SHOW_SQL` | auth, iam, member, security | 可选覆盖 |
 | `MYSQL_CONNECT_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_DATABASE` | auth, file, member, security | 可选覆盖 |
-| `MYSQL_HOST` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_HOST` | audit, auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_PASSWORD` | auth, file, iam, member, security | 必填 |
-| `MYSQL_PORT` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_PORT` | audit, auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_PREP_STMT_CACHE_SIZE` | auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_PREP_STMT_SQL_LIMIT` | auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_SERVER_PREP_STMTS` | auth, file, iam, member | 可选覆盖 |
 | `MYSQL_SOCKET_TIMEOUT` | auth, file, iam, member, security | 可选覆盖 |
-| `MYSQL_SSL` | auth, file, iam, member, security | 可选覆盖 |
+| `MYSQL_SSL` | audit, auth, file, iam, member, security | 可选覆盖 |
 | `MYSQL_USERNAME` | auth, file, iam, member, security | 必填 |
-| `NACOS_GROUP` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `NACOS_NAMESPACE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `NACOS_PASSWORD` | auth, bff, file, gateway, iam, member, security | 必填 |
-| `NACOS_SERVER_ADDR` | auth, bff, file, gateway, iam, member, security | DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写 |
-| `NACOS_USERNAME` | auth, bff, file, gateway, iam, member, security | 必填 |
-| `REDIS_DATABASE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_HOST` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_PASSWORD` | auth, bff, file, gateway, iam, member, security | 必填 |
-| `REDIS_POOL_MAX_ACTIVE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MAX_IDLE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MAX_WAIT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_POOL_MIN_IDLE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_SSL_ENABLED` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `REDIS_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_GROUP` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_NAMESPACE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `NACOS_PASSWORD` | audit, auth, bff, file, gateway, iam, member, security | 必填 |
+| `NACOS_SERVER_ADDR` | audit, auth, bff, file, gateway, iam, member, security | DEV 可沿用本机默认，TEST/PROD 准备工具要求显式填写 |
+| `NACOS_USERNAME` | audit, auth, bff, file, gateway, iam, member, security | 必填 |
+| `REDIS_DATABASE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_HOST` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PASSWORD` | audit, auth, bff, file, gateway, iam, member, security | 必填 |
+| `REDIS_POOL_MAX_ACTIVE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_IDLE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MAX_WAIT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_POOL_MIN_IDLE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_PORT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_SSL_ENABLED` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `REDIS_TIMEOUT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `SECURITY_AUTHORITY_HMAC_KEY` | auth, security | 必填 |
-| `SECURITY_EVENT_SPOOL_DIRECTORY` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `SENTINEL_LOG_DIR` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `SERVER_PORT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SECURITY_EVENT_SPOOL_DIRECTORY` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SENTINEL_LOG_DIR` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SERVER_PORT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 | `SERVICE_AUTH_HOST` | auth | 可选覆盖 |
-| `SHUTDOWN_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_ACCEPT_COUNT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_CONNECTION_TIMEOUT` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_MAX_CONNECTIONS` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_MAX_POST_SIZE` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_THREADS_MAX` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
-| `TOMCAT_THREADS_MIN` | auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `SHUTDOWN_TIMEOUT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_ACCEPT_COUNT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_CONNECTION_TIMEOUT` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_CONNECTIONS` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_MAX_POST_SIZE` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MAX` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
+| `TOMCAT_THREADS_MIN` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |
 
 版本化变量按所选快照的全部现役及历史映射准备。控制台与固定初始密码凭据只分发给启用该功能的进程。
 <!-- VARIABLE_CATALOG_END -->

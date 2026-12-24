@@ -1,6 +1,8 @@
-# 七服务部署入口
+# 服务部署入口
 
-新装、升级或启用文件能力前先读[文件中心部署与回退](./FILE-CENTER.md)。三组 Nacos 默认开启文件读写、业务接入和管理。普通七服务编排没有专用入口，完整安装须生成隔离拓扑。文件入口使用下方的接收端隔离清单，旧实例池仅供核对历史环境。
+[交付包](../release/README.md#审计服务范围)按环境自动选择服务。CENTRAL 全量包会合入 `audit/` 下的编排，加载 `runtime/audit.env`。中心只接入内部网络，需要提前准备审计库。在 LOCAL 和 OFF 下沿用七个基础服务。
+
+新装、升级或启用文件能力前先读[文件中心部署与回退](./FILE-CENTER.md)。三组 Nacos 默认开启文件读写、业务接入和管理。普通服务编排没有专用入口，完整安装须生成隔离拓扑。文件入口使用下方的接收端隔离清单，旧实例池仅供核对历史环境。
 
 本页介绍如何用仓库的 Docker Compose 或 Swarm 编排直接部署。生成在线、离线或客户交付包的操作见[构建与交付指南](../release/README.md)。
 
@@ -10,7 +12,7 @@ TEST 和 PROD 可以直接使用带有[受保护配置](../release/README.md#受
 
 ### 前提和验包
 
-1. 准备机完成目标环境 Setup 和 Check，在 `release.delivery` 设置 `includeEnvironment = true`，指定收件人或口令后执行 `ingotDeliverTest` 或 `ingotDeliverProd`。确认所选服务、架构、环境、客户、批次和 `environmentMaterial.fieldKeys`。首次七服务部署用全量包，后续可只交付 IAM 等选中服务。发布共享配置时一并选中受影响的服务。
+1. 准备机完成目标环境 Setup 和 Check，在 `release.delivery` 设置 `includeEnvironment = true`，指定收件人或口令后执行 `ingotDeliverTest` 或 `ingotDeliverProd`。确认所选服务、架构、环境、客户、批次和 `environmentMaterial.fieldKeys`。首次部署及切换模式用全量包，后续可只交付 IAM 等选中服务。发布共享配置时一并选中受影响的服务。
 2. 在 Linux 部署机或 Swarm Manager 上使用 Bash、Python 3.9+、PyYAML 和本机 Docker Engine，单机另需支持 `up --wait` 的 Compose 插件。部署前独立核验整包 SHA-256，保持解包目录原样。准备同架构的服务和工具，核实数据库、Nacos 快照、入口和持久卷已就绪。独立入口只部署服务，不执行 SQL、发布 Nacos 或安装其他组件。
 3. 使用同一维护账号。解密文件须放在包外，权限 `0600`，禁止软硬链接。以下命令使用公钥加密的客户包。口令包把 `--identity` 换成 `--passphrase-file`，禁止把口令写在命令行。脚本可直接使用新包中的 `services/`，或用匹配版本的独立工具包。REUSE 的旧标准包缺少脚本时重新构建。
 
@@ -71,10 +73,10 @@ Manager 经标准输入创建独立的版本化 Docker Secret，仅给相应服�
 
 | 文件 | 用途 |
 |---|---|
-| docker-compose.standalone.yml | 单机七服务，每服务默认一个实例 |
-| docker-compose.yml | Swarm 七服务，包含每任务独立的 spool 路径模板 |
+| docker-compose.standalone.yml | 单机服务，每服务默认一个实例 |
+| docker-compose.yml | Swarm 服务，包含每任务独立的 spool 路径模板 |
 | env-templates/*.template → .env | Compose 插值：镜像版本、CPU/内存、副本、卷、公开端口、显式 IAM_DATABASE |
-| 选定目录的 common.env 和七个服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
+| 选定目录的 common.env 和所选服务文件 | 通用接入和各服务专属输入，由统一工具分发 |
 | runtime_env.py | 部署脚本共用的 Python 3 目录解析与插值工具。Swarm 通过该入口将 Compose 引号转换为临时字面量文件 |
 | swarm-deploy.sh、ingot-overlay.sh、swarm_deploy.py、swarm_capacity.py | Linux Swarm 节点、加密网络、容量预检和堆栈操作，与 runtime_env.py 配套使用 |
 | direct_delivery.py、direct_material.py | 加密交付的宿主机入口与只读工具容器入口。配合已验包的客户目录使用 |
@@ -103,7 +105,7 @@ export IAM_DATABASE
 | 阶段 | 入口或产物 |
 |---|---|
 | 准备运行材料 | 按 [TEST 和 PROD 环境准备](../../services-env/README.md#test-和-prod)配置目标环境的 `env.gradle`。从仓库根运行 `./services-env/setup.sh setup --env test`，或运行 `./gradlew ingotSetupTest`。环境根目录不在缺省的 `../ingot-env` 时加 `--env-root /srv/ingot/env` 或 `-PingotEnvRoot`，本页示例按 `/srv/ingot/env` 书写。PROD 使用 `--env prod`，或运行 `./gradlew ingotSetupProd`。准备完成时会自动检查生成结果 |
-| 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和七份服务文件，受控交付 |
+| 服务进程环境 | `/srv/ingot/env/test/runtime/` 下的 common 和各服务文件，受控交付 |
 | Nacos 发布内容 | `/srv/ingot/env/test/nacos/TEST_GROUP/` 下经核对的 14 份 YAML。准备脚本只写文件，需另行发布到目标 Nacos 并读回核对 |
 | Docker 编排 | 首次从本目录 `env-templates/` 选择一份复制为 `.env`，填入镜像、资源等，并设置 `INGOT_SERVICE_ENV_DIR=/srv/ingot/env/test/runtime` 和实际 `IAM_DATABASE`。已有文件先核对，避免覆盖 |
 
@@ -111,7 +113,7 @@ export IAM_DATABASE
 
 ## 构建镜像
 
-在仓库根使用 Wrapper、JDK 21 和支持所选平台的 Docker buildx。根任务默认覆盖七个服务，`-PingotServices` 接受逗号分隔的服务名。模块任务固定当前服务。两种入口都会装配所需 JAR，使用相同的镜像名和构建记录。
+在仓库根使用 Wrapper、JDK 21 和支持所选平台的 Docker buildx。根任务默认覆盖当前模式的全部服务，`-PingotServices` 接受逗号分隔的服务名。模块任务固定当前服务。两种入口都会装配所需 JAR，使用相同的镜像名和构建记录。
 
 ```bash
 # 单服务构建并导出 TAR
@@ -130,8 +132,8 @@ Security 新版使用 `ingot/security` 和 `ingot-security.tar`。升级前保�
 
 ## 外置模式的准备和部署
 
-1. 构建并选择匹配 test/prod profile 的七服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。File 使用 ingot/file、FILE_VERSION、ingot-file 和 in-service-file。
-2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member、File 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。七服务资源总量和并发容量按目标规格验证。
+1. 构建并选择匹配 test/prod profile 的服务制品。Security 镜像为 ingot/security，使用 SECURITY_VERSION；运行服务名是 ingot-security / in-service-security。File 使用 ingot/file、FILE_VERSION、ingot-file 和 in-service-file。
+2. 按目标规格复制资源模板为 .env，填写真实镜像版本、资源、卷、Gateway 端口/域名和 IAM_DATABASE。BFF/Security/Audit 的 test/prod 默认初始堆为 128 MiB、最大堆为 512 MiB。Auth、Gateway、IAM、Member、File 的 PROD 镜像默认初始堆为 128 MiB、最大堆为容器内存限额的 50%。直接向容器注入 `JAVA_OPTS` 会替换镜像的整项默认值，须保留匹配的 profile 并核对实际 `*_MEMORY`。服务资源总量和并发容量按目标规格验证。
 3. 准备各服务实际环境文件；非秘密地址、issuer、origin、回调、Auth incarnation 和完整历史密钥映射在本环境的 Nacos 14 份配置文件中核对。
 4. 在本Group的in-database.yml显式设置ingot.security.ledger.storage-mode=standalone或group-replication，DEV/TEST/PROD均支持两者；编排的standalone/Swarm不决定数据库拓扑。核对Auth/IAM的表、控制实例、落盘/UTC/时钟与秘密；GR模式另核对集群条件。配置整理不执行迁移/初始化，既有增量脚本及独立维护步骤见Nacos总入口。
 5. 用与待发布内容一致的 Nacos YAML 快照运行预检，再选择现有部署脚本执行。预检需要 Python 3、PyYAML、cryptography 和 OpenSSL。使用 SM2 时，PATH 中的 openssl 必须能从 SM2 私钥导出公钥，否则预检拒绝放行。预检不会证明远端服务已就绪。
@@ -150,7 +152,7 @@ cd deploy/services
 # 或按下节准备 Swarm 集群，再使用 Swarm 入口。
 ```
 
-单服务脚本可启动 auth/bff/gateway/iam/member/security/file；也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
+单服务脚本可启动 auth/bff/gateway/iam/member/security/file，CENTRAL 包还可启动 audit。也可使用 standalone-deploy.sh start ingot-security。环境文件变更要重建容器，单独 restart 不会重新加载 env_file。
 
 ## Linux Swarm 部署
 
@@ -174,7 +176,7 @@ cd deploy/services
 
 默认编排只调度 Ready、Active 的 Linux Worker。Manager 的资源不计入下表。选择模板后核对实际镜像、卷路径、权限、spool 和受管策略挂载。
 
-| 编排模板 | 每服务副本 | 七服务 CPU 预留合计 | 内存预留合计 |
+| 编排模板 | 每服务副本 | 基础七服务 CPU 预留合计 | 内存预留合计 |
 | --- | ---: | ---: | ---: |
 | `env.4c8g.template` | 1 | 3.5 核 | 7 GiB |
 | `env.8c16g.template` | 1 | 5.5 核 | 10 GiB |

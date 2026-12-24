@@ -3,7 +3,7 @@
 > 📚 **插件完整文档**: [ingot-assemble-plugin README](../../../ingot-plugin/ingot-assemble-plugin/README.md)
 > 📁 **配置示例**: [examples 目录](../../../ingot-plugin/ingot-assemble-plugin/examples/)
 
-仓库内七个服务采用 2.0.0 的公共装配配置和按批次生成的镜像标签。根与模块入口、平台覆盖及推送流程见[服务部署手册](../../../deploy/services/README.md#构建镜像)。任务清单和依赖关系见[任务说明](../../../ingot-plugin/README.md#任务一览)，交付到服务器见[服务器交付手册](./SERVER-DELIVERY.md)。下文为独立插件的历史配置示例，其中的任务输出和镜像命名以当前插件为准。
+仓库内各服务采用 2.0.0 的公共装配配置和按批次生成的镜像标签。根与模块入口、平台覆盖及推送流程见[服务部署手册](../../../deploy/services/README.md#构建镜像)。任务清单和依赖关系见[任务说明](../../../ingot-plugin/README.md#任务一览)，交付到服务器见[服务器交付手册](./SERVER-DELIVERY.md)。下文为独立插件的历史配置示例，其中的任务输出和镜像命名以当前插件为准。
 
 ## 📋 概述
 

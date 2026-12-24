@@ -102,7 +102,7 @@ File 进程健康后仍须按[文件中心部署与回退](../../../deploy/servi
 | 任务 | 用途 |
 |---|---|
 | `ingotSetupTest` / `ingotCheckTest` | 准备或只读检查 TEST 运行配置。普通离线标准包可以先构建。实际部署前仍须备好目标环境的配置。PROD 使用对应的 `Prod` 任务。 |
-| `ingotPackageTest` | 生成离线标准包，包含七服务或所选服务及部署工具的镜像 TAR、清单和部署脚本。首次安装使用全量包。 |
+| `ingotPackageTest` | 生成离线标准包，包含[当前模式全部服务](../../../deploy/release/README.md#审计服务范围)或所选服务及部署工具的镜像 TAR、清单和部署脚本。首次安装使用全量包。 |
 | `ingotDeliverTest` | 生成交付包，内容取 TEST `env.gradle` 的 `release.delivery`。`OFFLINE` 在本次构建标准包后组装。`REUSE` 从已核验的标准包组装。可附加前端、中间件或受保护配置，也可以只交付个别服务或只交付中间件。 |
 | `ingotPublishTest` | 推送到镜像仓库并生成在线标准包。离线目标选择 `Package` 或走离线标准包的 `Deliver`。 |
 

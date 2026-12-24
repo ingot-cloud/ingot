@@ -1,6 +1,10 @@
 # ingot-audit 业务审计
 
-在服务的 Gradle 依赖中加入 `implementation project(ingot.framework_audit)`。业务服务在自己的事务内调用记录器，使用本地数据源写入。框架提供事件、字段保护、分页和归档流程，无需启动独立服务。
+在服务的 Gradle 依赖中加入 `implementation project(ingot.framework_audit)`。框架提供事件、字段保护、分页、归档流程及集中投递。IAM 和 File 使用 `AuditClient.create` 在启动时读取 [统一模式](../../nacos/README.md#平台操作审计与文件日志)。缺省 `LOCAL`，沿用业务库。
+
+- `OFF` 在构造审计快照之前返回，授权来源、任务状态等业务事实照常维护。
+- `LOCAL` 在原事务内写本地审计表，使用下文的查询和维护流程。
+- `CENTRAL` 在同一事务内将安全快照交给 `AuditClient.enqueue`。由调度器投递到[审计服务](../../ingot-service/ingot-audit/README.md)，受权来源通过 `AuditClient.search` 获取候选并复核权限。只有该模式需要中心连接及发件箱。
 
 ## 写入一条审计
 
@@ -33,13 +37,13 @@ final class CatalogAudit {
 - `fields` 使用精确字段名，`fieldEnums` 使用枚举常量名。写入时框架按声明裁剪顶层字段，递归移除结构中的密码、令牌、联系方式等敏感键。历史查询用 `project` 执行相同裁剪。
 - 业务侧先解析存成文本的结构化数据，再交给记录器。自由文本、原因、标识符和嵌套业务内容由调用方审查。禁止把原始请求、凭证或未授权数据作为审计摘要。注解不会拦截方法或自动读取参数。
 
-## 在线查询与归档
+## 本地在线查询与归档
 
 1. 校验访问权限及筛选条件，限定域、租户和对象范围。实现 `AuditQuery<T>.fetch`，按发生时间和唯一主键倒序查询，遵守传入的读取上限。`page` 默认使用调用方传入的页大小，允许 1 到 100，服务默认 20。探测行只用来判断下一页。按本页末行编码游标，仅对当前页做明细授权和名称补全。
 2. 本地配置实现 `AuditRetention`，绑定时用 `validate` 拒绝负数。开关关闭时暂停归档与清理，0 表示对应阶段永久保留。在线期从操作发生时算，归档期从实际复制时算。
 3. 继承 `AuditMaintenance<K>`，在各自的定时任务中调用 `runBatches`。任务入口保持在业务事务外，使用同一数据源的事务模板。锁定本批主键时用 `FOR UPDATE SKIP LOCKED`，所有复制和删除都限定在本批主键内。每轮先清理到期归档，再归档在线记录，每阶段最多 10 批，每批最多 200 条。行数不符或 SQL 异常时当前批回滚。
 
-## 已接入服务
+## 已接入服务的本地存储
 
 | 服务 | 本地写入及查询 | Nacos 配置与调度 |
 | --- | --- | --- |
@@ -48,4 +52,4 @@ final class CatalogAudit {
 
 两个服务均使用 UTC，各自的 `archive-days` 默认 180 天。详见[配置和回滚](../../nacos/README.md#平台操作审计与文件日志)。安全事件继续使用原有记录链路。
 
-运行框架和消费者回归测试可执行 `./gradlew :ingot-framework:ingot-audit:test :ingot-service:ingot-iam:ingot-iam-provider:test :ingot-service:ingot-file:ingot-file-provider:test`。
+运行框架和消费者回归测试可执行 `./gradlew :ingot-framework:ingot-audit:test :ingot-service:ingot-audit-service:test :ingot-service:ingot-bff:test :ingot-service:ingot-iam:ingot-iam-provider:test :ingot-service:ingot-file:ingot-file-provider:test`。

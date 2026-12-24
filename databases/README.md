@@ -18,6 +18,7 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 | ingot-security-credential-data | [schema.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql) | fw_security_password_history、fw_security_password_expiration | 使用数据库凭证历史/有效期实现的服务库；当前IAM |
 | ingot-security-event-store-mysql | [schema.sql](../ingot-framework/ingot-security/ingot-security-event-store-mysql/src/main/resources/sql/ingot-security-event-store-mysql/schema.sql) | fw_security_event | 装配MySQL事件Store的服务库；当前IAM、Member、Security |
 | ingot-id | [schema.sql](../ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql) | fw_id_leaf_alloc | 存在DataSource并自动装配BizGenerator的服务库；当前IAM、Member |
+| ingot-audit | [outbox.sql](../databases/audit/outbox.sql) | fw_audit_outbox | IAM、File 各自的业务库，集中模式使用 |
 | ingot-file-client | [file-binding.sql](../ingot-framework/ingot-file-client/src/main/resources/file-binding.sql) | fw_file_operation、fw_file_binding、fw_file_reference、fw_file_outbox、fw_file_source_request、fw_file_nonce | IAM、Member 各自的业务库 |
 
 以上脚本随library打包在各自的`classpath:sql/<module>/schema.sql`（例如`sql/ingot-security-account-adapter/schema.sql`），源码路径也可直接执行。它们只按`IF NOT EXISTS`建表并设置UTC，不创建/删除数据库、不执行USE、不删除旧表、不写入样例账号或运行记录。已经存在的表不会被自动改名或升级。
@@ -36,21 +37,23 @@ mysql --host=127.0.0.1 --user=root --password --database=your_service_db < ingot
 |---|---|---|
 | IAM | [init/iam.sql](init/iam.sql) | 账号锁定、密码历史/过期、安全事件、Leaf、文件凭证与事件 |
 | Member | [init/member.sql](init/member.sql) | 账号锁定、安全事件、Leaf、文件凭证与事件 |
+| Audit（仅 CENTRAL） | [init/audit.sql](init/audit.sql) | 集中事件与归档，只在独立审计库执行 |
 | File | [init/file.sql](init/file.sql) | 独立文件元数据、上传、引用、派生、事件、下载凭据、导出预留及私有导入文件到期记录 |
 | Security | [init/security.sql](init/security.sql) | MySQL安全事件表 |
 | Auth | [init/auth.sql](init/auth.sql) | OAuth注册客户端由Auth自有JDBC仓储维护，属于宿主表，不是上述框架共享表 |
 
-五份文件都在执行器已经选定的库中使用。不要把所有服务的表放进 IAM 库。使用这些入口后，不需要再逐份执行已包含的 library 脚本。Auth 账本表、IAM 已登记的增量仍在初装后按 migrations 执行。
+各初装文件都在执行器已经选定的库中使用。不要把所有服务的表放进 IAM 库。使用这些入口后，不需要再逐份执行已包含的 library 脚本。Auth 账本表、IAM 已登记的增量仍在初装后按 migrations 执行。
 
 框架DDL唯一来源和服务投影记录在[framework-tables.json](framework-tables.json)。维护命令：
 
 ```sh
 python3 tools/iam/generate_database.py
+python3 tools/iam/generate_framework_databases.py
 python3 tools/iam/generate_framework_databases.py --check
 python3 tools/iam/generate_database.py --check
 ```
 
-共享表定义不在服务初装文件中独立维护；生成器从 library 同步到 `init/member.sql` 和 `init/security.sql`。这两份文件的自有表和正式种子直接在文件里维护。IAM 修改 `databases/iam/` 后重新生成 `init/iam.sql`。Auth 直接维护 `init/auth.sql`。旧导出在 [archive/exports](archive/exports/README.md)，不参与初装。
+共享表定义不在服务初装文件中独立维护；生成器从 library 同步到 `init/member.sql`、`init/security.sql` 和 `init/file.sql`。这三份文件的自有表和正式种子直接在文件里维护。IAM 修改 `databases/iam/` 后重新生成 `init/iam.sql`。Auth 直接维护 `init/auth.sql`。旧导出在 [archive/exports](archive/exports/README.md)，不参与初装。
 
 ## 不需要额外关系库表的依赖
 
@@ -69,3 +72,15 @@ python3 tools/iam/generate_database.py --check
 IAM 旧库补丁和离线演练结构分别见 [iam/migrations](iam/migrations/README.md) 和[可选历史 DDL](iam/legacy/README.md)。旧补丁只适用于匹配的库结构，保留现有数据并升级到新表名须单独设计迁移。
 
 本轮不创建兼容旧表名的视图或双写。首次部署需同步使用匹配的新版本应用和初始化文件；已有旧名表不会因为library脚本的IF NOT EXISTS而自动转换。
+
+## 审计升级与回退
+
+新环境执行 [Setup、Check 和 Init](../services-env/README.md#可选审计服务)。IAM 和 File 初装包含共享待发表，只有 CENTRAL 使用。已部署环境先停写和暂停归档，备份后执行下表中尚未完成的步骤。使用发生错误即停止的客户端，执行前核对当前库名。
+
+| 目标库 | 存量升级 | 回退时的保护 |
+| --- | --- | --- |
+| IAM | [041 基线](iam/migrations/041_platform_audit_retention.sql) 后执行 [042 分域保留](iam/migrations/042_tenant_audit_retention.sql)，再执行 [待发表](audit/outbox.sql) | [042 回退](iam/migrations/042_tenant_audit_retention.rollback.sql) 有租户归档时由约束拒绝，先按数据保留要求处置 |
+| File | [001 基线](file/migrations/001_audit_retention.sql) 后执行同一份 [待发表](audit/outbox.sql) | 与 IAM 一样保留未投递事件 |
+| Audit | 仅 CENTRAL。可用 Init 单独准备。手工建库时执行 [事件表](init/audit.sql)，复用初装定义 | 停止中心，保留库表与历史记录 |
+
+切回 LOCAL 或 OFF 无需删表。需要撤销空表时，在确认所有实例停写后分别使用 [待发表回退](audit/outbox.rollback.sql) 和 [中心表回退](audit/center.rollback.sql)，非空时脚本拒绝执行。审计不自动跨库迁移。旧库的历史记录仍需按原计划管理。

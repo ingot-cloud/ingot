@@ -191,6 +191,7 @@ current/<domain>/<capability>/
 ## 7. 当前活动变更
 
 - [ingot-audit 业务审计公共框架](./changes/active/20261222-framework-ingot-audit/README.md)（validating，IAM 与 File 共用审计事件、字段保护、分页和分批归档）
+- [可选集中审计与 BFF 查询](./changes/active/20261223-framework-central-audit/README.md)（validating）
 - [平台操作审计与日志保留](./changes/active/20261222-framework-platform-operation-audit/README.md)（validating，分级归档清理、平台授权来源与文件策略变更记录）
 
 - [平台头像目录与文件管理授权](./changes/active/20261222-iam-file-administrator-access/README.md)（validating，按有效角色调整文件治理资格）

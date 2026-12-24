@@ -7,7 +7,7 @@
 | 操作 | 执行及复验 |
 |---|---|
 | middleware apply | 按清单顺序准备随包组件。核对实例、镜像和编排，使用独立项目、共享网络和长期目录 data/middleware。离线从留存 TAR 导入。组件变量由目标机 config/middleware/<组件>.env 提供，权限 0600，按组件模板准备。已有组件的版本替换另行审批 |
-| db apply | 核对物理实例 UUID、库名、结构阶段和库内历史。在物理库的 MySQL 命名锁中复查并执行。空库需要全量首次安装。已有库经结构及必要种子复验后登记基线与已覆盖增量。各库 ingot_schema_history 保留尝试、摘要、授权、UTC 时间和结果 |
+| db apply | 核对物理实例 UUID、库名、结构阶段和库内历史。在物理库的 MySQL 命名锁中复查并执行。空库需要全量首次安装，切入 CENTRAL 的全量升级也允许按计划新建独立审计库。已有库经结构及必要种子复验后登记基线与已覆盖增量。各库 ingot_schema_history 保留尝试、摘要、授权、UTC 时间和结果 |
 | nacos apply | 按 namespace ID、Group、Data ID 比较在用、远端和候选配置。首次遇到已存在且不同的值须逐项审阅。使用 Nacos 3.1 管理 API，在独占窗口保存原值、再次比对、发布和回读内容与类型。受限原值在 backups/<部署记录>/，远端独立改动或共享项越界须先协调 |
 
 ~~~bash
@@ -32,13 +32,19 @@
 
 各库优先取 DB_<服务大写>_ADMIN_USERNAME 与 DB_<服务大写>_ADMIN_PASSWORD_FILE，其次取 DB_ADMIN_USERNAME / DB_ADMIN_PASSWORD_FILE，最后取运行凭据。Nacos 可覆盖 NACOS_ADMIN_USERNAME / NACOS_ADMIN_PASSWORD_FILE。维护工具使用实例网络。数据库账号须能读取目标库的完整结构。写入还需要建库（仅库不存在时）、建表、迁移、种子及历史权限。
 
+## 审计库
+
+CENTRAL 使用独立库，默认 `ingot_audit`。使用已有 `DB_ADMIN_USERNAME` 和 `DB_ADMIN_PASSWORD_FILE`，也可以按库提供 `DB_AUDIT_ADMIN_USERNAME` 和 `DB_AUDIT_ADMIN_PASSWORD_FILE`。维护账号需要整库核验权限，首次安装还需建库、建表和写入历史的权限。核对 MySQL 连接和证书信任，审计 JDBC 默认启用 TLS，可通过既有 `MYSQL_SSL` 选择与现场一致的设置。
+
+采用 Setup 自动生成账号的加密交付时，初装还需建用户和授权权限。工具只在新库初装时创建该随机账号，授予 `audit_event` 的 SELECT、INSERT、UPDATE、DELETE。已有账号不会重置密码或自动追加权限。外置配置、接管账号或 DBA 代办时，事先准备独立运行账号和相同表权限。直接 Compose 或 Swarm 部署前须完成数据库及 Nacos 准备。
+
 ## 账号、账本和业务交接
 
 IAM 初装前，将环境负责人独立交接的每实例一次性平台口令放入受限文件，在 deploy.env 设置 INITIAL_PLATFORM_PASSWORD_FILE。目标端生成 BCrypt 种子并要求首次改密。已有账号保留原密码。两端 OAuth 客户端的 ID、scope 和回调 URI 取本实例的 in-bff-apps.yml。
 
 单机初装与 `ledger apply` 共用验包后的 `services/runtime_env.py`，先读取 `common.env`，再读取 `auth.env`。保留 Setup 生成的引号和转义，勿手工删改受保护配置。MySQL 口令含特殊字符时，旧版账本工具可能把引号当作口令的一部分。请成套重建部署工具与交付包。遇到中断先核对五库历史、Nacos 回读和账本模式，按原部署记录续办。账本已为 REQUIRED 时保留现状，不重复初始化。
 
-在五库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。账本维护优先使用 Auth 运行变量 `INGOT_SECURITY_LEDGER_STORAGE_MODE`，再读取服务和公共快照。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
+在相关数据库和 Nacos 就绪后，空账本可以由 `./deploy.sh ledger apply` 使用本包已校验的 Auth 镜像执行 initialize 和 promote。也可以由安全负责人按下面的命令自行执行。独立 env-file 提供 LEDGER_STORAGE_MODE、LEDGER_JDBC_URL、LEDGER_JDBC_USER、LEDGER_JDBC_PASSWORD、LEDGER_ENCRYPTION_KEYS、LEDGER_CURRENT_KEY_ID、LEDGER_INDEX_KEY 和 LEDGER_INCARNATION。核对目标、UTC 连接参数、存储拓扑和运行配置。账本维护优先使用 Auth 运行变量 `INGOT_SECURITY_LEDGER_STORAGE_MODE`，再读取服务和公共快照。已有账本沿用既有 incarnation 与历史密钥。账本一旦 REQUIRED，不能用本命令清空。恢复条件见随包 docs/ledger.md。
 
 ~~~bash
 docker run --rm --pull=never --network "$INSTANCE_NETWORK" --env-file "$PRIVATE_LEDGER_ENV" \
