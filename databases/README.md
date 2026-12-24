@@ -84,3 +84,7 @@ IAM 旧库补丁和离线演练结构分别见 [iam/migrations](iam/migrations/R
 | Audit | 仅 CENTRAL。可用 Init 单独准备。手工建库时执行 [事件表](init/audit.sql)，复用初装定义 | 停止中心，保留库表与历史记录 |
 
 切回 LOCAL 或 OFF 无需删表。需要撤销空表时，在确认所有实例停写后分别使用 [待发表回退](audit/outbox.rollback.sql) 和 [中心表回退](audit/center.rollback.sql)，非空时脚本拒绝执行。审计不自动跨库迁移。旧库的历史记录仍需按原计划管理。
+
+### 统一平台审计菜单
+
+既有 IAM 库在 042 之后，先发布支持文件操作者解析的 IAM、BFF 和支持单来源的管理台，再执行 [043 统一审计菜单](iam/migrations/043_unified_audit_menu.sql)。平台治理或文件审计有任一读取权限即可进入，操作权限和历史日志不变。刷新登录会话加载新菜单。新装库已包含该布局。旧版管理台回退前，既有升级库先执行 [043 回退](iam/migrations/043_unified_audit_menu.rollback.sql) 恢复独立入口。
