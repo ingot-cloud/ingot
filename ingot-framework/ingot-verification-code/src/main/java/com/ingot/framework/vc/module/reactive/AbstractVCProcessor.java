@@ -3,7 +3,6 @@ package com.ingot.framework.vc.module.reactive;
 import com.ingot.framework.commons.model.support.R;
 import com.ingot.framework.vc.VCGenerator;
 import com.ingot.framework.vc.VCRepository;
-import com.ingot.framework.vc.common.Utils;
 import com.ingot.framework.vc.common.VC;
 import com.ingot.framework.vc.common.VCException;
 import com.ingot.framework.vc.common.VCType;
@@ -53,9 +52,7 @@ public abstract class AbstractVCProcessor implements VCProcessor {
     public Mono<Void> checkOnly(VCType type, ServerWebExchange exchange, WebFilterChain chain) {
         try {
             ServerHttpRequest request = exchange.getRequest();
-            VC codeInCache = repository.get(ReactorUtils.getReceiver(request), type);
-            String codeInRequest = ReactorUtils.getCode(request);
-            Utils.checkCode(codeInRequest, codeInCache);
+            repository.consume(ReactorUtils.getReceiver(request), type, ReactorUtils.getCode(request));
             return chain.filter(exchange);
         } catch (VCException e) {
             return Mono.error(e);
@@ -65,9 +62,7 @@ public abstract class AbstractVCProcessor implements VCProcessor {
     @Override
     public Mono<ServerResponse> check(VCType type, ServerRequest request) {
         try {
-            VC codeInCache = repository.get(ReactorUtils.getReceiver(request), type);
-            String codeInRequest = ReactorUtils.getCode(request);
-            Utils.checkCode(codeInRequest, codeInCache);
+            repository.consume(ReactorUtils.getReceiver(request), type, ReactorUtils.getCode(request));
             return ReactorUtils.successResponse(R.ok(Boolean.TRUE));
         } catch (VCException e) {
             return Mono.error(e);

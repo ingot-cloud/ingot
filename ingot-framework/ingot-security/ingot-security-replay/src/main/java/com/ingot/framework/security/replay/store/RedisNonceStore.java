@@ -24,6 +24,9 @@ public class RedisNonceStore implements NonceStore {
     @Override
     public boolean tryAcquire(String key, Duration ttl) {
         Boolean result = redisTemplate.opsForValue().setIfAbsent(key, VALUE, ttl);
-        return Boolean.TRUE.equals(result);
+        if (result == null) {
+            throw new IllegalStateException("Nonce reservation unconfirmed");
+        }
+        return result;
     }
 }

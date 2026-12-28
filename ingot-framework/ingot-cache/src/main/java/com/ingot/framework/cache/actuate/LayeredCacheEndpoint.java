@@ -42,6 +42,10 @@ public class LayeredCacheEndpoint {
             item.put("lastKnownGoodCount", d.sourceHolder().lastKnownGoodCount());
             item.put("localFloorCount", d.sourceHolder().localFloorCount());
             item.put("lastDegradeAt", d.sourceHolder().lastDegradeAt());
+            item.put("loadVersion", d.sourceHolder().loadVersion());
+            item.put("lastSuccessAt", d.sourceHolder().lastSuccessAt());
+            item.put("degradedSince", d.sourceHolder().degradedSince());
+            item.put("prolongedFallback", d.sourceHolder().prolongedFallback());
             items.add(item);
         }
         Map<String, Object> result = new LinkedHashMap<>();

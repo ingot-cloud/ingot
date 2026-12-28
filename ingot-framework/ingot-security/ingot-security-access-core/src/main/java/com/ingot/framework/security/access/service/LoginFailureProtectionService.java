@@ -83,14 +83,12 @@ public class LoginFailureProtectionService {
         Duration ttl = Duration.ofSeconds(policy.blockTtlSec());
         boolean first = tempBlockWriter.tryBlockFirst(policy.blockKeyType(), blockValue, ttl);
         if (!first) {
-            tempBlockWriter.refreshTtl(policy.blockKeyType(), blockValue, ttl);
-            log.debug("[LoginFailure] temp-block already active, skip report dimension={} value={}",
-                    policy.dimension(), blockValue);
+            log.debug("[LoginFailure] no new block, dimension={}", policy.dimension());
             return;
         }
         reportEvent(ctx, policy, count);
-        log.warn("[LoginFailure] dimension={} count={} blocked keyType={} value={}",
-                policy.dimension(), count, policy.blockKeyType(), blockValue);
+        log.warn("[LoginFailure] dimension={} count={} blocked keyType={}",
+                policy.dimension(), count, policy.blockKeyType());
     }
 
     private void reportEvent(LoginFailureContext ctx, LoginFailurePolicy policy, long count) {

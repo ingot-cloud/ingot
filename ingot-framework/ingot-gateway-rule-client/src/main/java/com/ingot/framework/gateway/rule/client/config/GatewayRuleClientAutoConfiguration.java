@@ -10,6 +10,7 @@ import com.ingot.framework.cache.coordinator.CacheRefreshPublisher;
 import com.ingot.framework.cache.registry.LayeredCacheRegistry;
 import com.ingot.framework.cache.source.CacheSourceHolder;
 import com.ingot.framework.cache.spi.LayeredCache;
+import com.ingot.framework.commons.constants.RedisKeyConstants;
 import com.ingot.framework.eventbus.InvalidationBus;
 import com.ingot.framework.eventbus.config.EventBusAutoConfiguration;
 import com.ingot.framework.gateway.rule.client.actuate.SecurityPolicyEndpoint;
@@ -146,6 +147,10 @@ public class GatewayRuleClientAutoConfiguration {
             ObjectProvider<ObjectMapper> objectMapperProvider,
             ObjectProvider<LayeredCacheRegistry> registryProvider) {
         GatewayRuleClientProperties.Cache cacheProps = properties.getCache();
+        if (!fileEntry && properties.isResilienceEnabled()
+                && !RedisKeyConstants.SecurityPolicy.LKG_SNAPSHOT.equals(properties.getLkgRedisKey())) {
+            throw new IllegalArgumentException("Unregistered persistent policy snapshot key");
+        }
         LayeredCacheSettings settings = LayeredCacheSettings.builder()
                 .l1Enabled(cacheProps.isL1Enabled())
                 .l1Ttl(cacheProps.getL1Ttl())

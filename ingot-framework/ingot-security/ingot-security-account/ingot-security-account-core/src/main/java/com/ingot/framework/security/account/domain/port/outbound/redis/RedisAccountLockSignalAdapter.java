@@ -77,6 +77,24 @@ public class RedisAccountLockSignalAdapter implements AccountLockSignalPort {
     }
 
     @Override
+    public void rename(UserTypeEnum userType, Long userId, String oldName, String newName) {
+        if (userType == null || userId == null || !StringUtils.hasText(oldName) || oldName.equals(newName)) {
+            return;
+        }
+        String type = userType.getValue();
+        try {
+            redisTemplate.delete(RedisKeyConstants.AccountLock.nameKey(type, oldName));
+            if (StringUtils.hasText(newName)) {
+                // COPY 保留 UID 信号的绝对截止时间。无该信号时仍由账号域判定。
+                redisTemplate.copy(RedisKeyConstants.AccountLock.uidKey(type, userId),
+                        RedisKeyConstants.AccountLock.nameKey(type, newName), true);
+            }
+        } catch (RuntimeException unavailable) {
+            log.warn("[AccountLockSignal] rename failed, relying on account state");
+        }
+    }
+
+    @Override
     public boolean isLockedByUserId(UserTypeEnum userType, Long userId) {
         if (userType == null || userId == null) {
             return false;

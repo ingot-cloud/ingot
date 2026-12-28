@@ -24,7 +24,7 @@ public class ReplayProperties {
      */
     private boolean enabled = true;
     /**
-     * nonce 去重的存活时长，同时作为 nonce 判重的有效窗口
+     * nonce 最短去重窗口。时间戳校验还会覆盖该请求剩余的可接受时长。
      */
     private Duration window = Duration.ofMinutes(5);
     /**
@@ -36,7 +36,7 @@ public class ReplayProperties {
      */
     private String keyPrefix = "replay:";
     /**
-     * 防重放存储不可用时的策略：true=放行(fail-open)，false=拒绝(fail-close)
+     * 兼容旧配置。无法确认唯一性时始终拒绝，开启此项也不会放行。
      */
     private boolean failOpen = false;
 }

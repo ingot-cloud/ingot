@@ -8,6 +8,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ingot.cloud.auth.client.ClientCacheInvalidator;
 import com.ingot.cloud.auth.common.BizFilter;
 import com.ingot.cloud.auth.common.CacheKey;
 import com.ingot.cloud.auth.mapper.Oauth2RegisteredClientMapper;
@@ -29,9 +30,7 @@ import com.ingot.framework.security.oauth2.core.OAuth2ErrorUtils;
 import com.ingot.framework.security.oauth2.server.authorization.client.RegisteredClientOps;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
@@ -54,13 +53,15 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
         implements Oauth2RegisteredClientService {
     private final AssertionChecker assertI18nService;
     private final PasswordEncoder passwordEncoder;
+    private final ClientCacheInvalidator invalidator;
     private final ClientConvert clientConvert;
     private final RemoteIamIdService remoteIamIdService;
 
     @Override
     @Cacheable(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey, unless = "#result.isEmpty()")
     public List<Oauth2RegisteredClient> list() {
-        return super.list();
+        return list(Wrappers.<Oauth2RegisteredClient>lambdaQuery()
+                .select(Oauth2RegisteredClient.class, field -> !"client_secret".equalsIgnoreCase(field.getColumn())));
     }
 
     @Override
@@ -95,7 +96,6 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
     }
 
     @Override
-    @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey)
     public AppSecretVO createClient(OAuth2RegisteredClientDTO params) {
         assertI18nService.checkOperation(count(Wrappers.<Oauth2RegisteredClient>lambdaQuery()
                         .eq(Oauth2RegisteredClient::getClientId, params.getClientId())) == 0,
@@ -130,15 +130,12 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
 
         assertI18nService.checkOperation(save(client),
                 "Oauth2RegisteredClientServiceImpl.CreateFailed");
+        invalidator.evictAfterCommit(id, client.getClientId());
 
         return result;
     }
 
     @Override
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#params.id"),
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey)
-    })
     public void updateClientByClientId(OAuth2RegisteredClientDTO params) {
         Oauth2RegisteredClient current = getById(params.getId());
         ClientSettings.Builder clientSettingsBuilder =
@@ -155,24 +152,19 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
 
         assertI18nService.checkOperation(updateById(client),
                 "Oauth2RegisteredClientServiceImpl.UpdateFailed");
+        invalidator.evictAfterCommit(current.getId(), current.getClientId(), client.getId(), client.getClientId());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#id"),
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey)
-    })
     public void removeClientByClientId(String id) {
+        Oauth2RegisteredClient current = getById(id);
         assertI18nService.checkOperation(removeById(id),
                 "Oauth2RegisteredClientServiceImpl.RemoveFailed");
+        invalidator.evictAfterCommit(id, current.getClientId());
     }
 
     @Override
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#id"),
-            @CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = CacheKey.ClientListKey)
-    })
     public AppSecretVO resetSecret(String id) {
         Oauth2RegisteredClient current = getById(id);
         String secret = StrUtil.uuid().replaceAll("-", "");
@@ -183,6 +175,7 @@ public class Oauth2RegisteredClientServiceImpl extends BaseServiceImpl<Oauth2Reg
         current.setClientSecret(passwordEncoder.encode(secret));
         current.setUpdatedAt(DateUtil.utc());
         assertI18nService.checkOperation(current.updateById(), "Oauth2RegisteredClientServiceImpl.UpdateFailed");
+        invalidator.evictAfterCommit(id, current.getClientId());
         return result;
     }
 

@@ -92,6 +92,9 @@ public class ResilientCacheLayer<K, V> implements LayeredCache<K, V> {
     private void mark(CacheSource source) {
         if (sourceHolder != null) {
             sourceHolder.mark(source);
+            if (sourceHolder.prolongedFallback()) {
+                log.error("[Cache:{}] policy fallback has lasted at least 24h, source={}", name, source);
+            }
         }
     }
 

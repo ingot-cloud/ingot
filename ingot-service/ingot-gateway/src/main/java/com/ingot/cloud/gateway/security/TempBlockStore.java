@@ -1,15 +1,16 @@
 package com.ingot.cloud.gateway.security;
 
+import java.time.Duration;
+
 import com.ingot.framework.commons.constants.RedisKeyConstants;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-
-import java.time.Duration;
 
 /**
  * 基于 Redis 的短期临时封禁存储。
@@ -69,34 +70,31 @@ public class TempBlockStore {
         return redisTemplate.hasKey(buildKey(keyType, keyValue));
     }
 
+    private static final RedisScript<Long> BLOCK = RedisScript.of(RedisKeyConstants.Gateway.TEMP_BLOCK_SCRIPT, Long.class);
+
     public Mono<Boolean> block(String keyType, String keyValue, String ruleCode, Duration ttl) {
-        if (redisTemplate == null || keyValue == null) {
-            return Mono.just(false);
-        }
-        return redisTemplate.opsForValue()
-                .set(buildKey(keyType, keyValue), ruleCode == null ? "" : ruleCode, ttl);
+        return apply(keyType, keyValue, ruleCode, ttl, "block").map(value -> value >= 0);
     }
 
-    /**
-     * 首次占位写入临时封禁（SET NX）；已存在返回 {@code false}。
-     */
+    /** 返回首次写入边沿。已有封禁仅延长至较晚截止。 */
     public Mono<Boolean> tryBlockFirst(String keyType, String keyValue, String ruleCode, Duration ttl) {
-        if (redisTemplate == null || keyValue == null) {
-            return Mono.just(false);
-        }
-        return redisTemplate.opsForValue()
-                .setIfAbsent(buildKey(keyType, keyValue), ruleCode == null ? "" : ruleCode, ttl)
-                .defaultIfEmpty(false);
+        return apply(keyType, keyValue, ruleCode, ttl, "block").map(value -> value == 1);
     }
 
-    /**
-     * 刷新已有临时封禁 TTL，不视为边沿。
-     */
+    /** 仅延长已有封禁，未命中或原期限较晚时返回 false。 */
     public Mono<Boolean> refreshTtl(String keyType, String keyValue, Duration ttl) {
-        if (redisTemplate == null || keyValue == null) {
-            return Mono.just(false);
-        }
-        return redisTemplate.expire(buildKey(keyType, keyValue), ttl).defaultIfEmpty(false);
+        return apply(keyType, keyValue, "", ttl, "refresh").map(value -> value == 2);
+    }
+
+    private Mono<Long> apply(String type, String value, String rule, Duration ttl, String mode) {
+        if (redisTemplate == null || value == null || ttl == null || ttl.isNegative() || ttl.isZero())
+            return Mono.just(-1L);
+        return redisTemplate.execute(BLOCK, java.util.List.of(buildKey(type, value)),
+                        java.util.List.of(Long.toString(Math.max(1, ttl.toMillis())), rule == null ? "" : rule, mode))
+                .next().defaultIfEmpty(-1L).onErrorResume(error -> {
+                    log.warn("[TempBlock] store unavailable");
+                    return Mono.just(-1L);
+                });
     }
 
     public Mono<Long> unblock(String keyType, String keyValue) {

@@ -1,5 +1,7 @@
 package com.ingot.cloud.gateway.security.config;
 
+import java.nio.file.Path;
+
 import com.ingot.cloud.gateway.config.BlacklistEventReporterConfiguration;
 import com.ingot.cloud.gateway.security.BlacklistEventReporter;
 import com.ingot.cloud.security.api.rpc.RemoteSecurityEventService;
@@ -10,6 +12,7 @@ import com.ingot.framework.security.recording.transport.feign.config.FeignSecuri
 import com.ingot.framework.security.recording.transport.feign.config.SecurityEventReportPublisherAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -49,8 +52,8 @@ class BlacklistEventReporterConfigurationTest {
 
     @Test
     @DisplayName("enabled=true + target=center 时注册 BlacklistEventReporter")
-    void registersReporterAfterReportPublisher() {
-        contextRunner.run(context -> {
+    void registersReporterAfterReportPublisher(@TempDir Path spool) {
+        contextRunner.withPropertyValues("ingot.security.event.delivery.spool.directory=" + spool).run(context -> {
             assertThat(context).hasSingleBean(SecurityEventReportPublisher.class);
             assertThat(context).hasSingleBean(BlacklistEventReporter.class);
         });

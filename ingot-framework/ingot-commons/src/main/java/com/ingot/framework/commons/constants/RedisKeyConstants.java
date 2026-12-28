@@ -21,6 +21,21 @@ public interface RedisKeyConstants {
      * 网关安全执行面 Redis Key（临时封禁、违规计数、PassToken 等）。
      */
     interface Gateway {
+        /** Auth 与 Gateway 必须按同一原子操作封禁。1 首次，2 续期，0 未改变。 */
+        String TEMP_BLOCK_SCRIPT = """
+                local left = redis.call('PTTL', KEYS[1])
+                local ttl = tonumber(ARGV[1])
+                if left == -2 then
+                    if ARGV[3] == 'refresh' then return 0 end
+                    redis.call('SET', KEYS[1], ARGV[2], 'PX', ttl)
+                    return 1
+                end
+                if left >= 0 and left < ttl then
+                    redis.call('PEXPIRE', KEYS[1], ttl)
+                    return 2
+                end
+                return 0
+                """;
 
         String PREFIX = IN_PREFIX + ":gw";
 

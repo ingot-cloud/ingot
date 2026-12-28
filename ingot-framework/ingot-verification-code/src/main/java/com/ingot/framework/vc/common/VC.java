@@ -70,9 +70,6 @@ public class VC implements Serializable {
      */
     @Override
     public String toString() {
-        return "VC{" + "value='" + value + '\'' +
-                ", type='" + type + '\'' +
-                ", expireTime=" + expireTime +
-                '}';
+        return "VC[type=" + type + ", redacted]";
     }
 }

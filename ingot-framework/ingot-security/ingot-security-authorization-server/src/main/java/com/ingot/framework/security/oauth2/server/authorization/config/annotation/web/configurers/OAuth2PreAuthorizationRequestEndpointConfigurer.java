@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.server.authorization.config.annotatio
 import org.springframework.security.oauth2.server.authorization.web.OAuth2AuthorizationServerMetadataEndpointFilter;
 import org.springframework.security.oauth2.server.authorization.web.OAuth2PreAuthorizationClientAuthenticationFilter;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
-import org.springframework.security.web.context.RedisSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
@@ -69,8 +69,7 @@ public class OAuth2PreAuthorizationRequestEndpointConfigurer extends AbstractOAu
     void configure(HttpSecurity httpSecurity) {
         AuthenticationManager authenticationManager = httpSecurity.getSharedObject(AuthenticationManager.class);
 
-        var repository = OAuth2ConfigurerUtils.getOptionalBean(httpSecurity, org.springframework.security.web.context.SecurityContextRepository.class);
-        if (repository == null) repository = OAuth2ConfigurerUtils.getBean(httpSecurity, RedisSecurityContextRepository.class);
+        var repository = OAuth2ConfigurerUtils.getBean(httpSecurity, SecurityContextRepository.class);
         OAuth2PreAuthorizationCodeRequestEndpointFilter preAuthorizationEndpointFilter =
                 new OAuth2PreAuthorizationCodeRequestEndpointFilter(authenticationManager, this.requestMatcher, repository);
         httpSecurity.addFilterBefore(

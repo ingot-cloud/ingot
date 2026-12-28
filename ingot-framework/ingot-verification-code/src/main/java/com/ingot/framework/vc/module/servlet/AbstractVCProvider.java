@@ -47,9 +47,7 @@ public abstract class AbstractVCProvider implements VCProvider {
 
     @Override
     public void checkOnly(ServletWebRequest request, VCType type) {
-        VC codeInCache = repository.get(ServletUtils.getReceiver(request), type);
-        String codeInRequest = ServletUtils.getCode(request);
-        Utils.checkCode(codeInRequest, codeInCache);
+        repository.consume(ServletUtils.getReceiver(request), type, ServletUtils.getCode(request));
     }
 
     @Override

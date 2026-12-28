@@ -253,6 +253,9 @@ public final class LayeredCacheBuilder<K, V> {
 
         boolean l1 = settings.isL1Enabled();
         if (l1) {
+            if (settings.getL1Ttl() == null || settings.getL1Ttl().toMillis() < 1) {
+                throw new IllegalArgumentException("L1 TTL must be at least 1ms");
+            }
             chain = new CaffeineCacheLayer<>(name, chain, settings.getL1Ttl(),
                     settings.getL1MaximumSize(), cacheable);
         }

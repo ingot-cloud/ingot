@@ -25,6 +25,10 @@ public interface AccountLockSignalPort {
      */
     void clearLocked(AccountLockSignal signal);
 
+    /** 改名后移除旧别名，不改变按 ID 记录的锁定期限。 */
+    default void rename(UserTypeEnum userType, Long userId, String oldName, String newName) {
+    }
+
     /**
      * 按用户 ID 判断是否处于锁定信号有效期内。
      *

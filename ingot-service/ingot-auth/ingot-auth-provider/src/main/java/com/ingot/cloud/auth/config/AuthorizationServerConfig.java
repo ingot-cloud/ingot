@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.config;
 
+import com.ingot.cloud.auth.client.ClientCacheInvalidator;
 import com.ingot.cloud.auth.client.InJdbcRegisteredClientRepository;
 import com.ingot.cloud.auth.ledger.LedgerAuthorizations;
 import com.ingot.cloud.auth.ledger.LedgerPreAuthorizationSessions;
@@ -79,8 +80,8 @@ public class AuthorizationServerConfig {
 
     /** OAuth客户端策略仍由注册库提供，正式身份由独立账本登记。 */
     @Bean
-    public RegisteredClientRepository registeredClientRepository(JdbcTemplate jdbcTemplate) {
-        return new InJdbcRegisteredClientRepository(jdbcTemplate);
+    public RegisteredClientRepository registeredClientRepository(JdbcTemplate jdbcTemplate, ClientCacheInvalidator invalidator) {
+        return new InJdbcRegisteredClientRepository(jdbcTemplate, invalidator);
     }
 
     /** 固定授权服务器签发者。 */

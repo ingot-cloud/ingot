@@ -2,6 +2,9 @@ package com.ingot.cloud.auth.client;
 
 import java.sql.DriverManager;
 import java.util.UUID;
+
+import com.ingot.framework.commons.model.enums.CommonStatusEnum;
+import com.ingot.framework.security.oauth2.server.authorization.client.RegisteredClientOps;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +13,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -49,6 +53,15 @@ class OAuthCredentialRotationTest {
             String stored = repository.findByClientId("probe").getClientSecret();
             assertFalse(encoder.matches(old, stored));
             assertTrue(encoder.matches(fresh, stored));
+            var disabled = RegisteredClientOps.of(confidential).withClientStatus(CommonStatusEnum.LOCK.getValue());
+            repository.save(disabled);
+            assertNull(repository.findByClientId("probe"));
+            assertNotNull(repository.findById("probe")); // 历史账本仍能解析并撤销
+            repository.save(RegisteredClientOps.of(confidential).withClientStatus(CommonStatusEnum.ENABLE.getValue()));
+            assertNotNull(repository.findByClientId("probe"));
+            jdbc.update("UPDATE oauth2_registered_client SET deleted_at = UTC_TIMESTAMP(6) WHERE id = ?", "probe");
+            assertNull(repository.findByClientId("probe"));
+            assertNull(repository.findById("probe"));
             assertNull(repository.findByClientId("browser").getClientSecret());
             assertTrue(repository.findByClientId("browser").getClientAuthenticationMethods().contains(ClientAuthenticationMethod.NONE));
         }

@@ -30,6 +30,7 @@ import java.util.UUID;
 public class PassTokenStore {
 
     private static final RedisScript<Long> CONSUME_SCRIPT = RedisScript.of(
+            "if redis.call('PTTL',KEYS[1]) <= 0 then return -1 end\n" +
             "local v = redis.call('DECR', KEYS[1])\n" +
                     "if v <= 0 then redis.call('DEL', KEYS[1]) end\n" +
                     "return v", Long.class);
@@ -54,7 +55,7 @@ public class PassTokenStore {
         return redisTemplate.opsForValue()
                 .set(key, String.valueOf(Math.max(GatewaySecurityConstants.MIN_PASS_TOKEN_REMAINING, remaining)),
                         Duration.ofSeconds(Math.max(GatewaySecurityConstants.MIN_PASS_TOKEN_REMAINING, ttlSec)))
-                .thenReturn(token);
+                .filter(Boolean.TRUE::equals).map(saved -> token);
     }
 
     /**
@@ -68,7 +69,7 @@ public class PassTokenStore {
         List<String> keys = Collections.singletonList(key);
         return redisTemplate.execute(CONSUME_SCRIPT, keys, Collections.emptyList())
                 .next()
-                .map(v -> (Long) v >= 0)
+                .map(v -> v >= 0).defaultIfEmpty(false)
                 .onErrorResume(e -> {
                     log.warn("[PassTokenStore] consume failed", e);
                     return Mono.just(false);

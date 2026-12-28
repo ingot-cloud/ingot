@@ -2,6 +2,7 @@ package com.ingot.framework.cache.internal;
 
 import java.time.Duration;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,6 +35,7 @@ public class LastKnownGoodStore<K, V> {
     private final TypeReference<V> valueType;
     private final Function<K, String> keyResolver;
     private final Duration ttl;
+    private final Predicate<V> safeSnapshot;
 
     /**
      * @param name          缓存实例名，仅用于日志
@@ -49,6 +51,14 @@ public class LastKnownGoodStore<K, V> {
                               TypeReference<V> valueType,
                               Function<K, String> keyResolver,
                               Duration ttl) {
+        this(name, redisTemplate, objectMapper, valueType, keyResolver, ttl, value -> true);
+    }
+
+    /** 对写入和历史快照执行相同的安全校验，合法空可独立于热缓存策略保留。 */
+    public LastKnownGoodStore(String name, StringRedisTemplate redisTemplate, ObjectMapper objectMapper,
+                              TypeReference<V> valueType, Function<K, String> keyResolver, Duration ttl,
+                              Predicate<V> safeSnapshot) {
+        this.safeSnapshot = safeSnapshot;
         this.name = name;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
@@ -73,7 +83,7 @@ public class LastKnownGoodStore<K, V> {
      * @param value 远端数据；{@code null} 时跳过写入，避免把「加载失败」固化为 LKG
      */
     public void save(K key, V value) {
-        if (!available() || value == null) {
+        if (!available() || value == null || !safeSnapshot.test(value)) {
             return;
         }
         String redisKey = keyResolver.apply(key);
@@ -103,7 +113,8 @@ public class LastKnownGoodStore<K, V> {
         try {
             String raw = redisTemplate.opsForValue().get(redisKey);
             if (raw != null && !raw.isEmpty()) {
-                return objectMapper.readValue(raw, valueType);
+                V value = objectMapper.readValue(raw, valueType);
+                return value != null && safeSnapshot.test(value) ? value : null;
             }
         } catch (Exception e) {
             log.warn("[Cache:{}] LKG load failed key={}, fall through to floor", name, redisKey, e);

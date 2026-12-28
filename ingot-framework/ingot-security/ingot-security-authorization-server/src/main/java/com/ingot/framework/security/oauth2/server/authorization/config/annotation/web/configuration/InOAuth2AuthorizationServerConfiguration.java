@@ -15,6 +15,7 @@ import com.ingot.framework.security.oauth2.server.authorization.token.JwtOAuth2T
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -138,10 +139,11 @@ public class InOAuth2AuthorizationServerConfiguration {
     }
 
     /**
-     * Redis模式的OAuth2AuthorizationService
+     * 仅供明确选择旧存储的框架使用方。Auth 强制装配持久账本。
      * 使用 AuthorizationSnapshot 避免序列化问题
      */
     @Bean
+    @ConditionalOnProperty(prefix = "ingot.security", name = "legacy-redis-authorization-enabled", havingValue = "true")
     @ConditionalOnMissingBean(OAuth2AuthorizationService.class)
     public OAuth2AuthorizationService authorizationService(
             RedisTemplate<String, Object> redisTemplate,

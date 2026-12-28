@@ -11,7 +11,7 @@ import java.time.Duration;
 public interface TempBlockWriter {
 
     /**
-     * 覆盖写入临时封禁（兼容旧调用方）。
+     * 首次写入或延长临时封禁（兼容旧调用方）。
      *
      * @param keyType  键类型
      * @param keyValue 键值
@@ -20,7 +20,7 @@ public interface TempBlockWriter {
     void block(String keyType, String keyValue, Duration ttl);
 
     /**
-     * 首次占位写入临时封禁（SET NX）。
+     * 首次占位写入临时封禁，已存在时只延长，不另发事件。
      *
      * @param keyType  键类型
      * @param keyValue 键值

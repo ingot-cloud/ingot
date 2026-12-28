@@ -3,6 +3,7 @@ package com.ingot.framework.cache.config;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -20,6 +21,10 @@ import com.ingot.framework.cache.support.FakeRedis;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -73,6 +78,109 @@ class LayeredCacheBuilderTest {
         return builder(settings)
                 .resilientSingleKey(redis.template(), objectMapper, TYPE, LKG_KEY, k -> List.of("floor"))
                 .l2SingleKey(redis.template(), objectMapper, TYPE, L2_KEY);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "P3_REDIS_PORT", matches = "[0-9]+")
+    void fivePolicyFamiliesSurviveMissedInvalidationAndFallbackWithoutExtendingHotKeys() throws Exception {
+        var config = new RedisStandaloneConfiguration("127.0.0.1", Integer.parseInt(System.getenv("P3_REDIS_PORT")));
+        config.setDatabase(14);
+        var factory = new LettuceConnectionFactory(config);
+        factory.afterPropertiesSet();
+        try {
+            var real = new StringRedisTemplate(factory);
+            var keys = Map.of(
+                    "in:credential:configs:all", "in:credential:policy:lkg",
+                    "in:sec:account:policy:snapshot", "in:sec:account:policy:lkg",
+                    "in:sec:policy:snapshot", "in:sec:policy:lkg:snapshot",
+                    "in:sec:lf:policy:snapshot", "in:sec:lf:policy:lkg",
+                    "in:sec:session:concurrency", "in:sec:session:concurrency:lkg");
+            var settings = LayeredCacheSettings.builder().l1Enabled(false).build();
+            assertThat(settings.getL1Ttl()).isEqualTo(Duration.ofMinutes(5));
+            for (var pair : keys.entrySet()) {
+                String hot = pair.getKey();
+                String lkg = pair.getValue();
+                assertThat(real.hasKey(hot)).isFalse();
+                assertThat(real.hasKey(lkg)).isFalse();
+                var source = new CacheSourceHolder();
+                var layer = builder(settings).sourceHolder(source)
+                        .resilientSingleKey(real, objectMapper, TYPE, lkg, k -> List.of("floor"))
+                        .l2SingleKey(real, objectMapper, TYPE, hot).build();
+                assertThat(layer.get(KEY)).containsExactly("remote");
+                assertThat(real.getExpire(hot)).isBetween(1790L, 1800L);
+                assertThat(real.getExpire(lkg)).isEqualTo(-1L);
+                // 模拟错过失效通知，只有自然过期才会触发下一次回源。
+                real.expire(hot, Duration.ofMillis(150));
+                remoteDown.set(true);
+                assertThat(layer.get(KEY)).containsExactly("remote");
+                assertThat(source.current()).isEqualTo(CacheSource.REMOTE);
+                Thread.sleep(180);
+                assertThat(layer.get(KEY)).containsExactly("remote");
+                assertThat(source.current()).isEqualTo(CacheSource.LAST_KNOWN_GOOD);
+                layer.evictAll();
+                assertThat(real.hasKey(hot)).isFalse();
+                assertThat(real.getExpire(lkg)).isEqualTo(-1L);
+                remoteDown.set(false);
+                assertThat(layer.get(KEY)).containsExactly("remote");
+                assertThat(source.current()).isEqualTo(CacheSource.REMOTE);
+                assertThat(source.loadVersion()).isEqualTo(2L);
+                real.delete(List.of(hot, lkg));
+            }
+        } finally {
+            factory.destroy();
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "P3_REDIS_PORT", matches = "[0-9]+")
+    void twoNodesConvergeAfterLostLocalInvalidationWithoutDeletingLkg() throws Exception {
+        var config = new RedisStandaloneConfiguration("127.0.0.1", Integer.parseInt(System.getenv("P3_REDIS_PORT")));
+        config.setDatabase(14);
+        var first = new LettuceConnectionFactory(config);
+        var second = new LettuceConnectionFactory(config);
+        first.afterPropertiesSet();
+        second.afterPropertiesSet();
+        try {
+            var writer = new StringRedisTemplate(first);
+            var reader = new StringRedisTemplate(second);
+            String hot = "in:sec:lf:policy:snapshot";
+            String lkg = "in:sec:lf:policy:lkg";
+            assertThat(writer.hasKey(hot)).isFalse();
+            assertThat(writer.hasKey(lkg)).isFalse();
+            var version = new AtomicReference<>(List.of("initial"));
+            var settings = LayeredCacheSettings.builder().l1Ttl(Duration.ofSeconds(1)).build();
+            var a = builder(settings).loader(key -> version.get())
+                    .resilientSingleKey(writer, objectMapper, TYPE, lkg, key -> List.of("floor"))
+                    .l2SingleKey(writer, objectMapper, TYPE, hot).build();
+            var b = builder(settings).loader(key -> { throw new RemoteUnavailableException("down"); })
+                    .resilientSingleKey(reader, objectMapper, TYPE, lkg, key -> List.of("floor"))
+                    .l2SingleKey(reader, objectMapper, TYPE, hot).build();
+            assertThat(a.get(KEY)).containsExactly("initial");
+            assertThat(b.get(KEY)).containsExactly("initial");
+            version.set(List.of("committed"));
+            a.evictAll();
+            assertThat(reader.hasKey(hot)).isFalse();
+            assertThat(reader.getExpire(lkg)).isEqualTo(-1L);
+            assertThat(a.get(KEY)).containsExactly("committed");
+            assertThat(b.get(KEY)).containsExactly("initial");
+            Thread.sleep(1100);
+            assertThat(b.get(KEY)).containsExactly("committed");
+            b.evictAll();
+            assertThat(b.get(KEY)).containsExactly("committed");
+            assertThat(reader.getExpire(lkg)).isEqualTo(-1L);
+            writer.delete(List.of(hot, lkg));
+        } finally {
+            first.destroy();
+            second.destroy();
+        }
+    }
+
+    @Test
+    void hotLayersRequirePositiveTtl() {
+        assertThatThrownBy(() -> full(LayeredCacheSettings.builder().l1Ttl(Duration.ZERO).build()).build())
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> full(LayeredCacheSettings.builder().l2Ttl(Duration.ZERO).build()).build())
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

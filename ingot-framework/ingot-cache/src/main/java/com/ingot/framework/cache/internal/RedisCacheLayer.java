@@ -61,6 +61,9 @@ public class RedisCacheLayer<K, V> implements LayeredCache<K, V> {
         this.valueType = valueType;
         this.keyResolver = keyResolver;
         this.evictAllPattern = evictAllPattern;
+        if (ttl == null || ttl.toMillis() < 1) {
+            throw new IllegalArgumentException("L2 TTL must be at least 1ms");
+        }
         this.ttl = ttl;
         this.cacheable = cacheable;
     }
@@ -162,11 +165,7 @@ public class RedisCacheLayer<K, V> implements LayeredCache<K, V> {
         String redisKey = keyResolver.apply(key);
         try {
             String json = objectMapper.writeValueAsString(value);
-            if (ttl != null && !ttl.isZero() && !ttl.isNegative()) {
-                redisTemplate.opsForValue().set(redisKey, json, ttl);
-            } else {
-                redisTemplate.opsForValue().set(redisKey, json);
-            }
+            redisTemplate.opsForValue().set(redisKey, json, ttl);
         } catch (Exception e) {
             log.warn("[Cache:{}] L2 write failed key={}", name, redisKey, e);
         }

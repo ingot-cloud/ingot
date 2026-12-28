@@ -1,13 +1,17 @@
 package com.ingot.framework.data.redis.config;
 
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import cn.hutool.core.util.StrUtil;
+import com.ingot.framework.commons.constants.CacheConstants;
 import com.ingot.framework.data.redis.cache.InRedisCacheManager;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.cache.CacheManagerCustomizers;
@@ -15,6 +19,7 @@ import org.springframework.boot.autoconfigure.cache.CacheProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -35,6 +40,13 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 @ConditionalOnBean({RedisConnectionFactory.class})
 @EnableConfigurationProperties(CacheProperties.class)
 public class InRedisAutoConfiguration {
+    private Duration clientCacheTtl = Duration.ofMinutes(5);
+
+    @Value("${ingot.security.client-cache-ttl:300s}")
+    void setClientCacheTtl(String ttl) {
+        clientCacheTtl = DurationStyle.detectAndParse(ttl, ChronoUnit.SECONDS);
+    }
+
     private final CacheProperties cacheProperties;
     private final CacheManagerCustomizers customizerInvoker;
     private final RedisCacheConfiguration redisCacheConfiguration;
@@ -61,6 +73,10 @@ public class InRedisAutoConfiguration {
             cacheNames.forEach(it -> cacheConfigMap.put(it, cacheConfiguration));
             initialCaches.putAll(cacheConfigMap);
         }
+        if (clientCacheTtl.toMillis() < 1) {
+            throw new IllegalArgumentException("ingot.security.client-cache-ttl must be at least 1ms");
+        }
+        initialCaches.put(CacheConstants.CLIENT_DETAILS, cacheConfiguration.entryTtl(clientCacheTtl));
         boolean allowInFlightCacheCreation = true;
         boolean enableTransactions = false;
         InRedisCacheManager cacheManager = new InRedisCacheManager(

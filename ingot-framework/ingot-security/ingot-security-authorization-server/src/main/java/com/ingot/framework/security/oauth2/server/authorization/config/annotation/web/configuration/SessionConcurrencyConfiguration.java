@@ -10,6 +10,7 @@ import com.ingot.framework.cache.config.LayeredCacheBuilder;
 import com.ingot.framework.cache.config.LayeredCacheSettings;
 import com.ingot.framework.cache.registry.LayeredCacheRegistry;
 import com.ingot.framework.cache.spi.LayeredCache;
+import com.ingot.framework.commons.constants.RedisKeyConstants;
 import com.ingot.framework.commons.model.security.PolicySourceMode;
 import com.ingot.framework.security.core.InSecurityProperties;
 import com.ingot.framework.security.oauth2.server.authorization.OnlineTokenService;
@@ -131,6 +132,10 @@ public class SessionConcurrencyConfiguration {
                 ObjectProvider<LayeredCacheRegistry> registryProvider) {
             InSecurityProperties.Policy policy = properties.getSession().getPolicy();
             InSecurityProperties.Cache cacheProps = policy.getCache();
+            if (policy.isResilienceEnabled()
+                    && !RedisKeyConstants.SessionPolicy.CONCURRENCY_LKG.equals(cacheProps.getLkgRedisKey())) {
+                throw new IllegalArgumentException("Unregistered persistent policy snapshot key");
+            }
             LayeredCacheSettings settings = LayeredCacheSettings.builder()
                     .l1Enabled(cacheProps.isL1Enabled())
                     .l1Ttl(cacheProps.getL1Ttl())

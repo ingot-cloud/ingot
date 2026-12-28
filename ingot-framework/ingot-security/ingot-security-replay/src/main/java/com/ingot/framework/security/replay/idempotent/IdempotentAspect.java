@@ -26,7 +26,7 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
  * <p>{@link Idempotent} 注解的环绕切面。</p>
  *
  * <p>解析 SpEL 幂等键，借助 {@link NonceStore} 在时间窗内拒绝重复请求：首次调用占用幂等键并放行，
- * 窗口内重复调用抛出 {@link ReplayErrorCode#REPLAY_NONCE_DUPLICATE}；存储不可用时按 fail-open/fail-close 策略处理。</p>
+ * 窗口内重复调用抛出 {@link ReplayErrorCode#REPLAY_NONCE_DUPLICATE}；无法确认唯一性时拒绝执行。</p>
  *
  * @author jy
  * @since 1.0.0
@@ -46,22 +46,20 @@ public class IdempotentAspect {
     public Object around(ProceedingJoinPoint joinPoint, Idempotent idempotent) throws Throwable {
         String keyValue = resolveKey(joinPoint, idempotent.key());
         if (StrUtil.isBlank(keyValue)) {
-            log.warn("[ingot-replay] 幂等键为空，跳过校验 - key={}", idempotent.key());
-            return joinPoint.proceed();
+            throw new BizException(ReplayErrorCode.REPLAY_NONCE_DUPLICATE);
         }
 
         String storeKey = properties.getKeyPrefix() + idempotent.namespace() + ":" + keyValue;
         Duration ttl = idempotent.ttl() > 0 ? Duration.ofSeconds(idempotent.ttl()) : properties.getWindow();
 
+        if (ttl == null || ttl.toMillis() < 1) {
+            throw new BizException(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE);
+        }
         boolean acquired;
         try {
             acquired = nonceStore.tryAcquire(storeKey, ttl);
         } catch (Exception e) {
-            if (properties.isFailOpen()) {
-                log.warn("[ingot-replay] 幂等存储不可用，fail-open 放行 - key={}", storeKey, e);
-                return joinPoint.proceed();
-            }
-            log.error("[ingot-replay] 幂等存储不可用，fail-close 拒绝 - key={}", storeKey, e);
+            log.error("[ingot-replay] 幂等存储不可用，拒绝执行");
             throw new BizException(ReplayErrorCode.REPLAY_STORE_UNAVAILABLE);
         }
 

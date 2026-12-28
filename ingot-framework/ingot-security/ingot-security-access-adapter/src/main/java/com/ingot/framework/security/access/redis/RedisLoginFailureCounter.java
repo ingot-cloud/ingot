@@ -41,7 +41,7 @@ public class RedisLoginFailureCounter implements LoginFailureCounter {
                     String.valueOf(ttlMs));
             return value != null ? value : 0L;
         } catch (Exception e) {
-            log.warn("[LoginFailure] counter incr failed key={}", counterKey, e);
+            log.warn("[LoginFailure] counter incr failed, cause={}", e.getClass().getSimpleName());
             return 0L;
         }
     }
@@ -54,7 +54,7 @@ public class RedisLoginFailureCounter implements LoginFailureCounter {
         try {
             redisTemplate.delete(counterKey);
         } catch (Exception e) {
-            log.warn("[LoginFailure] counter reset failed key={}", counterKey, e);
+            log.warn("[LoginFailure] counter reset failed, cause={}", e.getClass().getSimpleName());
         }
     }
 }

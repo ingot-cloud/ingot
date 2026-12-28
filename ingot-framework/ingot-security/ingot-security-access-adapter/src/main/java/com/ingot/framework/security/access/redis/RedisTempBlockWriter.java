@@ -1,11 +1,12 @@
 package com.ingot.framework.security.access.redis;
 
+import java.time.Duration;
+
 import com.ingot.framework.commons.constants.RedisKeyConstants;
 import com.ingot.framework.security.access.service.TempBlockWriter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-
-import java.time.Duration;
+import org.springframework.data.redis.core.script.RedisScript;
 
 /**
  * Redis 临时封禁写入器（与网关共用 key 前缀）。
@@ -22,31 +23,28 @@ public class RedisTempBlockWriter implements TempBlockWriter {
         this.redisTemplate = redisTemplate;
     }
 
+    private static final RedisScript<Long> BLOCK = RedisScript.of(RedisKeyConstants.Gateway.TEMP_BLOCK_SCRIPT, Long.class);
+
     @Override
     public void block(String keyType, String keyValue, Duration ttl) {
-        if (redisTemplate == null || keyType == null || keyValue == null) {
-            return;
-        }
-        Duration effectiveTtl = effective(ttl);
-        try {
-            redisTemplate.opsForValue().set(buildKey(keyType, keyValue), "login-failure", effectiveTtl);
-        } catch (Exception e) {
-            log.warn("[LoginFailure] temp block failed keyType={} value={}", keyType, keyValue, e);
-        }
+        tryBlockFirst(keyType, keyValue, ttl);
     }
 
     @Override
     public boolean tryBlockFirst(String keyType, String keyValue, Duration ttl) {
-        if (redisTemplate == null || keyType == null || keyValue == null) {
+        return apply(keyType, keyValue, ttl, "block");
+    }
+
+    private boolean apply(String type, String value, Duration ttl, String mode) {
+        if (redisTemplate == null || type == null || value == null) {
             return false;
         }
-        Duration effectiveTtl = effective(ttl);
         try {
-            Boolean acquired = redisTemplate.opsForValue()
-                    .setIfAbsent(buildKey(keyType, keyValue), "login-failure", effectiveTtl);
-            return Boolean.TRUE.equals(acquired);
-        } catch (Exception e) {
-            log.warn("[LoginFailure] tryBlockFirst failed keyType={} value={}", keyType, keyValue, e);
+            Long result = redisTemplate.execute(BLOCK, java.util.List.of(buildKey(type, value)),
+                    Long.toString(Math.max(1, effective(ttl).toMillis())), "login-failure", mode);
+            return Long.valueOf(1).equals(result);
+        } catch (RuntimeException unavailable) {
+            log.warn("[LoginFailure] temporary block unavailable, type={}", type);
             return false;
         }
     }
@@ -59,22 +57,14 @@ public class RedisTempBlockWriter implements TempBlockWriter {
         try {
             return Boolean.TRUE.equals(redisTemplate.hasKey(buildKey(keyType, keyValue)));
         } catch (Exception e) {
-            log.warn("[LoginFailure] isBlocked failed keyType={} value={}", keyType, keyValue, e);
+            log.warn("[LoginFailure] isBlocked failed keyType={}", keyType);
             return false;
         }
     }
 
     @Override
     public void refreshTtl(String keyType, String keyValue, Duration ttl) {
-        if (redisTemplate == null || keyType == null || keyValue == null) {
-            return;
-        }
-        Duration effectiveTtl = effective(ttl);
-        try {
-            redisTemplate.expire(buildKey(keyType, keyValue), effectiveTtl);
-        } catch (Exception e) {
-            log.warn("[LoginFailure] refreshTtl failed keyType={} value={}", keyType, keyValue, e);
-        }
+        apply(keyType, keyValue, ttl, "refresh");
     }
 
     private static Duration effective(Duration ttl) {

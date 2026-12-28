@@ -12,11 +12,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.Lists;
-import com.ingot.framework.commons.constants.CacheConstants;
+import com.ingot.framework.commons.model.enums.CommonStatusEnum;
+import com.ingot.framework.security.oauth2.server.authorization.settings.ExtConfigurationSettingNames;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.*;
@@ -84,6 +84,7 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
     private static final String COUNT_REGISTERED_CLIENT_SQL = "SELECT COUNT(*) FROM " + TABLE_NAME + " WHERE ";
 
     private final JdbcOperations jdbcOperations;
+    private final ClientCacheInvalidator invalidator;
     private RowMapper<RegisteredClient> registeredClientRowMapper;
     private Function<RegisteredClient, List<SqlParameterValue>> registeredClientParametersMapper;
 
@@ -93,6 +94,12 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
      * @param jdbcOperations the JDBC operations
      */
     public InJdbcRegisteredClientRepository(JdbcOperations jdbcOperations) {
+        this(jdbcOperations, null);
+    }
+
+    /** 服务装配时注入失效器，以便在写入提交后清除旧别名和列表。 */
+    public InJdbcRegisteredClientRepository(JdbcOperations jdbcOperations, ClientCacheInvalidator invalidator) {
+        this.invalidator = invalidator;
         Assert.notNull(jdbcOperations, "jdbcOperations cannot be null");
         this.jdbcOperations = jdbcOperations;
         this.registeredClientRowMapper = new RegisteredClientRowMapper();
@@ -100,10 +107,6 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
     }
 
     @Override
-    @org.springframework.cache.annotation.Caching(evict = {
-            @org.springframework.cache.annotation.CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#p0.id"),
-            @org.springframework.cache.annotation.CacheEvict(value = CacheConstants.CLIENT_DETAILS, key = "#p0.clientId")
-    })
     public void save(RegisteredClient registeredClient) {
         Assert.notNull(registeredClient, "registeredClient cannot be null");
         RegisteredClient existingRegisteredClient = findBy(PK_FILTER,
@@ -112,6 +115,10 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
             updateRegisteredClient(registeredClient);
         } else {
             insertRegisteredClient(registeredClient);
+        }
+        if (invalidator != null) {
+            invalidator.evictAfterCommit(registeredClient.getId(), registeredClient.getClientId(),
+                    existingRegisteredClient == null ? null : existingRegisteredClient.getClientId());
         }
     }
 
@@ -149,17 +156,22 @@ public class InJdbcRegisteredClientRepository implements RegisteredClientReposit
     }
 
     @Override
-    @Cacheable(value = CacheConstants.CLIENT_DETAILS, key = "#id", unless = "#result == null")
     public RegisteredClient findById(String id) {
         Assert.hasText(id, "id cannot be empty");
         return findBy("id = ?", id);
     }
 
     @Override
-    @Cacheable(value = CacheConstants.CLIENT_DETAILS, key = "#clientId", unless = "#result == null")
     public RegisteredClient findByClientId(String clientId) {
         Assert.hasText(clientId, "clientId cannot be empty");
-        return findBy("client_id = ?", clientId);
+        RegisteredClient client = findBy("client_id = ?", clientId);
+        // 标准 OAuth 客户端可能没有 Ingot 扩展字段。显式禁用必须覆盖所有授权方式。
+        if (client != null && client.getClientSettings().getSettings().containsKey(ExtConfigurationSettingNames.CLIENT_STATUS)
+                && !CommonStatusEnum.ENABLE.getValue().equals(
+                client.getClientSettings().getSetting(ExtConfigurationSettingNames.CLIENT_STATUS))) {
+            return null;
+        }
+        return client;
     }
 
     private RegisteredClient findBy(String filter, Object... args) {

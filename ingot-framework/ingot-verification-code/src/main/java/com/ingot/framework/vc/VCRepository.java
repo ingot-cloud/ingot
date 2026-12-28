@@ -20,6 +20,11 @@ public interface VCRepository {
      */
     VC get(String key, VCType type);
 
+    /** 校验并消费同一份验证码。旧自定义实现须显式提供原子消费能力。 */
+    default void consume(String key, VCType type, String presented) {
+        throw new UnsupportedOperationException("Atomic verification is required");
+    }
+
     /**
      * 保存验证码
      *

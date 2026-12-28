@@ -159,7 +159,7 @@ public class SentinelBlockHandler implements BlockRequestHandler {
                                     reporterProvider.ifAvailable(reporter -> reporter.report(dto));
                                     return Mono.just(true);
                                 }
-                                return tempBlockStore.refreshTtl(keyType, keyValue, tempBlockTtl);
+                                return Mono.just(false);
                             });
                 })
                 .subscribe(v -> {}, e -> log.warn("[Sentinel] accumulateAndMaybeBlock failed", e));
