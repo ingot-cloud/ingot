@@ -21,6 +21,16 @@ public interface CredentialSecurityService {
      */
     PasswordCheckResult validate(CredentialValidateRequest request);
 
+    /** 锁外校验，返回仅使用本次策略快照的事务内写入动作。 */
+    PasswordUpdate preparePassword(CredentialValidateRequest request, String previousEncoded);
+
+    /** 只接收账号实际写入的编码值，不接收明文。 */
+    @FunctionalInterface
+    interface PasswordUpdate {
+        /** 在同一账号写事务内持久化历史及过期信息。 */
+        void persist(Long userId, String encoded, boolean forceChange);
+    }
+
     /**
      * 保存密码历史
      * <p>在修改密码成功后调用</p>
@@ -54,5 +64,23 @@ public interface CredentialSecurityService {
      * @param userId 用户ID
      * @return 剩余宽限次数；未处于宽限扣减场景返回 {@code -1}
      */
-    int consumeGraceLoginOnSuccess(Long userId);
+    default int consumeGraceLoginOnSuccess(Long userId) {
+        return consumeGraceLoginOnSuccess(userId, null);
+    }
+
+    /** 使用与登录准入一致的账号域改密时间。 */
+    default int consumeGraceLoginOnSuccess(Long userId, java.time.LocalDateTime passwordChangedAt) {
+        if (userId == null) return -1;
+        return prepareGraceLogin().consume(userId, () -> passwordChangedAt);
+    }
+
+    /** 在持有账号写锁前读取生效策略。 */
+    GraceLogin prepareGraceLogin();
+
+    /** 只在启用密码过期时读取账号改密时间。 */
+    @FunctionalInterface
+    interface GraceLogin {
+        /** 事务内原子扣减，未进入宽限时返回 -1。 */
+        int consume(Long userId, java.util.function.Supplier<java.time.LocalDateTime> accountTime);
+    }
 }

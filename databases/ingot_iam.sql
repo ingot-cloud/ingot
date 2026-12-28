@@ -39,6 +39,7 @@ CREATE TABLE iam_account (
     enabled BOOLEAN NOT NULL DEFAULT TRUE COMMENT '是否启用：1启用、0停用；不代表已授予操作权限',
     must_change_password BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否要求下次登录修改密码：1是、0否',
     password_changed_at DATETIME(6) NULL COMMENT '最近密码变更时间点，UTC；NULL表示尚无记录',
+    password_grace_state JSON NULL COMMENT '当前密码周期宽限状态，含历史已用数及至多32条操作摘要，未消耗时为空',
     last_login_at DATETIME(6) NULL COMMENT '最近登录时间点，UTC；NULL表示尚无记录',
     version BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '记录乐观锁版本；变更时按所属业务事务递增',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间点，UTC',
@@ -116,6 +117,8 @@ CREATE TABLE iam_tenant_member (
     UNIQUE KEY uk_iam_tenant_member_account (tenant_id, account_id),
     UNIQUE KEY uk_iam_tenant_member_domain (tenant_id, id),
     KEY idx_iam_tenant_member_status (tenant_id, status, id),
+    KEY idx_iam_tenant_member_version (tenant_id, version),
+    KEY idx_iam_tenant_member_name (tenant_id, display_name),
     KEY idx_iam_tenant_member_account (account_id, status),
     CONSTRAINT fk_iam_tenant_member_account FOREIGN KEY (account_id) REFERENCES iam_account (id),
     CONSTRAINT fk_iam_tenant_member_tenant FOREIGN KEY (tenant_id) REFERENCES iam_tenant (id),
@@ -242,11 +245,13 @@ CREATE TABLE IF NOT EXISTS iam_security_mutation (
     lease_fence BIGINT UNSIGNED NOT NULL COMMENT '禁止迟到工作者写入的执行代次',
     lease_until DATETIME(6) NOT NULL COMMENT 'UTC执行租约截止',
     deadline DATETIME(6) NOT NULL COMMENT 'UTC业务执行硬截止，不能自动解除Auth阻断',
+    auth_retain_until DATETIME(6) NULL COMMENT 'UTC双方确认后允许物理回收的最早时刻，空值持续保护',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT 'UTC登记时间',
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT 'UTC最后变更时间',
     PRIMARY KEY (id),
     UNIQUE KEY uq_security_mutation_digest (request_digest),
     KEY ix_security_mutation_expiry (status,lease_until,id),
+    KEY ix_mutation_confirmed (status,auth_retain_until,id),
     KEY ix_security_mutation_account (account_id,created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='安全变更跨库恢复的本地事务结果';
 
@@ -1072,6 +1077,7 @@ CREATE TABLE IF NOT EXISTS fw_security_account_lock_state (
   user_type       VARCHAR(20)  NOT NULL DEFAULT '0' COMMENT '安全用户类型，对应UserTypeEnum：0系统账号、1会员账号',
 
   -- 锁定状态
+  pending_auto_lock_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT '待应用的自动锁定变更ID',
   locked          TINYINT(1)   NOT NULL DEFAULT 0     COMMENT '是否锁定（0-否 1-是）',
   lock_type       VARCHAR(20)  DEFAULT NULL            COMMENT '锁定类型（MANUAL-手动 AUTO-自动）',
   lock_reason_code   VARCHAR(50)  DEFAULT NULL         COMMENT '锁定原因代码',
@@ -1095,7 +1101,8 @@ CREATE TABLE IF NOT EXISTS fw_security_account_lock_state (
 
   PRIMARY KEY (id),
   UNIQUE KEY uk_user_id_type (user_id, user_type)       COMMENT '用户ID + 用户类型联合唯一',
-  KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + 到期时间索引（自动解锁任务使用）'
+  KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + 到期时间索引（自动解锁任务使用）',
+  KEY idx_pending_auto_lock (pending_auto_lock_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='账号锁定状态表；所属模块：ingot-security-account-adapter';
 
 -- ====================================================================
@@ -1104,7 +1111,7 @@ CREATE TABLE IF NOT EXISTS fw_security_account_lock_state (
 CREATE TABLE IF NOT EXISTS `fw_security_password_history` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '安全框架密码历史环形缓冲记录标识；数据库自增',
   `user_id` BIGINT NOT NULL COMMENT '安全框架全局用户ID；同用户按sequence_number维护环形历史',
-  `password_hash` VARCHAR(255) NOT NULL COMMENT '不可逆密码哈希，禁止作为响应明文返回',
+  `password_hash` VARCHAR(300) NOT NULL COMMENT '不可逆密码哈希，禁止作为响应明文返回',
   `sequence_number` INT NOT NULL COMMENT '序号（用于环形缓冲，从1开始）',
   `version` bigint NOT NULL DEFAULT '1' COMMENT '记录乐观锁版本；变更时按所属业务事务递增',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间点，UTC',
@@ -1113,22 +1120,6 @@ CREATE TABLE IF NOT EXISTS `fw_security_password_history` (
   UNIQUE KEY `uk_user_sequence` (`user_id`, `sequence_number`),
   KEY `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='密码历史记录（环形缓冲）；所属模块：ingot-security-credential-data';
-
-CREATE TABLE IF NOT EXISTS `fw_security_password_expiration` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '安全框架密码过期状态记录标识；数据库自增',
-  `user_id` BIGINT NOT NULL COMMENT '安全框架全局用户ID，唯一对应一份密码过期状态',
-  `last_changed_at` DATETIME NOT NULL COMMENT '最后修改密码时间；时间点按UTC保存',
-  `expires_at` DATETIME NOT NULL COMMENT '到期时间点，UTC',
-  `force_change` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否强制修改（0-否 1-是）',
-  `grace_login_remaining` INT NOT NULL DEFAULT 0 COMMENT '剩余宽限登录次数',
-  `next_warning_at` DATETIME NULL COMMENT '下次提醒时间；时间点按UTC保存',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间点，UTC',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间点，UTC',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_user_id` (`user_id`),
-  KEY `idx_expires_at` (`expires_at`),
-  KEY `idx_next_warning_at` (`next_warning_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='密码过期信息；所属模块：ingot-security-credential-data';
 
 -- ====================================================================
 -- Source: ingot-framework/ingot-security/ingot-security-event-store-mysql/src/main/resources/sql/ingot-security-event-store-mysql/schema.sql
@@ -3818,8 +3809,8 @@ SET time_zone = '+00:00';
 
 START TRANSACTION;
 
-INSERT INTO iam_account (id, username, password_hash, enabled, must_change_password)
-SELECT 900001, 'platform', '{bcrypt}$2a$10$e0mQjX7rHBoEYe1nOiOcQuhl2hFOhYW4gAczT9NyAJYsXMsvBMgk6', TRUE, TRUE
+INSERT INTO iam_account (id, username, password_hash, enabled, must_change_password, password_changed_at)
+SELECT 900001, 'platform', '{bcrypt}$2a$10$e0mQjX7rHBoEYe1nOiOcQuhl2hFOhYW4gAczT9NyAJYsXMsvBMgk6', TRUE, TRUE, UTC_TIMESTAMP(6)
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM iam_account);
 

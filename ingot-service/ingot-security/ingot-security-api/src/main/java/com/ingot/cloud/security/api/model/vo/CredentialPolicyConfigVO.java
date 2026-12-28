@@ -19,7 +19,7 @@ public class CredentialPolicyConfigVO implements Serializable {
     private Long id;
 
     /**
-     * 策略类型: STRENGTH(强度): 1, EXPIRATION(过期): 2, HISTORY(历史): 3
+     * 策略类型与 CredentialPolicyType 一致，1 强度、2 历史、3 过期、4 初始密码。
      */
     private String policyType;
 

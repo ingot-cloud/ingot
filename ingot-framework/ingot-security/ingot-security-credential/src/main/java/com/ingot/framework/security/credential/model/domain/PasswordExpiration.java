@@ -38,6 +38,7 @@ public class PasswordExpiration implements Serializable {
     /**
      * 密码过期时间
      */
+    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
     private LocalDateTime expiresAt;
 
     /**
@@ -53,6 +54,7 @@ public class PasswordExpiration implements Serializable {
     /**
      * 下次提醒时间
      */
+    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
     private LocalDateTime nextWarningAt;
 
     /**

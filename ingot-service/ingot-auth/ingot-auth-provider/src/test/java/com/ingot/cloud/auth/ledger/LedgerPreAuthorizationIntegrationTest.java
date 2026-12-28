@@ -86,4 +86,19 @@ class LedgerPreAuthorizationIntegrationTest extends LedgerMysqlFixture {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request)); return request;
     }
     private SecurityContext context() { var value = SecurityContextHolder.createEmptyContext(); value.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities())); return value; }
+
+    @Test void passwordDecisionSurvivesPreauthorizationRestartAndRejectsClientOverrides() {
+        var request = request();
+        var marker = "reserve|2020-01-01T00:00:00Z|" + "a".repeat(64) + "|-";
+        var admission = new LedgerCredentialAdmission(ledger);
+        var iam = user.toBuilder().meta(Map.of(com.ingot.framework.commons.model.security.CredentialGrace.META, marker)).build();
+        admission.verifiedPassword(iam, admission.capture(iam));
+        new LedgerPreAuthorizationSessions(ledger).saveContext(context(), request, new MockHttpServletResponse());
+        var next = request();
+        next.addParameter(LedgerCredentialAdmission.WINDOW, "current");
+        assertNotNull(new LedgerPreAuthorizationSessions(store(INCARNATION, true)).loadDeferredContext(next).get());
+        assertEquals(marker, LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.WINDOW));
+        admission.verified(iam, admission.capture(iam));
+        assertNull(LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.WINDOW));
+    }
 }

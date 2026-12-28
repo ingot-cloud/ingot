@@ -1,5 +1,16 @@
 package com.ingot.cloud.auth.ledger;
 
+import org.mockito.Mockito;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
+import com.ingot.framework.commons.model.security.CredentialGrace;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.*;
@@ -39,8 +50,8 @@ import static org.mockito.ArgumentMatchers.*;
  */
 class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     private RegisteredClient client;
-    private LedgerAuthorizations authorizations;
-    private LedgerBffTransactions bff;
+    LedgerAuthorizations authorizations;
+    LedgerBffTransactions bff;
     private LedgerSwitchIssuance switches;
     private StrictOrganizationTokenVerifier verifier;
     private RemoteIamOrganizationService iam;
@@ -55,7 +66,12 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         newBinding();
     }
 
-    private void connectBff() {
+    boolean compactWriter() { return false; }
+
+    String appId = BffConstants.APP_TENANT;
+    AuthorizationDomain domain = AuthorizationDomain.TENANT;
+
+    void connectBff() {
         client = RegisteredClient.withId("registered").clientId("client").scope("system")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.NONE).authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri("https://example.test/callback").build();
@@ -87,8 +103,68 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         var issuer = new OrganizationTokenIssuer(clients, generator, authorizations, new LedgerOnlineTokens(authorizations),
                 AuthorizationServerSettings.builder().issuer("https://auth.example.test").build());
         switches = new LedgerSwitchIssuance(ledger, authorizations, verifier, iam, issuer);
-        settings = new LedgerBffSettings(Map.of(BffConstants.APP_TENANT, new LedgerBffSettings.App("client", AuthorizationDomain.TENANT)), 5, 600, 60, 120);
+        settings = new LedgerBffSettings(Map.of(appId, new LedgerBffSettings.App("client", domain)), 5, 600, 60, 120,
+                compactWriter() ? Set.of(appId) : Set.of());
         bff = new LedgerBffTransactions(ledger, authorizations, switches, verifier, iam, settings);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "P3_REDIS_PORT", matches = "[0-9]+")
+    void disablingProducerDrainsOnlyExistingWorkAndDoesNotAffectIdentity() {
+        var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("P3_REDIS_PORT")));
+        factory.afterPropertiesSet();
+        try {
+            var redis = Mockito.spy(new StringRedisTemplate(factory));
+            var codec = new LedgerAuthorizationCodec(new InMemoryRegisteredClientRepository(client));
+            var projections = new LedgerProjections(ledger, authorizations, codec, redis, INCARNATION);
+            var worker = new LedgerReconciler(ledger, authorizations, bff, codec, null, null, projections);
+            assertTrue(new LedgerProperties().isProjectionWritesEnabled());
+            var baselineKeys = exerciseIdentity();
+            int pending = projectionCount("PENDING");
+            assertTrue(pending > 0);
+            authorizations.setProjectionWritesEnabled(false);
+            worker.reconcileProjections();
+            assertEquals(0, projectionCount("PENDING"));
+            assertEquals(0, projectionCount("RUNNING"));
+            assertEquals(pending, projectionCount("DONE"));
+            long writes = projectionWrites(redis);
+            assertEquals(pending, writes);
+            baselineKeys.forEach(key -> assertTrue(redis.hasKey(key)));
+
+            newBinding();
+            var disabledKeys = exerciseIdentity();
+            worker.reconcileProjections();
+            assertEquals(pending, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM auth_security_outbox WHERE outbox_channel='PROJECTION'", Integer.class));
+            assertEquals(writes, projectionWrites(redis));
+            disabledKeys.forEach(key -> assertFalse(redis.hasKey(key)));
+            System.out.printf("projection baseline rows=%d writes=%d, disabled rows=0 writes=0%n", pending, writes);
+        } finally {
+            factory.destroy();
+        }
+    }
+
+    private List<String> exerciseIdentity() {
+        var first = login("2", "1");
+        var next = finish(prepareSwitch(first, "3"));
+        assertTrue(authorizations.resolveAccessToken(next.getAccessToken(), next.getSid()).isPresent());
+        assertTrue(authorizations.resolveAccessToken(first.getAccessToken(), first.getSid()).isEmpty());
+        assertTrue(logout(next).isAccepted());
+        assertNull(readCookie(next));
+        assertTrue(authorizations.resolveAccessToken(next.getAccessToken(), next.getSid()).isEmpty());
+        String prefix = LedgerProjections.KEY_PREFIX + "{" + first.getAppId() + "}:projection:" + INCARNATION + ":";
+        return List.of(prefix + first.getTransactionId(), prefix + next.getTransactionId());
+    }
+
+    private int projectionCount(String status) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE outbox_channel='PROJECTION' AND status=?",
+                Integer.class, status);
+    }
+
+    private long projectionWrites(StringRedisTemplate redis) {
+        return Mockito.mockingDetails(redis).getInvocations().stream()
+                .filter(call -> call.getMethod().getName().equals("execute") && call.getArgument(0) instanceof RedisScript<?>)
+                .count();
     }
 
     @Test
@@ -148,18 +224,29 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     @Test
     void actualTokenMustBelongToSameCookieRootAppAndGeneration() {
         var session = login("2", "1");
-        var sid = session.getSid();
         var app = session.getAppId();
         var root = session.getRootId();
+        var operation = session.getTransactionId();
         long generation = session.getGeneration();
         ledger.transaction(tx -> {
             Instant deadline = tx.now().plusSeconds(60);
-            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, deadline).isPresent());
-            assertTrue(authorizations.currentBff(tx, sid, app, random(), generation, deadline).isEmpty());
-            assertTrue(authorizations.currentBff(tx, sid, "another-app", root, generation, deadline).isEmpty());
-            assertTrue(authorizations.currentBff(tx, sid, app, root, generation + 1, deadline).isEmpty());
-            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, tx.now()).isEmpty());
-            assertTrue(authorizations.currentBff(tx, sid, app, root, generation, null).isEmpty());
+            String digest = tx.digest("bff-binding:" + app, session.getBindingId());
+            assertTrue(authorizations.currentBff(tx, session, digest, deadline).isPresent());
+            session.setRootId(random());
+            assertTrue(authorizations.currentBff(tx, session, digest, deadline).isEmpty());
+            session.setRootId(root);
+            session.setAppId("another-app");
+            assertTrue(authorizations.currentBff(tx, session, digest, deadline).isEmpty());
+            session.setAppId(app);
+            session.setGeneration(generation + 1);
+            assertTrue(authorizations.currentBff(tx, session, digest, deadline).isEmpty());
+            session.setGeneration(generation);
+            session.setTransactionId(random());
+            assertTrue(authorizations.currentBff(tx, session, digest, deadline).isEmpty());
+            session.setTransactionId(operation);
+            assertTrue(authorizations.currentBff(tx, session, random(), deadline).isEmpty());
+            assertTrue(authorizations.currentBff(tx, session, digest, tx.now()).isEmpty());
+            assertTrue(authorizations.currentBff(tx, session, digest, null).isEmpty());
             return null;
         });
     }
@@ -278,12 +365,12 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         }
     }
 
-    private FileSession.Request fileRequest(BffSession value,String device,String version) {
+    FileSession.Request fileRequest(BffSession value,String device,String version) {
         return new FileSession.Request(UUID.randomUUID().toString(), BffConstants.APP_TENANT, "https://example.test",
                 "GET", "/api/file/v1/operations/123", null, value.getSessionId(),version,"127.0.0.1","lab",device);
     }
 
-    private FileSession.Result fileRead(FileSession.Request request) {
+    FileSession.Result fileRead(FileSession.Request request) {
         return bff.fileSession(request,(token,online) -> new AuthorityIdentity(online.getSid(), online.getUserId(),
                 online.getTenantId(), online.getClientId(),null,null,online.getUserType(),null,
                 null,null,online.getIssuedAt(),online.getExpiresAt(),online.getSessionBinding()));
@@ -722,17 +809,17 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         assertTrue(bff.execute(late).isAccepted()); assertNotNull(readCookie(fresh));
     }
 
-    private void newBinding() {
-        binding = new AuthBinding(); binding.setAppId(BffConstants.APP_TENANT); binding.setBindingId(random()); binding.setCsrfToken(random());
+    void newBinding() {
+        binding = new AuthBinding(); binding.setAppId(appId); binding.setBindingId(random()); binding.setCsrfToken(random());
         var request = command(BffLedgerAction.CREATE_BINDING); request.setBinding(binding); assertTrue(bff.execute(request).isAccepted());
     }
     private BffLedgerCommand recoveryCommand(BffSession current) {
         var request = command(BffLedgerAction.getEnum("RECOVER_SESSION")); request.setId(current.getSessionId()); request.setContextVersion(current.getTransactionId());
         return request;
     }
-    private BffSession recover(BffSession current) { return bff.execute(recoveryCommand(current)).getSession(); }
+    BffSession recover(BffSession current) { return bff.execute(recoveryCommand(current)).getSession(); }
 
-    private Prepared unknownLogin() {
+    Prepared unknownLogin() {
         var pending = prepareLogin("2", "1", null); var value = pending.transaction();
         var transition = command(BffLedgerAction.TRANSITION); transition.setTransaction(value);
         transition.setExpectedVersion(value.getVersion()); transition.setExpectedStage(value.getStage());
@@ -740,25 +827,91 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         bff.execute(transition);
         return pending;
     }
-    private BffSession login(String tenant, String account) {
+    BffSession login(String tenant, String account) {
         return login(tenant, account, null);
     }
-    private BffSession login(String tenant, String account, Instant registeredDeadline) {
+    BffSession login(String tenant, String account, Instant registeredDeadline) {
         var candidate = prepareLogin(tenant, account, registeredDeadline);
         BffSession accepted = finish(candidate);
         var confirm = command(BffLedgerAction.CONFIRM); confirm.setSession(accepted); assertTrue(bff.execute(confirm).isAccepted());
         return accepted;
     }
-    private Prepared prepareLogin(String tenant, String account, Instant registeredDeadline) {
+    Prepared prepareLogin(String tenant, String account, Instant registeredDeadline) {
         return prepareLogin(tenant,account,registeredDeadline,null);
     }
 
-    private Prepared prepareLogin(String tenant, String account, Instant registeredDeadline, String device) {
-        var tx = new LoginTransaction(); tx.setTransactionId(random()); tx.setAppId(BffConstants.APP_TENANT); tx.setDomain(AuthorizationDomain.TENANT);
-        tx.setBindingId(binding.getBindingId()); tx.setStage(BffLoginStage.LOGIN); tx.setState(random()); tx.setCodeVerifier(random()); tx.setExpiresAt(Instant.now().plusSeconds(600).getEpochSecond());
-        var create = command(BffLedgerAction.CREATE_TRANSACTION); create.setTransaction(tx); tx = bff.execute(create).getTransaction();
-        tx = claim(tx);
-        var user = InUser.stateless(Long.valueOf(account), Long.valueOf(tenant), "client", "0", "0", "account", List.of(), List.of(Long.parseLong(tenant) * 10 + 1), Map.of())
+    @Test
+    void onlyEnforcedCleanupClosesProvenAbandonedLoginBeforeDeletingTheChain() {
+        var stale = createLogin(Instant.now().minusSeconds(10 * 86400L));
+        var id = stale.getTransactionId();
+        String bindingId = ledger.digest("bff-binding:" + appId, binding.getBindingId());
+        String state = ledger.digest(LedgerTokenKind.BFF_STATE.getValue(), stale.getState());
+        var retention = new SecurityRetentionProperties();
+        retention.setMode(SecurityRetentionProperties.Mode.OBSERVE);
+        var cleaner = new LedgerRetention(ledger, retention, bff);
+        cleaner.clean();
+        assertEquals(BffLoginStage.LOGIN.getValue(), loginStage(id));
+        enableChainCleanup(retention);
+        cleaner.clean();
+        assertEquals(BffLoginStage.EXPIRED.getValue(), loginStage(id));
+        ledger.transaction(tx -> {
+            var row = tx.read(LedgerTable.BINDING, bindingId, true).orElseThrow();
+            assertTrue(tx.compareAndSet(LedgerTable.BINDING, row.version(), new LedgerEntry(bindingId,
+                    row.version() + 1, tx.now().minusSeconds(8 * 86400L), row.payload(), row.fields())));
+            return null;
+        });
+        cleaner.clean();
+        assertFalse(retention.paused());
+        ledger.transaction(tx -> {
+            assertTrue(tx.read(LedgerTable.OPERATION, id, false).isEmpty());
+            assertTrue(tx.read(LedgerTable.TOKEN, state, false).isEmpty());
+            assertTrue(tx.read(LedgerTable.BINDING, bindingId, false).isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void expiredLoginWithoutMatchingStateAndUnknownIssuedCandidateStayProtected() {
+        var unknown = unknownLogin();
+        var pendingId = unknown.transaction().getTransactionId();
+        expire(LedgerTable.OPERATION, pendingId);
+        var stale = createLogin(Instant.now().minusSeconds(120));
+        expire(LedgerTable.TOKEN, ledger.digest(LedgerTokenKind.BFF_STATE.getValue(), stale.getState()));
+        var live = createLogin(Instant.now().plusSeconds(120));
+        var retention = new SecurityRetentionProperties();
+        enableChainCleanup(retention);
+        new LedgerRetention(ledger, retention, bff).clean();
+        assertFalse(retention.paused());
+        assertEquals(BffLoginStage.LOGIN.getValue(), loginStage(live.getTransactionId()));
+        assertEquals(BffLoginStage.LOGIN.getValue(), loginStage(stale.getTransactionId()));
+        assertEquals(BffLoginStage.UNKNOWN.getValue(), loginStage(pendingId));
+    }
+
+    private void enableChainCleanup(SecurityRetentionProperties retention) {
+        retention.setMode(SecurityRetentionProperties.Mode.ENFORCE);
+        retention.setProofWritesEnabled(true);
+        retention.setEnabled(Set.of(SecurityRetentionProperties.Kind.CHAIN));
+        retention.setCutoverAt(Instant.now());
+        retention.afterPropertiesSet();
+    }
+
+    private String loginStage(String id) {
+        return ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false)
+                .orElseThrow().fields().get(LedgerField.STATUS));
+    }
+
+    private LoginTransaction createLogin(Instant expiresAt) {
+        var tx = new LoginTransaction(); tx.setTransactionId(random()); tx.setAppId(appId); tx.setDomain(domain);
+        tx.setBindingId(binding.getBindingId()); tx.setStage(BffLoginStage.LOGIN);
+        tx.setState(random()); tx.setCodeVerifier(random()); tx.setExpiresAt(expiresAt.getEpochSecond());
+        var create = command(BffLedgerAction.CREATE_TRANSACTION);
+        create.setTransaction(tx);
+        return bff.execute(create).getTransaction();
+    }
+
+    Prepared prepareLogin(String tenant, String account, Instant registeredDeadline, String device) {
+        var tx = claim(createLogin(Instant.now().plusSeconds(600)));
+        var user = InUser.stateless(Long.valueOf(account), tenant == null ? null : Long.valueOf(tenant), "client", "0", "0", "account", List.of(), departments(tenant), Map.of())
                 .toBuilder().authorizationContext(identity(account, tenant).context()).build();
         var principal = UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
         String sid = UUID.randomUUID().toString(); String code = random(); Instant now = Instant.now();
@@ -769,6 +922,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
                 .attribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE, new LedgerCredentialAdmission(ledger).capture(user))
                 .attribute(OAuth2AuthorizationRequest.class.getName(), request)
                 .token(new OAuth2AuthorizationCode(code, now, now.plusSeconds(300))).build());
+        if (sampling) sampleStorage("code", tx.getTransactionId());
         var base = authorizations.findByToken(code, new OAuth2TokenType(OAuth2ParameterNames.CODE));
         Instant cutoff = Instant.ofEpochSecond(((Number) base.getAttribute(AbsoluteTokenExpiry.ATTRIBUTE)).longValue());
         var result = preliminary(tx, tenant, registeredDeadline == null ? cutoff : registeredDeadline); result.setSid(sid);
@@ -778,12 +932,14 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         cutoff = Instant.ofEpochSecond(((Number) base.getAttribute(AbsoluteTokenExpiry.ATTRIBUTE)).longValue());
         String access = "login-access-" + UUID.randomUUID();
         var codeToken = base.getToken(OAuth2AuthorizationCode.class).getToken();
-        authorizations.save(OAuth2Authorization.from(base).token(codeToken, metadata -> metadata.put(OAuth2Authorization.Token.INVALIDATED_METADATA_NAME, true))
-                .token(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, access, now, cutoff, Set.of("system"))).build());
+        var exchange = OAuth2Authorization.from(base).token(codeToken, metadata -> metadata.put(OAuth2Authorization.Token.INVALIDATED_METADATA_NAME, true))
+                .token(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, access, now, cutoff, Set.of("system")));
+        if (withRefresh) exchange.refreshToken(new OAuth2RefreshToken(random(), now, cutoff));
+        authorizations.save(exchange.build());
         result.setAccessToken(access);
         return new Prepared(tx, result);
     }
-    private Prepared prepareSwitch(BffSession source, String tenant) {
+    Prepared prepareSwitch(BffSession source, String tenant) {
         var tx = new LoginTransaction(); tx.setTransactionId(random()); tx.setAppId(BffConstants.APP_TENANT); tx.setDomain(AuthorizationDomain.TENANT);
         tx.setBindingId(binding.getBindingId()); tx.setKind(BffTransactionKind.ORGANIZATION_SWITCH); tx.setStage(BffLoginStage.LOGIN);
         tx.setSourceSessionId(source.getSessionId()); tx.setSourceSid(source.getSid()); tx.setSourceContextVersion(source.getTransactionId()); tx.setSourceUserId(source.getUserId());
@@ -799,7 +955,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         result.setAccessToken(issued.accessToken()); result.setRefreshToken(issued.refreshToken());
         return new Prepared(tx, result);
     }
-    private BffSession finish(Prepared item) {
+    BffSession finish(Prepared item) {
         var request = command(BffLedgerAction.COMMIT); request.setTransaction(item.transaction()); request.setSession(item.session());
         return bff.execute(request).getSession();
     }
@@ -814,14 +970,17 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     }
     private BffSession preliminary(LoginTransaction tx, String tenant, Instant cutoff) {
         var value = new BffSession(); value.setAppId(tx.getAppId()); value.setBindingId(tx.getBindingId()); value.setTransactionId(tx.getTransactionId());
-        value.setSessionId(tx.getResultSessionId()); value.setClientId("client"); value.setDomain(AuthorizationDomain.TENANT.getValue()); value.setTenantId(tenant); value.setExpiresAt(cutoff.getEpochSecond());
+        value.setSessionId(tx.getResultSessionId()); value.setClientId("client"); value.setDomain(domain.getValue()); value.setTenantId(tenant); value.setExpiresAt(cutoff.getEpochSecond());
         return value;
     }
     private BffLedgerResult logout(BffSession original) { var request = command(BffLedgerAction.LOGOUT); request.setContextVersion(original.getTransactionId()); return bff.execute(request); }
-    private BffSession readCookie(BffSession original) { var request = command(BffLedgerAction.READ_SESSION); request.setId(original.getSessionId()); return bff.execute(request).getSession(); }
-    private BffLedgerCommand command(BffLedgerAction action) { var value = new BffLedgerCommand(); value.setAction(action); value.setAppId(BffConstants.APP_TENANT); value.setBindingId(binding == null ? null : binding.getBindingId()); return value; }
-    private OrganizationIdentity identity(String account, String tenant) { return new OrganizationIdentity(new AuthorizationContext(AuthorizationDomain.TENANT, tenant, account, "member-" + tenant), "account", List.of(Long.parseLong(tenant) * 10 + 1)); }
-    private String random() { byte[] value = new byte[32]; new java.security.SecureRandom().nextBytes(value); return Base64.getUrlEncoder().withoutPadding().encodeToString(value); }
+    BffSession readCookie(BffSession original) { var request = command(BffLedgerAction.READ_SESSION); request.setId(original.getSessionId()); return bff.execute(request).getSession(); }
+    BffLedgerCommand command(BffLedgerAction action) { var value = new BffLedgerCommand(); value.setAction(action); value.setAppId(appId); value.setBindingId(binding == null ? null : binding.getBindingId()); return value; }
+    private List<Long> departments(String tenant) {
+        return tenant == null ? List.of() : List.of(Long.parseLong(tenant) * 10 + 1);
+    }
+    private OrganizationIdentity identity(String account, String tenant) { return new OrganizationIdentity(new AuthorizationContext(domain, tenant, account, "member-" + tenant), "account", departments(tenant)); }
+    String random() { byte[] value = new byte[32]; new java.security.SecureRandom().nextBytes(value); return Base64.getUrlEncoder().withoutPadding().encodeToString(value); }
 
     /**
      * <p>已签但尚未激活的固定BFF操作。</p>
@@ -830,5 +989,146 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
      * @author jy
      * @since 1.0.0
      */
-    private record Prepared(LoginTransaction transaction, BffSession session) { }
+    record Prepared(LoginTransaction transaction, BffSession session) { }
+
+    @Test void passwordGraceOnlyAtLoginCommitAndNeverOnRecoveryOrSwitch() {
+        var peer = mock(SecurityMutationTransport.class);
+        authorizations.setGrace(new LedgerPasswordGrace(ledger, peer));
+        Mockito.when(peer.reserve(Mockito.any())).thenAnswer(call -> {
+            CredentialGrace.Request req = call.getArgument(0);
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return new CredentialGrace.Reply(req.digest(), "RESERVED");
+        });
+        var candidate = graceCandidate();
+        Mockito.verifyNoInteractions(peer);
+        var result = finish(candidate);
+        assertEquals(result.getSid(), recover(result).getSid());
+        assertEquals(result.getSid(), finish(candidate).getSid());
+        finish(prepareSwitch(result, "3"));
+        Mockito.verify(peer).reserve(Mockito.any());
+    }
+
+    private Prepared graceCandidate() {
+        Prepared candidate;
+        try {
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+            LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.WINDOW,
+                    "reserve|2020-01-01T00:00:00Z|" + "c".repeat(64) + "|-");
+            candidate = prepareLogin("2", "1", null);
+        } finally { RequestContextHolder.resetRequestAttributes(); }
+        return candidate;
+    }
+
+    @Test void lostGraceReservationRetriesOriginalRequestAfterUnknownTransition() {
+        var peer = mock(SecurityMutationTransport.class);
+        authorizations.setGrace(new LedgerPasswordGrace(ledger, peer));
+        var attempts = new ArrayList<CredentialGrace.Request>();
+        when(peer.reserve(any())).thenAnswer(call -> {
+            CredentialGrace.Request req = call.getArgument(0);
+            attempts.add(req);
+            if (attempts.size() == 1) throw new IllegalStateException("lost response");
+            return new CredentialGrace.Reply(req.digest(), "RESERVED");
+        });
+        var candidate = graceCandidate();
+        assertThrows(IllegalStateException.class, () -> finish(candidate));
+        var value = candidate.transaction();
+        var transition = command(BffLedgerAction.TRANSITION);
+        transition.setExpectedVersion(value.getVersion());
+        transition.setExpectedStage(value.getStage());
+        value.setVersion(value.getVersion() + 1);
+        value.setStage(BffLoginStage.UNKNOWN);
+        transition.setTransaction(value);
+        assertEquals(BffLoginStage.UNKNOWN, bff.execute(transition).getTransaction().getStage());
+        bff.completeCandidate(value.getTransactionId());
+        assertEquals(2, attempts.size());
+        assertEquals(attempts.getFirst(), attempts.getLast());
+        assertEquals(candidate.session().getSid(), recover(candidate.session()).getSid());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE id LIKE 'grace:%'", Integer.class));
+    }
+
+    boolean withRefresh;
+    private boolean sampling;
+    private long startStatements, startWrites, startPosition;
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "P5_SAMPLES", matches = "true")
+    void syntheticStorageAndReadSample() {
+        startStatements = statements();
+        startWrites = writes();
+        startPosition = binlog();
+        sampling = true;
+        var first = login("2", "1");
+        sampleStorage("login", first.getTransactionId());
+        var current = finish(prepareSwitch(first, "3"));
+        sampleStorage("switch", current.getTransactionId());
+        var confirm = command(BffLedgerAction.CONFIRM);
+        confirm.setId(current.getSessionId());
+        assertTrue(bff.execute(confirm).isAccepted());
+        for (int i = 0; i < 20; i++) assertNotNull(readCookie(current));
+        long statements = statements();
+        long[] times = new long[200];
+        for (int i = 0; i < times.length; i++) {
+            long start = System.nanoTime();
+            assertNotNull(readCookie(current));
+            times[i] = (System.nanoTime() - start) / 1000;
+        }
+        long sql = statements() - statements;
+        assertTrue(sql > 0, "Use an isolated MySQL with space in performance_schema digest summaries");
+        java.util.Arrays.sort(times);
+        System.out.printf("P5 read sql=%d total=%d p95_us=%d p99_us=%d%n", sql, times.length, times[189], times[197]);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "P5_SAMPLES", matches = "true")
+    void syntheticLoginLatency() {
+        long[] times = new long[100];
+        for (int i = -5; i < times.length; i++) {
+            long start = System.nanoTime();
+            newBinding();
+            var result = login("2", Integer.toString(1000 + i));
+            if (i >= 0) times[i] = (System.nanoTime() - start) / 1000;
+            assertNotNull(result);
+        }
+        Arrays.sort(times);
+        System.out.printf("P5 login n=%d p95_us=%d p99_us=%d%n", times.length, times[94], times[98]);
+        for (var table : LedgerTable.values()) admin.execute("ANALYZE TABLE " + database + "." + table.getValue());
+        var size = admin.queryForMap("SELECT SUM(DATA_LENGTH) AS data_bytes, SUM(INDEX_LENGTH) AS index_bytes "
+                + "FROM information_schema.TABLES WHERE TABLE_SCHEMA=?", database);
+        System.out.printf("P5 physical data=%s indexes=%s%n", size.get("data_bytes"), size.get("index_bytes"));
+    }
+
+    private long binlog() {
+        return ((Number) admin.queryForMap("SHOW BINARY LOG STATUS").get("Position")).longValue();
+    }
+
+    private long writes() {
+        return admin.queryForObject("SELECT COALESCE(SUM(COUNT_STAR),0) FROM performance_schema.events_statements_summary_by_digest "
+                + "WHERE SCHEMA_NAME=? AND DIGEST_TEXT REGEXP '^(INSERT|UPDATE|DELETE|REPLACE)'", Long.class, database);
+    }
+
+    private long statements() {
+        return admin.queryForObject("SELECT COALESCE(SUM(COUNT_STAR),0) FROM performance_schema.events_statements_summary_by_digest "
+                + "WHERE SCHEMA_NAME=?", Long.class, database);
+    }
+
+    private void sampleStorage(String phase, String operation) {
+        long count = statements();
+        long bytes = 0, rows = 0;
+        for (LedgerTable table : LedgerTable.values()) {
+            if (table == LedgerTable.CONTROL) continue;
+            var values = admin.queryForMap("SELECT COUNT(*) AS n, COALESCE(SUM(OCTET_LENGTH(payload)),0) AS size FROM "
+                    + database + "." + table.getValue());
+            rows += ((Number) values.get("n")).longValue();
+            bytes += ((Number) values.get("size")).longValue();
+        }
+        var op = admin.queryForObject("SELECT OCTET_LENGTH(payload) FROM " + database + ".auth_security_operation WHERE id=?", Long.class, operation);
+        var cookie = admin.queryForObject("SELECT COALESCE(SUM(OCTET_LENGTH(payload)),0) FROM " + database
+                + ".auth_security_token WHERE token_type='bff_cookie' AND family_id=?", Long.class, operation);
+        var tasks = admin.queryForObject("SELECT COUNT(*) FROM " + database + ".auth_security_outbox", Long.class);
+        var projections = admin.queryForObject("SELECT COUNT(*) FROM " + database
+                + ".auth_security_outbox WHERE outbox_channel='PROJECTION'", Long.class);
+        System.out.printf("P5 %s op=%d cookie=%d all=%d rows=%d tasks=%d projection=%d sql=%d writes=%d binlog=%d%n",
+                phase, op, cookie, bytes, rows, tasks, projections, count - startStatements, writes() - startWrites,
+                binlog() - startPosition);
+    }
 }

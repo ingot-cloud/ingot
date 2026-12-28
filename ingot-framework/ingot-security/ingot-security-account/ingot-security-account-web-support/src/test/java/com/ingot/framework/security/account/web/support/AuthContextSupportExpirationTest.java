@@ -61,6 +61,7 @@ class AuthContextSupportExpirationTest {
             credentials, locks, lockPolicy, initialPasswords, accounts);
 
     AuthContextSupportExpirationTest() {
+        when(accounts.findById(USER_ID, UserTypeEnum.ADMIN)).thenReturn(Optional.of(account(false, ISSUED_AT)));
         when(credentials.validate(any())).thenReturn(PasswordCheckResult.pass());
         when(policyLoader.getInitialPasswordConfig()).thenReturn(InitialPasswordConfig.defaults());
         when(locks.findByUser(any(), any())).thenReturn(Optional.empty());
@@ -183,7 +184,7 @@ class AuthContextSupportExpirationTest {
     void missingOptionalDependenciesDoNotClearExistingDenial() {
         UserDetailsResponse result = response();
         result.setCredentialsNonExpired(false);
-        new AuthContextSupport(null, null, null, null, null).fill(result, USER_ID, UserTypeEnum.ADMIN);
+        new AuthContextSupport(null, null, null, null, null).fill(result, USER_ID, UserTypeEnum.APP);
         assertFalse(result.getCredentialsNonExpired());
         assertEquals(CredentialExpirationReason.UNKNOWN.getValue(), reason(result));
     }
@@ -193,28 +194,34 @@ class AuthContextSupportExpirationTest {
         UserDetailsResponse result = response();
         result.setMeta(Map.of(InUserMetaKeys.CREDENTIAL_EXPIRATION_REASON,
                 CredentialExpirationReason.INITIAL_PASSWORD_EXPIRED.getValue()));
-        new AuthContextSupport(null, null, null, null, null).fill(result, USER_ID, UserTypeEnum.ADMIN);
+        new AuthContextSupport(null, null, null, null, null).fill(result, USER_ID, UserTypeEnum.APP);
         assertTrue(result.getCredentialsNonExpired());
         assertTrue(result.getMeta().isEmpty());
     }
 
     @Test
-    void initialLookupFailureRetainsOrdinaryDenial() {
-        when(credentials.validate(any())).thenReturn(PasswordCheckResult.fail("ordinary", CredentialErrorCode.EXPIRED));
+    void initialLookupFailureStopsAdmission() {
         when(accounts.findById(USER_ID, UserTypeEnum.ADMIN)).thenThrow(new IllegalStateException("unavailable"));
-        UserDetailsResponse result = response();
-        support.fill(result, USER_ID, UserTypeEnum.ADMIN);
-        assertFalse(result.getCredentialsNonExpired());
-        assertEquals(CredentialExpirationReason.PASSWORD_EXPIRED.getValue(), reason(result));
+        assertUnavailable(support);
     }
 
     @Test
-    void credentialLookupFailurePreservesExistingExceptionAdmission() {
+    void credentialLookupFailureStopsAdmission() {
         when(credentials.validate(any())).thenThrow(new IllegalStateException("unavailable"));
-        UserDetailsResponse result = response();
-        support.fill(result, USER_ID, UserTypeEnum.ADMIN);
-        assertTrue(result.getCredentialsNonExpired());
-        assertNull(reason(result));
+        assertUnavailable(support);
+    }
+
+    @Test
+    void lockPendingOrRequiredPortMissingStopsAdmission() {
+        assertUnavailable(new AuthContextSupport(null, null, null, null, null));
+        when(locks.findByUser(USER_ID, UserTypeEnum.ADMIN))
+                .thenReturn(Optional.of(LockState.builder().pendingAutoLockId("fixture").build()));
+        assertUnavailable(support);
+    }
+
+    private void assertUnavailable(AuthContextSupport target) {
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
+                () -> target.fill(response(), USER_ID, UserTypeEnum.ADMIN));
     }
 
     @Test

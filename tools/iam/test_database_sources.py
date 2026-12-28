@@ -32,7 +32,7 @@ class DatabaseSourcesTest(unittest.TestCase):
 
     def test_framework_projection_stays_in_the_selected_database(self):
         statements = '\n'.join(read_source(path) for path in sources('frameworkSchemas'))
-        self.assertEqual(['fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration',
+        self.assertEqual(['fw_security_account_lock_state', 'fw_security_password_history',
                           'fw_security_event', 'fw_id_leaf_alloc',
                            'fw_file_operation', 'fw_file_binding', 'fw_file_reference', 'fw_file_outbox',
                            'fw_file_source_request', 'fw_file_nonce', 'fw_audit_outbox'],
@@ -42,7 +42,7 @@ class DatabaseSourcesTest(unittest.TestCase):
     def test_bundle_recreates_only_the_iam_database_before_creating_and_checks_seed_foreign_keys(self):
         bundle = render_bundle()
         tables = CREATE_TABLE.findall(bundle)
-        self.assertEqual(68, len(tables))
+        self.assertEqual(67, len(tables))
         self.assertEqual(len(tables), len(set(tables)))
         self.assertNotIn('iam_resource_field_policy', tables)
         self.assertIn('iam_field_policy', tables)

@@ -66,6 +66,11 @@ public class IamAccountEntity {
     @TableField("password_changed_at")
     private LocalDateTime passwordChangedAt;
 
+    /** 独立更新，不随账号资料回写，不暴露给接口。 */
+    @TableField(value = "password_grace_state", select = false, updateStrategy = FieldStrategy.NEVER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String passwordGraceState;
+
     /** 最近登录时间，UTC。 */
     @TableField("last_login_at")
     private LocalDateTime lastLoginAt;

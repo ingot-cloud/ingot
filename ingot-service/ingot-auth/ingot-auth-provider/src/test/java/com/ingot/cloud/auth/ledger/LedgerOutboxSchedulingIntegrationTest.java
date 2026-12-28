@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import com.ingot.cloud.auth.config.SecurityLedgerConfiguration;
+import com.ingot.framework.commons.model.security.SecurityMutationResult;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -125,6 +127,98 @@ class LedgerOutboxSchedulingIntegrationTest extends LedgerMysqlFixture {
         }
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void skippedExpiredLeaseIsRecheckedOnceWithoutSpinning(boolean holdThroughRetry) throws Exception {
+        var consumer = store(INCARNATION, true, true);
+        var meters = new SimpleMeterRegistry();
+        var misses = meters.counter("ingot.auth.outbox.unclaimed.scans", "queue", "SECURITY");
+        String id = "locked-expired";
+        ledger.transaction(tx -> {
+            var past = tx.now().minusSeconds(5);
+            var fields = Map.of(LedgerField.ROOT_ID, "fixture", LedgerField.STATUS, LedgerOutboxStatus.RUNNING.getValue(),
+                    LedgerField.LEASE_UNTIL, past.toString(), LedgerField.ATTEMPTS, "1",
+                    LedgerField.LEASE_FENCE, "1", LedgerField.AVAILABLE_AT, past.minusSeconds(30).toString());
+            assertTrue(tx.insert(LedgerTable.OUTBOX, new LedgerEntry(id, 0, null, "absent-session", fields)));
+            return null;
+        });
+        try (var scheduler = new LedgerOutboxScheduler(consumer, reconciler(consumer), meters);
+             var holder = dataSource.getConnection()) {
+            holder.setAutoCommit(false);
+            try (var lock = holder.prepareStatement("SELECT id FROM auth_security_outbox WHERE id=? FOR UPDATE")) {
+                lock.setString(1, id);
+                try (var row = lock.executeQuery()) { assertTrue(row.next()); }
+                scheduler.afterSingletonsInstantiated();
+                await(() -> misses.count() >= 1, 3_000);
+                if (holdThroughRetry) {
+                    await(() -> misses.count() >= 2, 800);
+                    // 第二次仍被占用时回到常规补扫间隔，持续冲突不能变成紧循环。
+                    Thread.sleep(300);
+                    assertEquals(2, misses.count());
+                }
+            } finally {
+                holder.rollback();
+            }
+            long released = System.nanoTime();
+            await(() -> done(id), 3_000);
+            long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - released);
+            System.out.printf("outbox-lock heldThroughRetry=%s afterReleaseMs=%d misses=%.0f%n",
+                    holdThroughRetry, millis, misses.count());
+            if (!holdThroughRetry) assertTrue(millis < 800, "短暂行锁不应再等整秒");
+            assertEquals(2, jdbc.queryForObject("SELECT attempts FROM auth_security_outbox WHERE id=?", Integer.class, id));
+            assertEquals(2, jdbc.queryForObject("SELECT lease_fence FROM auth_security_outbox WHERE id=?", Integer.class, id));
+        }
+    }
+
+    @Test
+    void firstScanFailureAfterIdleDoesNotInheritTheIdleDelay() throws Exception {
+        var registry = new SimpleMeterRegistry();
+        var consumer = org.mockito.Mockito.spy(reconciler(ledger));
+        org.mockito.Mockito.doThrow(new org.springframework.jdbc.CannotGetJdbcConnectionException(
+                        "test connection unavailable", new java.sql.SQLTransientConnectionException("test", "08001")))
+                .doCallRealMethod().when(consumer).processDue(org.mockito.Mockito.eq(LedgerOutboxQueue.SECURITY),
+                        org.mockito.Mockito.any());
+        var scans = registry.counter("ingot.auth.outbox.scans", "queue", "SECURITY");
+        var errors = registry.counter("ingot.auth.outbox.scan.errors", "queue", "SECURITY");
+        try (var scheduler = new LedgerOutboxScheduler(ledger, consumer, registry)) {
+            scheduler.afterSingletonsInstantiated();
+            // 等待空闲间隔升至 4 秒以上。故障发生在取走提交信号之后，恢复必须靠重新检查持久任务。
+            await(() -> scans.count() >= 3, 6_000);
+            ledger.transaction(tx -> { insert(tx, "idle-recovery", tx.now()); return null; });
+            await(() -> errors.count() == 1, 2_000);
+            await(() -> done("idle-recovery"), 2_500);
+            assertEquals(1, jdbc.queryForObject("SELECT attempts FROM auth_security_outbox WHERE id='idle-recovery'",
+                    Integer.class));
+        }
+    }
+
+    @Test
+    void repeatedScanFailuresBackOffEvenWhenAnotherCommitSignals() throws Exception {
+        var meters = new SimpleMeterRegistry();
+        var errors = meters.counter("ingot.auth.outbox.scan.errors", "queue", "SECURITY");
+        var consumer = org.mockito.Mockito.spy(reconciler(ledger));
+        var secondFailure = new AtomicLong();
+        var retry = new AtomicLong();
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("first"))
+                .doAnswer(call -> {
+                    secondFailure.set(System.nanoTime());
+                    throw new org.springframework.dao.DataAccessResourceFailureException("second");
+                }).doAnswer(call -> {
+                    retry.compareAndSet(0, System.nanoTime());
+                    return call.callRealMethod();
+                }).when(consumer).processDue(org.mockito.Mockito.eq(LedgerOutboxQueue.SECURITY), org.mockito.Mockito.any());
+        try (var scheduler = new LedgerOutboxScheduler(ledger, consumer, meters)) {
+            scheduler.afterSingletonsInstantiated();
+            ledger.transaction(tx -> { insert(tx, "first", tx.now()); return null; });
+            await(() -> errors.count() == 2, 4_000);
+            ledger.transaction(tx -> { insert(tx, "second", tx.now()); return null; });
+            await(() -> retry.get() != 0, 4_000);
+            assertTrue(retry.get() - secondFailure.get() >= TimeUnit.SECONDS.toNanos(2));
+            await(() -> done("first") && done("second"), 3_000);
+            assertEquals(2, errors.count());
+        }
+    }
+
     /** 只加载 Spring 定时任务基础设施，并给回退路径提供具名线程。 */
     @Configuration(proxyBeanMethods = false)
     @EnableScheduling
@@ -154,21 +248,32 @@ class LedgerOutboxSchedulingIntegrationTest extends LedgerMysqlFixture {
     @Test
     @EnabledIfEnvironmentVariable(named = "LEDGER_TEST_OUTBOX_BENCHMARK", matches = "true")
     void measureCommitToIdentityProcessing() throws Exception {
+        try (var pool = pool(8)) {
+            var store = store(INCARNATION, true, clusterMode(), pool);
+            measureImmediateTasks(store, new JdbcTemplate(pool));
+            System.out.printf("outbox-connections created=%d peak=%d%n", pool.getCreateCount(), pool.getActivePeak());
+        }
+    }
+
+    private void measureImmediateTasks(JdbcSecurityLedger store, JdbcTemplate verification) throws Exception {
         var started = new ArrayBlockingQueue<Long>(1);
         var mutations = mock(LedgerMutationFences.class);
-        when(mutations.reconcile(anyString())).thenAnswer(call -> {
+        // P4 把远端查询和持锁完成拆开。采样仍截止于首次进入远端查询，同时核验所有任务已提交 DONE。
+        var terminal = mock(SecurityMutationResult.class);
+        when(terminal.terminal()).thenReturn(true);
+        when(mutations.fetch(anyString())).thenAnswer(call -> {
             assertTrue(started.offer(System.nanoTime()));
-            return true;
+            return terminal;
         });
-        var reconciler = new LedgerReconciler(ledger, null, null, null, mutations, null, null);
+        var reconciler = new LedgerReconciler(store, null, null, null, mutations, null, null);
         long[] latencies = new long[1000];
         var registry = new SimpleMeterRegistry();
-        try (var scheduler = new LedgerOutboxScheduler(ledger, reconciler, registry)) {
+        try (var scheduler = new LedgerOutboxScheduler(store, reconciler, registry)) {
             scheduler.afterSingletonsInstantiated();
             for (int i = 0; i < latencies.length; i++) {
                 String id = "mutation-" + i;
                 var committed = new AtomicLong();
-                ledger.transaction(tx -> {
+                store.transaction(tx -> {
                     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                         @Override public void afterCommit() { committed.set(System.nanoTime()); }
                     });
@@ -181,6 +286,8 @@ class LedgerOutboxSchedulingIntegrationTest extends LedgerMysqlFixture {
                 assertNotNull(seen);
                 latencies[i] = Math.max(0, seen - committed.get());
             }
+            await(() -> verification.queryForObject("SELECT COUNT(*) FROM auth_security_outbox "
+                    + "WHERE status='DONE' AND attempts=1", Integer.class) == latencies.length, 5_000);
         }
         Arrays.sort(latencies);
         long p99 = TimeUnit.NANOSECONDS.toMillis(latencies[989]);

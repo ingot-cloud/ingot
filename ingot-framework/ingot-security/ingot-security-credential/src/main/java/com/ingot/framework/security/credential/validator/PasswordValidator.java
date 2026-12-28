@@ -18,4 +18,8 @@ public interface PasswordValidator {
      * @return 校验结果
      */
     PasswordCheckResult validate(PolicyCheckContext context);
+
+    /** 使用同一次读取的生效策略，不在校验过程中再次访问远程策略。 */
+    PasswordCheckResult validate(PolicyCheckContext context,
+            java.util.List<com.ingot.framework.security.credential.policy.PasswordPolicy> policies);
 }

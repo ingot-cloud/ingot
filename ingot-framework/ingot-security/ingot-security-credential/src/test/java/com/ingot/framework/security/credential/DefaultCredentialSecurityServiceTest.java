@@ -2,7 +2,6 @@ package com.ingot.framework.security.credential;
 
 import java.util.List;
 
-import com.ingot.framework.security.credential.config.CredentialSecurityProperties;
 import com.ingot.framework.security.credential.policy.PasswordExpirationPolicy;
 import com.ingot.framework.security.credential.policy.PasswordPolicy;
 import com.ingot.framework.security.credential.policy.PasswordStrengthPolicy;
@@ -32,12 +31,11 @@ class DefaultCredentialSecurityServiceTest {
     private final PasswordHistoryService passwordHistoryService = mock(PasswordHistoryService.class);
     private final PasswordExpirationService passwordExpirationService = mock(PasswordExpirationService.class);
     private final CredentialPolicyLoader policyLoader = mock(CredentialPolicyLoader.class);
-    private final CredentialSecurityProperties properties = new CredentialSecurityProperties();
 
     private DefaultCredentialSecurityService newService(List<PasswordPolicy> policies) {
         when(policyLoader.loadPolicies()).thenReturn(policies);
         return new DefaultCredentialSecurityService(
-                passwordValidator, passwordHistoryService, passwordExpirationService, properties, policyLoader);
+                passwordValidator, passwordHistoryService, passwordExpirationService, policyLoader);
     }
 
     @Test
@@ -64,7 +62,9 @@ class DefaultCredentialSecurityServiceTest {
     @Test
     void consumeGrace_policyEnabledButNotExpired_returnsMinusOne() {
         DefaultCredentialSecurityService service = newService(List.of(new PasswordExpirationPolicy()));
-        when(passwordExpirationService.isExpired(1L)).thenReturn(false);
+        var state = new com.ingot.framework.security.credential.model.domain.PasswordExpiration();
+        state.setLastChangedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusDays(1));
+        when(passwordExpirationService.getByUserId(1L)).thenReturn(state);
 
         int result = service.consumeGraceLoginOnSuccess(1L);
 
@@ -75,7 +75,9 @@ class DefaultCredentialSecurityServiceTest {
     @Test
     void consumeGrace_policyEnabledAndExpired_decrementsAndReturnsRemaining() {
         DefaultCredentialSecurityService service = newService(List.of(new PasswordExpirationPolicy()));
-        when(passwordExpirationService.isExpired(1L)).thenReturn(true);
+        var state = new com.ingot.framework.security.credential.model.domain.PasswordExpiration();
+        state.setLastChangedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusDays(91));
+        when(passwordExpirationService.getByUserId(1L)).thenReturn(state);
         when(passwordExpirationService.decrementGraceLogin(1L)).thenReturn(2);
 
         int result = service.consumeGraceLoginOnSuccess(1L);

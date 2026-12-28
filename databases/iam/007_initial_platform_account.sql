@@ -4,8 +4,8 @@ SET time_zone = '+00:00';
 
 START TRANSACTION;
 
-INSERT INTO iam_account (id, username, password_hash, enabled, must_change_password)
-SELECT 900001, 'platform', '{bcrypt}$2a$10$e0mQjX7rHBoEYe1nOiOcQuhl2hFOhYW4gAczT9NyAJYsXMsvBMgk6', TRUE, TRUE
+INSERT INTO iam_account (id, username, password_hash, enabled, must_change_password, password_changed_at)
+SELECT 900001, 'platform', '{bcrypt}$2a$10$e0mQjX7rHBoEYe1nOiOcQuhl2hFOhYW4gAczT9NyAJYsXMsvBMgk6', TRUE, TRUE, UTC_TIMESTAMP(6)
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM iam_account);
 

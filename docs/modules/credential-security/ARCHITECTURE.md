@@ -236,23 +236,11 @@ IAM Service
 
 ## 数据模型设计
 
-### 集中式：策略配置表
+### 策略与凭据
 
-Credential Service 数据库存储策略配置和审计日志，实现策略的集中管理。
+三组首装的 `in-security-policy.yml` 默认 `CREDENTIAL_MODE=local`。普通过期关闭，历史检查最近 5 次，初始密码有效期 72 小时。Security 初装库中的远端种子单独启用 90 天定期过期、提前 7 天提醒、3 次宽限。启用 `remote` 或更改有效策略前，按[存量核对流程](../../../tools/iam/password-grace.md)评估账号范围和管理员恢复路径。
 
-**核心表：**
-- `credential_policy_config` - 策略配置表（支持租户级和全局配置）
-- `credential_audit_log` - 审计日志表
-
-### 联邦式：密码历史和过期表
-
-各服务独立数据库存储密码历史和过期信息，实现数据的服务自治。
-
-**核心表：**
-- `fw_security_password_history` - 密码历史表（环形缓冲设计）
-- `fw_security_password_expiration` - 密码过期表
-
-Security 的集中策略表随 [security.sql](../../../databases/init/security.sql) 初始化。密码历史与过期表随 [iam.sql](../../../databases/init/iam.sql) 初始化，其他接入凭证数据模块的宿主在自身数据库执行该模块的 [schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)。
+[Security 初装库](../../../databases/init/security.sql)保存集中策略。[IAM 初装库](../../../databases/init/iam.sql)保存账号的改密时刻、强改标志、按需写入的宽限状态及独立口令历史。`TARGET` 不依赖 `fw_security_password_expiration`。旧表仅用于兼容，见[框架表归属](../../../databases/README.md)。
 
 ## 扩展新的策略
 
@@ -268,11 +256,11 @@ Security 的集中策略表随 [security.sql](../../../databases/init/security.s
 
 ### 1. 策略配置缓存
 
-使用 Redis 缓存策略配置（TTL: 1小时），策略更新时主动失效。
+远端加载时，默认 L1 有效 5 分钟，Redis 热缓存有效 30 分钟，策略更新时主动失效。最近一次成功的配置快照单独保留以供降级。
 
 ### 2. 密码历史查询优化
 
-使用索引优化查询，环形缓冲自动清理旧记录，只保留最近N条。
+读取时按版本和 ID 倒序选取最近 N 条。缩容在下次写入时按版本淘汰较早的槽位。
 
 ### 3. 批量校验优化
 

@@ -100,19 +100,14 @@ public class PasswordExpirationServiceImpl implements PasswordExpirationService 
     public int decrementGraceLogin(Long userId) {
         log.info("减少宽限登录次数 - userId: {}", userId);
 
-        PasswordExpiration expiration = getByUserId(userId);
-        if (expiration == null) {
-            log.warn("密码过期信息不存在 - userId: {}", userId);
-            return 0;
-        }
-
-        int remaining = Math.max(0, expiration.getGraceLoginRemaining() - 1);
-        expiration.setGraceLoginRemaining(remaining);
-        expiration.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        mapper.updateById(expiration);
-
-        log.debug("剩余宽限登录次数 - userId: {}, remaining: {}", userId, remaining);
-        return remaining;
+        // 并发扣减只写计数列，不用旧对象覆盖改密时设置的新日期。
+        mapper.update(null, Wrappers.<PasswordExpiration>lambdaUpdate()
+                .eq(PasswordExpiration::getUserId, userId)
+                .gt(PasswordExpiration::getGraceLoginRemaining, 0)
+                .setSql("grace_login_remaining = grace_login_remaining - 1")
+                .set(PasswordExpiration::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
+        var state = getByUserId(userId);
+        return state == null ? 0 : state.getGraceLoginRemaining();
     }
 
     @Override

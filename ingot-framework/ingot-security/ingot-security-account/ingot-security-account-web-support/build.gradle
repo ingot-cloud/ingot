@@ -4,6 +4,7 @@ dependencies {
     api project(ingot.framework_security_account_core)
     api project(ingot.framework_security_common)
     api project(ingot.framework_security_credential)
+    implementation(deps.spring.framework_tx)
 
     compileOnly(deps.lombok)
     annotationProcessor(deps.lombok)

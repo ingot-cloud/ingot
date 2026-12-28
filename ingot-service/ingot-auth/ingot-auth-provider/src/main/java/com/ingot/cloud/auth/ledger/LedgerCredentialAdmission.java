@@ -1,5 +1,7 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.commons.model.security.CredentialGrace;
+import com.ingot.framework.commons.model.security.PasswordStorageMode;
 import java.util.Map;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission;
@@ -23,7 +25,25 @@ public final class LedgerCredentialAdmission implements CredentialAdmission {
     public static final String VERIFIED_ATTRIBUTE = "ingot.ledger.freshCredentialVerified";
     /** 凭据范围与正式在线范围不能共用。 */
     public static final String PURPOSE = "ledger-credential-admission";
+    static final String WINDOW = "ingot.ledger.passwordWindow";
     private final JdbcSecurityLedger ledger;
+    @lombok.NonNull private final PasswordStorageMode storageMode;
+
+    LedgerCredentialAdmission(JdbcSecurityLedger ledger) {
+        this(ledger, PasswordStorageMode.TARGET);
+    }
+
+    @Override public void verifiedPassword(InUser user, Map<String, Long> proof) {
+        if (!com.ingot.framework.commons.model.security.UserTypeEnum.ADMIN.getValue().equals(user.getUserType())) {
+            verified(user, proof);
+            return;
+        }
+        var window = user.getMetaValue(CredentialGrace.META, String.class);
+        if (storageMode.legacyAdmission() != (window == null)) throw denied();
+        if (window != null) LedgerPasswordGrace.cutoff(window);
+        verified(user, proof);
+        requestAttribute(WINDOW, window);
+    }
 
     /** 创建或读取独立凭据代次，必须先于重新读取权威密码。 */
     @Override public Map<String, Long> capture(InUser user) {
@@ -43,6 +63,7 @@ public final class LedgerCredentialAdmission implements CredentialAdmission {
     /** 新鲜密码验证之后再次核对，证明随请求进入预授权存储或正式签发。 */
     @Override public void verified(InUser user, Map<String, Long> proof) {
         ledger.transaction(tx -> { validate(tx, user, proof); return null; });
+        requestAttribute(WINDOW, null);
         requestAttribute(PROOF_ATTRIBUTE, proof);
         requestAttribute(VERIFIED_ATTRIBUTE, Boolean.TRUE);
     }

@@ -116,6 +116,9 @@ class MigrationSqlTest(unittest.TestCase):
         self.sql((ROOT/'databases/iam/migrations/022_tenant_live_authorization_constraints.sql').read_text())
         self.assertEqual(before_tables | created, set(self.sql('SHOW TABLES').splitlines()))
         self.assertEqual(expected_columns, self.sql(columns))
+        # 当前 003 还包含 037 增加的分配列表索引，按发布顺序补齐后再核对完整集合。
+        self.assertNotIn('idx_iam_assignment_tenant_list', self.sql(indexes))
+        self.sql((ROOT/'databases/iam/migrations/037_tenant_assignment_list_index.sql').read_text())
         self.assertEqual(expected_indexes, self.sql(indexes))
         for table, definition in untouched.items():
             self.assertEqual(definition, self.sql(f'SHOW CREATE TABLE `{table}`'), table)

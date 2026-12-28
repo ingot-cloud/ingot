@@ -13,7 +13,6 @@ import com.ingot.framework.security.oauth2.server.authorization.SecurityMutation
 import com.ingot.framework.tenant.TenantContextHolder;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -26,9 +25,9 @@ import org.springframework.transaction.support.*;
  */
 @Component
 public class IamSecurityMutations implements AccountMutationPort, com.ingot.cloud.iam.domain.security.SecurityMutationResults {
-    private static final int LEASE_SECONDS = 60;
+    static final int LEASE_SECONDS = 60;
     private static final int DEADLINE_SECONDS = 120;
-    private static final int BATCH = 100;
+    static final int BATCH = 100;
     /** 有界收敛周期，毫秒。 */
     public static final long RECONCILE_MILLIS = 1000;
     private final JdbcTemplate jdbc;
@@ -71,23 +70,60 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
     /** 本次正式范围撤销已在Auth阻断事务完成，旧提交后RPC不得代替该事实。 */
     public boolean enlisted(Long id) { var value = active.get(); return value != null && value.accountId().equals(id); }
     SecurityMutationRequest prepare(Long id, UserTypeEnum userType, Long tenant, Long version, SecurityMutationType type) {
-        return transactions.execute(status -> {
-            guard.verify();
-            Instant now = now(), deadline = now.plusSeconds(DEADLINE_SECONDS);
-            String operation = UUID.randomUUID().toString();
-            String digest = digest(operation + "|" + id + "|" + userType.getValue() + "|" + tenant + "|" + version + "|" + type.getValue() + "|" + deadline);
-            var request = new SecurityMutationRequest(operation, id, userType, tenant, version, type, digest, deadline);
-            jdbc.update("INSERT INTO iam_security_mutation (id,account_id,user_type,tenant_id,expected_version,mutation_type,request_digest,status,lease_fence,lease_until,deadline,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    operation, id, userType.getValue(), tenant, version, type.getValue(), digest, SecurityMutationStatus.PREPARED.getValue(),
-                    1L, timestamp(now.plusSeconds(LEASE_SECONDS)), timestamp(deadline), timestamp(now), timestamp(now));
-            return request;
+        return inStorage(() -> {
+            rejectPending(id, userType);
+            return insertIntent(id, userType, tenant, version, type);
         });
     }
+
+    <T> T inStorage(Supplier<T> action) {
+        return transactions.execute(status -> {
+            guard.verify();
+            return action.get();
+        });
+    }
+
+    long lockVersion(long accountId) {
+        return accounts.lockVersion(accountId);
+    }
+
+    private void rejectPending(Long id, UserTypeEnum type) {
+        if (!jdbc.queryForList("SELECT pending_auto_lock_id FROM fw_security_account_lock_state "
+                + "WHERE user_id=? AND user_type=? AND pending_auto_lock_id IS NOT NULL",
+                String.class, id, type.getValue()).isEmpty()) throw unavailable();
+    }
+
+    SecurityMutationRequest insertIntent(Long id, UserTypeEnum userType, Long tenant, Long version, SecurityMutationType type) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) throw unavailable();
+        Instant now = now(), deadline = now.plusSeconds(DEADLINE_SECONDS);
+        String operation = UUID.randomUUID().toString();
+        String digest = digest(operation + "|" + id + "|" + userType.getValue() + "|" + tenant + "|" + version + "|" + type.getValue() + "|" + deadline);
+        var request = new SecurityMutationRequest(operation, id, userType, tenant, version, type, digest, deadline);
+        jdbc.update("INSERT INTO iam_security_mutation (id,account_id,user_type,tenant_id,expected_version,mutation_type,request_digest,status,lease_fence,lease_until,deadline,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                operation, id, userType.getValue(), tenant, version, type.getValue(), digest, SecurityMutationStatus.PREPARED.getValue(),
+                1L, timestamp(now.plusSeconds(LEASE_SECONDS)), timestamp(deadline), timestamp(now), timestamp(now));
+        return request;
+    }
     <T> T apply(SecurityMutationRequest request, long fence, Supplier<T> action) {
+        return apply(request, fence, false, action);
+    }
+
+    void applyAutoLock(SecurityMutationResult claim, Supplier<Runnable> lockAction) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) throw unavailable();
+        peer.block(claim.request());
+        // RPC 结束后、进入应用事务前取最终锁定时长。
+        var action = lockAction.get();
+        apply(claim.request(), claim.fence(), true, () -> {
+            action.run();
+            return null;
+        });
+    }
+
+    private <T> T apply(SecurityMutationRequest request, long fence, boolean automatic, Supplier<T> action) {
         try {
             active.set(request);
             return transactions.execute(status -> {
-            guard.verify();
+                guard.verify();
                 SecurityMutationResult current = read(request.id(), true);
                 requireSame(current, request);
                 Instant now = now();
@@ -96,9 +132,21 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
                         || !request.deadline().isAfter(now) || lease == null || !lease.toInstant(ZoneOffset.UTC).isAfter(now)) throw unavailable();
                 // 本行锁与业务写入一直持有到同一COMMIT；过期任务只能等待，不能误判在途事务。
                 update(request.id(), SecurityMutationStatus.APPLYING, fence);
-                var account = accounts.findById(request.accountId()).orElseThrow(IamSecurityMutations::unavailable);
-                if (!Objects.equals(account.version(), request.expectedVersion())) throw unavailable();
+                if (lockVersion(request.accountId()) != request.expectedVersion()) throw unavailable();
+                if (automatic) {
+                    // 清引用、锁定、终态同事务，任一步失败都恢复原引用。
+                    if (request.type() != SecurityMutationType.LOCK || jdbc.update(
+                            "UPDATE fw_security_account_lock_state SET pending_auto_lock_id=NULL "
+                                    + "WHERE user_id=? AND user_type=? AND pending_auto_lock_id=? AND locked=0",
+                            request.accountId(), request.userType().getValue(), request.id()) != 1) throw unavailable();
+                } else {
+                    rejectPending(request.accountId(), request.userType());
+                }
                 T value = action.get();
+                if (automatic && !Boolean.TRUE.equals(jdbc.queryForObject(
+                        "SELECT locked AND pending_auto_lock_id IS NULL FROM fw_security_account_lock_state "
+                                + "WHERE user_id=? AND user_type=?", Boolean.class,
+                        request.accountId(), request.userType().getValue()))) throw unavailable();
                 if (!request.deadline().isAfter(now())) throw unavailable();
                 update(request.id(), SecurityMutationStatus.COMMITTED, fence);
                 return value;
@@ -120,17 +168,18 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
         });
     }
     /** 两节点可竞争；锁定意图后重验租约，原执行者随后必须通过fence检查。 */
-    @Scheduled(fixedDelay = RECONCILE_MILLIS)
     public void reconcile() {
         List<String> ids;
         try {
-            ids = transactions.execute(status -> { guard.verify(); return jdbc.queryForList("SELECT id FROM iam_security_mutation WHERE status=? AND lease_until<=UTC_TIMESTAMP(6) ORDER BY lease_until,id LIMIT ?",
+            ids = transactions.execute(status -> { guard.verify(); return jdbc.queryForList("SELECT id FROM iam_security_mutation WHERE status=? AND lease_until<=UTC_TIMESTAMP(6) "
+                    + "AND NOT EXISTS (SELECT 1 FROM fw_security_account_lock_state l WHERE l.pending_auto_lock_id=iam_security_mutation.id) "
+                    + "ORDER BY lease_until,id LIMIT ?",
                     String.class, SecurityMutationStatus.PREPARED.getValue(), BATCH); });
         } catch (RuntimeException unavailable) { return; }
         for (String id : ids) {
             try {
                 transactions.executeWithoutResult(status -> {
-            guard.verify();
+                    guard.verify();
                     var value = read(id, true);
                     Instant lease = jdbc.queryForObject("SELECT lease_until FROM iam_security_mutation WHERE id=?", LocalDateTime.class, id).toInstant(ZoneOffset.UTC);
                     if (!value.terminal() && !lease.isAfter(now())) update(id, SecurityMutationStatus.ROLLED_BACK, Math.addExact(value.fence(), 1));
@@ -138,7 +187,7 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
             } catch (RuntimeException unknown) { /* 下轮重试，Auth保持阻断。 */ }
         }
     }
-    private SecurityMutationResult read(String id, boolean lock) {
+    SecurityMutationResult read(String id, boolean lock) {
         var rows = jdbc.query("SELECT * FROM iam_security_mutation WHERE id=?" + (lock ? " FOR UPDATE" : ""), (rs, index) -> {
             var request = new SecurityMutationRequest(rs.getString("id"), rs.getLong("account_id"), UserTypeEnum.getEnum(rs.getString("user_type")),
                     rs.getLong("tenant_id"), rs.getLong("expected_version"), SecurityMutationType.getEnum(rs.getString("mutation_type")),
@@ -148,13 +197,13 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
         if (rows.size() != 1) throw unavailable();
         return rows.getFirst();
     }
-    private void update(String id, SecurityMutationStatus status, long fence) {
+    void update(String id, SecurityMutationStatus status, long fence) {
         if (jdbc.update("UPDATE iam_security_mutation SET status=?,lease_fence=?,updated_at=UTC_TIMESTAMP(6) WHERE id=?", status.getValue(), fence, id) != 1) throw unavailable();
     }
     private void requireSame(SecurityMutationResult result, SecurityMutationRequest request) {
         if (!request.equals(result.request())) throw unavailable();
     }
-    private Long tenantScope() {
+    Long tenantScope() {
         var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof com.ingot.framework.security.core.userdetails.InUser user
                 && user.getAuthorizationContext() != null) {
@@ -165,11 +214,11 @@ public class IamSecurityMutations implements AccountMutationPort, com.ingot.clou
         // 系统锁定任务沿用其受信任事件的租户范围；平台无租户使用既有索引哨兵值。
         return com.ingot.framework.commons.constants.RedisKeyConstants.OnlineToken.indexTenantId(TenantContextHolder.get());
     }
-    private Instant now() { return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class).toInstant(ZoneOffset.UTC); }
-    private static LocalDateTime timestamp(Instant value) { return LocalDateTime.ofInstant(value.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC); }
+    Instant now() { return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class).toInstant(ZoneOffset.UTC); }
+    static LocalDateTime timestamp(Instant value) { return LocalDateTime.ofInstant(value.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC); }
     private static String digest(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
-    private static DataAccessResourceFailureException unavailable() { return new DataAccessResourceFailureException("IAM security mutation state is unavailable"); }
+    static DataAccessResourceFailureException unavailable() { return new DataAccessResourceFailureException("IAM security mutation state is unavailable"); }
 }

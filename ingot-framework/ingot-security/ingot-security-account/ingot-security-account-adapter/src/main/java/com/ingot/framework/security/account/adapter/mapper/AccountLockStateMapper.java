@@ -17,6 +17,9 @@ import java.util.List;
 @Mapper
 public interface AccountLockStateMapper extends BaseMapper<AccountLockStateEntity> {
 
+    /** 唯一键冲突时取得已有行的排他锁。 */
+    void lockForUpdate(@Param("userId") Long userId, @Param("userType") String userType);
+
     /**
      * 原子 upsert：若记录不存在则插入（失败次数=1），否则原子递增失败次数。
      * <p>

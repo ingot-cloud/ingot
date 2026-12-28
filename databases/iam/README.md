@@ -94,7 +94,7 @@ IAM 文件只初始化 IAM 及其共库框架表。Auth、Member、Security 使�
 | 模块 | 表 |
 |---|---|
 | ingot-security-account-adapter | fw_security_account_lock_state |
-| ingot-security-credential-data | fw_security_password_history、fw_security_password_expiration |
+| ingot-security-credential-data | fw_security_password_history（旧过期表仅供升级期使用，见 [P2 操作手册](../../tools/iam/password-grace.md)） |
 | ingot-security-event-store-mysql | fw_security_event |
 | ingot-id | fw_id_leaf_alloc |
 
@@ -145,3 +145,13 @@ python3 tools/iam/test_schema_comments_mysql.py
 ## 039 安全变更结果表
 
 已有库先执行 [039_security_mutation_result.sql](migrations/039_security_mutation_result.sql)，新库001已包含。该表只保存账号安全变更的固定元数据和本地事务结果，不含凭据。Auth九表、IAM结果表和具备双向服务签名的兼容版本须协调发布。不得删表、删除意图或人工清除Auth阻断来回滚；未知结果保持阻断，部署与复验见[归档变更F08-C02](../../specs/changes/archive/2026/20261112-security-tenant-organization-switch/IAM-MUTATION-FENCE-REVIEW.md)。
+
+存量 039 在部署新版前须另执行 [047 回收确认扩展](migrations/README.md#047-安全变更回收确认)。新装 001 已含扩展。IAM 只确认已有终态，默认不自动删除变更记录。
+
+## 048 完整会话权限版本查询
+
+初装 001 已有租户成员版本覆盖索引。保留已有测试库数据时见 [048 增量与复验](migrations/README.md#member-version-index)。
+
+## 049 组成员姓名查询
+
+初装 001 已包含租户成员姓名覆盖索引。保留已有测试数据时见 [049 增量与复验](migrations/README.md#member-name-index)。

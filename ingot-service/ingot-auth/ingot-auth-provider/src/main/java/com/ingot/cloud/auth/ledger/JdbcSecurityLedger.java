@@ -1,5 +1,7 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionBatch;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -328,76 +330,79 @@ public final class JdbcSecurityLedger {
                 + " ORDER BY id LIMIT ?" + (forUpdate ? " FOR UPDATE" : ""), (rs, row) -> decode(table, rs), values.toArray());
     }
 
-    /** 仅内部保留作业可调用；按已过安全保留期的索引加锁删除，不清除控制和撤销代次。 */
-    int purgeRetained(LedgerTable table, Instant before, int limit) {
+    record Position(Instant time, String id) {}
+    record Candidate(LedgerEntry entry, Position position, Instant created, long bytes) {}
+
+    /** 恢复窗口和物理回收截止分离，分页只定位原操作，写入前重新按版本锁行。 */
+    List<LedgerEntry> recoveryPage(Position after, Instant through, int limit) {
         requireTransaction();
-        if (limit < 1 || limit > MAX_QUERY_ROWS || before == null || !before.isBefore(now()))
-            throw new IllegalArgumentException("A past, bounded retention cutoff is required");
-        String timeColumn = switch (table) {
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid recovery page");
+        var args = new ArrayList<Object>(List.of(incarnation, timestamp(through)));
+        String cursor = "";
+        if (after != null) {
+            cursor = " AND (recovery_expires_at > ? OR (recovery_expires_at = ? AND id > ?))";
+            args.add(timestamp(after.time()));
+            args.add(timestamp(after.time()));
+            args.add(after.id());
+        }
+        args.add(limit);
+        return jdbc.query("SELECT * FROM auth_security_operation FORCE INDEX (ix_operation_recovery) "
+                + "WHERE authority_incarnation=? AND recovery_expires_at <= ? AND status='COMPLETED'" + cursor
+                + " ORDER BY recovery_expires_at,id LIMIT ?", (rs, n) -> decode(LedgerTable.OPERATION, rs), args.toArray());
+    }
+
+    void checkRetention(SecurityRetentionBatch batch, SecurityRetentionProperties settings) {
+        requireTransaction();
+        batch.check(jdbc, settings);
+    }
+
+    /** 通道仅用于索引预筛。锁定的每行仍需解密并验证实际类型和关联。 */
+    List<Candidate> retentionPage(LedgerTable table, String channel, Instant before, Position after, int limit) {
+        requireTransaction();
+        if (limit < 1 || limit > 100 || before == null) throw new IllegalArgumentException("Invalid retention page");
+        String clock = switch (table) {
             case BINDING, CONTEXT, SESSION, TOKEN, OPERATION -> "expires_at";
             case OUTBOX -> "updated_at";
             case SIGNING_KEY -> "retire_after";
-            default -> throw new IllegalArgumentException("Permanent security fences must not be purged");
+            default -> throw new IllegalArgumentException("Permanent security fences");
         };
-        var values = new ArrayList<Object>(); values.add(incarnation); values.add(timestamp(before));
-        String extra = "";
+        var values = new ArrayList<Object>();
+        values.add(incarnation);
+        values.add(timestamp(before));
+        String filter = "";
         if (table == LedgerTable.OUTBOX) {
-            extra += " AND a.status = ?"; values.add(LedgerOutboxStatus.DONE.getValue());
+            filter = " AND outbox_channel = ? AND status = 'DONE'";
+            values.add(channel);
+        } else if (table == LedgerTable.SIGNING_KEY) {
+            filter = " AND status = ?";
+            values.add(LedgerKeyStatus.VERIFY.getValue());
         }
-        if (table == LedgerTable.SIGNING_KEY) {
-            extra += " AND a.status = ?"; values.add(LedgerKeyStatus.VERIFY.getValue());
-        }
-        String rootColumn = switch (table) {
-            case BINDING -> "current_context";
-            case SESSION, TOKEN, OPERATION, OUTBOX -> "root_id";
-            default -> null;
-        };
-        if (rootColumn != null) {
-            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.CONTEXT.getValue()
-                    + " r WHERE r.authority_incarnation = a.authority_incarnation AND r.id = a." + rootColumn
-                    + " AND (r.expires_at IS NULL OR r.expires_at >= ?))";
-            values.add(timestamp(before));
-        }
-        if (table == LedgerTable.OPERATION) {
-            // 未补齐新密钥前保留原始吊销记录，即使实例长时间停机也能完成原工单。
-            extra += " AND (a.status IS NULL OR a.status <> ?)";
-            values.add(JwtKeyJournal.REPLACING_STATUS);
-            extra += " AND (a.recovery_expires_at IS NULL OR a.recovery_expires_at < ?)"
-                    + " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.SESSION.getValue()
-                    + " s WHERE s.authority_incarnation = a.authority_incarnation AND s.id = a.result_sid"
-                    + " AND (s.expires_at IS NULL OR s.expires_at >= ?))";
-            values.add(timestamp(before)); values.add(timestamp(before));
-        }
-        if (table == LedgerTable.CONTEXT) {
-            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.SESSION.getValue()
-                    + " s WHERE s.authority_incarnation = a.authority_incarnation AND s.root_id = a.id"
-                    + " AND (s.expires_at IS NULL OR s.expires_at >= ?))";
-            values.add(timestamp(before));
-        }
-        if (table == LedgerTable.SESSION) {
-            extra += " AND NOT EXISTS (SELECT 1 FROM " + LedgerTable.TOKEN.getValue()
-                    + " t WHERE t.authority_incarnation = a.authority_incarnation AND t.sid = a.id"
-                    + " AND (t.expires_at IS NULL OR t.expires_at >= ?))";
-            values.add(timestamp(before));
+        if (after != null) {
+            filter += " AND (" + clock + " > ? OR (" + clock + " = ? AND id > ?))";
+            values.add(timestamp(after.time())); values.add(timestamp(after.time())); values.add(after.id());
         }
         values.add(limit);
-        List<LedgerEntry> rows = jdbc.query("SELECT a.* FROM " + table.getValue()
-                + " a WHERE a.authority_incarnation = ? AND a." + timeColumn + " < ?" + extra
-                + " ORDER BY a." + timeColumn + ", a.id LIMIT ? FOR UPDATE SKIP LOCKED",
-                (rs, row) -> decode(table, rs), values.toArray());
-        int removed = 0;
-        for (LedgerEntry row : rows) {
-            // 先通过AEAD/AAD校验；不能按未经验证的可索引字段清除密钥或身份记录。
-            if (table == LedgerTable.SIGNING_KEY) {
-                try {
-                    if (row.id().equals(CONTROL_MAPPER.readTree(requireControl(LedgerMode.REQUIRED).payload())
-                            .path(LedgerSigningKeys.POINTER).asText())) continue;
-                } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
-            }
-            removed += jdbc.update("DELETE FROM " + table.getValue() + " WHERE id = ? AND authority_incarnation = ? AND version = ?",
-                    row.id(), incarnation, row.version());
-        }
-        return removed;
+        String index = table == LedgerTable.OUTBOX ? " FORCE INDEX (ix_outbox_done_channel)" : "";
+        return jdbc.query("SELECT *, OCTET_LENGTH(payload) AS storage_bytes FROM " + table.getValue() + index
+                        + " WHERE authority_incarnation = ? AND " + clock + " < ?" + filter
+                        + " ORDER BY " + clock + ", id LIMIT ? FOR UPDATE SKIP LOCKED",
+                (rs, row) -> new Candidate(decode(table, rs), new Position(instant(rs, rs.findColumn(clock)), rs.getString("id")),
+                        instant(rs, rs.findColumn("created_at")), rs.getLong("storage_bytes")), values.toArray());
+    }
+
+    boolean currentSigningKey(String id) {
+        try {
+            String pointer = CONTROL_MAPPER.readTree(requireControl(LedgerMode.REQUIRED).payload())
+                    .path(LedgerSigningKeys.POINTER).asText();
+            return pointer.isBlank() || id.equals(pointer);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw unavailable(); }
+    }
+
+    void removeRetained(LedgerTable table, LedgerEntry row) {
+        requireTransaction();
+        if (table == LedgerTable.SCOPE || table == LedgerTable.CONTROL) throw new IllegalArgumentException("Permanent security fences");
+        if (jdbc.update("DELETE FROM " + table.getValue() + " WHERE id = ? AND authority_incarnation = ? AND version = ?",
+                row.id(), incarnation, row.version()) != 1) throw new org.springframework.dao.OptimisticLockingFailureException("Retention conflict");
     }
 
     /** 唯一登记初始版本；返回 false 表示主键已存在，绝不覆盖已有结果。 */
@@ -439,6 +444,20 @@ public final class JdbcSecurityLedger {
                 + " WHERE id = ? AND authority_incarnation = ? AND version = ?", values.toArray()) == 1;
         if (updated) outboxSignals.afterWrite(table, replacement);
         return updated;
+    }
+
+    String incarnation() { return incarnation; }
+
+    List<LedgerEntry> confirmationPage(String status, String after, boolean historical, int limit) {
+        requireTransaction();
+        String filter = historical ? "lease_until IS NULL AND id > ?" : "lease_until <= UTC_TIMESTAMP(6)";
+        List<Object> args = new ArrayList<>(List.of(incarnation, status));
+        if (historical) args.add(after);
+        args.add(limit);
+        return jdbc.query("SELECT * FROM auth_security_operation FORCE INDEX (ix_operation_confirmation) "
+                + "WHERE authority_incarnation=? AND status=? AND expires_at IS NULL AND " + filter
+                + " ORDER BY lease_until,id LIMIT ?" + (historical ? "" : " FOR UPDATE SKIP LOCKED"),
+                (rs, i) -> decode(LedgerTable.OPERATION, rs), args.toArray());
     }
 
     /** 使用数据库 UTC 时钟，不从缓存或节点相对 TTL 推算权威截止。 */

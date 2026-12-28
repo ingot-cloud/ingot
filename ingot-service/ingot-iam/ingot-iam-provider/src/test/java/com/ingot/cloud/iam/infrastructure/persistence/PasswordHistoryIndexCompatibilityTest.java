@@ -1,9 +1,11 @@
 package com.ingot.cloud.iam.infrastructure.persistence;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.ingot.framework.security.credential.data.mapper.PasswordHistoryMapper;
 import com.ingot.framework.security.credential.data.service.PasswordHistoryServiceImpl;
+import com.ingot.framework.security.credential.model.domain.PasswordHistory;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -18,6 +20,22 @@ import static org.mockito.Mockito.*;
  * @since 1.0.0
  */
 class PasswordHistoryIndexCompatibilityTest {
+    @Test
+    void cannotOverwriteHistoryWhenShrinkingFailedToRemoveOldSlot() {
+        var newest = new PasswordHistory();
+        newest.setId(2L);
+        newest.setVersion(2L);
+        var oldest = new PasswordHistory();
+        oldest.setId(1L);
+        var mapper = mock(PasswordHistoryMapper.class);
+        when(mapper.selectList(any())).thenReturn(List.of(newest, oldest));
+        when(mapper.deleteById(1L)).thenReturn(0);
+        when(mapper.updateById(newest)).thenReturn(1);
+        var service = new PasswordHistoryServiceImpl(mapper, mock(PasswordEncoder.class));
+        assertThrows(IllegalStateException.class, () -> service.saveEncodedHistory(1L, "encoded", null, 1));
+        verify(mapper, never()).updateById(newest);
+    }
+
     @Test
     void readsOverwritesChecksAndDeletesHistoryWithoutTheRedundantIndex() {
         var source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID()

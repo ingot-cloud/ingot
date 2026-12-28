@@ -1,5 +1,11 @@
 package com.ingot.cloud.auth.ledger;
 
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport;
+import com.ingot.framework.commons.model.security.CredentialGrace;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -65,8 +71,31 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
         cutoff = issued.plusSeconds(120);
     }
 
-    @Test
-    void onlyRegisteredAccessTokensAreAcceptedAndPreviousLegitimateAccessSurvivesRefresh() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = LedgerField.class,
+            names = {"ROOT_ID", "GENERATION", "TOKEN_TYPE", "FAMILY_ID"})
+    void accessIndexMustAgreeWithSessionOwnership(LedgerField field) {
+        authorizations.save(authorization("sid", 2L, "access-1", "refresh-1"));
+        ledger.transaction(tx -> {
+            var key = tx.digest(LedgerTokenKind.ACCESS.getValue(), "access-1");
+            var token = tx.read(LedgerTable.TOKEN, key, true).orElseThrow();
+            var fields = new java.util.EnumMap<>(token.fields());
+            fields.put(field, switch (field) {
+                case TOKEN_TYPE -> LedgerTokenKind.REFRESH.getValue();
+                case GENERATION -> "99";
+                default -> "unrelated";
+            });
+            assertTrue(tx.compareAndSet(LedgerTable.TOKEN, token.version(),
+                    new LedgerEntry(key, token.version() + 1, token.expiresAt(), token.payload(), fields)));
+            return null;
+        });
+        assertTrue(authorizations.resolveAccessToken("access-1", "sid").isEmpty());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void onlyRegisteredAccessTokensAreAcceptedAndPreviousLegitimateAccessSurvivesRefresh(boolean projectionsEnabled) {
+        authorizations.setProjectionWritesEnabled(projectionsEnabled);
         var initial = authorization("sid", 2L, "access-1", "refresh-1");
         authorizations.save(initial);
         assertTrue(authorizations.resolveAccessToken("access-1", "sid").isPresent());
@@ -378,5 +407,109 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
     private OAuth2Authorization renew(OAuth2Authorization base, String access, String refresh) {
         return OAuth2Authorization.from(base).token(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, access, issued, cutoff, Set.of("system")))
                 .refreshToken(new OAuth2RefreshToken(refresh, issued, cutoff)).build();
+    }
+
+    private void passwordRequest(OAuth2Authorization initial, String kind) {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        UsernamePasswordAuthenticationToken principal = initial.getAttribute(Principal.class.getName());
+        var user = (InUser) principal.getPrincipal();
+        var admission = new LedgerCredentialAdmission(ledger);
+        var proof = admission.capture(user);
+        assertThrows(org.springframework.security.authentication.BadCredentialsException.class,
+                () -> admission.verifiedPassword(user, proof));
+        var withMeta = user.toBuilder().meta(Map.of(CredentialGrace.META, kind +
+                "|2020-01-01T00:00:00.123456Z|" + "b".repeat(64) + "|-")).build();
+        admission.verifiedPassword(withMeta, proof);
+    }
+
+    @Test void lostRepliesUseSameReservationAndRestartResolvesWithoutIssuingAgain() {
+        var peer = mock(SecurityMutationTransport.class);
+        var attempted = new java.util.ArrayList<CredentialGrace.Request>();
+        var outcomes = new java.util.ArrayList<CredentialGrace.Resolution>();
+        Mockito.when(peer.reserve(Mockito.any())).thenAnswer(call -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            CredentialGrace.Request request = call.getArgument(0);
+            attempted.add(request);
+            if (attempted.size() == 1) throw new org.springframework.dao.DataAccessResourceFailureException("reply lost");
+            return new CredentialGrace.Reply(request.digest(), "RESERVED");
+        });
+        Mockito.when(peer.resolve(Mockito.any())).thenAnswer(call -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            CredentialGrace.Resolution outcome = call.getArgument(0);
+            outcomes.add(outcome);
+            if (outcomes.size() == 1) throw new org.springframework.dao.DataAccessResourceFailureException("reply lost");
+            return new CredentialGrace.Reply(outcome.request().digest(), "USED");
+        });
+        authorizations.setGrace(new LedgerPasswordGrace(ledger, peer));
+        var initial = authorization("grace-sid", 2L, "first", "refresh");
+        try {
+            passwordRequest(initial, "reserve");
+            assertThrows(org.springframework.dao.DataAccessException.class, () -> authorizations.save(initial));
+            assertNull(authorizations.findById("grace-sid"));
+            authorizations.save(initial);
+        } finally { RequestContextHolder.resetRequestAttributes(); }
+        assertEquals(2, attempted.size());
+        assertEquals(attempted.getFirst(), attempted.getLast());
+        authorizations = service(Set.of());
+        authorizations.setGrace(new LedgerPasswordGrace(ledger, peer));
+        reconciler().reconcile();
+        assertEquals("ACTIVATED", outcomes.getFirst().outcome());
+        var id = LedgerPasswordGrace.PREFIX + attempted.getFirst().operation();
+        ledger.transaction(tx -> {
+            var row = tx.read(LedgerTable.OUTBOX, id, true).orElseThrow();
+            var fields = new java.util.EnumMap<>(row.fields());
+            fields.put(LedgerField.AVAILABLE_AT, tx.now().minusSeconds(1).toString());
+            return tx.compareAndSet(LedgerTable.OUTBOX, row.version(), new LedgerEntry(id, row.version()+1, null, row.payload(), fields));
+        });
+        reconciler().reconcile();
+        assertEquals(2, outcomes.size());
+        assertEquals(outcomes.getFirst(), outcomes.getLast());
+        assertEquals("DONE", ledger.transaction(tx -> tx.read(LedgerTable.OUTBOX, id, false).orElseThrow().fields().get(LedgerField.STATUS)));
+        var current = authorizations.findById("grace-sid");
+        authorizations.save(renew(current, "second", "next"));
+        assertEquals(2, attempted.size());
+    }
+
+    @Test void ordinaryLoginNeverContactsGraceServiceAndChangedEpochRollsBackActivation() {
+        var peer = mock(SecurityMutationTransport.class);
+        authorizations.setGrace(new LedgerPasswordGrace(ledger, peer));
+        var current = authorization("normal", 2L, "current", "normal-refresh");
+        try {
+            passwordRequest(current, "current");
+            authorizations.save(current);
+            Mockito.verifyNoInteractions(peer);
+            var expired = authorization("denied", 2L, "expired", "old-refresh");
+            passwordRequest(expired, "reserve");
+            Mockito.when(peer.reserve(Mockito.any())).thenAnswer(call -> {
+                CredentialGrace.Request req = call.getArgument(0);
+                new LedgerCredentialAdmission(ledger).fence(1L, "0", true);
+                return new CredentialGrace.Reply(req.digest(), "RESERVED");
+            });
+            assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () -> authorizations.save(expired));
+            assertNull(authorizations.findById("denied"));
+        } finally { RequestContextHolder.resetRequestAttributes(); }
+    }
+
+    @Test void timeoutFencesLateActivationBeforeAbortCanBeSent() {
+        var service = new LedgerPasswordGrace(ledger, mock(SecurityMutationTransport.class));
+        var request = CredentialGrace.Request.create("a".repeat(64), 1, Instant.EPOCH.toString(), 0,
+                "b".repeat(64), Instant.now().plusSeconds(15));
+        var key = "grace:" + request.operation();
+        var payload = new LedgerBffCodec().encode(Map.of("schemaVersion", 1, "request", request, "binding", "fixed", "state", "WAITING"));
+        var row = new LedgerEntry(key, 0, null, payload, Map.of(LedgerField.OPERATION_ID, "login",
+                LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue(), LedgerField.ATTEMPTS, "0",
+                LedgerField.LEASE_FENCE, "0", LedgerField.AVAILABLE_AT, request.deadline()));
+        var claimed = ledger.transaction(tx -> {
+            assertTrue(tx.insert(LedgerTable.OUTBOX, row));
+            return LedgerReconciler.claimLocked(tx, row, Instant.parse(request.deadline()));
+        });
+        assertTrue(claimed.payload().contains("ABORTED"));
+        assertTrue(service.deliver(claimed.payload()).isAfter(Instant.parse(request.deadline())));
+        assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () ->
+                ledger.transaction(tx -> {
+                    LedgerPasswordGrace.activate(tx, "reserve|" + Instant.EPOCH + "|" + request.policy() + "|-",
+                            new LedgerPasswordGrace.Ticket(key, request, 1), "root", 1);
+                    return null;
+                }));
     }
 }

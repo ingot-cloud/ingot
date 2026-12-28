@@ -37,7 +37,7 @@ public class RemoteCredentialPolicyConfigService implements CredentialPolicyConf
         if (response == null || !response.isSuccess()) {
             // 非成功码或空响应：同样视为远程不可用，触发降级阶梯。
             throw new CredentialRemoteUnavailableException(
-                    "Remote getPolicyConfigs failed, response=" + response);
+                    "Remote getPolicyConfigs failed");
         }
         // 成功（含空集合）：表达「合法无策略」，直接返回真实数据，不触发兜底。
         List<CredentialPolicyConfigVO> data = response.getData();

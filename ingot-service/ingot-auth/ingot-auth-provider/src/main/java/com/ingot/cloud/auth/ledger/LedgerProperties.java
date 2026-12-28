@@ -20,6 +20,8 @@ public class LedgerProperties {
     public static final String PREFIX = "ingot.security.ledger";
     /** 启用提交后唤醒和有界补扫；缺省使用固定间隔，重启生效。 */
     private boolean adaptiveOutbox;
+    /** 默认开启。仅在全部读者退出后停写，已入队的投影仍使用原截止时间投递。 */
+    private boolean projectionWritesEnabled = true;
     /** 使用通道索引与 SKIP LOCKED 领取；须先部署 003、004，缺省关闭，重启生效。 */
     private boolean clusterOutbox;
     /** 共同持久部署代号，灾备恢复后必须更换。 */
@@ -38,6 +40,10 @@ public class LedgerProperties {
     private long transactionSeconds = 600;
     /** 已完成结果恢复窗口秒数。 */
     private long recoverySeconds = 60;
+    /** 仅允许已完成全节点双读升级的应用写入新完成态，默认空集。 */
+    private java.util.Set<String> compactBffApps = java.util.Set.of();
+    /** 全节点可读后先启用擦除任务，再允许新操作使用 v2。 */
+    private boolean recoveryErasureEnabled;
     /** 原始BFF登录绝对期限秒数。 */
     private long sessionSeconds = 7200;
     /** 兼容隔离验收开关；仅测试profile可启用，仍须显式storage-mode=standalone，不能覆盖拓扑。 */

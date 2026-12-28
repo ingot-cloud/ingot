@@ -20,6 +20,15 @@ public enum LedgerTokenKind {
     /** JSON 与数据库的稳定字面量。 */
     @JsonValue @EnumValue private final String value;
     private static final Map<String, LedgerTokenKind> BY_VALUE = EnumUtils.index(values(), LedgerTokenKind::getValue);
+    /** 在线授权、恢复与清理共用同一归属约束。历史 AT 可已失效，当前状态及期限由调用方判断。 */
+    static boolean matchesAccess(LedgerEntry token, String sid, String root, String generation) {
+        var fields = token.fields();
+        return ACCESS.value.equals(fields.get(LedgerField.TOKEN_TYPE))
+                && sid != null && sid.equals(fields.get(LedgerField.SID)) && sid.equals(fields.get(LedgerField.FAMILY_ID))
+                && root != null && root.equals(fields.get(LedgerField.ROOT_ID))
+                && generation != null && generation.equals(fields.get(LedgerField.GENERATION));
+    }
+
     /** 拒绝未知状态，不能自动降级。 */
     @JsonCreator public static LedgerTokenKind getEnum(String value) { return EnumUtils.require(BY_VALUE, value); }
 }

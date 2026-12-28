@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
-import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ingot.framework.security.credential.data.mapper.PasswordHistoryMapper;
 import com.ingot.framework.security.credential.model.domain.PasswordHistory;
@@ -31,12 +30,13 @@ public class PasswordHistoryServiceImpl implements PasswordHistoryService {
 
     @Override
     public List<PasswordHistory> getRecentHistory(Long userId, int limit) {
+        requirePositive(limit);
         log.debug("获取用户密码历史 - userId: {}, limit: {}", userId, limit);
 
         return mapper.selectList(
                 Wrappers.<PasswordHistory>lambdaQuery()
                         .eq(PasswordHistory::getUserId, userId)
-                        .orderByDesc(PasswordHistory::getCreatedAt)
+                        .orderByDesc(PasswordHistory::getVersion, PasswordHistory::getId)
                         .last("LIMIT " + limit)
         );
     }
@@ -44,48 +44,53 @@ public class PasswordHistoryServiceImpl implements PasswordHistoryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveHistory(Long userId, String password, int maxRecords) {
-        log.debug("保存密码历史 - userId: {}, maxRecords: {}", userId, maxRecords);
+        saveEncodedHistory(userId, passwordEncoder.encode(password), null, maxRecords);
+    }
 
-        // 查找是否已存在该序号的记录
-        List<PasswordHistory> existingList = mapper.selectList(
-                Wrappers.<PasswordHistory>lambdaQuery()
-                        .eq(PasswordHistory::getUserId, userId)
-        );
-
-        long version = CollUtil.emptyIfNull(existingList)
-                .stream()
-                .map(PasswordHistory::getVersion)
-                .max(Long::compare)
-                .orElse(0L) + 1;
-        // 计算下一个序号（环形缓冲：1, 2, 3, ... maxRecords, 1, 2, ...）
-        int nextSeq = (int) (((version - 1) % maxRecords) + 1);
-        log.debug("环形缓冲序号 - version: {}, nextSeq: {}", version, nextSeq);
-
-        PasswordHistory existing = CollUtil.emptyIfNull(existingList)
-                .stream()
-                .filter(h -> h.getSequenceNumber() == nextSeq)
-                .findFirst()
-                .orElse(null);
-
-        if (existing != null) {
-            // 更新现有记录（覆盖最旧的）
-            existing.setPasswordHash(passwordEncoder.encode(password));
-            existing.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-            existing.setVersion(version);
-            mapper.updateById(existing);
-            log.debug("更新密码历史记录 - id: {}, seq: {}", existing.getId(), nextSeq);
-        } else {
-            // 插入新记录
-            PasswordHistory history = new PasswordHistory();
-            history.setUserId(userId);
-            history.setPasswordHash(passwordEncoder.encode(password));
-            history.setSequenceNumber(nextSeq);
-            history.setVersion(version);
-            history.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
-            history.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-            mapper.insert(history);
-            log.debug("插入密码历史记录 - seq: {}", nextSeq);
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveEncodedHistory(Long userId, String encoded, String previousEncoded, int maxRecords) {
+        requirePositive(maxRecords);
+        List<PasswordHistory> rows = new java.util.ArrayList<>(mapper.selectList(
+                Wrappers.<PasswordHistory>lambdaQuery().eq(PasswordHistory::getUserId, userId)
+                        .orderByDesc(PasswordHistory::getVersion, PasswordHistory::getId).last("FOR UPDATE")));
+        long version = rows.isEmpty() ? 0L : rows.getFirst().getVersion();
+        // 缩容按版本淘汰，不按槽号截断。旧槽号可以大于新容量。
+        while (rows.size() > maxRecords) {
+            if (mapper.deleteById(rows.removeLast().getId()) != 1)
+                throw new IllegalStateException("Password history shrink failed");
         }
+        if (maxRecords > 1 && previousEncoded != null
+                && (rows.isEmpty() || !previousEncoded.equals(rows.getFirst().getPasswordHash()))) {
+            version = Math.incrementExact(version);
+            append(userId, rows, previousEncoded, maxRecords, version);
+        }
+        append(userId, rows, encoded, maxRecords, Math.incrementExact(version));
+    }
+
+    private void append(Long userId, List<PasswordHistory> rows, String hash, int capacity, long version) {
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        boolean reuse = rows.size() == capacity;
+        var row = reuse ? rows.removeLast() : new PasswordHistory();
+        if (!reuse) {
+            var slots = new java.util.HashSet<Integer>();
+            for (var item : rows) slots.add(item.getSequenceNumber());
+            int slot = 1;
+            while (slots.contains(slot)) slot++;
+            row.setSequenceNumber(slot);
+            row.setUserId(userId);
+            row.setCreatedAt(now);
+        }
+        row.setPasswordHash(hash);
+        row.setVersion(version);
+        row.setUpdatedAt(now);
+        int written = reuse ? mapper.updateById(row) : mapper.insert(row);
+        if (written != 1) throw new IllegalStateException("Password history write failed");
+        rows.addFirst(row);
+    }
+
+    private static void requirePositive(int limit) {
+        if (limit < 1) throw new IllegalArgumentException("Password history size must be positive");
     }
 
     @Override

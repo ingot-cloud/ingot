@@ -21,6 +21,9 @@ public interface InitialPasswordService {
      */
     String generate();
 
+    /** 仅随机生成策略可在候选命中历史时重试。 */
+    default boolean canRegenerate() { return false; }
+
     /**
      * 判断初始密码是否已超过有效期。
      * <p>策略 {@code validHours=0} 表示不限制，恒返回 {@code false}。</p>

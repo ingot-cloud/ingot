@@ -39,57 +39,159 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
             .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN).redirectUri("https://example.test/callback")
             .tokenSettings(TokenSettings.builder().reuseRefreshTokens(false).build()).scope("system").build();
     private final Instant issued = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-    private final Instant cutoff = issued.plusSeconds(3600);
+    private final Instant cutoff = issued.plusSeconds(
+            Boolean.parseBoolean(System.getenv("LEDGER_TEST_CAPACITY_MIXED")) ? 3 * 3600 : 3600);
 
-    private DruidDataSource pool(int limit) {
-        var pool = new DruidDataSource();
-        pool.setUrl(dataSource.getUrl());
-        pool.setUsername(dataSource.getUsername());
-        pool.setPassword(dataSource.getPassword());
-        pool.setMaxActive(limit);
-        pool.setMaxWait(5000);
-        return pool;
+    @Override
+    protected boolean standalone() {
+        return !Boolean.parseBoolean(System.getenv("LEDGER_TEST_CAPACITY_GR"));
     }
 
-    private LedgerAuthorizations service(DruidDataSource pool) {
+    private record Participant(DruidDataSource pool, LedgerAuthorizations ledger) {}
+
+    private Participant service(DruidDataSource pool) {
         var clients = new InMemoryRegisteredClientRepository(client);
-        return new LedgerAuthorizations(store(INCARNATION, true, true, pool), new LedgerAuthorizationCodec(clients),
-                clients, mock(AuthenticatedMemberBinder.class), user -> SessionConcurrencyRule.unlimited(), Set.of());
+        var ledger = new LedgerAuthorizations(store(INCARNATION, standalone(), true, pool),
+                new LedgerAuthorizationCodec(clients), clients, mock(AuthenticatedMemberBinder.class),
+                user -> SessionConcurrencyRule.unlimited(), Set.of());
+        ledger.setProjectionWritesEnabled(false);
+        return new Participant(pool, ledger);
     }
 
     @Test
     void measurePopulatedLedger() throws Exception {
         try (var workers = Executors.newFixedThreadPool(24)) {
             try (var pool = pool(24)) {
-                seed(workers, service(pool));
-                verifyPopulation();
+                seed(workers, service(pool).ledger());
+                verifyPopulation(0);
                 for (int rate : new int[]{100, 200, 167, 1667}) {
-                    measure(workers, List.of(service(pool)), rate, rate == 1667 ? 10 : 20, 0, 0);
+                    measure(workers, List.of(service(pool)), rate, rate == 1667 ? 10 : 20, 0, 0, null);
                 }
             }
             // 仅重建应用侧连接池，不清空 MySQL 缓冲池或安全数据。
             for (int i = 0; i < 3; i++) {
                 try (var fresh = pool(8)) {
-                    measure(workers, List.of(service(fresh)), 100, 10, 0, i * 1000);
+                    measure(workers, List.of(service(fresh)), 100, 10, 0, i * 1000, null);
                 }
             }
             try (var one = pool(8); var two = pool(8)) {
                 var first = service(one);
                 var second = service(two);
                 try (var three = pool(8)) {
-                    measure(workers, List.of(first, second, service(three)), 1667, 10, 111, 0);
+                    measure(workers, List.of(first, second, service(three)), 1667, 10, 111, 0, null);
                 }
-                measure(workers, List.of(first, second), 1667, 10, 111, 1110);
+                measure(workers, List.of(first, second), 1667, 10, 111, 1110, null);
             }
-            verifyPopulation();
+            verifyPopulation(2220);
         }
     }
 
-    private void verifyPopulation() {
+    /** 每组都重建连接池，轮换执行顺序，区分池数和总连接上限的影响。 */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LEDGER_TEST_POOL_BUDGETS", matches = "true")
+    void comparePoolBudgets() throws Exception {
+        record Budget(int pools, int limit) {}
+        var budgets = List.of(new Budget(3, 8), new Budget(2, 8), new Budget(2, 12));
+        try (var workers = Executors.newFixedThreadPool(24)) {
+            try (var pool = pool(24)) {
+                seed(workers, service(pool).ledger());
+                verifyPopulation(0);
+            }
+            int rotated = 0;
+            for (int round = 0; round < budgets.size(); round++) {
+                for (int index = 0; index < budgets.size(); index++) {
+                    var budget = budgets.get((round + index) % budgets.size());
+                    String stage = "round-" + round + "-" + budget.pools() + "x" + budget.limit();
+                    try (var first = pool(budget.limit()); var second = pool(budget.limit());
+                         var third = budget.pools() == 3 ? pool(budget.limit()) : null) {
+                        var pools = third == null ? List.of(first, second) : List.of(first, second, third);
+                        var services = pools.stream().map(this::service).toList();
+                        rotated = phase(workers, services, stage, 1667, 111, 30, rotated);
+                        for (int i = 0; i < pools.size(); i++) {
+                            var ds = pools.get(i);
+                            System.out.printf("authority-pool stage=%s index=%d limit=%d peak=%d borrows=%d waits=%d waitMs=%d%n",
+                                    stage, i, ds.getMaxActive(), ds.getActivePeak(), ds.getConnectCount(),
+                                    ds.getNotEmptyWaitCount(), ds.getNotEmptyWaitMillis());
+                        }
+                    }
+                }
+            }
+            assertEquals(29_970, rotated);
+            verifyPopulation(rotated);
+        }
+    }
+
+    /** 只复测 P02 的到达量和时长。独立 RT 池每个授权只轮换一次，不经过浏览器或网关。 */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LEDGER_TEST_CAPACITY_MIXED", matches = "true")
+    void measureMixedLedgerTraffic() throws Exception {
+        try (var workers = Executors.newFixedThreadPool(24)) {
+            try (var pool = pool(24)) {
+                seed(workers, service(pool).ledger());
+                verifyPopulation(0);
+            }
+            int rotated = 0;
+            for (int i = 0; i < 3; i++) {
+                try (var fresh = pool(8)) {
+                    rotated = phase(workers, List.of(service(fresh)), "fresh-" + i, 100, 5, 180, rotated);
+                }
+            }
+            try (var one = pool(8); var two = pool(8); var three = pool(8)) {
+                var services = List.of(service(one), service(two), service(three));
+                rotated = phase(workers, services, "steady", 100, 5, 1800, rotated);
+                for (int i = 0; i < 3; i++) {
+                    rotated = phase(workers, services, "peak-" + i, 200, 10, 240, rotated);
+                    rotated = phase(workers, services, "recover-" + i, 100, 5, 300, rotated);
+                }
+                rotated = phase(workers, services, "refresh", 100, 20, 60, rotated);
+                rotated = phase(workers, services, "recover-refresh", 100, 5, 240, rotated);
+            }
+            assertEquals(25_800, rotated);
+            verifyPopulation(rotated);
+        }
+    }
+
+    private int phase(ExecutorService workers, List<Participant> services, String stage,
+                      int reads, int rotations, int seconds, int offset) throws Exception {
+        int end = offset + rotations * seconds;
+        assertTrue(end <= SIZE);
+        System.out.printf("authority-phase stage=%s reads=%d refreshes=%d seconds=%d%n", stage, reads, rotations, seconds);
+        long started = System.nanoTime();
+        measure(workers, services, reads, seconds, rotations, offset, stage);
+        System.out.printf("authority-complete stage=%s elapsedMs=%d%n", stage,
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        return end;
+    }
+
+    /** 造数和每次刷新都写一份身份任务。没有消费者，任何额外通道或遗漏都会影响终态对账。 */
+    private void verifyPopulation(int rotations) {
         String live = "SELECT COUNT(DISTINCT s.subject_id) FROM auth_security_session s "
                 + "JOIN auth_security_context c ON s.root_id=c.id AND c.current_sid=s.id "
                 + "WHERE s.status='ACTIVE' AND c.status='ACTIVE' AND s.expires_at>UTC_TIMESTAMP(6)";
         assertEquals(SIZE, jdbc.queryForObject(live, Integer.class));
+        int saves = SIZE + rotations;
+        record Tokens(int total, int access, int activeRefresh, int consumedRefresh) {}
+        var tokens = jdbc.queryForObject("""
+                SELECT COUNT(*),
+                    SUM(token_type = 'access_token'),
+                    SUM(token_type = 'refresh_token' AND status = 'ACTIVE'),
+                    SUM(token_type = 'refresh_token' AND status = 'CONSUMED')
+                FROM auth_security_token
+                """, (rs, row) -> new Tokens(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4)));
+        assertEquals(new Tokens(2 * saves, saves, SIZE, rotations), tokens);
+        record Tasks(int total, int pendingSecurity, int projections) {}
+        var tasks = jdbc.queryForObject("""
+                SELECT COUNT(*), SUM(outbox_channel = 'SECURITY' AND status = 'PENDING'),
+                    SUM(outbox_channel = 'PROJECTION')
+                FROM auth_security_outbox
+                """, (rs, row) -> new Tasks(rs.getInt(1), rs.getInt(2), rs.getInt(3)));
+        assertEquals(new Tasks(saves, saves, 0), tasks);
+        System.out.printf("authority-inventory sessions=%d tokens=%d activeRefresh=%d consumedRefresh=%d security=%d projections=%d%n",
+                SIZE, tokens.total(), tokens.activeRefresh(), tokens.consumedRefresh(), tasks.pendingSecurity(), tasks.projections());
+        if (!standalone()) {
+            assertThreeOnlineMembers();
+            System.out.println("authority-topology online=3 primary=1");
+        }
     }
 
     private void seed(ExecutorService workers, LedgerAuthorizations service) throws Exception {
@@ -105,8 +207,8 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
         System.out.printf("seed rows=%d elapsedMs=%d%n", SIZE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     }
 
-    private void measure(ExecutorService workers, List<LedgerAuthorizations> services, int reads, int seconds,
-                         int refreshes, int offset) throws Exception {
+    private void measure(ExecutorService workers, List<Participant> services, int reads, int seconds,
+                         int refreshes, int offset, String stage) throws Exception {
         var access = new ArrayList<Future<Long>>();
         var writes = new ArrayList<Future<Long>>();
         long origin = System.nanoTime();
@@ -114,9 +216,10 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
             for (int tick = 0; tick < reads; tick++) {
                 long scheduled = origin + TimeUnit.SECONDS.toNanos(second) + tick * 1_000_000_000L / reads;
                 TimeUnit.NANOSECONDS.sleep(scheduled - System.nanoTime());
+                if (stage != null && tick == 0 && second % 5 == 0) samplePools(stage, services, second, origin);
                 int n = second * reads + tick;
-                var reader = services.get(n % services.size());
-                int id = ((n + offset) * 7919) % SIZE + 1;
+                var reader = services.get(n % services.size()).ledger();
+                int id = (int) (((long) n + offset) * 7919 % SIZE) + 1;
                 access.add(workers.submit(() -> {
                     var online = reader.resolveAccessToken("at-" + id, "sid-" + id).orElseThrow();
                     assertEquals((long) id, online.getUserId());
@@ -124,7 +227,7 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
                 }));
                 if (tick * refreshes / reads != (tick + 1) * refreshes / reads) {
                     int rotation = offset + writes.size() + 1;
-                    var writer = services.get(writes.size() % services.size());
+                    var writer = services.get(writes.size() % services.size()).ledger();
                     writes.add(workers.submit(() -> {
                         rotate(writer, rotation);
                         return System.nanoTime() - scheduled;
@@ -132,9 +235,21 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
                 }
             }
         }
+        assertEquals(seconds * reads, access.size());
         report("read", services.size(), reads, access);
         if (!writes.isEmpty()) report("rotate", services.size(), refreshes, writes);
         assertEquals(seconds * refreshes, writes.size());
+        if (stage != null) samplePools(stage, services, seconds, origin);
+    }
+
+    /** 保留计划边界与实际采样时间，结束点在该阶段全部请求返回后。 */
+    private void samplePools(String stage, List<Participant> services, int second, long origin) {
+        for (int i = 0; i < services.size(); i++) {
+            var pool = services.get(i).pool();
+            System.out.printf("authority-sample stage=%s second=%d elapsedMs=%d index=%d active=%d limit=%d waiting=%d%n",
+                    stage, second, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin), i, pool.getActiveCount(),
+                    pool.getMaxActive(), pool.getWaitThreadCount());
+        }
     }
 
     private void rotate(LedgerAuthorizations service, int id) {

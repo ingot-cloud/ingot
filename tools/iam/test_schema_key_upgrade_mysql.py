@@ -24,7 +24,8 @@ class SchemaKeyUpgradeMysqlTest(unittest.TestCase):
             self.query(read_source(source))
         restore_historical_tables(self.query)
         self.query('ALTER TABLE iam_delegation_recipient_member DROP PRIMARY KEY,DROP COLUMN id;'
-                   'ALTER TABLE password_history ADD INDEX idx_user_id(user_id);'
+                   'ALTER TABLE password_history MODIFY password_hash VARCHAR(255) NOT NULL,'
+                   ' ADD INDEX idx_user_id(user_id);'
                    "INSERT INTO biz_leaf_alloc(biz_tag,max_id,step) VALUES('iam',100000,100);")
         self.query("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(1,'F1.fixture.1',LPAD(1,64,'0'),'fixture'),(2,'F1.fixture.2',LPAD(2,64,'0'),'fixture');"
                    "INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(1001,1,'a'),(1002,2,'b');"
@@ -130,6 +131,12 @@ class SchemaKeyUpgradeMysqlTest(unittest.TestCase):
         upgrade(self.query, rollback=True)
         self.assertEqual('old', preflight(self.query, reserving=False)[RECIPIENT])
         self.assertEqual(str(LONG_MAX), self.query("SELECT max_id FROM biz_leaf_alloc WHERE biz_tag='iam'").strip())
+
+    def test_later_password_expansion_does_not_match_either_historical_version(self):
+        self.query('ALTER TABLE password_history MODIFY password_hash VARCHAR(300) NOT NULL')
+        self.assert_read_only_rejection()
+        self.query('ALTER TABLE password_history DROP INDEX idx_user_id')
+        self.assert_read_only_rejection()
 
     def test_drift_missing_allocator_overflow_and_bad_ids_reject_before_ddl(self):
         self.query('ALTER TABLE password_history DROP INDEX uk_user_sequence')

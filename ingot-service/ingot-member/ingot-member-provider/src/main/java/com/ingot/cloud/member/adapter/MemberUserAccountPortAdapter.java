@@ -8,10 +8,12 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.mapper.MemberUserMapper;
+import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.security.account.domain.model.UserAccount;
+import com.ingot.framework.security.account.domain.port.outbound.AccountLockSignalPort;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
-import com.ingot.framework.commons.model.security.UserTypeEnum;
+import com.ingot.framework.security.account.domain.support.AfterCommitActions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,7 @@ public class MemberUserAccountPortAdapter implements UserAccountPort {
 
     private final FieldBindings fields;
     private final MemberUserMapper memberUserMapper;
+    private final AccountLockSignalPort lockSignals;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -105,11 +108,16 @@ public class MemberUserAccountPortAdapter implements UserAccountPort {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateWithVersion(UserAccount account, Long expectedVersion) {
+        String newName = account.getUsername();
+        String oldName = findById(account.getId(), UserTypeEnum.APP).map(UserAccount::getUsername).orElse(null);
         MemberUser user = toEntity(account);
         LambdaUpdateWrapper<MemberUser> update = Wrappers.lambdaUpdate();
         update.eq(MemberUser::getId, account.getId())
                 .eq(MemberUser::getVersion, expectedVersion);
         int updated = memberUserMapper.update(user, update);
+        if (updated > 0 && newName != null && !newName.equals(oldName)) {
+            AfterCommitActions.run(() -> lockSignals.rename(UserTypeEnum.APP, account.getId(), oldName, newName));
+        }
         return updated > 0;
     }
 

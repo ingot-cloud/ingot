@@ -1,15 +1,18 @@
 package com.ingot.framework.security.account.web.support;
 
+import com.ingot.framework.commons.model.security.CredentialGrace;
+import com.ingot.framework.security.credential.service.PasswordAccountPort;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import com.ingot.framework.commons.model.security.CredentialExpirationReason;
 import com.ingot.framework.commons.model.security.UserDetailsResponse;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.security.account.domain.model.LockState;
 import com.ingot.framework.security.account.domain.model.LockoutPolicy;
-import com.ingot.framework.security.account.domain.model.UserAccount;
 import com.ingot.framework.security.account.domain.port.outbound.LockStatePort;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
 import com.ingot.framework.security.account.domain.service.AccountLockoutPolicyLoader;
@@ -21,7 +24,6 @@ import com.ingot.framework.security.credential.model.request.CredentialValidateR
 import com.ingot.framework.security.credential.service.CredentialSecurityService;
 import com.ingot.framework.security.credential.service.InitialPasswordService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>填充 IAM / Member 登录认证状态、过期提示原因与锁定上下文。</p>
@@ -41,6 +43,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <h3>可选依赖（按需降级）</h3>
  * <ul>
+ *   <li>IAM 强制依赖在启动时验证，必需状态读取失败中止认证。</li>
  *   <li>{@code credentialSecurityService} 为 {@code null} 或业务侧未启用密码策略时：跳过硬过期判定</li>
  *   <li>{@code lockStatePort} 为 {@code null}、{@code lockoutPolicyLoader} 未启用锁定策略时：跳过 meta 填充</li>
  * </ul>
@@ -58,7 +61,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author jymot
  * @since 2026-02-14
  */
-@Slf4j
 @RequiredArgsConstructor
 public class AuthContextSupport {
 
@@ -67,6 +69,8 @@ public class AuthContextSupport {
     private final AccountLockoutPolicyLoader lockoutPolicyLoader;
     private final InitialPasswordService initialPasswordService;
     private final UserAccountPort userAccountPort;
+    @lombok.Setter
+    private PasswordAccountPort accountState;
 
     /**
      * 填充认证上下文到 {@link UserDetailsResponse}
@@ -81,38 +85,64 @@ public class AuthContextSupport {
             return;
         }
 
+        try {
+            fillVerified(result, userId, userType);
+        } catch (RuntimeException failure) {
+            if (userType == UserTypeEnum.ADMIN) {
+                throw new DataAccessResourceFailureException("Account security facts unavailable", failure);
+            }
+            throw failure;
+        }
+    }
+
+    private void fillVerified(UserDetailsResponse result, Long userId, UserTypeEnum userType) {
+        if (userType == UserTypeEnum.ADMIN && (credentialSecurityService == null || lockStatePort == null
+                || lockoutPolicyLoader == null || initialPasswordService == null || userAccountPort == null)) {
+            throw new DataAccessResourceFailureException("Missing IAM security port");
+        }
         Map<String, Object> meta = new HashMap<>();
         if (result.getMeta() != null) {
             meta.putAll(result.getMeta());
         }
+        meta.remove(CredentialGrace.META);
         CredentialExpirationReason expirationReason = null;
 
         // 1. 硬过期判定：仅在账号可登录（已启用且未锁定）且注入了凭证服务时执行
         if (credentialSecurityService != null
                 && Boolean.TRUE.equals(result.getEnabled())
                 && !Boolean.TRUE.equals(result.getLocked())) {
-            try {
+            var account = userAccountPort == null ? null : userAccountPort.findById(userId, userType).orElse(null);
+            if (account == null && userType == UserTypeEnum.ADMIN) {
+                throw new DataAccessResourceFailureException("Missing account");
+            }
+            if (accountState != null && userType == UserTypeEnum.ADMIN && !accountState.legacyAdmission()) {
+                var changed = account.getPasswordChangedAt().toInstant(java.time.ZoneOffset.UTC);
+                var window = accountState.window();
+                var decision = window.at(changed, Boolean.TRUE.equals(account.getMustChangePwd()), java.time.Instant.now());
+                if (decision.initialExpired()) {
+                    expirationReason = CredentialExpirationReason.INITIAL_PASSWORD_EXPIRED;
+                } else if (decision.expired() && accountState.remaining(userId, changed, window.limit()) <= 0) {
+                    expirationReason = CredentialExpirationReason.PASSWORD_EXPIRED;
+                }
+                if (expirationReason != null) result.setCredentialsNonExpired(false);
+                else meta.put(CredentialGrace.META, (decision.expired() ? "reserve" : "current") + "|"
+                        + changed + "|" + window.version() + "|" + (decision.cutoff() == null ? "-" : decision.cutoff()));
+            } else {
                 PasswordCheckResult checkResult = credentialSecurityService.validate(
-                        CredentialValidateRequest.builder()
-                                .scene(CredentialScene.LOGIN)
-                                .userId(userId)
-                                .manualProcessError(true)
-                                .build());
+                        CredentialValidateRequest.builder().scene(CredentialScene.LOGIN)
+                                .userId(userId).userType(userType)
+                                .passwordChangedAt(account == null ? null : account.getPasswordChangedAt())
+                                .manualProcessError(true).build());
                 if (!checkResult.isPassed()) {
                     result.setCredentialsNonExpired(false);
                     expirationReason = checkResult.getFailureCode() == CredentialErrorCode.EXPIRED
                             ? CredentialExpirationReason.PASSWORD_EXPIRED : CredentialExpirationReason.UNKNOWN;
                 }
-            } catch (Exception e) {
-                log.warn("[AuthContextSupport] 凭证过期检查异常，放行登录 userId={}", userId, e);
-            }
-
-            // 1.1 初始密码硬超期：持有初始/重置密码（mustChangePwd=true）且超过 validHours 未改密，
-            //     视为初始密码失效，硬阻断登录，需管理员重置。
-            // 普通校验已阻断时仍识别初始密码原因；只补充提示分类，不解除已有阻断。
-            if (isInitialPasswordExpired(userId, userType)) {
-                result.setCredentialsNonExpired(false);
-                expirationReason = CredentialExpirationReason.INITIAL_PASSWORD_EXPIRED;
+                if (initialPasswordService != null && account != null && Boolean.TRUE.equals(account.getMustChangePwd())
+                        && initialPasswordService.isExpired(account.getPasswordChangedAt())) {
+                    result.setCredentialsNonExpired(false);
+                    expirationReason = CredentialExpirationReason.INITIAL_PASSWORD_EXPIRED;
+                }
             }
         }
 
@@ -133,29 +163,6 @@ public class AuthContextSupport {
         }
     }
 
-    /**
-     * 初始密码 {@code validHours} 硬超期判定，用于阻断及优先选择提示原因。
-     * <p>依赖可选注入：缺少 {@link InitialPasswordService} 或 {@link UserAccountPort} 时跳过（降级）。</p>
-     */
-    private boolean isInitialPasswordExpired(Long userId, UserTypeEnum userType) {
-        if (initialPasswordService == null || userAccountPort == null) {
-            return false;
-        }
-        try {
-            UserAccount account = userAccountPort.findById(userId, userType).orElse(null);
-            if (account == null || !Boolean.TRUE.equals(account.getMustChangePwd())) {
-                return false;
-            }
-            if (initialPasswordService.isExpired(account.getPasswordChangedAt())) {
-                log.info("[AuthContextSupport] 初始密码已超期，阻断登录并需管理员重置 userId={}", userId);
-                return true;
-            }
-        } catch (Exception e) {
-            log.warn("[AuthContextSupport] 初始密码超期检查异常，放行登录 userId={}", userId, e);
-        }
-        return false;
-    }
-
     private Map<String, Object> buildMeta(Long userId, UserTypeEnum userType, UserDetailsResponse result) {
         Map<String, Object> meta = new HashMap<>(4);
 
@@ -170,24 +177,20 @@ public class AuthContextSupport {
             return meta;
         }
 
-        try {
-            Optional<LockState> lockStateOpt = lockStatePort.findByUser(userId, userType);
-            if (lockStateOpt.isPresent()) {
-                LockState lockState = lockStateOpt.get();
-                // 锁定状态下若为临时锁定，传递到期时间（ISO-8601 字符串，避免 Jackson 序列化差异）
-                if (Boolean.TRUE.equals(result.getLocked()) && lockState.getLockedUntil() != null) {
-                    meta.put(InUserMetaKeys.LOCKED_UNTIL, lockState.getLockedUntil().toString());
-                }
-                // 未锁定时传递当前失败次数，供 DefaultUserCredentialChecker 做分级提示
-                if (!Boolean.TRUE.equals(result.getLocked())
-                        && lockState.getFailedLoginCount() != null) {
-                    meta.put(InUserMetaKeys.FAILED_LOGIN_COUNT, lockState.getFailedLoginCount());
-                }
+        Optional<LockState> lockStateOpt = lockStatePort.findByUser(userId, userType);
+        if (lockStateOpt.isPresent()) {
+            LockState lockState = lockStateOpt.get();
+            if (lockState.requireSettled()) result.setLocked(true);
+            // 锁定状态下若为临时锁定，传递到期时间（ISO-8601 字符串，避免 Jackson 序列化差异）
+            if (Boolean.TRUE.equals(result.getLocked()) && lockState.getLockedUntil() != null) {
+                meta.put(InUserMetaKeys.LOCKED_UNTIL, lockState.getLockedUntil().toString());
             }
-        } catch (Exception e) {
-            log.warn("[AuthContextSupport] 查询锁定状态异常，跳过 meta 填充 userId={}", userId, e);
+            // 未锁定时传递当前失败次数，供 DefaultUserCredentialChecker 做分级提示
+            if (!Boolean.TRUE.equals(result.getLocked())
+                    && lockState.getFailedLoginCount() != null) {
+                meta.put(InUserMetaKeys.FAILED_LOGIN_COUNT, lockState.getFailedLoginCount());
+            }
         }
-
         return meta;
     }
 }

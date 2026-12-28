@@ -27,6 +27,11 @@ import java.util.Optional;
 public class NoOpLockStatePort implements LockStatePort {
 
     @Override
+    public void lockForUpdate(Long userId, UserTypeEnum userType) {
+        // 未启用锁状态持久化。
+    }
+
+    @Override
     public Optional<LockState> findByUser(Long userId, UserTypeEnum userType) {
         log.debug("[NoOp] LockStatePort.findByUser userId={}", userId);
         return Optional.empty();

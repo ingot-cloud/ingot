@@ -33,14 +33,19 @@ public class AccountLockStateEntity {
      */
     private Boolean locked;
 
+    /** 已达阈值、等待持久阻断的变更。Member 始终为空。 */
+    private String pendingAutoLockId;
+
     /**
      * 锁定类型（MANUAL/AUTO）
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String lockType;
 
     /**
      * 锁定原因代码
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String lockReasonCode;
 
     /**
@@ -51,21 +56,25 @@ public class AccountLockStateEntity {
     /**
      * 锁定时间
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime lockedAt;
 
     /**
      * 锁定到期时间
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime lockedUntil;
 
     /**
      * 操作人ID
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long operatorId;
 
     /**
      * 操作人姓名
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String operatorName;
 
     /**

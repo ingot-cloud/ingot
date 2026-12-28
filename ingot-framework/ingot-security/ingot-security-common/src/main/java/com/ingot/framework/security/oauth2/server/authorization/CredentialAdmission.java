@@ -13,4 +13,7 @@ public interface CredentialAdmission {
     Map<String, Long> capture(InUser user);
     /** 密码校验成功后验证同一账号代次，并为当前服务端请求登记证明。 */
     void verified(InUser user, Map<String, Long> proof);
+
+    /** 仅实际校验密码的授权走此入口。 */
+    default void verifiedPassword(InUser user, Map<String, Long> proof) { verified(user, proof); }
 }

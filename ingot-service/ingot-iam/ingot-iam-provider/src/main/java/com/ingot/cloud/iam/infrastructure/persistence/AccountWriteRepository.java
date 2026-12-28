@@ -103,12 +103,10 @@ public class AccountWriteRepository {
         return accounts.update(active(account.getId())
                 .eq(IamAccountEntity::getVersion, version)
                 .func(w -> fields.set(w, IamAccountEntity::getUsername, null, account.getId(), account.getUsername()))
-                .set(IamAccountEntity::getPasswordHash, account.getPassword())
+                // 资料更新不能绕过专用口令写事务，也不能覆盖口令代次。
                 .func(w -> fields.set(w, IamAccountEntity::getPhone, null, account.getId(), account.getPhone()))
                 .func(w -> fields.set(w, IamAccountEntity::getEmail, null, account.getId(), account.getEmail()))
                 .set(IamAccountEntity::getEnabled, Boolean.TRUE.equals(account.getEnabled()))
-                .set(IamAccountEntity::getMustChangePassword, Boolean.TRUE.equals(account.getMustChangePwd()))
-                .set(IamAccountEntity::getPasswordChangedAt, account.getPasswordChangedAt())
                 .set(IamAccountEntity::getVersion, version.add(BigInteger.ONE))
                 .set(IamAccountEntity::getUpdatedAt, now()));
     }
@@ -130,6 +128,9 @@ public class AccountWriteRepository {
         }
         return accounts.update(active(accountId)
                 .eq(IamAccountEntity::getVersion, BigInteger.valueOf(expectedVersion))
+                .and(row -> row.isNull(IamAccountEntity::getPasswordChangedAt)
+                        .or().lt(IamAccountEntity::getPasswordChangedAt, changedAt))
+                .set(IamAccountEntity::getPasswordGraceState, null)
                 .set(IamAccountEntity::getPasswordHash, passwordHash)
                 .set(IamAccountEntity::getPasswordChangedAt, changedAt)
                 .set(IamAccountEntity::getMustChangePassword, mustChangePassword)
@@ -149,6 +150,10 @@ public class AccountWriteRepository {
     public int updateContacts(long accountId, String phone, String email, Long expectedVersion) {
         if (expectedVersion == null) {
             return 0;
+        }
+        if (accounts.lock(BigInteger.valueOf(accountId)) == null) return 0;
+        if (accounts.pendingAutoLock(accountId) != null) {
+            throw new org.springframework.dao.DataAccessResourceFailureException("Account lock pending");
         }
         LambdaUpdateWrapper<IamAccountEntity> update = active(accountId)
                 .eq(IamAccountEntity::getVersion, BigInteger.valueOf(expectedVersion))

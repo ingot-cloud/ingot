@@ -64,7 +64,7 @@ class MemberRejoinTest {
         jdbc.execute("""
                 CREATE TABLE iam_account(id BIGINT PRIMARY KEY, username VARCHAR(64), password_hash VARCHAR(128),
                   phone VARCHAR(32), email VARCHAR(128), enabled BOOLEAN, must_change_password BOOLEAN,
-                  password_changed_at TIMESTAMP, last_login_at TIMESTAMP, deleted_at TIMESTAMP, version BIGINT,
+                  password_changed_at TIMESTAMP, password_grace_state VARCHAR(16384), last_login_at TIMESTAMP, deleted_at TIMESTAMP, version BIGINT,
                   created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
         jdbc.execute("""

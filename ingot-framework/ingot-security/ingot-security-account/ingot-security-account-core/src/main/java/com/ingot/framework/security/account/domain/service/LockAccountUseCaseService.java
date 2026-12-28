@@ -94,13 +94,20 @@ public class LockAccountUseCaseService implements LockAccountUseCase {
     @Override
     public void lockAutomatically(Long userId, UserTypeEnum userType,
                                    LockReason reason, Integer durationMinutes) {
+        lockAutomatically(userId, userType, reason, durationMinutes, null);
+    }
+
+    @Override
+    public void lockAutomatically(Long userId, UserTypeEnum userType, LockReason reason,
+                                  Integer durationMinutes, Long tenantId) {
         if (alreadyLocked(userId, userType)) return;
         mutations.execute(userId, userType, SecurityMutationType.LOCK, () -> {
-            doLockAutomatically(userId, userType, reason, durationMinutes); return null;
+            doLockAutomatically(userId, userType, reason, durationMinutes, tenantId); return null;
         });
     }
 
-    private void doLockAutomatically(Long userId, UserTypeEnum userType, LockReason reason, Integer durationMinutes) {
+    private void doLockAutomatically(Long userId, UserTypeEnum userType, LockReason reason,
+                                     Integer durationMinutes, Long tenantId) {
         log.warn("系统自动锁定用户 {}，原因: {}", userId, reason.getDescription());
 
         if (alreadyLocked(userId, userType)) {
@@ -139,6 +146,7 @@ public class LockAccountUseCaseService implements LockAccountUseCase {
                 null,
                 null
         );
+        event.setTenantId(tenantId);
         securityEventPort.publishEvent(event);
 
         scheduleWriteLockSignal(userId, userType, lockedUntil);
@@ -165,7 +173,7 @@ public class LockAccountUseCaseService implements LockAccountUseCase {
 
     private boolean alreadyLocked(Long userId, UserTypeEnum userType) {
         return lockStatePort.findByUser(userId, userType)
-                .map(LockState::isLocked)
+                .map(LockState::requireSettled)
                 .orElse(false);
     }
 }

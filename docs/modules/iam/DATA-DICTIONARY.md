@@ -2,7 +2,7 @@
 
 <!-- 自动生成：python3 tools/iam/generate_database.py；说明在权威 DDL 维护。 -->
 
-manifest 管理 68 张表、576 个字段。
+manifest 管理 67 张表、570 个字段。
 
 ## 阅读约定
 
@@ -34,6 +34,7 @@ manifest 管理 68 张表、576 个字段。
 | `enabled` | ``enabled BOOLEAN NOT NULL DEFAULT TRUE`` | 是否启用：1启用、0停用；不代表已授予操作权限 |
 | `must_change_password` | ``must_change_password BOOLEAN NOT NULL DEFAULT FALSE`` | 是否要求下次登录修改密码：1是、0否 |
 | `password_changed_at` | ``password_changed_at DATETIME(6) NULL`` | 最近密码变更时间点，UTC；NULL表示尚无记录 |
+| `password_grace_state` | ``password_grace_state JSON NULL`` | 当前密码周期宽限状态，含历史已用数及至多32条操作摘要，未消耗时为空 |
 | `last_login_at` | ``last_login_at DATETIME(6) NULL`` | 最近登录时间点，UTC；NULL表示尚无记录 |
 | `version` | ``version BIGINT UNSIGNED NOT NULL DEFAULT 0`` | 记录乐观锁版本；变更时按所属业务事务递增 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | 记录创建时间点，UTC |
@@ -150,6 +151,8 @@ PRIMARY KEY (id)
 UNIQUE KEY uk_iam_tenant_member_account (tenant_id, account_id)
 UNIQUE KEY uk_iam_tenant_member_domain (tenant_id, id)
 KEY idx_iam_tenant_member_status (tenant_id, status, id)
+KEY idx_iam_tenant_member_version (tenant_id, version)
+KEY idx_iam_tenant_member_name (tenant_id, display_name)
 KEY idx_iam_tenant_member_account (account_id, status)
 CONSTRAINT fk_iam_tenant_member_account FOREIGN KEY (account_id) REFERENCES iam_account (id)
 CONSTRAINT fk_iam_tenant_member_tenant FOREIGN KEY (tenant_id) REFERENCES iam_tenant (id)
@@ -366,6 +369,7 @@ CONSTRAINT ck_iam_group_include_descendants CHECK (include_descendants IN (0, 1)
 | `lease_fence` | ``lease_fence BIGINT UNSIGNED NOT NULL`` | 禁止迟到工作者写入的执行代次 |
 | `lease_until` | ``lease_until DATETIME(6) NOT NULL`` | UTC执行租约截止 |
 | `deadline` | ``deadline DATETIME(6) NOT NULL`` | UTC业务执行硬截止，不能自动解除Auth阻断 |
+| `auth_retain_until` | ``auth_retain_until DATETIME(6) NULL`` | UTC双方确认后允许物理回收的最早时刻，空值持续保护 |
 | `created_at` | ``created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | UTC登记时间 |
 | `updated_at` | ``updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`` | UTC最后变更时间 |
 
@@ -375,6 +379,7 @@ CONSTRAINT ck_iam_group_include_descendants CHECK (include_descendants IN (0, 1)
 PRIMARY KEY (id)
 UNIQUE KEY uq_security_mutation_digest (request_digest)
 KEY ix_security_mutation_expiry (status,lease_until,id)
+KEY ix_mutation_confirmed (status,auth_retain_until,id)
 KEY ix_security_mutation_account (account_id,created_at)
 ```
 
@@ -1636,6 +1641,7 @@ KEY `idx_unique_type_user` (`unique_id`,`type`,`user_id`) USING BTREE COMMENT '�
 | `id` | ``id              BIGINT       NOT NULL AUTO_INCREMENT`` | 安全框架账号锁定状态记录标识；数据库自增 |
 | `user_id` | ``user_id         BIGINT       NOT NULL`` | 被锁定的安全用户ID，与user_type共同唯一标识用户 |
 | `user_type` | ``user_type       VARCHAR(20)  NOT NULL DEFAULT '0'`` | 安全用户类型，对应UserTypeEnum：0系统账号、1会员账号 |
+| `pending_auto_lock_id` | ``pending_auto_lock_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL`` | 待应用的自动锁定变更ID |
 | `locked` | ``locked          TINYINT(1)   NOT NULL DEFAULT 0`` | 是否锁定（0-否 1-是） |
 | `lock_type` | ``lock_type       VARCHAR(20)  DEFAULT NULL`` | 锁定类型（MANUAL-手动 AUTO-自动） |
 | `lock_reason_code` | ``lock_reason_code   VARCHAR(50)  DEFAULT NULL`` | 锁定原因代码 |
@@ -1655,6 +1661,7 @@ KEY `idx_unique_type_user` (`unique_id`,`type`,`user_id`) USING BTREE COMMENT '�
 PRIMARY KEY (id)
 UNIQUE KEY uk_user_id_type (user_id, user_type)       COMMENT '用户ID + 用户类型联合唯一'
 KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + 到期时间索引（自动解锁任务使用）'
+KEY idx_pending_auto_lock (pending_auto_lock_id)
 ```
 
 ## fw_security_password_history
@@ -1667,7 +1674,7 @@ KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + �
 |---|---|---|
 | `id` | ```id` BIGINT NOT NULL AUTO_INCREMENT`` | 安全框架密码历史环形缓冲记录标识；数据库自增 |
 | `user_id` | ```user_id` BIGINT NOT NULL`` | 安全框架全局用户ID；同用户按sequence_number维护环形历史 |
-| `password_hash` | ```password_hash` VARCHAR(255) NOT NULL`` | 不可逆密码哈希，禁止作为响应明文返回 |
+| `password_hash` | ```password_hash` VARCHAR(300) NOT NULL`` | 不可逆密码哈希，禁止作为响应明文返回 |
 | `sequence_number` | ```sequence_number` INT NOT NULL`` | 序号（用于环形缓冲，从1开始） |
 | `version` | ```version` bigint NOT NULL DEFAULT '1'`` | 记录乐观锁版本；变更时按所属业务事务递增 |
 | `created_at` | ```created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`` | 记录创建时间点，UTC |
@@ -1679,33 +1686,6 @@ KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + �
 PRIMARY KEY (`id`)
 UNIQUE KEY `uk_user_sequence` (`user_id`, `sequence_number`)
 KEY `idx_created_at` (`created_at`)
-```
-
-## fw_security_password_expiration
-
-密码过期信息；所属模块：ingot-security-credential-data
-
-权威来源：[ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)
-
-| 字段 | 定义 | 说明 |
-|---|---|---|
-| `id` | ```id` BIGINT NOT NULL AUTO_INCREMENT`` | 安全框架密码过期状态记录标识；数据库自增 |
-| `user_id` | ```user_id` BIGINT NOT NULL`` | 安全框架全局用户ID，唯一对应一份密码过期状态 |
-| `last_changed_at` | ```last_changed_at` DATETIME NOT NULL`` | 最后修改密码时间；时间点按UTC保存 |
-| `expires_at` | ```expires_at` DATETIME NOT NULL`` | 到期时间点，UTC |
-| `force_change` | ```force_change` TINYINT(1) NOT NULL DEFAULT 0`` | 是否强制修改（0-否 1-是） |
-| `grace_login_remaining` | ```grace_login_remaining` INT NOT NULL DEFAULT 0`` | 剩余宽限登录次数 |
-| `next_warning_at` | ```next_warning_at` DATETIME NULL`` | 下次提醒时间；时间点按UTC保存 |
-| `created_at` | ```created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`` | 记录创建时间点，UTC |
-| `updated_at` | ```updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`` | 记录最后更新时间点，UTC |
-
-约束与索引：
-
-```sql
-PRIMARY KEY (`id`)
-UNIQUE KEY `uk_user_id` (`user_id`)
-KEY `idx_expires_at` (`expires_at`)
-KEY `idx_next_warning_at` (`next_warning_at`)
 ```
 
 ## fw_security_event

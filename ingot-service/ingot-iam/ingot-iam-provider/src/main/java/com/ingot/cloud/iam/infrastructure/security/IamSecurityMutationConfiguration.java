@@ -1,11 +1,16 @@
 package com.ingot.cloud.iam.infrastructure.security;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
 import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfiguration;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
 
 import com.ingot.framework.security.oauth2.server.authorization.*;
-import com.ingot.framework.security.account.domain.port.outbound.SessionRevocationPort;
+import com.ingot.framework.security.account.domain.port.outbound.*;
+import com.ingot.framework.security.account.domain.port.outbound.noop.*;
+import com.ingot.framework.security.credential.service.*;
+import com.ingot.framework.security.credential.service.impl.NoOpPasswordHistoryService;
+import com.ingot.framework.security.credential.service.impl.NoOpPasswordExpirationService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -17,13 +22,18 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @Configuration(proxyBeanMethods = false) @EnableScheduling
 @org.springframework.context.annotation.Import(SecurityLedgerStorageConfiguration.class)
-@EnableConfigurationProperties(SecurityMutationPeerProperties.class)
+@EnableConfigurationProperties({SecurityMutationPeerProperties.class, SecurityRetentionProperties.class})
 public class IamSecurityMutationConfiguration {
     /** IAM不能意外装配仅本地事务的回退端口，否则启动失败。 */
     @Bean public org.springframework.beans.factory.SmartInitializingSingleton durableAccountMutationRequired(
-            com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort mutations) {
+            AccountMutationPort mutations, AccountFailureTransactions failures, LockStatePort locks,
+            UserAccountPort users, UserCredentialPort credentials, PasswordHistoryService history,
+            PasswordExpirationService expiration, InitialPasswordService initialPasswords) {
         return () -> {
-            if (!(mutations instanceof IamSecurityMutations))
+            if (!(mutations instanceof IamSecurityMutations) || !(failures instanceof IamAutoLocks)
+                    || locks instanceof NoOpLockStatePort || users instanceof NoOpUserAccountPort
+                    || credentials instanceof NoOpUserCredentialPort || history instanceof NoOpPasswordHistoryService
+                    || expiration instanceof NoOpPasswordExpirationService || initialPasswords == null)
                 throw new IllegalStateException("IAM requires its durable account mutation boundary");
         };
     }
@@ -37,7 +47,12 @@ public class IamSecurityMutationConfiguration {
             throw new IllegalStateException("Isolated standalone testing requires explicit standalone storage mode");
         var guard = new IamMutationStorageGuard(jdbc, mode);
         guard.verify();
-        jdbc.queryForObject("SELECT COUNT(*) FROM iam_security_mutation WHERE 1=0", Long.class);
+        jdbc.queryForList("SELECT auth_retain_until FROM iam_security_mutation USE INDEX (ix_mutation_confirmed) WHERE 1=0");
+        jdbc.queryForList("SELECT pending_auto_lock_id FROM fw_security_account_lock_state WHERE 1=0");
+        jdbc.queryForList("SELECT password_changed_at, must_change_password, password_grace_state FROM iam_account WHERE 1=0");
+        if (!"TARGET".equals(environment.getProperty("ingot.security.password-storage", "TARGET"))) {
+            jdbc.queryForList("SELECT grace_login_remaining FROM fw_security_password_expiration WHERE 1=0");
+        }
         return guard;
     }
     /** IAM结果查询只有持久主节点满足一致性门禁时才就绪。 */

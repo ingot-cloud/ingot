@@ -46,6 +46,7 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
         try {
             jdbc.execute("CREATE TABLE test_audit_receipts (event_id varchar(128) PRIMARY KEY, deliveries int NOT NULL)");
             for (var key : List.of("BFF_AUTHORITY", "GATEWAY_AUTHORITY", "IAM_AUTHORITY", "MEMBER_AUTHORITY",
+                    "FILE_ENTRY_AUTHORITY", "FILE_AUTHORITY",
                     "SECURITY_AUTHORITY", "AUTH_MUTATION", "IAM_MUTATION"))
                 peerKeys.put(key + "_HMAC_KEY", Base64.getEncoder().encodeToString(UUID.randomUUID().toString().getBytes()));
             for (int i = 0; i < 3; i++) health.add(start(i, handlers));
@@ -129,8 +130,26 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
         assertEquals("DONE", jdbc.queryForObject("SELECT status FROM auth_security_outbox WHERE id=?", String.class, takeover.event));
         long finishLag = jdbc.queryForObject("SELECT TIMESTAMPDIFF(MICROSECOND, ?, updated_at) FROM auth_security_outbox WHERE id=?",
                 Long.class, expiry, takeover.event) / 1000;
+        printSuccessorWaits(takeover.node, expiry);
         System.out.printf("outbox-failover crash=%s owner=%d successor=%d expiredToClaimMs=%d expiredToDoneMs=%d%n",
                 crash, original.node, takeover.node, claimLag, finishLag);
+    }
+
+    // 只输出接管者到期前后的等待决定。JVM 与 MySQL 时钟可能有偏差，验收时延仍以库内时间为准。
+    private void printSuccessorWaits(int node, java.time.LocalDateTime expiry) throws java.io.IOException {
+        var waits = java.util.regex.Pattern.compile("^(\\S+) .*outbox wait, queue=AUDIT, signalled=(true|false), "
+                + "unclaimedDue=(true|false), delayMs=([0-9]+)$");
+        var file = temp.resolve("node-" + node).resolve("auth.log");
+        try (var lines = Files.lines(file)) {
+            lines.map(waits::matcher).filter(java.util.regex.Matcher::matches).forEach(match -> {
+                long relative = Duration.between(expiry, java.time.LocalDateTime.parse(match.group(1))).toMillis();
+                long delay = Long.parseLong(match.group(4));
+                if (relative + delay >= -500 && relative < 5000) {
+                    System.out.printf("outbox-wait node=%d relativeMs=%d signalled=%s unclaimedDue=%s delayMs=%d%n",
+                            node, relative, match.group(2), match.group(3), delay);
+                }
+            });
+        }
     }
 
     private void switchTestPrimaryIfRequested() throws Exception {
@@ -182,7 +201,8 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
         Path logging = dir.resolve("logback.xml");
         Files.writeString(logging, """
                 <configuration><appender name="console" class="ch.qos.logback.core.ConsoleAppender">
-                <encoder><pattern>%level %logger{32} %msg%n</pattern></encoder></appender>
+                <encoder><pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSS,UTC} %level %logger{32} %msg%n</pattern></encoder></appender>
+                <logger name="com.ingot.cloud.auth.ledger.LedgerOutboxScheduler" level="DEBUG"/>
                 <root level="INFO"><appender-ref ref="console"/></root></configuration>
                 """);
         String audit = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -207,6 +227,8 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
                 "--logging.level.com.ingot=INFO", "--management.health.diskspace.enabled=false");
         var env = process.environment();
         env.clear();
+        // 本用例只启动回环审计接收端，不连接独立文件入口。
+        env.put("FC1_ENABLED", "false");
         env.put("MYSQL_USERNAME", "root");
         env.put("MYSQL_PASSWORD", Objects.toString(System.getenv("LEDGER_TEST_JDBC_PASSWORD"), ""));
         env.put("REDIS_HOST", "127.0.0.1");

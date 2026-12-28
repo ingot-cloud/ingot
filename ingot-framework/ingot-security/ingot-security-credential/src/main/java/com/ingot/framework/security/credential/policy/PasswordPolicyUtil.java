@@ -3,8 +3,6 @@ package com.ingot.framework.security.credential.policy;
 import java.util.List;
 import java.util.Map;
 
-import cn.hutool.core.util.NumberUtil;
-import cn.hutool.core.util.StrUtil;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
@@ -14,6 +12,23 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * @since 2026/1/30
  */
 public class PasswordPolicyUtil {
+
+    /** 策略编译与快照准入使用相同整数语义，兼容存量十进制整数字符串。 */
+    public static int integer(String field, Object value) {
+        try {
+            int result = Integer.parseInt(String.valueOf(value));
+            boolean valid = switch (field) {
+                case "checkCount", "length", "minLength", "maxLength" -> result > 0;
+                case "graceLoginCount" -> result >= 0 && result <= 32;
+                case "maxDays", "validHours", "warningDaysBefore" -> result >= 0;
+                default -> false;
+            };
+            if (valid) return result;
+        } catch (NumberFormatException ignored) {
+            // 不将原值带入异常。
+        }
+        throw new IllegalStateException("Invalid numeric credential policy");
+    }
 
     /**
      * 创建密码强度策略
@@ -28,12 +43,10 @@ public class PasswordPolicyUtil {
 
         // 设置配置参数
         if (config.containsKey("minLength")) {
-            Object minLength = config.get("minLength");
-            policy.setMinLength(NumberUtil.parseInt(StrUtil.toString(minLength)));
+            policy.setMinLength(integer("minLength", config.get("minLength")));
         }
         if (config.containsKey("maxLength")) {
-            Object maxLength = config.get("maxLength");
-            policy.setMaxLength(NumberUtil.parseInt(StrUtil.toString(maxLength)));
+            policy.setMaxLength(integer("maxLength", config.get("maxLength")));
         }
         if (config.containsKey("requireUppercase")) {
             policy.setRequireUppercase((Boolean) config.get("requireUppercase"));
@@ -78,8 +91,7 @@ public class PasswordPolicyUtil {
             policy.setEnabled((Boolean) config.get("enabled"));
         }
         if (config.containsKey("checkCount")) {
-            Object checkCount = config.get("checkCount");
-            policy.setCheckCount(NumberUtil.parseInt(StrUtil.toString(checkCount)));
+            policy.setCheckCount(integer("checkCount", config.get("checkCount")));
         }
 
         return policy;
@@ -97,13 +109,13 @@ public class PasswordPolicyUtil {
             policy.setEnabled((Boolean) config.get("enabled"));
         }
         if (config.containsKey("maxDays")) {
-            policy.setMaxDays(NumberUtil.parseInt(StrUtil.toString(config.get("maxDays"))));
+            policy.setMaxDays(integer("maxDays", config.get("maxDays")));
         }
         if (config.containsKey("warningDaysBefore")) {
-            policy.setWarningDaysBefore(NumberUtil.parseInt(StrUtil.toString(config.get("warningDaysBefore"))));
+            policy.setWarningDaysBefore(integer("warningDaysBefore", config.get("warningDaysBefore")));
         }
         if (config.containsKey("graceLoginCount")) {
-            policy.setGraceLoginCount(NumberUtil.parseInt(StrUtil.toString(config.get("graceLoginCount"))));
+            policy.setGraceLoginCount(integer("graceLoginCount", config.get("graceLoginCount")));
         }
 
         return policy;

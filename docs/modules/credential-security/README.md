@@ -59,7 +59,7 @@ public void register(String password, String username) {
 | [策略加载器](./POLICY-LOADER.md) | ⭐ 策略加载器架构、模式切换、扩展指南 | 架构师、开发者 |
 | [策略配置指南](./POLICY-GUIDE.md) | 密码策略详细配置、多租户管理、优先级设置 | 运维人员、开发者 |
 | [API 参考](./API-REFERENCE.md) | RPC/REST 接口、请求响应示例、错误码 | 开发者、测试人员 |
-| [迁移指南](./MIGRATION-GUIDE.md) | 从现有系统迁移步骤、数据迁移、回滚方案 | 项目负责人、开发者 |
+| [口令状态迁移](../../../tools/iam/password-grace.md) | 兼容扩展、存量核差、切读与回退 | 项目负责人、开发者 |
 | [常见问题](./FAQ.md) | 功能、集成、性能、故障排查问题解答 | 所有用户 |
 
 ---
@@ -181,7 +181,7 @@ public interface CredentialSecurityService {
     PasswordCheckResult validate(CredentialValidateRequest request);
     
     // 保存历史（修改密码后调用）
-    void savePasswordHistory(Long userId, String passwordHash);
+    void savePasswordHistory(Long userId, String password);
     
     // 更新过期（修改密码后调用）
     void updatePasswordExpiration(Long userId);
@@ -286,29 +286,9 @@ dependencies {
 }
 ```
 
-独立接入时，在宿主数据库执行凭证数据模块的 [schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)。IAM 的完整初始化已包含这两张表。
+独立接入时按[凭证数据模块的说明](../../../ingot-framework/ingot-security/ingot-security-credential-data/README.md)选择历史表和兼容过期表。IAM 初装已包含账号状态与历史。
 
-```java
-@Autowired
-private CredentialSecurityService credentialSecurityService;
-
-// 修改密码（自动查询历史并校验）
-CredentialValidateRequest request = CredentialValidateRequest.builder()
-    .scene(CredentialScene.CHANGE_PASSWORD)
-    .password(newPassword)
-    .userId(userId)
-    .build();
-
-PasswordCheckResult result = credentialSecurityService.validate(request);
-
-// 保存历史和更新过期
-if (result.isPassed()) {
-    credentialSecurityService.savePasswordHistory(userId, passwordHash);
-    credentialSecurityService.updatePasswordExpiration(userId);
-}
-```
-
-**自动查询数据！** 无需手动查询历史密码和过期信息。
+注册、改密和重置使用 `preparePassword(request, previousEncoded)` 取得本次校验通过的写入动作。账号按版本更新成功后，在同一事务内执行 `update.persist(userId, encoded, forceChange)`。不能将已经编码的口令再交给 `savePasswordHistory` 编码。
 
 ---
 
@@ -467,20 +447,12 @@ Copyright © 2026 Ingot Cloud
 
 ## 🎯 核心设计原则
 
-### 1. 联邦式数据架构
+### 1. 策略与账号分开存储
 
-```
-Credential Service DB (ingot_credential)
-└── 策略配置、审计日志（集中管理）
+三组首装的 `in-security-policy.yml` 默认 `CREDENTIAL_MODE=local`。普通过期关闭，历史检查最近 5 次，初始密码有效期 72 小时。Security 初装库中的远端种子单独启用 90 天定期过期、提前 7 天提醒、3 次宽限。启用 `remote` 或更改有效策略前，按[存量核对流程](../../../tools/iam/password-grace.md)评估账号范围和管理员恢复路径。
 
-Member Service DB / IAM Service DB
-└── fw_security_password_history, fw_security_password_expiration（本地管理）
-```
-
-**优势：**
-- ✅ 各服务独立数据库，避免跨库查询
-- ✅ 策略集中管理，数据分散存储
-- ✅ 服务自治，高可用
+- Security 管理远端策略。IAM 负责改密事实、强改、宽限和历史，Auth 负责本次登录候选和激活结果。
+- 跨服务预占与提交按操作幂等。Auth 保留结果并重试，IAM 不能根据本地超时退还次数。
 
 ---
 
@@ -498,74 +470,24 @@ Member Service DB / IAM Service DB
 
 ## 🗄️ 数据库设计
 
-### Credential Service 数据库（ingot_credential）
+### 初装数据归属
 
-```sql
--- 策略配置表（集中管理）
-CREATE TABLE credential_policy_config (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  tenant_id BIGINT,                          -- NULL=全局策略
-  policy_type VARCHAR(50) NOT NULL,          -- STRENGTH/HISTORY/EXPIRATION
-  policy_config JSON NOT NULL,               -- 策略参数
-  priority INT DEFAULT 0,
-  enabled TINYINT(1) DEFAULT 1,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+| 对象 | 事实来源 | 更新规则 |
+| --- | --- | --- |
+| 远端策略 | Security 的 `credential_policy_config` | 只用于远端加载模式，按实际返回的策略判定 |
+| 账号状态 | `iam_account.password_changed_at`、`must_change_password`、`password_grace_state` | 重置和改密在同一事务内更新，进入新密码周期清空旧宽限状态 |
+| 口令复用 | `fw_security_password_history` | 当前口令占一个名额，按版本和 ID 倒序读取，写入时复用最早槽位 |
+| 旧过期信息 | `fw_security_password_expiration` | 仅兼容独立旧消费者或尚未完成切换的存量库 |
 
--- 审计日志表
-CREATE TABLE credential_audit_log (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT NOT NULL,
-  user_type VARCHAR(20) NOT NULL,
-  action VARCHAR(50) NOT NULL,
-  result VARCHAR(20) NOT NULL,
-  failure_reason VARCHAR(500),
-  ip_address VARCHAR(50),
-  user_agent VARCHAR(200),
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_user (user_id, user_type),
-  INDEX idx_created_at (created_at)
-);
-```
-
-### 联邦式数据表（各服务独立数据库）
-
-```sql
--- 密码历史表（环形缓冲）
-CREATE TABLE fw_security_password_history (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  sequence_number INT NOT NULL,              -- 环形缓冲序号
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_user_sequence (user_id, sequence_number)
-);
-
--- 密码过期表
-CREATE TABLE fw_security_password_expiration (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT NOT NULL UNIQUE,
-  last_changed_at DATETIME NOT NULL,
-  expires_at DATETIME,
-  force_change TINYINT(1) DEFAULT 0,
-  grace_login_remaining INT DEFAULT 0,
-  next_warning_at DATETIME,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-```
-
-两张表的权威定义见凭证数据模块的 [schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)。
+以[初始化清单](../../../databases/README.md)和[历史表定义](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)为准。存量扩展、对账与回退见[口令切换手册](../../../tools/iam/password-grace.md)。
 
 ---
 
 ## 🚀 部署指南
 
 - 集中凭证策略由 Security 提供，数据库使用 [security.sql](../../../databases/init/security.sql)。
-- IAM 的密码历史与过期表随 [iam.sql](../../../databases/init/iam.sql) 初始化。手工清空固定库名 `ingot_iam` 时才执行 [ingot_iam.sql](../../../databases/ingot_iam.sql)。
-- Member 当前使用默认空实现。其他宿主接入 `ingot-security-credential-data` 时，在其数据源对应库执行模块的建表脚本。
+- IAM 的账号状态和密码历史随 [iam.sql](../../../databases/init/iam.sql) 初始化。手工清空固定库名 `ingot_iam` 时才执行 [ingot_iam.sql](../../../databases/ingot_iam.sql)。
+- Member 当前使用默认空实现。其他宿主使用独立旧过期实现时还要按模块说明加载 `legacy-expiration.sql`。
 
 服务初始化和依赖模块的脚本对应关系见[数据库初始化说明](../../../databases/README.md)。
 

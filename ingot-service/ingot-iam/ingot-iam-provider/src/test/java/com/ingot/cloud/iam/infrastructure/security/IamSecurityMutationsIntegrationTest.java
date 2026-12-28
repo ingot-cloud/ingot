@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.infrastructure.security;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
 import com.ingot.framework.commons.model.security.LedgerStorageMode;
 import java.nio.file.*;
 import java.time.*;
@@ -44,6 +45,10 @@ class IamSecurityMutationsIntegrationTest {
         assertNotNull(root);
         var migration = new ResourceDatabasePopulator(new FileSystemResource(root.resolve("databases/iam/migrations/039_security_mutation_result.sql")));
         migration.execute(source); migration.execute(source);
+        new ResourceDatabasePopulator(new FileSystemResource(root.resolve(
+                "databases/iam/migrations/047_security_retention.sql"))).execute(source);
+        new ResourceDatabasePopulator(new org.springframework.core.io.ClassPathResource(
+                "sql/ingot-security-account-adapter/schema.sql")).execute(source);
         jdbc.execute("CREATE TABLE fixture_business(id BIGINT PRIMARY KEY,value BIGINT NOT NULL)");
         jdbc.update("INSERT INTO fixture_business VALUES (1,0)");
         peer = mock(SecurityMutationTransport.class); accounts = mock(AccountCredentialRepository.class);
@@ -108,4 +113,77 @@ class IamSecurityMutationsIntegrationTest {
     }
     private SecurityMutationRequest prepare() { return mutations.prepare(1L, UserTypeEnum.ADMIN, 2L, 0L, SecurityMutationType.PASSWORD_CHANGE); }
     private int value() { return jdbc.queryForObject("SELECT value FROM fixture_business WHERE id=1", Integer.class); }
+
+    @Test void confirmationIsStableOnlyForOriginalTerminalAndNoPendingAccountReference() {
+        var request = prepare();
+        var settings = new SecurityRetentionProperties();
+        settings.setConfirmationEnabled(true);
+        settings.setAuthIncarnation("ledger-A");
+        settings.setMutationDays(105);
+        var retention = retention(settings);
+        var at = Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        var proof = new SecurityMutationConfirmation(request, 1, SecurityMutationStatus.COMMITTED, "ledger-A", at, 90);
+        assertThrows(RuntimeException.class, () -> retention.confirm(proof));
+        mutations.apply(request, 1, () -> 1);
+        assertThrows(RuntimeException.class, () -> retention.confirm(new SecurityMutationConfirmation(
+                request, 1, proof.status(), "ledger-B", at, 90)));
+        assertThrows(RuntimeException.class, () -> retention.confirm(new SecurityMutationConfirmation(
+                request, 2, proof.status(), "ledger-A", at, 90)));
+        assertThrows(RuntimeException.class, () -> retention.confirm(new SecurityMutationConfirmation(
+                request, 1, SecurityMutationStatus.ROLLED_BACK, "ledger-A", at, 90)));
+        jdbc.update("INSERT INTO fw_security_account_lock_state(user_id,pending_auto_lock_id) VALUES (1,?)", request.id());
+        assertThrows(RuntimeException.class, () -> retention.confirm(proof));
+        assertNull(jdbc.queryForObject("SELECT auth_retain_until FROM iam_security_mutation", LocalDateTime.class));
+        jdbc.update("UPDATE fw_security_account_lock_state SET pending_auto_lock_id=NULL");
+        var receipt = retention.confirm(proof);
+        assertEquals(proof.floor(105), receipt.retainUntil());
+        settings.setMutationDays(90);
+        assertEquals(receipt, retention(settings).confirm(proof));
+        settings.setMutationDays(110);
+        assertEquals(proof.floor(110), retention.confirm(proof).retainUntil());
+        assertEquals(SecurityMutationStatus.COMMITTED, mutations.result(request).status());
+    }
+
+    @Test void cleanupRequiresPriorConfirmationDeadlineFenceAndFreeReferenceAndRetryCannotRecreate() {
+        var request = prepare();
+        mutations.rollback(request);
+        var settings = new SecurityRetentionProperties();
+        settings.setAuthIncarnation("ledger-A");
+        settings.setConfirmationEnabled(true);
+        settings.setProofWritesEnabled(true);
+        settings.setCutoverAt(Instant.now());
+        settings.setEnabled(Set.of(SecurityRetentionProperties.Kind.MUTATION));
+        var retention = retention(settings);
+        var proof = new SecurityMutationConfirmation(request, 2, SecurityMutationStatus.ROLLED_BACK, "ledger-A",
+                Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS), 90);
+        retention.confirm(proof);
+        settings.setMode(SecurityRetentionProperties.Mode.ENFORCE);
+        retention.clean();
+        assertEquals(1, count());
+        jdbc.update("UPDATE iam_security_mutation SET auth_retain_until=UTC_TIMESTAMP(6)-INTERVAL 1 DAY,"
+                + "updated_at=UTC_TIMESTAMP(6)-INTERVAL 92 DAY,deadline=UTC_TIMESTAMP(6)-INTERVAL 91 DAY");
+        jdbc.update("INSERT INTO fw_security_account_lock_state(user_id,pending_auto_lock_id) VALUES (1,?)", request.id());
+        retention.clean();
+        assertEquals(1, count());
+        jdbc.update("UPDATE fw_security_account_lock_state SET pending_auto_lock_id=NULL");
+        settings.setMode(SecurityRetentionProperties.Mode.OBSERVE);
+        retention.clean();
+        assertEquals(1, count());
+        settings.setMode(SecurityRetentionProperties.Mode.PAUSED);
+        retention.clean();
+        assertEquals(1, count());
+        settings.setMode(SecurityRetentionProperties.Mode.ENFORCE);
+        retention.clean();
+        retention.clean();
+        assertFalse(settings.paused());
+        assertEquals(0, count());
+        assertThrows(RuntimeException.class, () -> retention.confirm(proof));
+        assertEquals(0, count());
+    }
+
+    private int count() { return jdbc.queryForObject("SELECT COUNT(*) FROM iam_security_mutation", Integer.class); }
+    private IamMutationRetention retention(SecurityRetentionProperties settings) {
+        return new IamMutationRetention(jdbc, mutations, new IamMutationStorageGuard(jdbc, LedgerStorageMode.STANDALONE),
+                settings, new DataSourceTransactionManager(jdbc.getDataSource()));
+    }
 }

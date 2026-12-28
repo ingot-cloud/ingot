@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS fw_security_account_lock_state (
   user_type       VARCHAR(20)  NOT NULL DEFAULT '0' COMMENT '安全用户类型，对应UserTypeEnum：0系统账号、1会员账号',
 
   -- 锁定状态
+  pending_auto_lock_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT '待应用的自动锁定变更ID',
   locked          TINYINT(1)   NOT NULL DEFAULT 0     COMMENT '是否锁定（0-否 1-是）',
   lock_type       VARCHAR(20)  DEFAULT NULL            COMMENT '锁定类型（MANUAL-手动 AUTO-自动）',
   lock_reason_code   VARCHAR(50)  DEFAULT NULL         COMMENT '锁定原因代码',
@@ -31,5 +32,6 @@ CREATE TABLE IF NOT EXISTS fw_security_account_lock_state (
 
   PRIMARY KEY (id),
   UNIQUE KEY uk_user_id_type (user_id, user_type)       COMMENT '用户ID + 用户类型联合唯一',
-  KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + 到期时间索引（自动解锁任务使用）'
+  KEY idx_locked (locked, locked_until) USING BTREE     COMMENT '锁定状态 + 到期时间索引（自动解锁任务使用）',
+  KEY idx_pending_auto_lock (pending_auto_lock_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='账号锁定状态表；所属模块：ingot-security-account-adapter';

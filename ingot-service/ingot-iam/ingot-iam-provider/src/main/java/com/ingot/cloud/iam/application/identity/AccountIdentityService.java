@@ -15,7 +15,6 @@ import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.commons.model.iam.IamReasonCode;
 import com.ingot.framework.commons.model.security.UserDetailsRequest;
 import com.ingot.framework.commons.model.security.UserDetailsResponse;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 
@@ -40,16 +39,11 @@ public class AccountIdentityService {
      * 尝试按新模型加载认证资料。
      *
      * @param request Auth 传入的登录条件；domain 声明目标管理域，缺省时按 tenant 兼容推断
-     * @return 新模型资料；账号表不存在或账号未命中时为空
+     * @return 新模型资料；账号未命中时为空
      * @throws BizException 账号存在但目标域成员无效，或平台域携带了 tenant
      */
     public Optional<UserDetailsResponse> load(UserDetailsRequest request) {
-        Optional<AccountCredentialRepository.AccountCredentials> found;
-        try {
-            found = accounts.findByLogin(request.getUsername());
-        } catch (DataAccessException exception) {
-            return Optional.empty();
-        }
+        var found = accounts.findByLogin(request.getUsername());
         if (found.isEmpty()) {
             return Optional.empty();
         }
@@ -61,15 +55,10 @@ public class AccountIdentityService {
      *
      * @param accountId 全局账号 ID
      * @param request 登录条件
-     * @return 新模型资料；账号不存在或目标表不可用时为空
+     * @return 新模型资料；账号不存在时为空
      */
     public Optional<UserDetailsResponse> loadByAccountId(long accountId, UserDetailsRequest request) {
-        Optional<AccountCredentialRepository.AccountCredentials> found;
-        try {
-            found = accounts.findById(accountId);
-        } catch (DataAccessException exception) {
-            return Optional.empty();
-        }
+        var found = accounts.findById(accountId);
         if (found.isEmpty()) {
             return Optional.empty();
         }

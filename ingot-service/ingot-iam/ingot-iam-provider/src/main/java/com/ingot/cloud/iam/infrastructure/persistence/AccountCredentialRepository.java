@@ -59,6 +59,13 @@ public class AccountCredentialRepository {
                 .stream().findFirst().map(this::map);
     }
 
+    /** 先锁定全局账号，再读取锁行。与登记失败、变更应用共用同一锁序。 */
+    public long lockVersion(long accountId) {
+        var row = accounts.lockVersion(accountId);
+        if (row == null) throw new org.springframework.dao.DataAccessResourceFailureException("Account unavailable");
+        return row.longValueExact();
+    }
+
     /** 列出指定账号有效的租户成员组织；账号来自认证流程，不含平台身份。 */
     public List<TenantMainDTO> tenantAllows(String accountId) {
         var query = new MPJLambdaWrapper<IamTenantMemberEntity>()
@@ -94,7 +101,7 @@ public class AccountCredentialRepository {
      */
     public boolean locked(long accountId) {
         return lockStates.findByUser(accountId, UserTypeEnum.ADMIN)
-                .map(LockState::isLocked).orElse(false);
+                .map(LockState::requireSettled).orElse(false);
     }
 
     /**

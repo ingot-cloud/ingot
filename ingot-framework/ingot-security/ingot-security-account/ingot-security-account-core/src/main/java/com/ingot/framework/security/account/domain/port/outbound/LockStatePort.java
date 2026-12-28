@@ -26,6 +26,9 @@ public interface LockStatePort {
      */
     Optional<LockState> findByUser(Long userId, UserTypeEnum userType);
 
+    /** 在当前事务中初始化并串行化同一账号的计数及锁状态判定。 */
+    void lockForUpdate(Long userId, UserTypeEnum userType);
+
     /**
      * 初始化锁定状态（用户注册时调用）
      *

@@ -32,6 +32,35 @@ class SecurityMutationTransportHttpTest {
             try {
                 assertTrue(exchange.getRequestHeaders().getFirst("Content-Type").startsWith("application/json"));
                 byte[] bytes = exchange.getRequestBody().readAllBytes(); var tree = mapper.readTree(bytes);
+                if (exchange.getRequestURI().getPath().equals(SecurityMutationTransport.CONFIRM_PATH)) {
+                    var proof = mapper.readValue(bytes, SecurityMutationConfirmation.class);
+                    assertEquals(request, proof.request());
+                    assertTrue(tree.path("completedAt").isTextual());
+                    var servlet = new org.springframework.mock.web.MockHttpServletRequest("POST", SecurityMutationTransport.CONFIRM_PATH);
+                    exchange.getRequestHeaders().forEach((name, values) -> servlet.addHeader(name, values.getFirst()));
+                    var receiver = new SecurityMutationPeerProperties();
+                    receiver.setBaseUrl(URI.create("http://127.0.0.1"));
+                    receiver.setClientId("iam-mutation");
+                    receiver.setClientSecret(secret);
+                    receiver.setCallers(Map.of("auth-mutation", secret, "iam-mutation", secret));
+                    var verifier = new SecurityMutationTransport(receiver);
+                    verifier.verifyConfirmation(servlet, proof);
+                    assertThrows(RuntimeException.class, () -> verifier.verifyConfirmation(servlet,
+                            new SecurityMutationConfirmation(request, 9, proof.status(), proof.incarnation(), proof.completedAt(), 90)));
+                    servlet.setRequestURI(SecurityMutationTransport.RESULT_PATH);
+                    assertThrows(RuntimeException.class, () -> verifier.verifyConfirmation(servlet, proof));
+                    servlet.setRequestURI(SecurityMutationTransport.CONFIRM_PATH);
+                    servlet.removeHeader(SessionAuthorityConstants.KEY_ID_HEADER);
+                    servlet.addHeader(SessionAuthorityConstants.KEY_ID_HEADER, "iam-mutation");
+                    assertThrows(RuntimeException.class, () -> verifier.verifyConfirmation(servlet, proof));
+                    var receipt = new SecurityMutationConfirmation.Receipt(proof, proof.floor(105));
+                    var reply = mapper.writeValueAsBytes(Map.of("code", "S0200", "success", true, "data", receipt));
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, reply.length);
+                    exchange.getResponseBody().write(reply);
+                    calls.incrementAndGet();
+                    return;
+                }
                 assertTrue(tree.path("deadline").isTextual()); assertEquals(request.deadline().toString(), tree.path("deadline").asText());
                 var decoded = mapper.readValue(bytes, SecurityMutationRequest.class); assertEquals(request, decoded);
                 var headers = exchange.getRequestHeaders();
@@ -56,6 +85,11 @@ class SecurityMutationTransportHttpTest {
                     new com.fasterxml.jackson.core.type.TypeReference<com.ingot.framework.commons.model.support.R<Boolean>>() {}).isSuccess());
             var transport = new SecurityMutationTransport(properties); transport.block(request);
             assertEquals(request, transport.result(request).request()); assertEquals(2, calls.get());
+            properties.setClientId("auth-mutation");
+            var proof = new SecurityMutationConfirmation(request, 1, SecurityMutationStatus.COMMITTED,
+                    "ledger-A", request.deadline().minusSeconds(60), 90);
+            assertEquals(proof.floor(105), new SecurityMutationTransport(properties).confirm(proof).retainUntil());
+            assertEquals(3, calls.get());
         } finally { server.stop(0); assertNull(serverFailure.get(), () -> String.valueOf(serverFailure.get())); }
     }
 }

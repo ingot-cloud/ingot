@@ -64,7 +64,9 @@ public final class LedgerPreAuthorizationSessions implements SecurityContextRepo
                     ? Instant.ofEpochSecond(pre.getAuthenticationExpiresAt()) : tx.now().plusSeconds(DEFAULT_SECONDS);
             if (before != null && before.expiresAt().isBefore(cutoff)) cutoff = before.expiresAt();
             if (!cutoff.isAfter(tx.now())) throw denied();
-            String payload = json.encode(new Document(SCHEMA, encode(context), proof));
+            String window = before == null ? (String) LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.WINDOW)
+                    : json.decode(before.payload(), Document.class).window();
+            String payload = json.encode(new Document(SCHEMA, encode(context), proof, window));
             var fields = Map.of(LedgerField.TOKEN_TYPE, LedgerTokenKind.PREAUTH_SESSION.getValue(), LedgerField.STATUS, LedgerCredentialStatus.ACTIVE.getValue());
             if (before == null) { if (!tx.insert(LedgerTable.TOKEN, new LedgerEntry(key, 0, cutoff, payload, fields))) throw denied(); }
             else if (!tx.compareAndSet(LedgerTable.TOKEN, before.version(), new LedgerEntry(key, before.version() + 1, cutoff, payload, fields))) throw denied();
@@ -106,6 +108,7 @@ public final class LedgerPreAuthorizationSessions implements SecurityContextRepo
             try { LedgerCredentialAdmission.validate(tx, user, doc.proof()); }
             catch (BadCredentialsException invalid) { return null; }
             LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE, doc.proof());
+            LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.WINDOW, doc.window());
             LedgerCredentialAdmission.requestAttribute(LedgerCredentialAdmission.GRANT_ATTRIBUTE, key);
             return context;
         });
@@ -139,7 +142,7 @@ public final class LedgerPreAuthorizationSessions implements SecurityContextRepo
      * @author jy
      * @since 1.0.0
      */
-    private record Document(int schemaVersion, String context, Map<String, Long> proof) {
+    private record Document(int schemaVersion, String context, Map<String, Long> proof, String window) {
         @Override public String toString() { return "PreauthorizationDocument[redacted]"; }
     }
 }

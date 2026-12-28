@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.config;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
 import java.util.stream.Collectors;
 import com.ingot.cloud.auth.ledger.*;
 import com.ingot.cloud.auth.service.biz.OrganizationTokenIssuer;
@@ -7,6 +8,7 @@ import com.ingot.cloud.auth.service.biz.StrictOrganizationTokenVerifier;
 import com.ingot.cloud.iam.api.rpc.RemoteIamOrganizationService;
 import com.ingot.framework.security.core.InSecurityProperties;
 import com.ingot.framework.commons.model.security.LedgerStorageMode;
+import com.ingot.framework.commons.model.security.PasswordStorageMode;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageConfiguration;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerStorageProperties;
 import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
@@ -30,7 +32,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration(proxyBeanMethods = false)
 @Import(SecurityLedgerStorageConfiguration.class)
 @org.springframework.scheduling.annotation.EnableScheduling
-@EnableConfigurationProperties({LedgerProperties.class, AuthorityServiceProperties.class, com.ingot.framework.security.oauth2.server.authorization.SecurityMutationPeerProperties.class})
+@EnableConfigurationProperties({SecurityRetentionProperties.class, LedgerProperties.class, AuthorityServiceProperties.class, com.ingot.framework.security.oauth2.server.authorization.SecurityMutationPeerProperties.class})
 public class SecurityLedgerConfiguration {
     /** 外置加密及索引密钥。 */
     @Bean public LedgerCryptography ledgerCryptography(LedgerProperties properties) {
@@ -60,13 +62,20 @@ public class SecurityLedgerConfiguration {
     /** 固定服务端应用注册，空注册属于部署错误。 */
     @Bean public LedgerBffSettings ledgerBffSettings(LedgerProperties properties) {
         if (properties.getApps().isEmpty()) throw new IllegalStateException("BFF ledger application registrations are required");
-        return new LedgerBffSettings(properties.getApps(), properties.getMaxActiveTransactions(), properties.getTransactionSeconds(), properties.getRecoverySeconds(), properties.getSessionSeconds());
+        if (!properties.getCompactBffApps().isEmpty() && !properties.isRecoveryErasureEnabled())
+            throw new IllegalStateException("BFF v2 requires recovery erasure");
+        return new LedgerBffSettings(properties.getApps(), properties.getMaxActiveTransactions(), properties.getTransactionSeconds(),
+                properties.getRecoverySeconds(), properties.getSessionSeconds(), properties.getCompactBffApps());
     }
     /** OAuth授权、凭据登记和在线身份共享同一数据库事务。 */
     @Bean public LedgerAuthorizations ledgerAuthorizations(JdbcSecurityLedger store, RegisteredClientRepository clients,
-            AuthenticatedMemberBinder binder, SessionConcurrencyPolicyResolver policies, LedgerBffSettings settings) {
-        return new LedgerAuthorizations(store, new LedgerAuthorizationCodec(clients), clients, binder, policies,
+            AuthenticatedMemberBinder binder, SessionConcurrencyPolicyResolver policies, LedgerBffSettings settings, LedgerProperties properties,
+            com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport transport) {
+        var authorizations = new LedgerAuthorizations(store, new LedgerAuthorizationCodec(clients), clients, binder, policies,
                 settings.apps().values().stream().map(LedgerBffSettings.App::clientId).collect(Collectors.toSet()));
+        authorizations.setProjectionWritesEnabled(properties.isProjectionWritesEnabled());
+        authorizations.setGrace(new LedgerPasswordGrace(store, transport));
+        return authorizations;
     }
     /** 在线管理查询也使用账本。 */
     @Bean public LedgerOnlineTokens ledgerOnlineTokens(LedgerAuthorizations authorizations) { return new LedgerOnlineTokens(authorizations); }
@@ -95,7 +104,10 @@ public class SecurityLedgerConfiguration {
     /** 内部服务签名校验器，禁止仅凭来源头放行。 */
     @Bean public AuthorityServiceVerifier authorityServiceVerifier(AuthorityServiceProperties properties) { return new AuthorityServiceVerifier(properties); }
     /** 密码证明先后两次校验同一撤销代次。 */
-    @Bean public LedgerCredentialAdmission ledgerCredentialAdmission(JdbcSecurityLedger store) { return new LedgerCredentialAdmission(store); }
+    @Bean public LedgerCredentialAdmission ledgerCredentialAdmission(JdbcSecurityLedger store,
+            @org.springframework.beans.factory.annotation.Value(PasswordStorageMode.PROPERTY) String mode) {
+        return new LedgerCredentialAdmission(store, PasswordStorageMode.getEnum(mode));
+    }
     /** 预授权上下文不得从Redis或HttpSession恢复为身份权威。 */
     @Bean public LedgerPreAuthorizationSessions ledgerPreAuthorizationSessions(JdbcSecurityLedger store) { return new LedgerPreAuthorizationSessions(store); }
     /** 范围撤销使用账本epoch，而非先枚举Redis会话。 */
@@ -110,8 +122,15 @@ public class SecurityLedgerConfiguration {
     }
     /** 跨库终态查询发生在持有Auth行锁之外。 */
     @Bean public LedgerMutationFences ledgerMutationFences(JdbcSecurityLedger store, LedgerAuthorizations authorizations,
+            com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport transport,
+            SecurityRetentionProperties retention) {
+        return new LedgerMutationFences(store, authorizations, transport::result, retention);
+    }
+    /** 回执复用清理线程，始终避开原投递与阻断收敛通道。 */
+    @Bean public LedgerMutationConfirmations ledgerMutationConfirmations(JdbcSecurityLedger store,
+            LedgerMutationFences mutations, SecurityRetentionProperties retention,
             com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport transport) {
-        return new LedgerMutationFences(store, authorizations, transport::result);
+        return new LedgerMutationConfirmations(store, mutations, transport::confirm, retention);
     }
     /** Redis只写非敏感派生索引；认证不读取该副本。 */
     @Bean public LedgerProjections ledgerProjections(JdbcSecurityLedger ledger, LedgerAuthorizations authorizations,
@@ -149,8 +168,9 @@ public class SecurityLedgerConfiguration {
     }
     /** 未交付及节点退出后的持久任务收敛。 */
     @Bean public LedgerReconciler ledgerReconciler(JdbcSecurityLedger store, LedgerAuthorizations authorizations,
-            LedgerBffTransactions transactions, RegisteredClientRepository clients, LedgerMutationFences mutations, LedgerAuditOutbox audit, LedgerProjections projections) {
-        return new LedgerReconciler(store, authorizations, transactions, new LedgerAuthorizationCodec(clients), mutations, audit, projections);
+            LedgerBffTransactions transactions, RegisteredClientRepository clients, LedgerMutationFences mutations, LedgerAuditOutbox audit, LedgerProjections projections,
+            SecurityRetentionProperties retention) {
+        return new LedgerReconciler(store, authorizations, transactions, new LedgerAuthorizationCodec(clients), mutations, audit, projections, retention);
     }
     /** 使用 Spring 已绑定并校验的布尔开关，确保每个节点恰有一种调度入口。 */
     @Bean public LedgerOutboxSchedule ledgerOutboxSchedule(JdbcSecurityLedger store, LedgerReconciler reconciler,
@@ -168,6 +188,27 @@ public class SecurityLedgerConfiguration {
             thread.setName(LedgerRetention.SCHEDULER); return thread;
         });
     }
+    /** 恢复期扫描不与物理清理共享单线程的等待队列。 */
+    @Bean(name = LedgerRecoveryErasure.SCHEDULER, destroyMethod = "shutdownNow")
+    public java.util.concurrent.ScheduledExecutorService securityLedgerRecoveryScheduler() {
+        return java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().name(LedgerRecoveryErasure.SCHEDULER).factory());
+    }
+
+    /** 恢复材料按独立开关擦除，不占用安全任务通道。 */
+    @Bean public LedgerRecoveryErasure ledgerRecoveryErasure(JdbcSecurityLedger store, LedgerBffTransactions transactions,
+                                                              LedgerProperties properties) {
+        return new LedgerRecoveryErasure(store, transactions, properties);
+    }
+
     /** 只删除已过凭据截止与安全保留边界的密文，不清理永久撤销fence。 */
-    @Bean public LedgerRetention ledgerRetention(JdbcSecurityLedger store) { return new LedgerRetention(store); }
+    @Bean public LedgerRetention ledgerRetention(JdbcSecurityLedger store, SecurityRetentionProperties retention,
+            LedgerProperties ledger, LedgerBffTransactions transactions) {
+        if (retention.isConfirmationEnabled() && !retention.isProofWritesEnabled())
+            throw new IllegalStateException("Auth confirmation requires compatible proof writes");
+        if (retention.isProjectionExited() && ledger.isProjectionWritesEnabled()) {
+            throw new IllegalStateException("Projection producer is still enabled");
+        }
+        return new LedgerRetention(store, retention, transactions);
+    }
 }

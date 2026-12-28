@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.interfaces.inner;
 
+import com.ingot.cloud.iam.domain.security.MutationConfirmations;
 import com.ingot.cloud.iam.domain.security.SecurityMutationResults;
 import com.ingot.framework.commons.model.security.*;
 import com.ingot.framework.commons.model.support.R;
@@ -11,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * <p>向Auth恢复任务提供已认证的只读本地事务结果，不接受完成或解除阻断指令。</p>
+ * <p>向 Auth 提供已认证的本地结果和保留回执，不接受业务执行或解除阻断指令。</p>
  * @author jy
  * @since 1.0.0
  */
@@ -19,6 +20,16 @@ import org.springframework.web.bind.annotation.*;
 public class InnerSecurityMutationAPI {
     private final SecurityMutationTransport transport;
     private final SecurityMutationResults mutations;
+    private final MutationConfirmations confirmations;
+
+    /** 签名只授权确认原结果，不创建或重放业务。 */
+    @PostMapping(SecurityMutationTransport.CONFIRM_PATH)
+    public R<SecurityMutationConfirmation.Receipt> confirm(@Valid @RequestBody SecurityMutationConfirmation proof,
+                                                           HttpServletRequest servlet) {
+        transport.verifyConfirmation(servlet, proof);
+        return R.ok(confirmations.confirm(proof));
+    }
+
     /** 未知操作不返回伪造终态。 */
     @PostMapping(SecurityMutationTransport.RESULT_PATH)
     public R<SecurityMutationResult> result(@Valid @RequestBody SecurityMutationRequest request, HttpServletRequest servlet) {

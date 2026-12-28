@@ -1,5 +1,8 @@
 # Ingot Security Credential
 
+> IAM 接入使用 PasswordAccountPort。初始期限和普通期限按账号 UTC 改密时刻计算。预占和激活确认由 Auth 与 IAM 完成，独立消费者的旧过期表示例不适用于 IAM 新装。部署步骤见 [P2 操作手册](../../../tools/iam/password-grace.md)。
+
+
 凭证安全模块 - 统一的密码策略管理和凭证生命周期控制。
 
 ## 模块简介
@@ -54,57 +57,14 @@ ingot:
           max-days: 90
 ```
 
-### 步骤 3：使用统一服务
+### 步骤 3　使用统一服务
 
-```java
-@Service
-@RequiredArgsConstructor
-public class UserService {
-    
-    private final CredentialSecurityService credentialSecurityService;
-    
-    // 注册时校验密码
-    public void register(RegisterDTO dto) {
-        CredentialValidateRequest request = CredentialValidateRequest.builder()
-            .scene(CredentialScene.REGISTER)
-            .password(dto.getPassword())
-            .username(dto.getUsername())
-            .phone(dto.getPhone())
-            .build();
-        
-        PasswordCheckResult result = credentialSecurityService.validate(request);
-        
-        if (!result.isPassed()) {
-            throw new BusinessException(result.getFailureMessage());
-        }
-        
-        // 继续注册...
-    }
-    
-    // 修改密码时校验（自动查询历史）
-    public void changePassword(Long userId, String newPassword) {
-        CredentialValidateRequest request = CredentialValidateRequest.builder()
-            .scene(CredentialScene.CHANGE_PASSWORD)
-            .password(newPassword)
-            .userId(userId)  // 自动查询历史密码
-            .build();
-        
-        PasswordCheckResult result = credentialSecurityService.validate(request);
-        
-        if (!result.isPassed()) {
-            throw new BusinessException(result.getFailureMessage());
-        }
-        
-        // 更新密码
-        String hash = passwordEncoder.encode(newPassword);
-        userMapper.updatePassword(userId, hash);
-        
-        // 保存历史和更新过期
-        credentialSecurityService.savePasswordHistory(userId, hash);
-        credentialSecurityService.updatePasswordExpiration(userId);
-    }
-}
-```
+注册、改密、重置走账号用例。[修改口令实现](../ingot-security-account/ingot-security-account-core/src/main/java/com/ingot/framework/security/account/domain/service/ChangePasswordUseCaseService.java)将校验与账号事务分开，复用同一份策略。接入时按以下顺序核对。
+
+1. 读取账号版本和旧哈希，验证原凭证及复用限制，使用 `preparePassword(request, previousEncoded)` 准备本次变更。注册传空的旧哈希。
+2. 对新口令编码一次。在账号事务内按原版本更新账号、改密时间及强改标志。并发变化使写入失败时回滚，重新验证。
+3. 在同一事务内执行 `update.persist(userId, encoded, forceChange)`。历史写入失败应回滚账号修改。兼容方法 `savePasswordHistory` 接收待编码口令，不能传入已编码的账号哈希。
+4. 登录时由生效策略计算截止，宽限按登录操作预占和确认。没有旧表的 IAM 使用 `TARGET`，切换与回退见[操作手册](../../../tools/iam/password-grace.md)。
 
 ---
 
@@ -304,7 +264,7 @@ public interface CredentialSecurityService {
     PasswordCheckResult validate(CredentialValidateRequest request);
     
     // 保存密码历史
-    void savePasswordHistory(Long userId, String passwordHash);
+    void savePasswordHistory(Long userId, String password);
     
     // 更新密码过期时间
     void updatePasswordExpiration(Long userId);
@@ -485,12 +445,12 @@ dependencies {
 
 | 文档 | 说明 |
 |-----|------|
-| [README](../../docs/modules/credential-security/README.md) | 完整概述、快速开始、架构说明 |
-| [策略加载器](../../docs/modules/credential-security/POLICY-LOADER.md) | 策略加载器架构、模式切换、扩展指南 |
-| [架构设计](../../docs/modules/credential-security/ARCHITECTURE.md) | 完整架构设计、分层模型、核心组件 |
-| [策略配置指南](../../docs/modules/credential-security/POLICY-GUIDE.md) | 密码策略详细配置、多租户管理 |
-| [API 参考](../../docs/modules/credential-security/API-REFERENCE.md) | RPC/REST 接口、请求响应示例 |
-| [常见问题](../../docs/modules/credential-security/FAQ.md) | 功能、集成、性能、故障排查问题解答 |
+| [README](../../../docs/modules/credential-security/README.md) | 完整概述、快速开始、架构说明 |
+| [策略加载器](../../../docs/modules/credential-security/POLICY-LOADER.md) | 策略加载器架构、模式切换、扩展指南 |
+| [架构设计](../../../docs/modules/credential-security/ARCHITECTURE.md) | 完整架构设计、分层模型、核心组件 |
+| [策略配置指南](../../../docs/modules/credential-security/POLICY-GUIDE.md) | 密码策略详细配置、多租户管理 |
+| [API 参考](../../../docs/modules/credential-security/API-REFERENCE.md) | RPC/REST 接口、请求响应示例 |
+| [常见问题](../../../docs/modules/credential-security/FAQ.md) | 功能、集成、性能、故障排查问题解答 |
 
 ---
 
@@ -524,9 +484,9 @@ dependencies {
 
 ## 🚀 下一步
 
-1. **查看完整文档** - [docs/modules/credential-security/](../../docs/modules/credential-security/)
-2. **了解策略加载器** - [POLICY-LOADER.md](../../docs/modules/credential-security/POLICY-LOADER.md)
-3. **学习架构设计** - [ARCHITECTURE.md](../../docs/modules/credential-security/ARCHITECTURE.md)
+1. **查看完整文档** - [docs/modules/credential-security/](../../../docs/modules/credential-security/)
+2. **了解策略加载器** - [POLICY-LOADER.md](../../../docs/modules/credential-security/POLICY-LOADER.md)
+3. **学习架构设计** - [ARCHITECTURE.md](../../../docs/modules/credential-security/ARCHITECTURE.md)
 4. **集成数据层** - [ingot-security-credential-data](../ingot-security-credential-data/README.md)
 
 ---

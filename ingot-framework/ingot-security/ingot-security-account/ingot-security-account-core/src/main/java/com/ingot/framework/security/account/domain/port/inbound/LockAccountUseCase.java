@@ -34,6 +34,9 @@ public interface LockAccountUseCase {
     void lockAutomatically(Long userId, UserTypeEnum userType, 
                            LockReason reason, Integer durationMinutes);
 
+    /** 跨库自动锁定时将已验证的来源租户写入锁定事件。 */
+    void lockAutomatically(Long userId, UserTypeEnum userType, LockReason reason, Integer durationMinutes, Long tenantId);
+
     /**
      * 锁定命令
      */

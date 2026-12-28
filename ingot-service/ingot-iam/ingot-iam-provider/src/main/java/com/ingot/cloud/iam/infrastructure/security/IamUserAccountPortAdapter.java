@@ -7,7 +7,9 @@ import com.ingot.cloud.iam.infrastructure.persistence.AccountCredentialRepositor
 import com.ingot.cloud.iam.infrastructure.persistence.AccountWriteRepository;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.security.account.domain.model.UserAccount;
+import com.ingot.framework.security.account.domain.port.outbound.AccountLockSignalPort;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
+import com.ingot.framework.security.account.domain.support.AfterCommitActions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class IamUserAccountPortAdapter implements UserAccountPort {
     private final AccountCredentialRepository accounts;
     private final AccountWriteRepository accountWrites;
+    private final AccountLockSignalPort lockSignals;
+
+    /** IAM 仅标记删除，恢复时仍须遵守原锁定和密码历史。 */
+    @Override public boolean retainSecurityOnDelete() { return true; }
 
     /**
      * {@inheritDoc}
@@ -103,7 +109,13 @@ public class IamUserAccountPortAdapter implements UserAccountPort {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateWithVersion(UserAccount account, Long expectedVersion) {
-        return accountWrites.updateWithVersion(account, expectedVersion) > 0;
+        String newName = account.getUsername();
+        String oldName = accounts.findById(account.getId()).map(row -> row.username()).orElse(null);
+        int updated = accountWrites.updateWithVersion(account, expectedVersion);
+        if (updated > 0 && newName != null && !newName.equals(oldName)) {
+            AfterCommitActions.run(() -> lockSignals.rename(UserTypeEnum.ADMIN, account.getId(), oldName, newName));
+        }
+        return updated > 0;
     }
 
     private UserAccount toModel(AccountCredentialRepository.AccountCredentials account) {

@@ -78,9 +78,8 @@ NOTES = {
 'iam_account_social_binding': '独立绑定ID，unique_id/type/user_id反查渠道身份；是否需要其他方向查询和业务唯一约束需实际入口与历史重复数据共同验证。',
 'fw_security_account_lock_state': '数据库自增ID，user_id/user_type业务唯一；locked/locked_until服务解锁扫描。框架持久化归属保留，不迁入IAM自有Mapper。',
 'fw_security_password_history': '保留原自增主键及user_id/sequence_number业务唯一键；经隔离MySQL三态对照后删除重叠idx_user_id。实际PasswordHistoryServiceImpl按用户查询/覆盖槽位/删除；最近历史仍按created_at排序，本轮不改变环形历史行为。',
-'fw_security_password_expiration': '自增ID，user_id唯一，expires_at和next_warning_at服务到期和提醒扫描；宽时效扫描成本需实际用户量及调度统计。',
 }
-RUNTIME = {'fw_audit_outbox','iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','iam_authorization_audit_archive','fw_security_event','fw_security_password_expiration','iam_account_social_binding'}
+RUNTIME = {'fw_audit_outbox','iam_role_parameter','iam_role_assignment','iam_member_export','iam_member_workbook','iam_department_workbook','iam_download_task','iam_authorization_audit','iam_authorization_audit_archive','fw_security_event','iam_account_social_binding'}
 CANDIDATES = set()
 REWRITES = {'iam_member_department':'已改为共享差量写入', 'iam_department_leader':'已为差量；本轮跳过不变主标记',
  'iam_platform_group_member':'已改为差量写入','iam_tenant_group_member':'已改为差量写入','iam_tenant_group_department':'已改为差量写入及属性UPDATE',

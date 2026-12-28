@@ -34,6 +34,7 @@ public class PasswordHistory implements Serializable {
     /**
      * 密码哈希值
      */
+    @lombok.ToString.Exclude
     private String passwordHash;
 
     /**

@@ -2,7 +2,7 @@
 
 <!-- 生成：python3 tools/iam/generate_database_review.py；审查结论在生成源维护。 -->
 
-覆盖 manifest 中全部68张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
+覆盖 manifest 中全部67张表。结构来自权威DDL及隔离MySQL 8.4的有效索引快照；没有连接实际业务数据库，没有测量业务容量、页分裂率、缓存命中率或延迟。
 
 ## 评估口径
 
@@ -74,7 +74,7 @@
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
 - 主要访问/写入：[AccountCredentialRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AccountCredentialRepository.java), [AssignmentRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/AssignmentRepository.java), [DelegationRepository.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/DelegationRepository.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_iam_tenant_member_account` (`account_id`,`status`)``；``KEY `idx_iam_tenant_member_email` (`tenant_id`,`email_idx`)``；``KEY `idx_iam_tenant_member_phone` (`tenant_id`,`phone_idx`)``；``KEY `idx_iam_tenant_member_status` (`tenant_id`,`status`,`id`)``；``UNIQUE KEY `uk_iam_tenant_member_account` (`tenant_id`,`account_id`)``；``UNIQUE KEY `uk_iam_tenant_member_domain` (`tenant_id`,`id`)``。
+- 有效二级索引/业务唯一键：``KEY `idx_iam_tenant_member_account` (`account_id`,`status`)``；``KEY `idx_iam_tenant_member_email` (`tenant_id`,`email_idx`)``；``KEY `idx_iam_tenant_member_name` (`tenant_id`,`display_name`)``；``KEY `idx_iam_tenant_member_phone` (`tenant_id`,`phone_idx`)``；``KEY `idx_iam_tenant_member_status` (`tenant_id`,`status`,`id`)``；``KEY `idx_iam_tenant_member_version` (`tenant_id`,`version`)``；``UNIQUE KEY `uk_iam_tenant_member_account` (`tenant_id`,`account_id`)``；``UNIQUE KEY `uk_iam_tenant_member_domain` (`tenant_id`,`id`)``。
 - 本表引用外键：``CONSTRAINT `fk_iam_tenant_member_account` FOREIGN KEY (`account_id`) REFERENCES `iam_account` (`id`)``；``CONSTRAINT `fk_iam_tenant_member_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `iam_tenant` (`id`)``。
 - 被其他表引用：``iam_tenant(id, owner_member_id) → (tenant_id, id)``；``iam_member_department(tenant_id, member_id) → (tenant_id, id)``；``iam_department_leader(tenant_id, member_id) → (tenant_id, id)``；``iam_tenant_group_member(tenant_id, member_id) → (tenant_id, id)``；``iam_audience_member(tenant_id, member_id) → (tenant_id, id)``；``iam_delegation_grant(tenant_id, tenant_administrator_id) → (tenant_id, id)``；``iam_delegation_recipient_member(tenant_id, tenant_member_id) → (tenant_id, id)``；``iam_role_assignment(tenant_id, tenant_member_id) → (tenant_id, id)``；``iam_policy_selector_member(tenant_id, member_id) → (tenant_id, id)``。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -199,8 +199,8 @@
 
 - 主键：`id`；宽度：64 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：服务端提供标识；IAM目录含预留值，历史辅助记录沿既有发号。
-- 主要访问/写入：[IamSecurityMutationConfiguration.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutationConfiguration.java), [IamSecurityMutations.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutations.java)。
-- 有效二级索引/业务唯一键：``KEY `ix_security_mutation_account` (`account_id`,`created_at`)``；``KEY `ix_security_mutation_expiry` (`status`,`lease_until`,`id`)``；``UNIQUE KEY `uq_security_mutation_digest` (`request_digest`)``。
+- 主要访问/写入：[IamAutoLocks.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamAutoLocks.java), [IamMutationRetention.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamMutationRetention.java), [IamSecurityMutationConfiguration.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamSecurityMutationConfiguration.java)。
+- 有效二级索引/业务唯一键：``KEY `ix_mutation_confirmed` (`status`,`auth_retain_until`,`id`)``；``KEY `ix_security_mutation_account` (`account_id`,`created_at`)``；``KEY `ix_security_mutation_expiry` (`status`,`lease_until`,`id`)``；``UNIQUE KEY `uq_security_mutation_digest` (`request_digest`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -833,8 +833,8 @@ IAM 操作审计归档
 
 - 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
 - 标识来源：数据库AUTO_INCREMENT。
-- 主要访问/写入：[IamRoleAssignmentMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamRoleAssignmentMapper.java), [MemberUser.java](../../../ingot-service/ingot-member/ingot-member-api/src/main/java/com/ingot/cloud/member/api/model/domain/MemberUser.java), [AccountLockStateEntity.java](../../../ingot-framework/ingot-security/ingot-security-account/ingot-security-account-adapter/src/main/java/com/ingot/framework/security/account/adapter/entity/AccountLockStateEntity.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_locked` (`locked`,`locked_until`) USING BTREE``；``UNIQUE KEY `uk_user_id_type` (`user_id`,`user_type`)``。
+- 主要访问/写入：[IamAccountMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamAccountMapper.java), [IamRoleAssignmentMapper.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/persistence/mapper/IamRoleAssignmentMapper.java), [IamAutoLocks.java](../../../ingot-service/ingot-iam/ingot-iam-provider/src/main/java/com/ingot/cloud/iam/infrastructure/security/IamAutoLocks.java)。
+- 有效二级索引/业务唯一键：``KEY `idx_locked` (`locked`,`locked_until`) USING BTREE``；``KEY `idx_pending_auto_lock` (`pending_auto_lock_id`)``；``UNIQUE KEY `uk_user_id_type` (`user_id`,`user_type`)``。
 - 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
 - 被其他表引用：未声明入向外键。
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
@@ -854,22 +854,6 @@ IAM 操作审计归档
 - 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
 - 判断：保留原自增主键及user_id/sequence_number业务唯一键；经隔离MySQL三态对照后删除重叠idx_user_id。实际PasswordHistoryServiceImpl按用户查询/覆盖槽位/删除；最近历史仍按created_at排序，本轮不改变环形历史行为。
 - DDL证据：[schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_security_password_history)。
-
-### fw_security_password_expiration — 需要运行数据验证（P2）
-
-密码过期信息；所属模块：ingot-security-credential-data
-
-- 主键：`id`；宽度：8 字节（最大键值，不含记录头及变长开销）。
-- 标识来源：数据库AUTO_INCREMENT。
-- 主要访问/写入：[PasswordExpiration.java](../../../ingot-framework/ingot-security/ingot-security-credential/src/main/java/com/ingot/framework/security/credential/model/domain/PasswordExpiration.java)。
-- 有效二级索引/业务唯一键：``KEY `idx_expires_at` (`expires_at`)``；``KEY `idx_next_warning_at` (`next_warning_at`)``；``UNIQUE KEY `uk_user_id` (`user_id`)``。
-- 本表引用外键：DDL未声明；业务归属仍须由消费方校验。
-- 被其他表引用：未声明入向外键。
-- 关系重写：参照下述入口语义；本轮保留该表写入生命周期。
-- 判断：自增ID，user_id唯一，expires_at和next_warning_at服务到期和提醒扫描；宽时效扫描成本需实际用户量及调度统计。
-- DDL证据：[schema.sql](../../../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql)；列定义见[数据字典](DATA-DICTIONARY.md#fw_security_password_expiration)。
-
-后续验证：采集该表行数、主键/二级索引体积、写入频率、代表SQL的EXPLAIN及缓冲池命中；使用匿名等量数据比较原结构与候选结构的总写入、查询和空间。结构变更必须单独批准并提供外键、数据校验、发布及回滚方案。
 
 ### fw_security_event — 需要运行数据验证（P2）
 

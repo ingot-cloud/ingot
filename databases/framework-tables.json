@@ -26,12 +26,19 @@
       "module": "ingot-security-credential-data",
       "schema": "ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql",
       "tables": [
-        "fw_security_password_history",
-        "fw_security_password_expiration"
+        "fw_security_password_history"
       ],
       "services": [
         "ingot_iam"
       ]
+    },
+    {
+      "module": "ingot-security-credential-data-legacy",
+      "schema": "ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/legacy-expiration.sql",
+      "tables": [
+        "fw_security_password_expiration"
+      ],
+      "services": []
     },
     {
       "module": "ingot-security-event-store-mysql",

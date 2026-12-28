@@ -33,6 +33,7 @@ public class UserAccount {
     /**
      * 密码哈希
      */
+    @lombok.ToString.Exclude
     private String password;
 
     /**

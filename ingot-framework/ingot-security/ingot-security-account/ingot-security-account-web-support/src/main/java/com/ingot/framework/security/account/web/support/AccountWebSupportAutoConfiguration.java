@@ -1,5 +1,6 @@
 package com.ingot.framework.security.account.web.support;
 
+import com.ingot.framework.security.credential.service.PasswordAccountPort;
 import com.ingot.framework.security.account.domain.port.outbound.LockStatePort;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
 import com.ingot.framework.security.account.domain.service.AccountLockoutPolicyLoader;
@@ -29,12 +30,14 @@ public class AccountWebSupportAutoConfiguration {
             ObjectProvider<LockStatePort> lockStatePort,
             ObjectProvider<AccountLockoutPolicyLoader> lockoutPolicyLoader,
             ObjectProvider<InitialPasswordService> initialPasswordService,
-            ObjectProvider<UserAccountPort> userAccountPort) {
-        return new AuthContextSupport(
+            ObjectProvider<UserAccountPort> userAccountPort, ObjectProvider<PasswordAccountPort> accountState) {
+        var support = new AuthContextSupport(
                 credentialSecurityService.getIfAvailable(),
                 lockStatePort.getIfAvailable(),
                 lockoutPolicyLoader.getIfAvailable(),
                 initialPasswordService.getIfAvailable(),
                 userAccountPort.getIfAvailable());
+        support.setAccountState(accountState.getIfAvailable());
+        return support;
     }
 }

@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import cn.hutool.core.util.StrUtil;
 import com.ingot.framework.commons.constants.HeaderConstants;
+import com.ingot.framework.commons.constants.SecurityMutationConstants;
 import com.ingot.framework.commons.constants.InOAuth2ParameterNames;
 import com.ingot.framework.commons.model.common.AuthFailureDTO;
 import com.ingot.framework.commons.model.event.LoginFailureEvent;
@@ -87,7 +88,13 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
 
         // 密码认证失败时发布登录失败事件，供各服务异步处理失败计数和锁定逻辑
         String username = request.getParameter(OAuth2ParameterNames.USERNAME);
-        if (StrUtil.isNotBlank(username)) {
+        boolean unavailable = SecurityMutationConstants.UNAVAILABLE_CODE.equals(error.getErrorCode());
+        if (unavailable) {
+            error = new OAuth2Error(SecurityMutationConstants.UNAVAILABLE_CODE,
+                    SecurityMutationConstants.UNAVAILABLE_MESSAGE, null);
+        }
+        if (StrUtil.isNotBlank(username) && !unavailable && !(exception instanceof AuthenticationServiceException)
+                && !OAuth2ErrorCodes.SERVER_ERROR.equals(error.getErrorCode())) {
             AuthFailureDTO payload = new AuthFailureDTO();
             payload.setUsername(username);
             payload.setUserType(request.getParameter(InOAuth2ParameterNames.USER_TYPE));
@@ -102,7 +109,9 @@ public class DefaultAuthenticationFailureHandler implements AuthenticationFailur
         }
 
         ServletServerHttpResponse httpResponse = new ServletServerHttpResponse(response);
-        if (OAuth2ErrorCodes.INVALID_CLIENT.equals(error.getErrorCode())) {
+        if (unavailable) {
+            httpResponse.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+        } else if (OAuth2ErrorCodes.INVALID_CLIENT.equals(error.getErrorCode())) {
             httpResponse.setStatusCode(HttpStatus.UNAUTHORIZED);
         } else {
             httpResponse.setStatusCode(HttpStatus.BAD_REQUEST);

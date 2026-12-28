@@ -15,7 +15,8 @@ Setup 统一准备 IAM 与 Member 的[数据库字段密钥环](../docs/guides/d
 | 引用的library | 建表脚本 | 表 | 部署到哪里 |
 |---|---|---|---|
 | ingot-security-account-adapter | [schema.sql](../ingot-framework/ingot-security/ingot-security-account/ingot-security-account-adapter/src/main/resources/sql/ingot-security-account-adapter/schema.sql) | fw_security_account_lock_state | 使用MySQL账号锁定适配器的服务库；当前IAM、Member |
-| ingot-security-credential-data | [schema.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql) | fw_security_password_history、fw_security_password_expiration | 使用数据库凭证历史/有效期实现的服务库；当前IAM |
+| ingot-security-credential-data | [schema.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql) | fw_security_password_history | IAM 密码历史 |
+| ingot-security-credential-data-legacy | [legacy-expiration.sql](../ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/legacy-expiration.sql) | fw_security_password_expiration | 独立旧实现和存量回退，IAM 首装不加载 |
 | ingot-security-event-store-mysql | [schema.sql](../ingot-framework/ingot-security/ingot-security-event-store-mysql/src/main/resources/sql/ingot-security-event-store-mysql/schema.sql) | fw_security_event | 装配MySQL事件Store的服务库；当前IAM、Member、Security |
 | ingot-id | [schema.sql](../ingot-framework/ingot-id/src/main/resources/sql/ingot-id/schema.sql) | fw_id_leaf_alloc | 存在DataSource并自动装配BizGenerator的服务库；当前IAM、Member |
 | ingot-audit | [outbox.sql](../databases/audit/outbox.sql) | fw_audit_outbox | IAM、File 各自的业务库，集中模式使用 |

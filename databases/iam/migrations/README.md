@@ -4,6 +4,8 @@
 
 | 文件 | 执行前提 | 新建库对应来源 |
 |---|---|---|
+| [046_account_grace.sql](046_account_grace.sql) | 完成 045，按 [P2 手册](../../../tools/iam/password-grace.md) 先扩展再对账。保留旧表和索引。 | 001 和密码历史 schema |
+| 045_account_security.sql | 已有 039 和框架锁状态、凭据表，见 [045 升级说明](#045-账号安全)。 | 框架 schema |
 | 044_tenant_operation_audit.sql | 租户审计仍使用“组织授权审计”预设名称。见 [044 升级说明](#044-组织操作审计)。 | 006 |
 | 040_jwt_key_management.sql | 平台安全中心已有根菜单时，在已选中的 IAM 库增补 JWT 密钥只读菜单和三项操作。可重复执行，已有角色按需发布新版本。回退时禁用菜单和操作，保留授权与审计记录。 | 006 |
 | 007_member_export.sql | 还没有iam_member_export表；一次建表。 | 004 |
@@ -224,3 +226,31 @@ python3 tools/iam/schema_key_upgrade.py --database ingot_iam --defaults-file /ab
 只更新 iam-tenant 下 org.iam.authorization.audit 菜单、authorization-audit 资源和 iam-tenant:authorization-audit:read 操作的原预设名称。新名称分别为“组织操作审计”“组织操作审计”“查看组织操作审计”。自定义名称、路由、授权关系与日志保持原样。只有实际改名的记录递增版本，重复执行无额外变动。
 
 需要恢复已升级的标准名称时执行 [044 回退](044_tenant_operation_audit.rollback.sql)。若升级前已有同名定制，请对照备份仅恢复本次修改的记录。
+
+## 045 账号安全
+
+先核对 039、账号域策略、同名列和索引、既有超阈未锁账号及迁移窗口。按实际阈值和窗口人工核查异常行，禁止推测来源租户。先对旧 IAM 库执行 [045](./045_account_security.sql)，旧 Member 库单独执行 [001](../../member/migrations/001_pending_auto_lock.sql)。新装库已含这些结构，不重放。DDL 分步提交，失败时按实际结构续做。
+
+切换期间暂停登录、二次确认及账号安全写入并排空在途异步通知。先让所有读取方识别待处理状态、升级 Auth 错误处理，再整体切换 IAM 写入和补偿实例。切换完成才恢复流量。禁止混跑不认识待锁状态的旧包。回退保留兼容结构与补偿能力，[回退检查](./045_account_security.rollback.sql)只读，不可通过清列、删行、伪造截止时间或清 Redis 恢复准入。尚无完成本轮验证的旧回退包时保持维护窗口，修复后再开放。
+
+## 047 安全变更回收确认
+
+已安装 039 的存量库核实 045 待锁引用索引和当前备份，再执行一次 [047](047_security_retention.sql)。同一个 ALTER 新增可空 UTC 微秒列 `auth_retain_until` 和 `ix_mutation_confirmed(status,auth_retain_until,id)`。先核对同名列和索引是否存在，结构不同暂停迁移。新装 001 已含这两项，无须重放 047。验证迁移前后总量和各状态分布不变，历史未确认列仍为空。不能按 created_at、原 deadline 或租约推算确认时间。
+
+IAM 先部署确认接收端，验签后核对 Auth 实例、原请求、终态和 fence，锁内排除账号待锁引用。首次确认冻结 updated_at 作为本地确认基准，重试保持原绝对截止或延长。只有超出约定且无引用的终态可删。PREPARED、APPLYING、缺行、未确认或待锁记录不作推断。未知结果继续走原收敛流程，确认接口不创建意图。部署和暂停要求见 [Auth 保留手册](../../auth/README.md#可靠投递和保留)。回退保留扩展结构和已确认时间。
+
+<a id="member-version-index"></a>
+
+## 048 租户成员版本覆盖索引
+
+初装 001 已包含。需要保留数据的已有测试库在核对 047 后的表结构、备份和建索引所需空间后，选定 IAM 库执行 [048 增量](048_member_version_index.sql)。同名同定义跳过，定义冲突时停止检查。该脚本只补索引，不写成员数据。用 `SHOW INDEX FROM iam_tenant_member` 核对 `idx_iam_tenant_member_version` 的顺序为 `tenant_id, version`。完整会话的 COUNT、SUM、MAX 保持原算法，InnoDB 的二级索引已包含主键 ID。
+
+回退应用时可以保留该索引。确需恢复原结构时，核对备份并确认该库原先没有此索引后再执行 `ALTER TABLE iam_tenant_member DROP INDEX idx_iam_tenant_member_version`。移除会恢复原扫描开销，使用对应旧版结构指纹复验。
+
+<a id="member-name-index"></a>
+
+## 049 租户成员姓名覆盖索引
+
+初装 001 已有 `idx_iam_tenant_member_name (tenant_id, display_name)`。需要保留数据的已有测试库在确认 048 后的结构、备份、建索引空间和维护窗口后，选定 IAM 库执行 [049 增量](049_member_name_index.sql)。同定义跳过，同名定义不符会失败。检查 `SHOW INDEX FROM iam_tenant_member` 中的列顺序、可见性和完整列长度，拒绝前缀截断。脚本只增加索引，成员、字段策略及角色不变。
+
+包含搜索仍须在租户内匹配姓名，索引包含 InnoDB 主键，可减少回表。更新姓名和创建成员会增加索引维护成本。回退应用可保留索引。若确需恢复旧结构，确认旧备份无此索引并先回退应用，再执行 `ALTER TABLE iam_tenant_member DROP INDEX idx_iam_tenant_member_name`，用旧版结构指纹复验。

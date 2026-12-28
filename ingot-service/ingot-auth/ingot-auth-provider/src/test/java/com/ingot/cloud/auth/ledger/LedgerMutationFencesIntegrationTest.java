@@ -1,5 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -111,6 +112,146 @@ class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
         result.set(new SecurityMutationResult(first, SecurityMutationStatus.COMMITTED, 1));
         assertTrue(mutations.reconcile(task(first))); assertNotEquals(proof, admission.capture(user));
     }
+
+    @Test void afterDoneLostConfirmationAndExpiredLeaseOnlyRetryOriginalProof() {
+        var settings = new SecurityRetentionProperties();
+        settings.setProofWritesEnabled(true);
+        settings.setConfirmationEnabled(true);
+        settings.setMode(SecurityRetentionProperties.Mode.PAUSED);
+        var fences = new LedgerMutationFences(ledger, authorizations, ignored -> result.get(), settings);
+        var request = request();
+        fences.block(request);
+        var worker = new LedgerReconciler(ledger, authorizations, null, null, fences, null, null, settings);
+        result.set(new SecurityMutationResult(request, SecurityMutationStatus.COMMITTED, 1));
+        worker.reconcile();
+        String id = ledger.transaction(tx -> tx.digest("ledger-iam-mutation", request.id()));
+        var before = scopes();
+        assertNotEquals(proof, admission.capture(user));
+        var first = new LedgerMutationConfirmations(ledger, fences, ignored -> { throw new IllegalStateException(); }, settings);
+        var second = new LedgerMutationConfirmations(ledger, fences, ignored -> null, settings);
+        var claim = first.claim();
+        assertNotNull(claim);
+        assertNull(second.claim());
+        var declaration = LedgerMutationProof.read(claim).confirmation();
+        assertTrue(declaration.matches(result.get()));
+        var receipt = new SecurityMutationConfirmation.Receipt(declaration, declaration.floor(105));
+        assertThrows(IllegalArgumentException.class, () -> first.acknowledge(claim,
+                new SecurityMutationConfirmation.Receipt(declaration, declaration.floor(90).minus(1, ChronoUnit.MICROS))));
+        ledger.transaction(tx -> {
+            var fields = new EnumMap<>(claim.fields());
+            fields.put(LedgerField.LEASE_UNTIL, tx.now().minusSeconds(1).toString());
+            assertTrue(tx.compareAndSet(LedgerTable.OPERATION, claim.version(), new LedgerEntry(
+                    id, claim.version() + 1, null, claim.payload(), fields)));
+            return null;
+        });
+        var retried = second.claim();
+        assertEquals(declaration, LedgerMutationProof.read(retried).confirmation());
+        assertThrows(RuntimeException.class, () -> first.acknowledge(claim, receipt));
+        second.acknowledge(retried, receipt);
+        assertNull(first.claim());
+        LedgerEntry acked = ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false).orElseThrow());
+        assertEquals(receipt, LedgerMutationProof.read(acked).receipt());
+        assertEquals(receipt.retainUntil(), acked.expiresAt());
+        fences.block(request);
+        worker.reconcile();
+        assertEquals(before, scopes());
+    }
+
+    @Test void legacyTerminalRequiresMatchingDoneAndDurableRemoteResultBeforeBackfill() {
+        var req = request();
+        mutations.block(req);
+        result.set(new SecurityMutationResult(req, SecurityMutationStatus.ROLLED_BACK, 2));
+        new LedgerReconciler(ledger, authorizations, null, null, mutations, null, null).reconcile();
+        var settings = new SecurityRetentionProperties();
+        settings.setProofWritesEnabled(true);
+        settings.setConfirmationEnabled(true);
+        settings.setBackfillEnabled(true);
+        var fences = new LedgerMutationFences(ledger, authorizations, ignored -> result.get(), settings);
+        var captured = new AtomicReference<SecurityMutationConfirmation>();
+        var confirmations = new LedgerMutationConfirmations(ledger, fences, value -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            captured.set(value);
+            throw new IllegalStateException("reply lost");
+        }, settings);
+        confirmations.reconcile();
+        confirmations.reconcile();
+        assertNotNull(captured.get());
+        assertTrue(settings.paused());
+        LedgerEntry row = ledger.transaction(tx -> tx.read(LedgerTable.OPERATION,
+                tx.digest("ledger-iam-mutation", req.id()), false).orElseThrow());
+        assertEquals(captured.get(), LedgerMutationProof.read(row).confirmation());
+        assertNull(row.expiresAt());
+        assertNull(confirmations.claim());
+    }
+
+    @Test void absoluteConfirmedDeadlineDeletesOnlyAckedOperationAndItsOwnDoneTogether() {
+        var settings = new SecurityRetentionProperties();
+        settings.setProofWritesEnabled(true);
+        settings.setConfirmationEnabled(true);
+        settings.setCutoverAt(Instant.now());
+        settings.setEnabled(Set.of(SecurityRetentionProperties.Kind.MUTATION));
+        var fences = new LedgerMutationFences(ledger, authorizations, ignored -> result.get(), settings);
+        var request = request();
+        fences.block(request);
+        result.set(new SecurityMutationResult(request, SecurityMutationStatus.COMMITTED, 1));
+        new LedgerReconciler(ledger, authorizations, null, null, fences, null, null, settings).reconcile();
+        var before = scopes();
+        Instant done = Instant.now().minus(92, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        var past = new SecurityMutationRequest(request.id(), request.accountId(), request.userType(), request.tenantId(),
+                request.expectedVersion(), request.type(), request.requestDigest(), done.plusSeconds(1));
+        // 固定独立的历史样本。以原协议编码、相同任务和版本重建已过期确认，数据库时钟保持真实。
+        var proof = new SecurityMutationConfirmation(past, 1, SecurityMutationStatus.COMMITTED, INCARNATION, done, 90);
+        var receipt = new SecurityMutationConfirmation.Receipt(proof, done.plus(91, ChronoUnit.DAYS));
+        String id = ledger.transaction(tx -> {
+            String operation = tx.digest("ledger-iam-mutation", request.id());
+            var row = tx.read(LedgerTable.OPERATION, operation, true).orElseThrow();
+            var task = tx.read(LedgerTable.OUTBOX, tx.digest("ledger-mutation-task", request.id()), true).orElseThrow();
+            var fields = new EnumMap<>(task.fields());
+            fields.put(LedgerField.AVAILABLE_AT, done.toString());
+            assertTrue(tx.compareAndSet(LedgerTable.OUTBOX, task.version(), new LedgerEntry(task.id(), task.version() + 1,
+                    null, LedgerMutationFences.TASK_PREFIX + new LedgerBffCodec().encode(past), fields)));
+            var state = new EnumMap<>(row.fields());
+            state.remove(LedgerField.LEASE_UNTIL);
+            LedgerMutationProof.save(tx, row, state, new LedgerMutationProof(proof, receipt));
+            return operation;
+        });
+        var job = new LedgerRetention(ledger, settings);
+        job.clean();
+        settings.setMode(SecurityRetentionProperties.Mode.OBSERVE);
+        job.clean();
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_operation WHERE id=?", Integer.class, id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE operation_id=?", Integer.class, id));
+        settings.setMode(SecurityRetentionProperties.Mode.ENFORCE);
+        job.clean();
+        job.clean();
+        assertFalse(settings.paused());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_operation WHERE id=?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE operation_id=?", Integer.class, id));
+        assertThrows(RuntimeException.class, () -> fences.block(past));
+        assertEquals(before, scopes());
+    }
+
+    @Test void pausedPhysicalJobDoesNotStopAuthenticationRevocationAndDurableAudit() {
+        var settings = new SecurityRetentionProperties();
+        settings.setMode(SecurityRetentionProperties.Mode.PAUSED);
+        settings.setProofWritesEnabled(true);
+        authorizations.save(authorization("active-sid", user, "active-at", "active-rt"));
+        new LedgerRetention(ledger, settings).clean();
+        assertTrue(authorizations.resolveAccessToken("active-at", "active-sid").isPresent());
+        authorizations.revoke("active-sid");
+        assertTrue(authorizations.resolveAccessToken("active-at", "active-sid").isEmpty());
+        var accepted = new ArrayList<String>();
+        var audit = new LedgerAuditOutbox(event -> accepted.add(event.getEventId()));
+        var worker = new LedgerReconciler(ledger, authorizations, null, null, mutations, audit, null, settings);
+        worker.reconcileAudit();
+        assertFalse(accepted.isEmpty());
+        for (String event : accepted) {
+            LedgerEntry task = ledger.transaction(tx -> tx.read(LedgerTable.OUTBOX, event, false).orElseThrow());
+            assertEquals(SecurityRetentionProperties.Kind.AUDIT, LedgerDelivery.verified(task).kind());
+            assertEquals(event, LedgerAuditOutbox.decode(LedgerDelivery.verified(task).original()).getEventId());
+        }
+    }
+
     private SecurityMutationRequest request() {
         return new SecurityMutationRequest(UUID.randomUUID().toString(), 1L, UserTypeEnum.ADMIN, 2L, 0L,
                 SecurityMutationType.PASSWORD_CHANGE, UUID.randomUUID().toString().replace("-", "").repeat(2), Instant.now().plusSeconds(120).truncatedTo(ChronoUnit.MICROS));

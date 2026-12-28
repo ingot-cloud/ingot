@@ -36,9 +36,10 @@ public class InnerLoginRecordAPI implements RShortcuts {
     public R<Void> record(@RequestBody LoginRecordDTO dto) {
         Long userId = dto.getUserId();
 
-        // 如果 Auth 没有传 userId（如密码错误但用户存在），尝试按用户名查找
+        // 异步失败通常只有登录名。兼容用户名和手机登录，未知账号仍静默忽略。
         if (userId == null && dto.getUsername() != null) {
             userId = userAccountPort.findByUsername(dto.getUsername(), UserTypeEnum.ADMIN)
+                    .or(() -> userAccountPort.findByPhone(dto.getUsername(), UserTypeEnum.ADMIN))
                     .map(UserAccount::getId)
                     .orElse(null);
         }

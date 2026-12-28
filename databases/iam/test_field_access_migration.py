@@ -28,6 +28,25 @@ class FieldAccessMigrationTest(unittest.TestCase):
     def setUp(self):
         bootstrap_support.BootstrapSeedTest.setUp(self)
         self.bootstrap()
+        # 资源 ID 随引导目录变化，旧权限 JSON 和断言都绑定到本次建库的成员资源。
+        lookup = ("SELECT r.id FROM iam_resource r JOIN iam_application a ON a.id=r.application_id "
+                  "WHERE r.code='member' AND a.code=")
+        self.platform_member = self.sql(lookup + "'iam-platform'")
+        self.tenant_member = self.sql(lookup + "'iam-tenant'")
+        self.assertTrue(self.platform_member.isdecimal() and self.tenant_member.isdecimal())
+        # 016 使用场景规则和全局默认策略。033/034 后的资源维度不能用作它的输入。
+        tables = json.loads((MIGRATION.parent / '026_schema_comments_baseline.json').read_text())['tables']
+        self.sql(f"""
+            CREATE TEMPORARY TABLE fixture_defaults AS
+                SELECT id, kind, revision, definition FROM iam_default_policy_revision;
+            DROP TABLE iam_field_rule;
+            DROP TABLE iam_field_policy;
+            DROP TABLE iam_default_policy_revision;
+            {tables['iam_default_policy_revision']};
+            {tables['iam_field_policy']};
+            {tables['iam_field_rule']};
+            INSERT INTO iam_default_policy_revision SELECT * FROM fixture_defaults;
+        """)
 
     def legacy(self):
         self.sql("""
@@ -41,7 +60,7 @@ class FieldAccessMigrationTest(unittest.TestCase):
                       for f in MEMBER_FIELDS]
         self.sql("UPDATE iam_resource SET field_capabilities = " + self.literal(old_fields) +
                  " WHERE code = 'member'")
-        old_permissions = {'110011': {f['key']: {'visibility': 'FULL', 'editable': f['editable']}
+        old_permissions = {self.platform_member: {f['key']: {'visibility': 'FULL', 'editable': f['editable']}
                                     for f in MEMBER_FIELDS}}
         self.sql("UPDATE iam_role_revision SET resource_field_permissions = " + self.literal(old_permissions) +
                  " WHERE id=141001")
@@ -89,7 +108,7 @@ class FieldAccessMigrationTest(unittest.TestCase):
         self.legacy()
         grants_before = self.sql('SELECT COUNT(*) FROM iam_role_grant')
         self.migrate()
-        fields = self.value('SELECT field_capabilities FROM iam_resource WHERE id=110011')
+        fields = self.value(f'SELECT field_capabilities FROM iam_resource WHERE id={self.platform_member}')
         by_key = {f['key']: f for f in fields}
         self.assertEqual({'kind': 'PHONE'}, by_key['phone']['mask'])
         self.assertEqual({'kind': 'EMAIL'}, by_key['email']['mask'])
@@ -99,7 +118,7 @@ class FieldAccessMigrationTest(unittest.TestCase):
         self.assertFalse(by_key['phone']['filterable'])
         self.assertEqual({'HIDDEN', 'FULL'}, set(by_key['joinedAt']['visibilities']))
         self.assertFalse(by_key['joinedAt']['editable'])
-        role = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')['110011']
+        role = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')[self.platform_member]
         self.assertEqual({f['key']: 'FULL' for f in MEMBER_FIELDS}, role['visibility'])
         self.assertNotIn('joinedAt', role['visibility'])
         self.assertEqual({'editable': True, 'filterable': False}, role['operations']['phone'])
@@ -151,15 +170,15 @@ class FieldAccessMigrationTest(unittest.TestCase):
         key = 'contact."phone'
         field = {'key': key, 'label': 'Contact', 'visibilities': ['FULL', 'MASKED', 'HIDDEN'],
                  'editable': True, 'filterable': False, 'mask': {'kind': 'KEEP_EDGES', 'prefix': 1, 'suffix': 2}}
-        self.sql("UPDATE iam_resource SET field_capabilities = JSON_ARRAY_APPEND(field_capabilities,'$',CAST(" + self.literal(field) + " AS JSON)) WHERE id=110011")
-        old = {'110011': {key: {'visibility': 'MASKED', 'editable': False}}}
+        self.sql("UPDATE iam_resource SET field_capabilities = JSON_ARRAY_APPEND(field_capabilities,'$',CAST(" + self.literal(field) + f" AS JSON)) WHERE id={self.platform_member}")
+        old = {self.platform_member: {key: {'visibility': 'MASKED', 'editable': False}}}
         self.sql('UPDATE iam_role_revision SET resource_field_permissions=' + self.literal(old) + ' WHERE id=141001')
         new = {'fields': {'phone': 'MASKED'}, 'operations': {'phone': {'editable': True, 'filterable': True}}}
         self.sql("INSERT INTO iam_default_policy_revision VALUES (900001,'FIELD',2," + self.literal(new) + ")")
         self.migrate()
-        by_key = {f['key']: f for f in self.value('SELECT field_capabilities FROM iam_resource WHERE id=110011')}
+        by_key = {f['key']: f for f in self.value(f'SELECT field_capabilities FROM iam_resource WHERE id={self.platform_member}')}
         self.assertEqual(field, by_key[key])
-        role = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')['110011']
+        role = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')[self.platform_member]
         self.assertEqual('MASKED', role['visibility'][key])
         self.assertFalse(role['operations'][key]['editable'])
         self.assertEqual(new, self.value('SELECT definition FROM iam_default_policy_revision WHERE id=900001'))
@@ -178,52 +197,54 @@ class FieldAccessMigrationTest(unittest.TestCase):
 
     def test_custom_historical_roles_preserve_hidden_fields_and_action_scopes(self):
         self.legacy()
-        old = {'110011': {'phone': {'visibility': 'MASKED', 'editable': False},
+        old = {self.platform_member: {'phone': {'visibility': 'MASKED', 'editable': False},
                          'email': {'visibility': 'HIDDEN', 'editable': False}}}
-        new = {'110011': {'visibility': {'phone': 'MASKED'},
+        new = {self.platform_member: {'visibility': {'phone': 'MASKED'},
                          'operations': {'phone': {'editable': True, 'filterable': False}}}}
         self.sql("INSERT INTO iam_role_definition (id,domain,kind,code,name) VALUES (900001,'PLATFORM','PLATFORM_CUSTOM','migration-role','Migration role')")
-        for revision, definition in enumerate([old, new, {'110011': {}}], start=1):
+        for revision, definition in enumerate([old, new, {self.platform_member: {}}], start=1):
             self.sql("INSERT INTO iam_role_revision (id,role_id,kind,revision,metadata_overrides,resource_field_permissions) VALUES (" +
                      f"{900001 + revision},900001,'PLATFORM_CUSTOM',{revision},'{{}}'," + self.literal(definition) + ")")
         self.sql("INSERT INTO iam_role_grant (revision_id,action_id,scopes) SELECT 900002,id,'[{\"kind\":\"SELF\"}]' FROM iam_action WHERE code='iam-platform:member:read'")
         original = self.sql('SELECT * FROM iam_role_grant WHERE revision_id=900002')
         self.migrate()
         self.assertEqual(original, self.sql('SELECT * FROM iam_role_grant WHERE revision_id=900002'))
-        converted = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=900002')['110011']
+        converted = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=900002')[self.platform_member]
         self.assertEqual({'phone': 'MASKED', 'email': 'HIDDEN'}, converted['visibility'])
         self.assertTrue(all(v == {'editable': False, 'filterable': False} for v in converted['operations'].values()))
         self.assertEqual(new, self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=900003'))
-        self.assertEqual({'visibility': {}, 'operations': {}}, self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=900004')['110011'])
+        self.assertEqual({'visibility': {}, 'operations': {}}, self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=900004')[self.platform_member])
 
     def test_bad_visibility_array_aborts_without_partial_resource_updates(self):
         self.legacy()
         bad = [{'key': 'phone', 'label': 'Phone', 'visibilities': ['FULL', 'FULL'], 'editable': True, 'filterable': True}]
-        self.sql('UPDATE iam_resource SET field_capabilities=' + self.literal(bad) + ' WHERE id=110029')
-        before = self.sql('SELECT field_capabilities,version FROM iam_resource WHERE id=110011')
+        self.sql('UPDATE iam_resource SET field_capabilities=' + self.literal(bad) + f' WHERE id={self.tenant_member}')
+        before = self.sql(f'SELECT field_capabilities,version FROM iam_resource WHERE id={self.platform_member}')
         self.migrate(error=1644)
-        self.assertEqual(before, self.sql('SELECT field_capabilities,version FROM iam_resource WHERE id=110011'))
+        self.assertEqual(before, self.sql(f'SELECT field_capabilities,version FROM iam_resource WHERE id={self.platform_member}'))
 
     def test_legacy_logical_keys_named_visibility_and_operations_are_not_new_protocol(self):
         self.legacy()
-        old = {'110011': {'visibility': {'visibility': 'FULL', 'editable': False},
+        old = {self.platform_member: {'visibility': {'visibility': 'FULL', 'editable': False},
                          'operations': {'visibility': 'HIDDEN', 'editable': False}}}
         self.sql('UPDATE iam_role_revision SET resource_field_permissions=' + self.literal(old) + ' WHERE id=141001')
         self.migrate()
-        converted = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')['110011']
+        converted = self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')[self.platform_member]
         self.assertEqual({'visibility': 'FULL', 'operations': 'HIDDEN'}, converted['visibility'])
         self.assertTrue(all(v == {'editable': False, 'filterable': False} for v in converted['operations'].values()))
 
     def test_bad_legacy_role_aborts_dml_and_can_retry_after_correction(self):
         self.legacy()
-        self.sql("UPDATE iam_role_revision SET resource_field_permissions='{\"110011\":{\"phone\":{\"visibility\":\"BAD\",\"editable\":true}}}' WHERE id=141001")
-        original = self.sql('SELECT field_capabilities,version FROM iam_resource WHERE id=110011')
+        permissions = {self.platform_member: {'phone': {'visibility': 'BAD', 'editable': True}}}
+        self.sql('UPDATE iam_role_revision SET resource_field_permissions=' + self.literal(permissions) + ' WHERE id=141001')
+        original = self.sql(f'SELECT field_capabilities,version FROM iam_resource WHERE id={self.platform_member}')
         self.migrate(error=1644)
-        self.assertEqual(original, self.sql('SELECT field_capabilities,version FROM iam_resource WHERE id=110011'))
+        self.assertEqual(original, self.sql(f'SELECT field_capabilities,version FROM iam_resource WHERE id={self.platform_member}'))
         self.assertEqual('1', self.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='iam_field_rule' AND column_name='editable'"))
-        self.sql("UPDATE iam_role_revision SET resource_field_permissions='{\"110011\":{\"phone\":{\"visibility\":\"MASKED\",\"editable\":false}}}' WHERE id=141001")
+        permissions = {self.platform_member: {'phone': {'visibility': 'MASKED', 'editable': False}}}
+        self.sql('UPDATE iam_role_revision SET resource_field_permissions=' + self.literal(permissions) + ' WHERE id=141001')
         self.migrate()
-        self.assertFalse(self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')['110011']['operations']['phone']['editable'])
+        self.assertFalse(self.value('SELECT resource_field_permissions FROM iam_role_revision WHERE id=141001')[self.platform_member]['operations']['phone']['editable'])
 
 
 if __name__ == '__main__':

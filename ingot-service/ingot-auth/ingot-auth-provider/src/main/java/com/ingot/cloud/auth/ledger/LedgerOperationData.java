@@ -33,4 +33,10 @@ public class LedgerOperationData {
     private IssuedOrganizationSession issued;
     /** BFF首次登录配置期限，授权码兑换时固定为绝对截止。 */
     private long sessionTtlSeconds;
+    /** 只为已选中新格式的新操作固定意图。旧操作缺省值始终按 v1。 */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Boolean compactOnCommit;
+    /** 仅供统一读取，完成态由专用白名单编码，禁止嵌套 v1 快照。 */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private LedgerBffPayloads.Completion completion;
 }

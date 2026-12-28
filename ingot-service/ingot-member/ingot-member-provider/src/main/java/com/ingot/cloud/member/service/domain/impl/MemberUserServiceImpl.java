@@ -6,15 +6,17 @@ import com.ingot.cloud.member.api.model.domain.MemberUser;
 import com.ingot.cloud.member.api.model.enums.MemberErrorCode;
 import com.ingot.cloud.member.mapper.MemberUserMapper;
 import com.ingot.cloud.member.service.domain.MemberUserService;
-import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.commons.model.security.UserTypeEnum;
 import com.ingot.framework.commons.utils.DateUtil;
 import com.ingot.framework.core.utils.validation.AssertionChecker;
 import com.ingot.framework.data.mybatis.common.service.BaseServiceImpl;
+import com.ingot.framework.data.mybatis.crypto.FieldBindings;
 import com.ingot.framework.security.account.domain.model.UserAccount;
 import com.ingot.framework.security.account.domain.model.enums.EventSource;
 import com.ingot.framework.security.account.domain.port.inbound.DeleteAccountUseCase;
 import com.ingot.framework.security.account.domain.port.inbound.RegisterUserUseCase;
+import com.ingot.framework.security.account.domain.port.outbound.AccountLockSignalPort;
+import com.ingot.framework.security.account.domain.support.AfterCommitActions;
 import com.ingot.framework.security.core.context.SecurityAuthContext;
 import com.ingot.framework.security.core.userdetails.InUser;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,7 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
 
     private final RegisterUserUseCase registerUserUseCase;
     private final DeleteAccountUseCase deleteAccountUseCase;
+    private final AccountLockSignalPort lockSignals;
 
     @Override
     public void create(MemberUser user) {
@@ -69,11 +72,16 @@ public class MemberUserServiceImpl extends BaseServiceImpl<MemberUserMapper, Mem
         // 密码更新统一走 ChangePasswordUseCase，禁止在通用 update 中设置密码
         user.setPassword(null);
 
+        String oldName = current.getUsername();
+        String newName = user.getUsername();
         checkUserUniqueField(user, current);
 
         user.setUpdatedAt(DateUtil.utc());
         assertionChecker.checkOperation(updateById(user),
                 "MemberUserServiceImpl.UpdateFailed");
+        if (StrUtil.isNotBlank(newName) && !newName.equals(oldName)) {
+            AfterCommitActions.run(() -> lockSignals.rename(UserTypeEnum.APP, current.getId(), oldName, newName));
+        }
     }
 
     @Override

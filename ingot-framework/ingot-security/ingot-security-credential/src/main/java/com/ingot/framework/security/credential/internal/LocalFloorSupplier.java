@@ -107,7 +107,9 @@ public class LocalFloorSupplier implements CacheFloorSupplier<String, List<Crede
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("generation", config.getGeneration() == null ? null : config.getGeneration().name());
         map.put("length", config.getLength());
-        map.put("fixedPassword", config.getFixedPassword());
+        if (config.getGeneration() == InitialPasswordPolicy.Generation.FIXED) {
+            map.put("fixedPassword", config.getFixedPassword());
+        }
         map.put("validHours", config.getValidHours());
         map.put("oneTime", config.isOneTime());
         map.put("forceChangeOnFirstLogin", config.isForceChangeOnFirstLogin());

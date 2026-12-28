@@ -97,6 +97,9 @@ public interface UserAccountPort {
      */
     boolean updateWithVersion(UserAccount account, Long expectedVersion);
 
+    /** 支持账号恢复的实现保留同周期密码历史和锁定事实，待授权的最终销户清理。 */
+    default boolean retainSecurityOnDelete() { return false; }
+
     /**
      * 删除账号（软删除）
      *

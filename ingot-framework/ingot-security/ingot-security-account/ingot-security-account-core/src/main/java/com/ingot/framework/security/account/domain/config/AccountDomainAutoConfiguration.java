@@ -1,6 +1,12 @@
 package com.ingot.framework.security.account.domain.config;
 
 import com.ingot.framework.commons.model.security.PolicySourceMode;
+import com.ingot.framework.security.account.domain.port.outbound.AccountFailureTransactions;
+import com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort;
+import com.ingot.framework.security.account.domain.support.LocalAccountMutationPort;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.ingot.framework.security.account.domain.port.outbound.LockStatePort;
 import com.ingot.framework.security.account.domain.port.outbound.UserAccountPort;
 import com.ingot.framework.security.account.domain.port.outbound.UserCredentialPort;
@@ -53,11 +59,22 @@ public class AccountDomainAutoConfiguration {
         return new LocalAccountLockoutPolicyLoader(properties);
     }
 
+    /** 本地账号域在同一独立事务内记账、锁定，外层业务拒绝不撤销失败记录。 */
+    @Bean
+    @ConditionalOnMissingBean(AccountFailureTransactions.class)
+    public AccountFailureTransactions localFailureTransactions(PlatformTransactionManager manager) {
+        var transactions = new TransactionTemplate(manager);
+        transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return (event, count, localLock) -> transactions.executeWithoutResult(status -> {
+            if (count.getAsBoolean()) localLock.run();
+        });
+    }
+
     /** 非IAM消费者默认保持本地事务；IAM必须提供自己的持久安全变更实现。 */
-    @Bean @ConditionalOnMissingBean(com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort.class)
-    public com.ingot.framework.security.account.domain.port.outbound.AccountMutationPort accountMutationPort(
-            org.springframework.transaction.PlatformTransactionManager manager) {
-        return new com.ingot.framework.security.account.domain.support.LocalAccountMutationPort(manager);
+    @Bean
+    @ConditionalOnMissingBean(AccountMutationPort.class)
+    public AccountMutationPort accountMutationPort(PlatformTransactionManager manager) {
+        return new LocalAccountMutationPort(manager);
     }
 
     /**

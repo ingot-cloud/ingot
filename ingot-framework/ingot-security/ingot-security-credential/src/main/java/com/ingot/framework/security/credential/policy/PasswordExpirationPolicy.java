@@ -2,7 +2,7 @@ package com.ingot.framework.security.credential.policy;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
+import com.ingot.framework.security.credential.service.PasswordWindow;
 import java.util.Set;
 
 import com.ingot.framework.security.credential.model.*;
@@ -75,6 +75,16 @@ public class PasswordExpirationPolicy implements PasswordPolicy {
         return Set.of(CredentialScene.LOGIN);
     }
 
+    /** 同一 UTC 截止点用于准入和成功扣减，等号已过期。 */
+    public boolean expiredAt(LocalDateTime changedAt, LocalDateTime now) {
+        return enabled && maxDays > 0 && changedAt != null && decision(changedAt, now).expired();
+    }
+
+    private PasswordWindow.Decision decision(LocalDateTime changedAt, LocalDateTime now) {
+        return new PasswordWindow(0, maxDays, warningDaysBefore, graceLoginCount)
+                .at(changedAt.toInstant(ZoneOffset.UTC), false, now.toInstant(ZoneOffset.UTC));
+    }
+
     @Override
     public PasswordCheckResult check(PolicyCheckContext context) {
         if (!enabled || maxDays <= 0) {
@@ -88,12 +98,8 @@ public class PasswordExpirationPolicy implements PasswordPolicy {
             return PasswordCheckResult.pass();
         }
 
-        // 计算过期时间
-        LocalDateTime expiresAt = lastChangedAt.plusDays(maxDays);
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-
-        // 检查是否过期
-        if (!now.isBefore(expiresAt)) {
+        var decision = decision(lastChangedAt, LocalDateTime.now(ZoneOffset.UTC));
+        if (decision.expired()) {
             // 已过期
             Integer graceRemaining = context.getGraceLoginRemaining();
             if (graceRemaining != null && graceRemaining > 0) {
@@ -112,9 +118,8 @@ public class PasswordExpirationPolicy implements PasswordPolicy {
         }
 
         // 检查是否需要提醒
-        LocalDateTime warningStartAt = expiresAt.minusDays(warningDaysBefore);
-        if (now.isAfter(warningStartAt)) {
-            long daysLeft = ChronoUnit.DAYS.between(now, expiresAt);
+        if (decision.warning()) {
+            long daysLeft = decision.daysLeft();
             return PasswordCheckResult.warning(
                     String.format("密码将在%d天后过期，请及时修改", daysLeft),
                     CredentialErrorCode.EXPIRING_SOON

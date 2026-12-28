@@ -68,6 +68,8 @@ def main():
                     "002_security_ledger_retention_indexes.sql",
                     "003_security_outbox_channel.sql",
                     "004_security_outbox_channel_indexes.sql",
+                    "005_security_retention.sql",
+                    "006_security_recovery.sql",
                     "039_security_mutation_result.sql",
                 ):
                     continue

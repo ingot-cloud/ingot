@@ -37,6 +37,9 @@ public class LockState {
      */
     private Boolean locked;
 
+    /** 已达阈值、等待持久阻断的变更。Member 始终为空。 */
+    private String pendingAutoLockId;
+
     /**
      * 锁定类型
      */
@@ -97,6 +100,14 @@ public class LockState {
      */
     public boolean isLocked() {
         return Boolean.TRUE.equals(locked);
+    }
+
+    /** 待处理期间，任何需要确定锁定态的请求均应重试。 */
+    public boolean requireSettled() {
+        if (pendingAutoLockId != null) {
+            throw new org.springframework.dao.DataAccessResourceFailureException("Account lock pending");
+        }
+        return isLocked();
     }
 
     /**

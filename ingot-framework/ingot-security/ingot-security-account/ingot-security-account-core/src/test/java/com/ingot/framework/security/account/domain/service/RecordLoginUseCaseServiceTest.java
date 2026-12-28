@@ -45,13 +45,11 @@ class RecordLoginUseCaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RecordLoginUseCaseService(
-                userAccountPort,
-                lockStatePort,
-                securityEventPort,
-                lockAccountUseCase,
-                lockoutPolicyLoader,
-                credentialSecurityService);
+        var failures = new AccountFailureService(lockStatePort, securityEventPort, lockAccountUseCase,
+                lockoutPolicyLoader, (event, count, lock) -> {
+                    if (count.getAsBoolean()) lock.run();
+                });
+        service = new RecordLoginUseCaseService(userAccountPort, failures, securityEventPort, credentialSecurityService);
         when(lockoutPolicyLoader.getLockoutPolicy(UserTypeEnum.ADMIN)).thenReturn(new LockoutPolicy(
                 UserTypeEnum.ADMIN, true, 5, 30, 15, 3));
     }

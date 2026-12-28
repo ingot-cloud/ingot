@@ -85,13 +85,21 @@ public final class LedgerCryptography {
         } catch (GeneralSecurityException exception) { throw new IllegalStateException("Ledger encryption unavailable", exception); }
     }
 
+    static final class IntegrityFailure extends IllegalStateException {
+        final boolean unavailableKey;
+
+        IntegrityFailure(boolean unavailableKey) {
+            super("Ledger ciphertext authentication failed");
+            this.unavailableKey = unavailableKey;
+        }
+    }
+
     /** 未知密钥、格式或 AAD 不一致一律失败，不尝试明文或旧缓存。 */
     public String decrypt(String envelope, String aad) {
         String[] parts = envelope.split(":", -1);
-        if (parts.length != PARTS || !FORMAT.equals(parts[0]) || !keys.containsKey(parts[1])
-                || !(SecretPolicy.allows(SecretPolicy.LEDGER, parts[1])
-                    || (migration && SecretPolicy.migrationSource(parts[1]))))
-            throw new IllegalStateException("Invalid ledger encryption envelope");
+        if (parts.length != PARTS || !FORMAT.equals(parts[0])) throw new IntegrityFailure(false);
+        if (!keys.containsKey(parts[1]) || !(SecretPolicy.allows(SecretPolicy.LEDGER, parts[1])
+                || (migration && SecretPolicy.migrationSource(parts[1])))) throw new IntegrityFailure(true);
         try {
             byte[] iv = Base64.getUrlDecoder().decode(parts[2]);
             if (iv.length != IV_BYTES) throw new IllegalArgumentException("Invalid IV length");
@@ -100,7 +108,7 @@ public final class LedgerCryptography {
             cipher.updateAAD(aad.getBytes(StandardCharsets.UTF_8));
             return new String(cipher.doFinal(Base64.getUrlDecoder().decode(parts[3])), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalArgumentException exception) {
-            throw new IllegalStateException("Ledger ciphertext authentication failed");
+            throw new IntegrityFailure(false);
         }
     }
 

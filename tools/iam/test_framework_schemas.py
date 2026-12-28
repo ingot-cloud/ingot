@@ -9,7 +9,7 @@ from generate_framework_databases import ROOT, CREATE, catalog, definitions, bui
 class FrameworkSchemaTest(unittest.TestCase):
     def test_module_scripts_are_pure_repeatable_ddl_with_exact_ownership(self):
         data = catalog()
-        self.assertEqual(6, len(data['modules']))
+        self.assertEqual(7, len(data['modules']))
         self.assertEqual(12, len(definitions()))
         for entry in data['modules']:
             sql = (ROOT / entry['schema']).read_text()
@@ -20,7 +20,7 @@ class FrameworkSchemaTest(unittest.TestCase):
 
     def test_iam_consumes_all_shared_schemas_without_defining_them_twice(self):
         from database_sources import sources, read_source, CREATE_TABLE
-        expected = {ROOT / m['schema'] for m in catalog()['modules']}
+        expected = {ROOT / m['schema'] for m in catalog()['modules'] if 'ingot_iam' in m['services']}
         self.assertEqual(expected, set(sources('frameworkSchemas')))
         local = {t for p in sources('schemas') for t in CREATE_TABLE.findall(read_source(p))}
         shared = set(definitions())

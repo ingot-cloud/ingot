@@ -75,13 +75,14 @@ public final class LedgerProjections {
             var operation = tx.read(LedgerTable.OPERATION, operationId, false).orElse(null);
             if (operation == null) return null;
             var data = new LedgerOperationCodec().decode(operation.payload());
-            var transaction = new LedgerBffCodec().decode(data.getTransactionJson(), LoginTransaction.class);
+            String app = data.getCompletion() != null ? data.getCompletion().reference().appId()
+                    : new LedgerBffCodec().decode(data.getTransactionJson(), LoginTransaction.class).getAppId();
             var root = tx.read(LedgerTable.CONTEXT, row.fields().get(LedgerField.ROOT_ID), false).orElse(null);
             if (root == null || row.expiresAt() == null || root.expiresAt() == null) return null;
             var state = LedgerLifecycle.getEnum(row.fields().get(LedgerField.STATUS));
             if (state == LedgerLifecycle.ACTIVE && authorizations.session(sid).isEmpty()) state = LedgerLifecycle.REVOKED;
             Instant cutoff = row.expiresAt().isBefore(root.expiresAt()) ? row.expiresAt() : root.expiresAt();
-            return new Projection(SCHEMA_VERSION, incarnation, transaction.getAppId(), operationId,
+            return new Projection(SCHEMA_VERSION, incarnation, app, operationId,
                     tx.digest(ROOT_DIGEST, root.id()), tx.digest(SID_DIGEST, sid), Long.toString(row.version()),
                     Long.parseLong(row.fields().get(LedgerField.GENERATION)), state, cutoff);
         });

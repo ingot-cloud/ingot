@@ -43,8 +43,11 @@ class ConfirmPasswordUseCaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ConfirmPasswordUseCaseService(userAccountPort, lockStatePort, securityEventPort,
-                lockAccountUseCase, lockoutPolicyLoader, passwordEncoder);
+        var failures = new AccountFailureService(lockStatePort, securityEventPort, lockAccountUseCase,
+                lockoutPolicyLoader, (event, count, lock) -> {
+                    if (count.getAsBoolean()) lock.run();
+                });
+        service = new ConfirmPasswordUseCaseService(userAccountPort, failures, passwordEncoder);
         when(lockoutPolicyLoader.getLockoutPolicy(UserTypeEnum.ADMIN)).thenReturn(new LockoutPolicy(
                 UserTypeEnum.ADMIN, true, 5, 30, 15, 3));
         when(userAccountPort.findById(1L, UserTypeEnum.ADMIN)).thenReturn(Optional.of(UserAccount.builder()

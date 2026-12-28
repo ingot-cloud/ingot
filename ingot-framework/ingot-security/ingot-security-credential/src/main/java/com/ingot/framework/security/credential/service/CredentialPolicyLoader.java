@@ -19,6 +19,10 @@ public interface CredentialPolicyLoader {
      */
     List<PasswordPolicy> loadPolicies();
 
+    default PasswordWindow passwordWindow() {
+        return PasswordWindow.of(getInitialPasswordConfig().validHours(), loadPolicies());
+    }
+
     /**
      * 获取当前生效的初始密码配置。
      * <p>{@code remote} 模式优先取安全中心下发（享受同一降级阶梯：remote → LKG → Nacos 地板），

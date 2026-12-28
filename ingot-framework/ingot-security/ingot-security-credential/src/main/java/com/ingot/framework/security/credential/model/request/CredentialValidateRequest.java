@@ -24,7 +24,11 @@ public class CredentialValidateRequest {
     /**
      * 密码（必填）
      */
+    @lombok.ToString.Exclude
     private String password;
+
+    /** 认证时从账号域读取的权威 UTC 改密时间。 */
+    private java.time.LocalDateTime passwordChangedAt;
 
     /**
      * 用户ID（登录和修改密码场景必填）

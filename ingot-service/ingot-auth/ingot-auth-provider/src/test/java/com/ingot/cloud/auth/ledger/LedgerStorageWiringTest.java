@@ -21,6 +21,23 @@ import static org.mockito.ArgumentMatchers.any;
  * @since 1.0.0
  */
 class LedgerStorageWiringTest {
+    @Test
+    void compactWritesRequireAnErasureWorkerAndExplicitRegisteredApps() {
+        var config = new SecurityLedgerConfiguration();
+        var properties = new LedgerProperties();
+        properties.setApps(java.util.Map.of("tenant-admin", new LedgerBffSettings.App("client",
+                com.ingot.framework.commons.model.iam.AuthorizationDomain.TENANT)));
+        assertFalse(properties.isRecoveryErasureEnabled());
+        assertTrue(config.ledgerBffSettings(properties).compactApps().isEmpty());
+        properties.setCompactBffApps(java.util.Set.of("tenant-admin"));
+        assertThrows(IllegalStateException.class, () -> config.ledgerBffSettings(properties));
+        properties.setRecoveryErasureEnabled(true);
+        var settings = config.ledgerBffSettings(properties);
+        assertEquals(java.util.Set.of("tenant-admin"), settings.compactApps());
+        properties.setCompactBffApps(java.util.Set.of("unknown"));
+        assertThrows(IllegalArgumentException.class, () -> config.ledgerBffSettings(properties));
+    }
+
     static Stream<Arguments> modes() {
         return Stream.of("dev", "test", "prod").flatMap(profile -> Stream.of(LedgerStorageMode.values()).map(mode -> Arguments.of(profile, mode)));
     }

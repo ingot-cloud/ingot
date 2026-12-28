@@ -61,6 +61,41 @@ class FrameworkSchemasMysqlTest(unittest.TestCase):
             self.mysql.sql("SELECT JSON_UNQUOTE(JSON_EXTRACT(settings, '$.name')) FROM file_policy",
                            database).splitlines())
 
+    def test_account_security_upgrades_match_fresh_schema_and_preserve_state(self):
+        modules = {entry['module']: (ROOT / entry['schema']).read_text() for entry in catalog()['modules']}
+        for service, migration in [('iam', '045_account_security'), ('member', '001_pending_auto_lock')]:
+            with self.subTest(service=service):
+                database = 'account_upgrade_' + service
+                self.mysql.sql('CREATE DATABASE ' + database)
+                lock = 'fw_security_account_lock_state'
+                expiry = 'fw_security_password_expiration'
+                self.mysql.sql(modules['ingot-security-account-adapter'], database)
+                if service == 'iam':
+                    self.mysql.sql(modules['ingot-security-credential-data'], database)
+                    self.mysql.sql(modules['ingot-security-credential-data-legacy'], database)
+                self.mysql.sql(f"INSERT INTO {lock}(user_id,locked,failed_login_count) VALUES(1,1,4),(2,0,5)", database)
+                show = f'SHOW CREATE TABLE {lock};'
+                if service == 'iam':
+                    show += f'SHOW CREATE TABLE {expiry};'
+                fresh = self.mysql.sql(show, database)
+                self.mysql.sql(f'ALTER TABLE {lock} DROP KEY idx_pending_auto_lock, DROP COLUMN pending_auto_lock_id', database)
+                if service == 'iam':
+                    self.mysql.sql(f'ALTER TABLE {expiry} MODIFY expires_at DATETIME NOT NULL', database)
+                path = ROOT / 'databases' / service / 'migrations' / (migration + '.sql')
+                self.mysql.sql(path.read_text(), database)
+                self.assertEqual(fresh, self.mysql.sql(show, database))
+                self.assertEqual(['1\t4\tNULL', '0\t5\tNULL'], self.mysql.sql(
+                    f'SELECT locked,failed_login_count,pending_auto_lock_id FROM {lock} ORDER BY user_id', database
+                ).splitlines())
+                if service == 'iam':
+                    self.mysql.sql(f"UPDATE {lock} SET pending_auto_lock_id='fixture' WHERE user_id=2", database)
+                    self.mysql.sql(f'INSERT INTO {expiry}(user_id,last_changed_at) VALUES(2,UTC_TIMESTAMP())', database)
+                checks = self.mysql.sql(path.with_suffix('.rollback.sql').read_text(), database)
+                self.assertEqual(['1', '1'] if service == 'iam' else ['0'], checks.splitlines())
+                if service == 'iam':
+                    self.assertEqual('fixture', self.mysql.sql(
+                        f'SELECT pending_auto_lock_id FROM {lock} WHERE user_id=2', database).strip())
+
     def test_member_and_security_consume_the_exact_library_table_definitions(self):
         for service, path in catalog()['serviceBundles'].items():
             with self.subTest(service=service):

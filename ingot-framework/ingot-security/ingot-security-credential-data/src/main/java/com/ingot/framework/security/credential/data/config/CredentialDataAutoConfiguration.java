@@ -12,7 +12,7 @@ import org.springframework.context.annotation.ComponentScan;
  * @author jy
  * @since 2026/2/4
  */
-@AutoConfiguration
+@AutoConfiguration(before = com.ingot.framework.security.credential.config.CredentialSecurityAutoConfiguration.class)
 @MapperScan(basePackageClasses = MapperModule.class)
 @ComponentScan(basePackageClasses = ServiceModule.class)
 public class CredentialDataAutoConfiguration {

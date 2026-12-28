@@ -16,12 +16,19 @@ public final class LedgerOperationCodec {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     /** 编码凭据载荷，调用方必须随后AEAD加密。 */
     public String encode(LedgerOperationData value) {
+        if (value.getSchemaVersion() != LedgerOperationData.SCHEMA || value.getCompletion() != null) throw invalid();
         try { return mapper.writeValueAsString(value); }
         catch (JsonProcessingException exception) { throw invalid(); }
     }
     /** 未知版本失败，不回退到Redis事务。 */
     public LedgerOperationData decode(String value) {
         try {
+            if (LedgerBffPayloads.compact(value)) {
+                var result = new LedgerOperationData();
+                result.setSchemaVersion(LedgerBffPayloads.VERSION);
+                result.setCompletion(LedgerBffPayloads.completion(value));
+                return result;
+            }
             var result = mapper.readValue(value, LedgerOperationData.class);
             if (result.getSchemaVersion() != LedgerOperationData.SCHEMA) throw invalid();
             return result;

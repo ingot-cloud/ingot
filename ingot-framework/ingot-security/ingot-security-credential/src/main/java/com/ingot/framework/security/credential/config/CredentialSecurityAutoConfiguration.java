@@ -8,6 +8,7 @@ import com.ingot.cloud.security.api.model.vo.CredentialPolicyConfigVO;
 import com.ingot.cloud.security.api.rpc.RemoteCredentialService;
 import com.ingot.framework.cache.config.LayeredCacheBuilder;
 import com.ingot.framework.cache.config.LayeredCacheSettings;
+import com.ingot.framework.cache.internal.LastKnownGoodStore;
 import com.ingot.framework.cache.registry.LayeredCacheRegistry;
 import com.ingot.framework.cache.source.CacheSourceHolder;
 import com.ingot.framework.cache.spi.LayeredCache;
@@ -19,10 +20,13 @@ import com.ingot.framework.security.credential.internal.CredentialCacheCoordinat
 import com.ingot.framework.security.credential.internal.LayeredCredentialPolicyConfigService;
 import com.ingot.framework.security.credential.internal.LocalFloorSupplier;
 import com.ingot.framework.security.credential.internal.RemoteCredentialPolicyConfigService;
+import com.ingot.framework.security.credential.model.CredentialPolicyType;
+import com.ingot.framework.security.credential.policy.PasswordPolicyUtil;
 import com.ingot.framework.security.credential.service.CredentialPolicyConfigService;
 import com.ingot.framework.security.credential.service.CredentialPolicyLoader;
 import com.ingot.framework.security.credential.service.CredentialSecurityService;
 import com.ingot.framework.security.credential.service.InitialPasswordService;
+import com.ingot.framework.security.credential.service.PasswordAccountPort;
 import com.ingot.framework.security.credential.service.PasswordExpirationService;
 import com.ingot.framework.security.credential.service.PasswordHistoryService;
 import com.ingot.framework.security.credential.service.impl.DefaultCredentialSecurityService;
@@ -91,6 +95,37 @@ public class CredentialSecurityAutoConfiguration {
      */
     static final String LKG_REDIS_KEY = "in:credential:policy:lkg";
 
+    // 不能编译的配置不得覆盖最近可用快照。带固定口令的策略仅允许本次直接使用。
+    static boolean safeSnapshot(List<CredentialPolicyConfigVO> policies) {
+        return policies != null && policies.stream().allMatch(policy -> policy != null
+                && CredentialPolicyType.getEnum(policy.getPolicyType()) != null && policy.getPriority() != null
+                && policy.getPolicyConfig() != null && policy.getPolicyConfig().entrySet().stream()
+                .allMatch(entry -> safeField(entry.getKey(), entry.getValue())));
+    }
+
+    private static boolean safeField(String key, Object value) {
+        if (key == null) return false;
+        return switch (key) {
+            case "fixedPassword" -> value == null || "".equals(value);
+            case "generation" -> value instanceof String mode
+                    && ("RANDOM".equalsIgnoreCase(mode.trim()) || "FIXED".equalsIgnoreCase(mode.trim()));
+            case "specialChars" -> value instanceof String;
+            case "forbiddenPatterns" -> value instanceof List<?> items && items.stream().allMatch(String.class::isInstance);
+            case "requireUppercase", "requireLowercase", "requireDigit", "requireSpecialChar",
+                    "forbidUserAttributes", "enabled", "oneTime", "forceChangeOnFirstLogin" -> value instanceof Boolean;
+            case "minLength", "maxLength", "maxDays", "warningDaysBefore", "graceLoginCount", "checkCount",
+                    "length", "validHours" -> {
+                try {
+                    PasswordPolicyUtil.integer(key, value);
+                    yield true;
+                } catch (IllegalStateException invalid) {
+                    yield false;
+                }
+            }
+            default -> false;
+        };
+    }
+
     private static final String CACHE_NAME = "credential";
     private static final TypeReference<List<CredentialPolicyConfigVO>> POLICY_LIST_TYPE = new TypeReference<>() {
     };
@@ -154,14 +189,15 @@ public class CredentialSecurityAutoConfiguration {
                 LayeredCacheBuilder.<String, List<CredentialPolicyConfigVO>>named(CACHE_NAME)
                         .loader(key -> delegate.getAll())
                         .settings(settings)
-                        .cacheable(v -> v != null && !v.isEmpty())
+                        .cacheable(v -> v != null && !v.isEmpty() && safeSnapshot(v))
                         .emptyValue(List::of)
                         .sourceHolder(sourceHolder)
                         .l2SingleKey(redisTemplate, objectMapper, POLICY_LIST_TYPE, l2Key)
                         .registry(registryProvider.getIfAvailable());
         if (remoteDelegate) {
-            builder.resilientSingleKey(redisTemplate, objectMapper, POLICY_LIST_TYPE,
-                    LKG_REDIS_KEY, localFloorSupplier);
+            builder.resilient(new LastKnownGoodStore<>(CACHE_NAME, redisTemplate, objectMapper, POLICY_LIST_TYPE,
+                    key -> LKG_REDIS_KEY, settings.getLkgTtl(), CredentialSecurityAutoConfiguration::safeSnapshot),
+                    localFloorSupplier);
         }
         log.info("[Credential] layered cache assembled (l1={}, l2={}, resilient={})",
                 cacheProperties.isL1Enabled(), cacheProperties.isL2Enabled(), remoteDelegate);
@@ -242,14 +278,14 @@ public class CredentialSecurityAutoConfiguration {
             PasswordValidator passwordValidator,
             PasswordHistoryService passwordHistoryService,
             PasswordExpirationService passwordExpirationService,
-            CredentialSecurityProperties properties,
-            CredentialPolicyLoader credentialPolicyLoader) {
-        return new DefaultCredentialSecurityService(
+            CredentialPolicyLoader credentialPolicyLoader, ObjectProvider<PasswordAccountPort> accountState) {
+        var service = new DefaultCredentialSecurityService(
                 passwordValidator,
                 passwordHistoryService,
                 passwordExpirationService,
-                properties,
                 credentialPolicyLoader
         );
+        service.setAccountState(accountState.getIfAvailable());
+        return service;
     }
 }

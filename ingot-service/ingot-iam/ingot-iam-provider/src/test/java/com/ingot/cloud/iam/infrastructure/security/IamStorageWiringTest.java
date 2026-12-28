@@ -32,7 +32,9 @@ class IamStorageWiringTest {
         try (var guards = mockConstruction(IamMutationStorageGuard.class, (guard, context) -> assertSame(mode, context.arguments().get(1)))) {
             var result = new IamSecurityMutationConfiguration().iamMutationStorageGuard(jdbc, new SecurityMutationPeerProperties(), storage, environment);
             assertSame(guards.constructed().getFirst(), result); verify(result).verify();
-            verify(jdbc).queryForObject("SELECT COUNT(*) FROM iam_security_mutation WHERE 1=0", Long.class);
+            verify(jdbc).queryForList("SELECT auth_retain_until FROM iam_security_mutation USE INDEX (ix_mutation_confirmed) WHERE 1=0");
+            verify(jdbc).queryForList("SELECT pending_auto_lock_id FROM fw_security_account_lock_state WHERE 1=0");
+            verify(jdbc).queryForList("SELECT password_changed_at, must_change_password, password_grace_state FROM iam_account WHERE 1=0");
             verifyNoMoreInteractions(jdbc);
         }
     }

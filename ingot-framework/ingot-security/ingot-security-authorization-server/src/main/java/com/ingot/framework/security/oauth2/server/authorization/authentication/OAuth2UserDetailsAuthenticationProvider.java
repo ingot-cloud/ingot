@@ -106,7 +106,11 @@ public class OAuth2UserDetailsAuthenticationProvider extends AbstractUserDetails
         }
         this.authenticationChecks.check(user);
         this.credentialChecker.check(user, unauthenticatedToken);
-        if (credentialAdmission != null && user instanceof InUser current) credentialAdmission.verified(current, proof);
+        if (credentialAdmission != null && user instanceof InUser current) {
+            if (InAuthorizationGrantType.PASSWORD.equals(unauthenticatedToken.getGrantType()))
+                credentialAdmission.verifiedPassword(current, proof);
+            else credentialAdmission.verified(current, proof);
+        }
         return createSuccessAuthentication(user, unauthenticatedToken);
     }
 

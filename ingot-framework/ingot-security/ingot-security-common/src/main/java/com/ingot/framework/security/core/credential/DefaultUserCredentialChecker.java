@@ -67,7 +67,7 @@ public class DefaultUserCredentialChecker implements UserCredentialChecker {
      */
     @Override
     public void check(UserDetails user, OAuth2Authentication token) {
-        if (token.getGrantType() != InAuthorizationGrantType.PASSWORD) {
+        if (!InAuthorizationGrantType.PASSWORD.equals(token.getGrantType())) {
             return;
         }
 

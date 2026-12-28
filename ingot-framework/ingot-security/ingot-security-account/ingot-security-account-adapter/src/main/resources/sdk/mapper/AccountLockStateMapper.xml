@@ -2,6 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ingot.framework.security.account.adapter.mapper.AccountLockStateMapper">
 
+    <insert id="lockForUpdate">
+        INSERT INTO fw_security_account_lock_state(user_id,user_type) VALUES (#{userId},#{userType})
+        ON DUPLICATE KEY UPDATE id=id
+    </insert>
+
     <!--
         原子 upsert：不存在时插入（failed_login_count=1），存在时原子递增。
         依赖唯一键 uk_user_id_type (user_id, user_type)。
@@ -25,6 +30,7 @@
             updated_at         = #{now}
         WHERE user_id   = #{userId}
           AND user_type = #{userType}
+          AND locked = 0 AND pending_auto_lock_id IS NULL
     </update>
 
     <select id="findExpiredLocksByPage" resultType="com.ingot.framework.security.account.adapter.entity.AccountLockStateEntity">

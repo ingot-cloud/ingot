@@ -27,6 +27,9 @@ public interface ChangePasswordUseCase {
      */
     void resetPassword(ResetPasswordCommand command);
 
+    /** 持锁前核对候选密码，返回在管理员权限与版本重验后执行的变更。 */
+    Runnable prepareResetPassword(ResetPasswordCommand command);
+
     /**
      * 强制修改密码
      *
@@ -53,16 +56,19 @@ public interface ChangePasswordUseCase {
         /**
          * 旧密码
          */
+        @lombok.ToString.Exclude
         String oldPassword;
 
         /**
          * 新密码
          */
+        @lombok.ToString.Exclude
         String newPassword;
 
         /**
          * 确认密码
          */
+        @lombok.ToString.Exclude
         String confirmPassword;
     }
 
@@ -85,6 +91,7 @@ public interface ChangePasswordUseCase {
         /**
          * 新密码
          */
+        @lombok.ToString.Exclude
         String newPassword;
 
         /**
@@ -119,6 +126,7 @@ public interface ChangePasswordUseCase {
         /**
          * 新密码
          */
+        @lombok.ToString.Exclude
         String newPassword;
 
         /**

@@ -101,9 +101,10 @@ class JwtKeyDirectIntegrationTest extends LedgerMysqlFixture {
             var entry = tx.read(LedgerTable.OPERATION, id, true).orElseThrow();
             assertTrue(tx.compareAndSet(LedgerTable.OPERATION, entry.version(), new LedgerEntry(id,
                     entry.version() + 1, tx.now().minus(Duration.ofDays(40)), entry.payload(), entry.fields())));
-            assertEquals(0, tx.purgeRetained(LedgerTable.OPERATION, tx.now().minus(Duration.ofDays(30)), 10));
             return null;
         });
+        new LedgerRetention(ledger).clean();
+        assertEquals("REPLACING", ops.lookup(op.requestId()).status());
         String current = keys.forSigning(deadline).getKeyID();
         assertFalse(Set.of(old, standby).contains(current));
         var recovered = ops.lookup(op.requestId());

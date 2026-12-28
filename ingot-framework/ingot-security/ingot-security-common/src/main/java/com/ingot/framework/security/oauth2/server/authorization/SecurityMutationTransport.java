@@ -54,8 +54,62 @@ public final class SecurityMutationTransport {
         if (result == null || !result.isSuccess() || result.getData() == null) throw unavailable();
         return result.getData();
     }
+    public static final String RESERVE_PATH = "/inner/credential-grace/reserve";
+    public static final String RESOLVE_PATH = "/inner/credential-grace/resolve";
+
+    /** 仅对同一摘要的确定响应交付给账本。 */
+    public CredentialGrace.Reply reserve(CredentialGrace.Request request) {
+        return grace(RESERVE_PATH, request, request.digest());
+    }
+
+    public CredentialGrace.Reply resolve(CredentialGrace.Resolution outcome) {
+        return grace(RESOLVE_PATH, outcome, outcome.request().digest());
+    }
+
+    private CredentialGrace.Reply grace(String path, Object body, String digest) {
+        R<CredentialGrace.Reply> result = post(path, body, new ParameterizedTypeReference<>() {});
+        if (result == null || !result.isSuccess() || result.getData() == null
+                || !digest.equals(result.getData().digest())) throw unavailable();
+        return result.getData();
+    }
+
+    public void verifyGrace(HttpServletRequest servlet, CredentialGrace.Request request) {
+        if (!RESERVE_PATH.equals(servlet.getRequestURI()) || !isAuth(servlet)) throw denied();
+        verifySignature(servlet, request);
+    }
+
+    public void verifyGrace(HttpServletRequest servlet, CredentialGrace.Resolution outcome) {
+        if (!RESOLVE_PATH.equals(servlet.getRequestURI()) || !isAuth(servlet)) throw denied();
+        verifySignature(servlet, outcome);
+    }
+
+    /** 固定终态确认路径，不经网关。 */
+    public static final String CONFIRM_PATH = com.ingot.framework.commons.constants.SecurityMutationConstants.CONFIRM_PATH;
+
+    /** 仅在本地完成事务提交后调用，任何不确定结果均留给原声明重试。 */
+    public SecurityMutationConfirmation.Receipt confirm(SecurityMutationConfirmation proof) {
+        R<SecurityMutationConfirmation.Receipt> result = post(CONFIRM_PATH, proof, new ParameterizedTypeReference<>() {});
+        if (result == null || !result.isSuccess()) throw unavailable();
+        proof.verify(result.getData());
+        return result.getData();
+    }
+
+    /** 确认端点不接受其他已登记的服务身份。 */
+    public void verifyConfirmation(HttpServletRequest servlet, SecurityMutationConfirmation proof) {
+        if (!CONFIRM_PATH.equals(servlet.getRequestURI()) || !isAuth(servlet)) throw denied();
+        verifySignature(servlet, proof);
+    }
+
+    private boolean isAuth(HttpServletRequest servlet) {
+        return "auth-mutation".equals(servlet.getHeader(SessionAuthorityConstants.KEY_ID_HEADER));
+    }
+
     /** 精确验证路径、方法、时间和DTO，来源头与操作ID本身没有认证能力。 */
     public void verify(HttpServletRequest servlet, SecurityMutationRequest request) {
+        verifySignature(servlet, request);
+    }
+    private void verifySignature(HttpServletRequest servlet, Object request) {
+        if (!"POST".equals(servlet.getMethod())) throw denied();
         try {
             String id = servlet.getHeader(SessionAuthorityConstants.KEY_ID_HEADER);
             String key = id == null ? null : properties.getCallers().get(id);
@@ -68,7 +122,7 @@ public final class SecurityMutationTransport {
                     servlet.getHeader(SessionAuthorityConstants.SIGNATURE_HEADER))) throw denied();
         } catch (IllegalArgumentException invalid) { throw denied(); }
     }
-    private <T> T post(String path, SecurityMutationRequest body, ParameterizedTypeReference<T> type) {
+    private <T> T post(String path, Object body, ParameterizedTypeReference<T> type) {
         String time = Instant.now().toString(), id = properties.getClientId();
         try {
             return client.post().uri(path)

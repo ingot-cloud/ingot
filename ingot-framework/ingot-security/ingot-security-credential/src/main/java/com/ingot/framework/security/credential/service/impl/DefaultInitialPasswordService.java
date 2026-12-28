@@ -26,6 +26,11 @@ public class DefaultInitialPasswordService implements InitialPasswordService {
     private final CredentialPolicyLoader policyLoader;
 
     @Override
+    public boolean canRegenerate() {
+        return policyLoader.getInitialPasswordConfig().generation() != InitialPasswordPolicy.Generation.FIXED;
+    }
+
+    @Override
     public String generate() {
         InitialPasswordConfig config = policyLoader.getInitialPasswordConfig();
         if (config.generation() == InitialPasswordPolicy.Generation.FIXED) {

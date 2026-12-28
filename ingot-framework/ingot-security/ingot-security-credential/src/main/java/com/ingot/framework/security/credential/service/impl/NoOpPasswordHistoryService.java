@@ -30,6 +30,11 @@ public class NoOpPasswordHistoryService implements PasswordHistoryService {
     }
 
     @Override
+    public void saveEncodedHistory(Long userId, String encoded, String previousEncoded, int maxRecords) {
+        // 当前账号域不启用历史持久化。
+    }
+
+    @Override
     public boolean isPasswordUsed(Long userId, String password, int checkCount) {
         log.debug("使用默认空实现，密码未使用过");
         return false;

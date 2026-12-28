@@ -25,8 +25,12 @@ public class DefaultPasswordValidator implements PasswordValidator {
 
     @Override
     public PasswordCheckResult validate(PolicyCheckContext context) {
-        // 按优先级排序策略
-        List<PasswordPolicy> sortedPolicies = new ArrayList<>(loader.loadPolicies());
+        return validate(context, loader.loadPolicies());
+    }
+
+    @Override
+    public PasswordCheckResult validate(PolicyCheckContext context, List<PasswordPolicy> policies) {
+        List<PasswordPolicy> sortedPolicies = new ArrayList<>(policies);
         sortedPolicies.sort(Comparator.comparingInt(PasswordPolicy::getPriority));
 
         PasswordCheckResult finalResult = PasswordCheckResult.pass();

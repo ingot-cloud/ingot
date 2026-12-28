@@ -18,7 +18,7 @@ public interface PasswordHistoryService {
      *
      * @param userId 用户ID
      * @param limit  获取数量（最近N条）
-     * @return 密码历史列表（按创建时间倒序）
+     * @return 密码历史列表（按版本、ID 倒序）
      */
     List<PasswordHistory> getRecentHistory(Long userId, int limit);
 
@@ -31,6 +31,9 @@ public interface PasswordHistoryService {
      * @param maxRecords 最大保留记录数
      */
     void saveHistory(Long userId, String password, int maxRecords);
+
+    /** 已持有账号写锁。复用账号的哈希，旧历史没有当前值时先带入前一哈希。 */
+    void saveEncodedHistory(Long userId, String encoded, String previousEncoded, int maxRecords);
 
     /**
      * 检查密码是否在历史中使用过

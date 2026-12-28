@@ -1,5 +1,6 @@
 package com.ingot.framework.security.credential;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -113,5 +114,43 @@ class RemoteCredentialPolicyLoaderTest {
         // 模拟恢复：重新出现策略
         current.set(List.of(vo(CredentialPolicyType.STRENGTH, Map.of("minLength", 12), 10)));
         assertEquals(1, loader.loadPolicies().size(), "链路恢复后再次加载应反映最新结果");
+    }
+
+    @Test void malformedEnabledPoliciesCannotSilentlyDisableHistoryOrExpiry() {
+        var history = vo(CredentialPolicyType.HISTORY, Map.of("enabled", "true", "checkCount", 5), 10);
+        assertThrows(IllegalStateException.class, () -> loader(List.of(history)).loadPolicies());
+        history.setEnabled(false);
+        assertTrue(loader(List.of(history)).loadPolicies().isEmpty());
+        var fractional = vo(CredentialPolicyType.EXPIRATION, Map.of("maxDays", 0.5), 20);
+        assertThrows(IllegalStateException.class, () -> loader(List.of(fractional)).passwordWindow());
+        var strength = vo(CredentialPolicyType.STRENGTH, Map.of("requireUppercase", 3), 30);
+        assertThrows(IllegalStateException.class, () -> loader(List.of(strength)).loadPolicies());
+    }
+
+    @Test void invalidInitialPolicyCannotDisableForcedChangeOrLeakRawValues() {
+        for (String key : List.of("generation", "length", "validHours", "oneTime", "forceChangeOnFirstLogin")) {
+            var invalid = vo(CredentialPolicyType.INITIAL_PASSWORD, Map.of(key, "invalid-fixture"), 40);
+            var failure = assertThrows(IllegalStateException.class, () -> loader(List.of(invalid)).passwordWindow());
+            assertEquals("Invalid initial password policy", failure.getMessage());
+        }
+        var legacy = vo(CredentialPolicyType.EXPIRATION, Map.of("enabled", true, "graceLoginCount", "3"), 20);
+        assertEquals(3, loader(List.of(legacy)).passwordWindow().limit());
+    }
+
+    @Test void passwordWindowReadsExactlyOneRemoteOrFallbackSnapshot() {
+        var count = new java.util.concurrent.atomic.AtomicInteger();
+        var loader = new RemoteCredentialPolicyLoader(() -> {
+            count.incrementAndGet();
+            return List.of(vo(CredentialPolicyType.INITIAL_PASSWORD, Map.of("validHours",12),40),
+                    vo(CredentialPolicyType.EXPIRATION, Map.of("enabled",true,"maxDays",30,"graceLoginCount",1),20));
+        }, encoder);
+        var window = loader.passwordWindow();
+        assertEquals(1, count.get());
+        assertEquals(12, window.validHours());
+        assertEquals(30, window.maxDays());
+        assertEquals(1, window.limit());
+        assertEquals(0, loader(List.of()).passwordWindow().maxDays());
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> loader(List.of(
+                vo(CredentialPolicyType.EXPIRATION, Map.of("graceLoginCount", 33),20))).passwordWindow());
     }
 }

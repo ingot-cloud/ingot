@@ -39,13 +39,13 @@ class IamUserCredentialPortAdapterTest {
         jdbc.execute("""
                 CREATE TABLE iam_account(id BIGINT PRIMARY KEY, username VARCHAR(64), password_hash VARCHAR(300),
                   phone VARCHAR(32), email VARCHAR(128), enabled BOOLEAN, must_change_password BOOLEAN,
-                  password_changed_at TIMESTAMP, last_login_at TIMESTAMP, version BIGINT, created_at TIMESTAMP,
+                  password_changed_at TIMESTAMP, password_grace_state VARCHAR(16384), last_login_at TIMESTAMP, version BIGINT, created_at TIMESTAMP,
                   updated_at TIMESTAMP, deleted_at TIMESTAMP)
                 """);
         jdbc.execute("""
                 CREATE TABLE fw_security_account_lock_state(id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT, user_type VARCHAR(16),
                   locked BOOLEAN, lock_type VARCHAR(16), lock_reason_code VARCHAR(64), lock_reason_detail VARCHAR(255),
-                  locked_at TIMESTAMP, locked_until TIMESTAMP, operator_id BIGINT, operator_name VARCHAR(64),
+                  pending_auto_lock_id VARCHAR(64), locked_at TIMESTAMP, locked_until TIMESTAMP, operator_id BIGINT, operator_name VARCHAR(64),
                   failed_login_count INT, last_failed_at TIMESTAMP, created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
         jdbc.execute("CREATE TABLE iam_tenant(id BIGINT PRIMARY KEY, name VARCHAR(128), enabled BOOLEAN, deleted_at TIMESTAMP, version BIGINT)");
@@ -57,6 +57,16 @@ class IamUserCredentialPortAdapterTest {
                 """);
         adapter = new IamUserCredentialPortAdapter(IamMybatisTestAccess.accounts(dataSource),
                 IamMybatisTestAccess.accountWrites(dataSource, () -> 99L));
+    }
+
+    @Test
+    void pendingLockPreventsContactUpdateWhileAccountVersionIsStable() {
+        jdbc.update("INSERT INTO fw_security_account_lock_state(user_id,user_type,locked,pending_auto_lock_id) "
+                + "VALUES(1,'0',FALSE,'fixture')");
+        var writes = IamMybatisTestAccess.accountWrites(dataSource, () -> 99L);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
+                () -> writes.updateContacts(1L, null, null, 0L));
+        assertEquals(0L, IamMybatisTestAccess.accounts(dataSource).lockVersion(1L));
     }
 
     @Test

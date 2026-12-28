@@ -129,6 +129,33 @@ class IdentitySchemaTest(unittest.TestCase):
         size = 2 if domain == "PLATFORM" else 3
         return "\n".join("\t".join(line.split("\t")[:size]) for line in output.splitlines())
 
+    def test_member_version_index_preserves_tenant_aggregate_and_rejects_drift(self):
+        migration = (SCHEMA_DIRECTORY / 'migrations' / '048_member_version_index.sql').read_text()
+        aggregate = "SELECT COUNT(*),SUM(version),MAX(id) FROM iam_tenant_member WHERE tenant_id=10"
+        self.sql("UPDATE iam_tenant_member SET version=id")
+        self.assertEqual("2\t203\t102", self.sql(aggregate))
+        index = 'idx_iam_tenant_member_version'
+        self.assertIn(index, self.sql("SHOW CREATE TABLE iam_tenant_member"))
+        self.sql(f"ALTER TABLE iam_tenant_member DROP INDEX {index}")
+        self.sql(migration)
+        self.sql(migration)
+        self.assertEqual("2\t203\t102", self.sql(aggregate))
+        self.sql(f"ALTER TABLE iam_tenant_member DROP INDEX {index}, ADD INDEX {index}(version,tenant_id)")
+        self.sql(migration, error=1061)
+
+    def test_member_name_index_covers_full_display_name_and_rejects_prefixes(self):
+        migration = (SCHEMA_DIRECTORY / 'migrations' / '049_member_name_index.sql').read_text()
+        index = 'idx_iam_tenant_member_name'
+        self.assertIn(index, self.sql("SHOW CREATE TABLE iam_tenant_member"))
+        self.sql("UPDATE iam_tenant_member SET display_name='hello%_!' WHERE id IN (101,201)")
+        self.sql(f"ALTER TABLE iam_tenant_member DROP INDEX {index}")
+        self.sql(migration)
+        self.sql(migration)
+        self.assertEqual("101", self.sql(f"SELECT id FROM iam_tenant_member FORCE INDEX({index}) "
+                                        "WHERE tenant_id=10 AND display_name LIKE '%!%!_!!%' ESCAPE '!'"))
+        self.sql(f"ALTER TABLE iam_tenant_member DROP INDEX {index}, ADD INDEX {index}(tenant_id,display_name(12))")
+        self.sql(migration, error=1061)
+
     def test_department_leaders_are_independent_and_tenant_bound(self):
         self.sql("INSERT INTO iam_department_leader (tenant_id,department_id,member_id,is_primary) VALUES (10,11,101,TRUE)")
         self.sql("INSERT INTO iam_department_leader (tenant_id,department_id,member_id,is_primary) VALUES (10,11,102,FALSE)")

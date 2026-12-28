@@ -199,7 +199,7 @@ public class UnlockAccountUseCaseService implements UnlockAccountUseCase {
 
     private boolean isCurrentlyLocked(Long userId, UserTypeEnum userType) {
         return lockStatePort.findByUser(userId, userType)
-                .map(LockState::isLocked)
+                .map(LockState::requireSettled)
                 .orElse(false);
     }
 }

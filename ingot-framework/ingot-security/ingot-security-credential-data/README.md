@@ -44,77 +44,22 @@ dependencies {
 mysql -u root -p --database=your_service_db < ingot-framework/ingot-security/ingot-security-credential-data/src/main/resources/sql/ingot-security-credential-data/schema.sql
 ```
 
-IAM 首次部署的 [ingot_iam.sql](../../../databases/ingot_iam.sql) 已包含这两张表。
+IAM 首次部署的 [ingot_iam.sql](../../../databases/ingot_iam.sql) 仅包含历史表。独立旧消费者还需加载 [legacy-expiration.sql](src/main/resources/sql/ingot-security-credential-data/legacy-expiration.sql)。存量 IAM 按 [P2 操作手册](../../../tools/iam/password-grace.md) 扩展和对账。
 
 **创建的表：**
 - `fw_security_password_history` - 密码历史（环形缓冲）
-- `fw_security_password_expiration` - 密码过期信息
+- `fw_security_password_expiration` - 仅旧实现维护的密码过期信息
 
 ---
 
-### 步骤 3：直接使用
+### 步骤 3　接入账号事务
 
-无需任何配置，直接注入使用：
+注册、改密、重置走账号用例。[修改口令实现](../ingot-security-account/ingot-security-account-core/src/main/java/com/ingot/framework/security/account/domain/service/ChangePasswordUseCaseService.java)将校验与账号事务分开，复用同一份策略。接入时按以下顺序核对。
 
-```java
-@Service
-@RequiredArgsConstructor
-public class UserPasswordService {
-    
-    private final CredentialSecurityService credentialSecurityService;
-    private final PasswordEncoder passwordEncoder;
-    private final UserMapper userMapper;
-    
-    /**
-     * 修改密码（完整流程）
-     */
-    public void changePassword(Long userId, String newPassword) {
-        // 1. 校验密码（自动查询历史密码）
-        CredentialValidateRequest request = CredentialValidateRequest.builder()
-            .scene(CredentialScene.CHANGE_PASSWORD)
-            .password(newPassword)
-            .userId(userId)
-            .build();
-        
-        PasswordCheckResult result = credentialSecurityService.validate(request);
-        
-        if (!result.isPassed()) {
-            throw new BusinessException(result.getFailureMessage());
-        }
-        
-        // 2. 更新密码
-        String hash = passwordEncoder.encode(newPassword);
-        userMapper.updatePassword(userId, hash);
-        
-        // 3. 保存历史和更新过期（一行搞定）
-        credentialSecurityService.savePasswordHistory(userId, hash);
-        credentialSecurityService.updatePasswordExpiration(userId);
-    }
-    
-    /**
-     * 登录时检查过期（自动查询过期信息）
-     */
-    public void checkPasswordExpiration(Long userId) {
-        CredentialValidateRequest request = CredentialValidateRequest.builder()
-            .scene(CredentialScene.LOGIN)
-            .userId(userId)
-            .build();
-        
-        PasswordCheckResult result = credentialSecurityService.validate(request);
-        
-        if (!result.isPassed()) {
-            throw new PasswordExpiredException(result.getFailureMessage());
-        }
-        
-        if (result.hasWarnings()) {
-            // 密码即将过期，提示用户
-            log.warn("密码即将过期: {}", result.getWarnings());
-        }
-    }
-}
-```
-
-**就是这么简单！** 所有数据查询自动完成。
+1. 读取账号版本和旧哈希，验证原凭证及复用限制，使用 `preparePassword(request, previousEncoded)` 准备本次变更。注册传空的旧哈希。
+2. 对新口令编码一次。在账号事务内按原版本更新账号、改密时间及强改标志。并发变化使写入失败时回滚，重新验证。
+3. 在同一事务内执行 `update.persist(userId, encoded, forceChange)`。历史写入失败应回滚账号修改。兼容方法 `savePasswordHistory` 接收待编码口令，不能传入已编码的账号哈希。
+4. 登录时由生效策略计算截止，宽限按登录操作预占和确认。没有旧表的 IAM 使用 `TARGET`，切换与回退见[操作手册](../../../tools/iam/password-grace.md)。
 
 ---
 
@@ -129,10 +74,11 @@ public interface PasswordHistoryService {
     List<PasswordHistory> getRecentHistory(Long userId, int limit);
     
     // 保存密码历史（环形缓冲，自动覆盖最旧的）
-    void saveHistory(Long userId, String passwordHash, int maxRecords);
+    void saveHistory(Long userId, String password, int maxRecords);
+    void saveEncodedHistory(Long userId, String encoded, String previousEncoded, int maxRecords);
     
     // 检查密码是否已使用
-    boolean isPasswordUsed(Long userId, String passwordHash, int checkCount);
+    boolean isPasswordUsed(Long userId, String password, int checkCount);
     
     // 删除用户所有历史
     void deleteByUserId(Long userId);
@@ -201,36 +147,9 @@ public interface PasswordExpirationService {
 
 ### 环形缓冲算法
 
-```java
-@Override
-@Transactional(rollbackFor = Exception.class)
-public void saveHistory(Long userId, String passwordHash, int maxRecords) {
-    // 1. 获取当前记录数
-    long count = passwordHistoryMapper.selectCount(
-        Wrappers.<PasswordHistory>lambdaQuery()
-            .eq(PasswordHistory::getUserId, userId)
-    );
-    
-    // 2. 计算下一个序号（环形）
-    int nextSeq = (int)((count % maxRecords) + 1);
-    
-    // 3. 保存或更新（通过唯一索引自动覆盖）
-    PasswordHistory history = new PasswordHistory();
-    history.setUserId(userId);
-    history.setPasswordHash(passwordHash);
-    history.setSequenceNumber(nextSeq);
-    
-    // 使用 ON DUPLICATE KEY UPDATE（通过 MyBatis-Plus 的 insertOrUpdate）
-    passwordHistoryMapper.insert(history);
-}
-```
+[实际实现](src/main/java/com/ingot/framework/security/credential/data/service/PasswordHistoryServiceImpl.java)在事务内锁定该用户历史，以 `version DESC, id DESC` 排序。容量已满时复用最早槽位，空位从 1 起找可用序号。更新时递增版本，不能按槽号或更新时间判断新旧。缩容时先淘汰超出上限的较早版本。
 
-**优势：**
-- ✅ 固定空间占用
-- ✅ 无需手动删除
-- ✅ 自动覆盖最旧记录
-
----
+`saveHistory` 接收待编码的口令。账号服务已经取得编码结果时调用 `saveEncodedHistory`，避免二次编码，并在必要且有容量时补入改密前的哈希。
 
 ### 自动配置
 
@@ -262,48 +181,11 @@ public class CredentialDataAutoConfiguration {
 
 ## 📊 数据库设计
 
-### fw_security_password_history 表
+### IAM 账号与历史
 
-```sql
-CREATE TABLE fw_security_password_history (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT NOT NULL COMMENT '用户ID',
-  password_hash VARCHAR(255) NOT NULL COMMENT '密码哈希',
-  sequence_number INT NOT NULL COMMENT '序号（环形缓冲）',
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  
-  UNIQUE KEY uk_user_sequence (user_id, sequence_number),
-  INDEX idx_user_created (user_id, created_at)
-) COMMENT='密码历史表';
-```
-
-**关键设计：**
-- `uk_user_sequence` - 唯一索引，实现环形缓冲
-- `sequence_number` - 固定范围（1 ~ maxRecords）
-
----
-
-### fw_security_password_expiration 表
-
-```sql
-CREATE TABLE fw_security_password_expiration (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT NOT NULL UNIQUE COMMENT '用户ID',
-  last_changed_at DATETIME NOT NULL COMMENT '最后修改时间',
-  expires_at DATETIME COMMENT '过期时间',
-  force_change TINYINT(1) DEFAULT 0 COMMENT '是否强制修改',
-  grace_login_remaining INT DEFAULT 0 COMMENT '剩余宽限登录次数',
-  next_warning_at DATETIME COMMENT '下次警告时间',
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) COMMENT='密码过期表';
-```
-
-**关键设计：**
-- `user_id` - 唯一索引，一个用户一条记录
-- `expires_at` - 过期时间，方便查询
-- `grace_login_remaining` - 宽限登录次数
+- [密码历史](src/main/resources/sql/ingot-security-credential-data/schema.sql)按用户和槽位唯一，哈希容量为 300。按版本选择最近 N 条，当前密码占一个名额。已编码的哈希直接进入历史。
+- `iam_account` 保存唯一改密时刻和强改标志。仅过期且实际使用宽限时才写本密码周期的 `password_grace_state`。改密和重置在同一事务清空该列。
+- [独立过期表](src/main/resources/sql/ingot-security-credential-data/legacy-expiration.sql)只供兼容接入。下面直接调用过期表服务的示例仅适用于加载了兼容 DDL 的旧消费者。
 
 ---
 
@@ -331,60 +213,17 @@ dependencies {
 }
 ```
 
-IAM 已引入该模块。密码历史和过期信息存储在 `ingot_iam`，建表随 [IAM 完整初始化](../../../databases/ingot_iam.sql) 完成。
+IAM 在 [完整初始化](../../../databases/ingot_iam.sql) 中安装历史表，通过 PasswordAccountPort 读取账号事实和当前策略。
 
 ---
 
 ### 场景 3：Auth Service（认证服务）
 
-```gradle
-// build.gradle
-dependencies {
-    // 只依赖核心模块，不需要数据层
-    implementation project(':ingot-framework:ingot-security:ingot-security-credential')
-}
-```
+Auth 在登录候选和激活流程中协调 IAM 宽限占用及终态确认，不直接访问 IAM 表。IAM 使用当前账号事实和历史表。独立旧消费者依赖过期表时另装兼容脚本。
 
-**配置：**
-```yaml
-ingot:
-  security:
-    credential:
-      policy:
-        mode: remote  # 使用远程模式，无需本地数据库
-```
+## 策略与存储
 
-**工作流程：** 通过 RPC 调用 Credential Service 校验
-
----
-
-## 🔄 联邦式数据架构
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                  Credential Service                     │
-│              (策略配置 - 集中管理)                        │
-│   ┌──────────────────────────────────────┐              │
-│   │ credential_policy_config (策略表)    │              │
-│   └──────────────────────────────────────┘              │
-└─────────────────────────────────────────────────────────┘
-                      ↓ RPC 调用
-┌──────────────────────────┬──────────────────────────────┐
-│    Member Service        │      IAM Service             │
-│  (会员数据 - 分散存储)    │   (管理员数据 - 分散存储)     │
-│  ┌──────────────────┐    │    ┌──────────────────┐      │
-│  │ fw_security_password_history │    │    │ fw_security_password_history │      │
-│  │ password_expire  │    │    │ password_expire  │      │
-│  └──────────────────┘    │    └──────────────────┘      │
-└──────────────────────────┴──────────────────────────────┘
-```
-
-**优势：**
-- ✅ 策略集中管理，统一配置
-- ✅ 数据分散存储，服务自治
-- ✅ 避免跨库查询，性能更好
-
----
+三组模板默认本地策略。远端加载以 Security 的配置为源，配置读取方式与口令表切换阶段相互独立。见[切读、观察与回退](../../../tools/iam/password-grace.md)。
 
 ## 📈 性能指标
 
@@ -398,7 +237,7 @@ ingot:
 
 **优化建议：**
 - ✅ 合理设置 `maxRecords`（推荐 5-10）
-- ✅ 定期清理长期不活跃用户的历史
+- 历史数量受当前策略约束，停用和长期未登录不解除防复用要求。
 - ✅ 对 `user_id` 建立索引（已默认）
 
 ---
@@ -429,12 +268,12 @@ dependencies {
 
 | 文档 | 说明 |
 |-----|------|
-| [README](../../docs/modules/credential-security/README.md) | 完整概述、快速开始、架构说明 |
-| [策略加载器](../../docs/modules/credential-security/POLICY-LOADER.md) | 策略加载器架构、模式切换、扩展指南 |
-| [架构设计](../../docs/modules/credential-security/ARCHITECTURE.md) | 完整架构设计、分层模型、核心组件 |
-| [策略配置指南](../../docs/modules/credential-security/POLICY-GUIDE.md) | 密码策略详细配置、多租户管理 |
-| [API 参考](../../docs/modules/credential-security/API-REFERENCE.md) | RPC/REST 接口、请求响应示例 |
-| [常见问题](../../docs/modules/credential-security/FAQ.md) | 功能、集成、性能、故障排查问题解答 |
+| [README](../../../docs/modules/credential-security/README.md) | 完整概述、快速开始、架构说明 |
+| [策略加载器](../../../docs/modules/credential-security/POLICY-LOADER.md) | 策略加载器架构、模式切换、扩展指南 |
+| [架构设计](../../../docs/modules/credential-security/ARCHITECTURE.md) | 完整架构设计、分层模型、核心组件 |
+| [策略配置指南](../../../docs/modules/credential-security/POLICY-GUIDE.md) | 密码策略详细配置、多租户管理 |
+| [API 参考](../../../docs/modules/credential-security/API-REFERENCE.md) | RPC/REST 接口、请求响应示例 |
+| [常见问题](../../../docs/modules/credential-security/FAQ.md) | 功能、集成、性能、故障排查问题解答 |
 
 ---
 
@@ -482,27 +321,17 @@ ingot:
           enabled: false  # 不过期
 ```
 
-### 3. 定期清理无效数据
+### 3. 账号删除
 
-```java
-// 定时任务：清理长期不活跃用户的历史
-@Scheduled(cron = "0 0 2 * * ?")  // 每天凌晨2点
-public void cleanupInactiveUsers() {
-    List<Long> inactiveUserIds = userService.getInactiveUserIds(365); // 1年未登录
-    for (Long userId : inactiveUserIds) {
-        passwordHistoryService.deleteByUserId(userId);
-        passwordExpirationService.deleteByUserId(userId);
-    }
-}
-```
+IAM 软删除保留历史、宽限和锁定状态。最终销户经授权后按账号域清理，不级联删除审计、撤销代次或未决操作。
 
 ---
 
 ## 🚀 下一步
 
 1. **查看核心模块** - [ingot-security-credential/README.md](../ingot-security-credential/README.md)
-2. **了解完整架构** - [ARCHITECTURE.md](../../docs/modules/credential-security/ARCHITECTURE.md)
-3. **学习策略配置** - [POLICY-GUIDE.md](../../docs/modules/credential-security/POLICY-GUIDE.md)
+2. **了解完整架构** - [ARCHITECTURE.md](../../../docs/modules/credential-security/ARCHITECTURE.md)
+3. **学习策略配置** - [POLICY-GUIDE.md](../../../docs/modules/credential-security/POLICY-GUIDE.md)
 
 ---
 
@@ -517,4 +346,4 @@ Copyright © 2026 Ingot Cloud
 
 ## 数据库建表
 
-本模块的数据库结构由[src/main/resources/sql/ingot-security-credential-data/schema.sql](src/main/resources/sql/ingot-security-credential-data/schema.sql)维护，表为`fw_security_password_history`、`fw_security_password_expiration`。在消费服务DataSource对应的库执行，脚本不选库、不删表、不写入运行数据；完整服务初始化已包含时无需重复执行。依赖与服务落库关系见仓库根[databases/README.md](../../../databases/README.md)。
+模块脚本在消费服务的 DataSource 对应库执行。历史表和独立过期表的落库选择见[框架表归属](../../../databases/README.md)。完整服务初始化已包含的脚本无需重复执行。

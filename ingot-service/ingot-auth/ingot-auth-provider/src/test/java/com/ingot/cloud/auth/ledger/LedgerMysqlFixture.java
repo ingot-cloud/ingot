@@ -1,6 +1,7 @@
 package com.ingot.cloud.auth.ledger;
 
 import com.ingot.framework.commons.model.security.LedgerStorageMode;
+import com.alibaba.druid.pool.DruidDataSource;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
@@ -14,6 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * <p>每项集成用例只拥有自己的随机MySQL库，不复用或修改业务数据。</p>
@@ -29,6 +32,11 @@ abstract class LedgerMysqlFixture {
     protected JdbcSecurityLedger ledger;
     protected String database;
 
+    /** 容量对照可在专用 GR 测试库启用和业务读写相同的拓扑校验。 */
+    protected boolean standalone() {
+        return true;
+    }
+
     @BeforeEach
     void createIsolatedDatabase() {
         String url = System.getenv("LEDGER_TEST_JDBC_URL");
@@ -40,17 +48,39 @@ abstract class LedgerMysqlFixture {
         jdbc = new JdbcTemplate(dataSource);
         migrate();
         new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/retention-indexes.sql")).execute(dataSource);
-        for (String migration : java.util.List.of("outbox-channel.sql", "outbox-channel-indexes.sql"))
+        for (String migration : java.util.List.of("outbox-channel.sql", "outbox-channel-indexes.sql", "security-retention.sql", "security-recovery.sql"))
             new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/" + migration)).execute(dataSource);
-        ledger = store(INCARNATION, true);
+        ledger = store(INCARNATION, standalone());
         ledger.initializeEmpty();
         ledger.promotePrepared();
         ledger.allowOrganizationSwitch(true);
     }
 
+    /** 确认本次隔离负载使用单主三成员 GR 的主库。 */
+    protected void assertThreeOnlineMembers() {
+        assertEquals(1, jdbc.queryForObject("SELECT @@group_replication_single_primary_mode", Integer.class));
+        var members = jdbc.queryForObject("""
+                SELECT COUNT(*) = 3 AND SUM(member_state='ONLINE') = 3
+                    AND SUM(member_id=@@server_uuid AND member_role='PRIMARY') = 1
+                FROM performance_schema.replication_group_members
+                """, Boolean.class);
+        assertEquals(Boolean.TRUE, members, "需要三节点在线且连接指向主库");
+    }
+
     @AfterEach
     void removeOnlyThisTestDatabase() {
         if (admin != null && database != null) admin.execute("DROP DATABASE " + database);
+    }
+
+    /** 仅供持续压测复用物理连接。调用方在消费者停止后关闭，其他用例的独立连接语义不变。 */
+    protected DruidDataSource pool(int limit) {
+        var pool = new DruidDataSource();
+        pool.setUrl(dataSource.getUrl());
+        pool.setUsername(dataSource.getUsername());
+        pool.setPassword(dataSource.getPassword());
+        pool.setMaxActive(limit);
+        pool.setMaxWait(5000);
+        return pool;
     }
 
     protected void migrate() { new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/schema.sql")).execute(dataSource); }

@@ -448,24 +448,19 @@ public class PlatformAccountService {
     public AccountSecret resetPassword(String id, VersionInput input) {
         ActiveIdentity actor = access.require(AuthorizationDomain.PLATFORM, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD);
         long accountId = IamIds.require(id);
-        return securityMutation(actor, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD, accountId, input.expectedVersion(), com.ingot.framework.commons.model.security.SecurityMutationType.PASSWORD_RESET, () -> transaction.execute(status -> {
+        var action = IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD;
+        requireMutable(actor, action, accountId, input.expectedVersion());
+        var reset = prepareReset(actor, accountId);
+        return mutations.execute(accountId, UserTypeEnum.ADMIN,
+                com.ingot.framework.commons.model.security.SecurityMutationType.PASSWORD_RESET, () -> transaction.execute(status -> {
             access.lockPlatformAuthorization();
-            IamAccountEntity locked = requireLocked(actor, IamAction.PLATFORM_ACCOUNT_RESET_PASSWORD, accountId,
-                    input.expectedVersion());
-            String password = initialPasswords.generate();
-            passwords.resetPassword(ChangePasswordUseCase.ResetPasswordCommand.builder()
-                    .userId(accountId)
-                    .userType(UserTypeEnum.ADMIN)
-                    .newPassword(password)
-                    .operatorId(IamIds.require(actor.context().accountId()))
-                    .operatorName(actor.context().memberId())
-                    .source(EventSource.IAM)
-                    .build());
+            IamAccountEntity locked = requireLocked(actor, action, accountId, input.expectedVersion());
+            reset.apply().run();
             access.authorizationChanged();
             audits.write(actor.context(), access.nextId(), "account", IamIds.text(accountId),
                     AuditChangeType.UPDATE, Map.of(AuditField.NAME, locked.getUsername()),
                     Map.of(AuditField.NAME, locked.getUsername()), Map.of("account", version(locked)));
-            return new AccountSecret(password);
+            return reset.secret();
         }));
     }
 
@@ -501,12 +496,36 @@ public class PlatformAccountService {
 
     private <T> T securityMutation(ActiveIdentity actor, IamAction action, long accountId, String expectedVersion,
             com.ingot.framework.commons.model.security.SecurityMutationType type, java.util.function.Supplier<T> business) {
+        requireMutable(actor, action, accountId, expectedVersion);
+        return mutations.execute(accountId, UserTypeEnum.ADMIN, type, business);
+    }
+
+    private record PreparedReset(AccountSecret secret, Runnable apply) {
+        @Override public String toString() { return "PreparedReset[redacted]"; }
+    }
+
+    private PreparedReset prepareReset(ActiveIdentity actor, long accountId) {
+        for (int attempt = 1; ; attempt++) {
+            String password = initialPasswords.generate();
+            try {
+                var apply = passwords.prepareResetPassword(ChangePasswordUseCase.ResetPasswordCommand.builder()
+                        .userId(accountId).userType(UserTypeEnum.ADMIN).newPassword(password)
+                        .operatorId(IamIds.require(actor.context().accountId()))
+                        .operatorName(actor.context().memberId()).source(EventSource.IAM).build());
+                return new PreparedReset(new AccountSecret(password), apply);
+            } catch (BizException rejected) {
+                if (attempt >= 3 || !com.ingot.framework.security.credential.model.CredentialErrorCode.HISTORY_REUSE
+                        .getCode().equals(rejected.getCode()) || !initialPasswords.canRegenerate()) throw rejected;
+            }
+        }
+    }
+
+    private void requireMutable(ActiveIdentity actor, IamAction action, long accountId, String expectedVersion) {
         // 权限、对象可见性和版本先作无锁预检，避免拒绝请求先撤销无权管理的账号。
         scopes.requireVisibleObject(actor.context(), action, accountId);
         var row = accounts.find(accountId);
         if (row == null) throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         if (!version(row).equals(expectedVersion)) throw new BizException(IamReasonCode.REVISION_CONFLICT);
-        return mutations.execute(accountId, UserTypeEnum.ADMIN, type, business);
     }
 
     private IamAccountEntity requireLocked(ActiveIdentity actor, IamAction action, long accountId,
@@ -517,6 +536,7 @@ public class PlatformAccountService {
         if (locked == null) {
             throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         }
+        credentials.locked(accountId); // 账号行锁内重验，待自动锁定期间拒绝写入。
         IamIds.requireVersion(expectedVersion, version(locked));
         return locked;
     }

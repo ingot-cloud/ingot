@@ -162,10 +162,14 @@ class FieldCryptoPersistenceTest {
 
     private void schema(JdbcTemplate jdbc) {
         jdbc.execute("""
+                CREATE TABLE fw_security_account_lock_state(user_id BIGINT,user_type VARCHAR(20),
+                    pending_auto_lock_id VARCHAR(64), UNIQUE(user_id,user_type))
+                """);
+        jdbc.execute("""
                 CREATE TABLE iam_account(id BIGINT PRIMARY KEY, username VARCHAR(1024), username_idx CHAR(64) UNIQUE,
                 phone VARCHAR(1024),phone_idx CHAR(64),email VARCHAR(1024),email_idx CHAR(64),password_hash VARCHAR(300),
                 version BIGINT DEFAULT 0, enabled BOOLEAN DEFAULT TRUE,must_change_password BOOLEAN,
-                password_changed_at TIMESTAMP,last_login_at TIMESTAMP,deleted_at TIMESTAMP,updated_at TIMESTAMP,created_at TIMESTAMP)
+                password_changed_at TIMESTAMP, password_grace_state VARCHAR(16384),last_login_at TIMESTAMP,deleted_at TIMESTAMP,updated_at TIMESTAMP,created_at TIMESTAMP)
                 """);
         jdbc.execute("""
                 CREATE TABLE iam_tenant_member(id BIGINT PRIMARY KEY,tenant_id BIGINT,account_id BIGINT,display_name VARCHAR(64),

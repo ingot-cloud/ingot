@@ -35,6 +35,11 @@ public class DefaultLockStatePortAdapter implements LockStatePort {
     private final AccountLockStateMapper lockStateMapper;
 
     @Override
+    public void lockForUpdate(Long userId, UserTypeEnum userType) {
+        lockStateMapper.lockForUpdate(userId, userType.getValue());
+    }
+
+    @Override
     public Optional<LockState> findByUser(Long userId, UserTypeEnum userType) {
         AccountLockStateEntity entity = lockStateMapper.selectOne(
                 buildUserQuery(userId, userType));
@@ -150,6 +155,7 @@ public class DefaultLockStatePortAdapter implements LockStatePort {
                 .userId(entity.getUserId())
                 .userType(UserTypeEnum.getEnum(entity.getUserType()))
                 .locked(entity.getLocked())
+                .pendingAutoLockId(entity.getPendingAutoLockId())
                 .lockType(entity.getLockType() != null ? LockType.valueOf(entity.getLockType()) : null)
                 .lockReasonCode(entity.getLockReasonCode())
                 .lockReasonDetail(entity.getLockReasonDetail())

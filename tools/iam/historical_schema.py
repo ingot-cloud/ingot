@@ -15,12 +15,23 @@ def historical_names(text):
 
 
 def historical_snapshot(snapshot):
-    """返回用于固定旧迁移目标的结构投影，不修改最新快照文件。"""
-    return {**snapshot, 'tables': {historical_names(name): historical_names(ddl)
-                                for name, ddl in snapshot['tables'].items()}}
+    """027/028 只改主键和冗余索引，不能将后续 046 的哈希扩列视为其结果。"""
+    tables = {historical_names(name): historical_names(ddl) for name, ddl in snapshot['tables'].items()}
+    baseline = ROOT / 'databases/iam/migrations/026_schema_comments_baseline.json'
+    history = json.loads(baseline.read_text())['tables']['password_history']
+    index = ', KEY `idx_user_id` (`user_id`)'
+    if history.count(index) != 1:
+        raise ValueError('026 密码历史索引基线不符')
+    tables['password_history'] = history.replace(index, '')
+    return {**snapshot, 'tables': tables}
 
 
 def restore_historical_tables(query):
     """在隔离历史测试库中改回旧表名，禁止用于当前业务初始化。"""
-    renames = json.loads((ROOT / 'databases/framework-tables.json').read_text())['tableRenames']
+    catalog = json.loads((ROOT / 'databases/framework-tables.json').read_text())
+    # 首装已不含过期表。历史迁移必须仍在完整的旧表集合上执行。
+    legacy = next(entry for entry in catalog['modules']
+                  if entry['module'] == 'ingot-security-credential-data-legacy')
+    query((ROOT / legacy['schema']).read_text())
+    renames = catalog['tableRenames']
     query('RENAME TABLE ' + ','.join(f'`{new}` TO `{old}`' for old, new in renames.items()))

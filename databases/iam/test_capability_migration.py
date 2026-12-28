@@ -10,6 +10,8 @@ class CapabilityMigrationTest(seed.BootstrapSeedTest):
 
     def legacy(self):
         self.bootstrap()
+        # 还原到 020 时期的应用编码，避免把新种子当作人工路径冲突。
+        self.sql("UPDATE iam_application SET code='platform:security' WHERE code='platform-security'")
         # 模拟本轮之前未收录正式安全目录，但人工维护了一组凭证目录。
         self.sql("""
           DELETE g FROM iam_role_grant g JOIN iam_action a ON a.id=g.action_id JOIN iam_application app ON app.id=a.application_id WHERE app.code='platform:security';
@@ -137,8 +139,11 @@ class CapabilityMigrationTest(seed.BootstrapSeedTest):
         self.assertEqual(original,self.sql('SELECT * FROM iam_menu_action ORDER BY menu_id,action_id'))
 
     def test_read_any_changes_only_multi_capability_pages(self):
-        self.bootstrap()
+        # 由 020 建立当时的安全目录与操作，后续种子已引入额外操作和新的编码。
+        self.legacy()
+        self.patch()
         self.sql("UPDATE iam_menu SET match_mode='ALL' WHERE view_path IN ('security.access.protection','security.sessions','org.iam.member.policies')")
+        self.assertEqual(3, self.count('iam_menu', "view_path IN ('security.access.protection','security.sessions','org.iam.member.policies') AND match_mode='ALL'"))
         self.patch()
         self.assertEqual('3',self.sql("SELECT COUNT(*) FROM iam_menu WHERE view_path IN ('security.access.protection','security.sessions','org.iam.member.policies') AND match_mode='ANY'"))
 

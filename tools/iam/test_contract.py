@@ -43,17 +43,17 @@ def controller_operations():
         if '@PostMapping(FileManagement.SHARE_AUTHORITY)' in text:
             constant = re.search(r'String\s+SHARE_AUTHORITY\s*=\s*"([^"]+)"', FILE_MANAGEMENT.read_text())
             text = text.replace('(FileManagement.SHARE_AUTHORITY)', '("' + constant.group(1) + '")')
-            mappings = METHOD_MAPPING.findall(text)
-            if ('@RequestMapping' not in text and mappings
-                    and all(route.startswith('/inner/') for _, route in mappings)):
-                continue
+        mappings = METHOD_MAPPING.findall(text)
+        if ('@RequestMapping' not in text and mappings
+                and all(route.startswith('/inner/') for _, route in mappings)):
+            continue
         class_match = CLASS_MAPPING.search(text)
         if class_match is None:
             raise AssertionError(f'missing class RequestMapping: {path}')
         prefix = class_match.group(1)
         if prefix.startswith('/inner/'):
             continue
-        for method, suffix in METHOD_MAPPING.findall(text):
+        for method, suffix in mappings:
             operations.add((normalize_path(join_path(prefix, suffix)), method.lower()))
     return operations
 

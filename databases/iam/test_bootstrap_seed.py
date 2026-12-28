@@ -442,11 +442,11 @@ class BootstrapSeedTest(unittest.TestCase):
             self.assertEqual(counts[table], self.count(table), table)
         self.assertIn('iam_security_mutation', tables)
         self.assertIn("fw_audit_outbox", tables)
-        self.assertEqual(68, len(tables))
+        self.assertEqual(67, len(tables))
         self.assertEqual(212, self.count('iam_action'))
         self.assertEqual(48, self.count('iam_menu'))
         for table in ['iam_tenant', 'iam_tenant_member', 'iam_authorization_audit',
-                      'fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_password_expiration', 'fw_security_event']:
+                      'fw_security_account_lock_state', 'fw_security_password_history', 'fw_security_event']:
             self.assertEqual(0, self.count(table), table)
         self.assertEqual('1', self.sql('SELECT @@FOREIGN_KEY_CHECKS'))
 
@@ -573,7 +573,7 @@ class BootstrapSeedTest(unittest.TestCase):
         self.initialize()
         self.assertEqual(expected_tables, self.sql('SHOW TABLES').splitlines())
         self.assertIn("fw_audit_outbox", expected_tables)
-        self.assertEqual(68, len(expected_tables))
+        self.assertEqual(67, len(expected_tables))
         self.assertEqual(1, self.count('iam_account'))
         self.assertEqual(0, self.count('iam_tenant'))
 

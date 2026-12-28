@@ -70,7 +70,7 @@ class LedgerClusterClaimsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test void upgradesLegacyRowsAndKeepsOldWriterAndReaderCompatible() {
-        jdbc.execute("ALTER TABLE auth_security_outbox DROP INDEX ix_outbox_channel_due, DROP INDEX ix_outbox_channel_lease");
+        jdbc.execute("ALTER TABLE auth_security_outbox DROP INDEX ix_outbox_done_channel, DROP INDEX ix_outbox_channel_due, DROP INDEX ix_outbox_channel_lease");
         assertThrows(org.springframework.dao.DataAccessException.class, () -> store(INCARNATION, true, true));
         jdbc.execute("ALTER TABLE auth_security_outbox DROP COLUMN outbox_channel");
         ledger.transaction(tx -> { insert(tx, "old", tx.now(), false); return null; });
@@ -102,10 +102,12 @@ class LedgerClusterClaimsIntegrationTest extends LedgerMysqlFixture {
             var complete = new java.util.concurrent.atomic.AtomicInteger();
             long statements = statements();
             long begin = System.nanoTime();
-            try (var threads = Executors.newFixedThreadPool(3)) {
+            // 两条领取路径使用相同的连接预算。先等待三个消费者退出，再释放连接池。
+            try (var pool = pool(8); var threads = Executors.newFixedThreadPool(3)) {
                 var runs = new ArrayList<Future<?>>();
                 for (int i = 0; i < 3; i++) {
-                    var worker = new LedgerReconciler(store(INCARNATION, true, clustered), null, null, null, null, null, null);
+                    var worker = new LedgerReconciler(store(INCARNATION, true, clustered, pool),
+                            null, null, null, null, null, null);
                     runs.add(threads.submit(() -> {
                         ready.await();
                         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
@@ -118,6 +120,8 @@ class LedgerClusterClaimsIntegrationTest extends LedgerMysqlFixture {
                 }
                 start.countDown();
                 for (var run : runs) run.get(120, TimeUnit.SECONDS);
+                System.out.printf("backlog-connections clustered=%b created=%d peak=%d%n", clustered,
+                        pool.getCreateCount(), pool.getActivePeak());
             }
             long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
             long sql = statements() - statements;

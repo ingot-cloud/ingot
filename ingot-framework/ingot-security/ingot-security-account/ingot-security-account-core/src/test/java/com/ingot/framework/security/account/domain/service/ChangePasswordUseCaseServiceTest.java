@@ -67,7 +67,7 @@ class ChangePasswordUseCaseServiceTest {
 
     @Test void rejectedCredentialDoesNotChangePasswordOrRevoke() {
         prepare(true);
-        doThrow(new IllegalArgumentException("weak password")).when(security).validate(any());
+        doThrow(new IllegalArgumentException("weak password")).when(security).preparePassword(any(), any());
         assertThrows(IllegalArgumentException.class, () -> service.forceChangePassword(command()));
         verifyNoInteractions(credentials, sessions, events);
     }
@@ -75,6 +75,7 @@ class ChangePasswordUseCaseServiceTest {
     private void prepare(boolean updated) {
         when(accounts.findById(1L, UserTypeEnum.ADMIN)).thenReturn(Optional.of(
                 UserAccount.builder().id(1L).username("test").version(0L).build()));
+        when(security.preparePassword(any(), any())).thenReturn((id, encoded, force) -> {});
         when(encoder.encode("new-password")).thenReturn("hash");
         when(credentials.updatePassword(eq(1L), eq(UserTypeEnum.ADMIN), eq("hash"), any(), eq(0L), eq(false))).thenReturn(updated);
     }

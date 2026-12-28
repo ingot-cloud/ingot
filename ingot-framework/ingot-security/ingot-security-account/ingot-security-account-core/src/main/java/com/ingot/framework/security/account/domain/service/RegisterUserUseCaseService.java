@@ -56,22 +56,12 @@ public class RegisterUserUseCaseService implements RegisterUserUseCase {
             throw new IllegalArgumentException(message.getMessage("Account.UsernameExists"));
         }
 
-        // 2. 凭证策略校验（仅用户自主注册时执行）
-        //    ADMIN_CREATE 场景密码为随机值，跳过强度校验；用户首次登录时须自行修改并在改密时触发策略验证
-        if (!isAdminCreate) {
-            CredentialValidateRequest strengthRequest = CredentialValidateRequest.builder()
-                    .scene(CredentialScene.REGISTER)
-                    .userId(null)    // 新用户尚无 ID，不触发历史保存和过期更新
-                    .username(command.getUsername())
-                    .password(command.getPassword())
-                    .userType(command.getUserType())
-                    .manualProcessError(false)
-                    .autoProcessUpdatePasswordLogic(false)
-                    .build();
-            credentialSecurityService.validate(strengthRequest);
-        }
+        // 自助注册校验强度，管理员创建沿用初始密码生成策略。两者均固定此次写入的历史和过期策略。
+        var update = credentialSecurityService.preparePassword(CredentialValidateRequest.builder()
+                .scene(isAdminCreate ? CredentialScene.RESET_PASSWORD : CredentialScene.REGISTER)
+                .username(command.getUsername()).password(command.getPassword())
+                .userType(command.getUserType()).build(), null);
 
-        // 3. 加密密码
         String passwordHash = passwordEncoder.encode(command.getPassword());
 
         // 4. 构建并保存用户账号
@@ -112,12 +102,7 @@ public class RegisterUserUseCaseService implements RegisterUserUseCase {
 
         // 6. 保存初始密码历史 + 初始化密码过期记录（userId 已确定）
         //    两种场景均需初始化：后续改密时凭证策略会检查历史和过期，确保链路完整
-        credentialSecurityService.savePasswordHistory(userId, passwordHash);
-        credentialSecurityService.updatePasswordExpiration(userId);
-        // 强制改密标记与账号域 mustChangePwd 保持一致（凭证域镜像）
-        if (mustChangePwd) {
-            credentialSecurityService.markForceChange(userId, true);
-        }
+        update.persist(userId, passwordHash, mustChangePwd);
 
         // 7. 发布账号创建事件
         //    事件来源优先使用命令中显式指定的 eventSource；

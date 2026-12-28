@@ -48,7 +48,7 @@ public class PasswordHistoryPolicy implements PasswordPolicy {
     @Override
     public Set<CredentialScene> getApplicableScenes() {
         // 只适用于修改密码场景
-        return Set.of(CredentialScene.CHANGE_PASSWORD);
+        return Set.of(CredentialScene.CHANGE_PASSWORD, CredentialScene.RESET_PASSWORD);
     }
 
     @Override

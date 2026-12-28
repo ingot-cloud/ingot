@@ -103,6 +103,22 @@ class DefaultAuthenticationFailureHandlerTest {
         }
     }
 
+    @Test
+    void unavailableAccountDoesNotPublishBadPasswordOrLeakDetails() throws Exception {
+        var request = new MockHttpServletRequest();
+        request.setParameter("username", "fixture");
+        var response = new MockHttpServletResponse();
+        var error = new org.springframework.security.oauth2.core.OAuth2Error(
+                com.ingot.framework.commons.constants.SecurityMutationConstants.UNAVAILABLE_CODE, INTERNAL_DETAILS, null);
+        try (var events = org.mockito.Mockito.mockStatic(com.ingot.framework.core.context.SpringContextHolder.class)) {
+            new DefaultAuthenticationFailureHandler().onAuthenticationFailure(request, response,
+                    new OAuth2AuthenticationException(error));
+            events.verifyNoInteractions();
+        }
+        assertEquals(503, response.getStatus());
+        assertFalse(response.getContentAsString(StandardCharsets.UTF_8).contains(INTERNAL_DETAILS));
+    }
+
     private String message(AuthenticationException exception) throws Exception {
         var response = new MockHttpServletResponse();
         new DefaultAuthenticationFailureHandler().onAuthenticationFailure(new MockHttpServletRequest(), response, exception);

@@ -1,5 +1,7 @@
 package com.ingot.cloud.auth.ledger;
 
+import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
+import com.ingot.framework.commons.model.security.SecurityMutationResult;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -35,6 +37,14 @@ public final class LedgerReconciler {
     private final LedgerMutationFences mutations;
     private final LedgerAuditOutbox audit;
     private final LedgerProjections projections;
+    private final SecurityRetentionProperties retention;
+
+    /** 兼容未启用新投递格式的独立装配。 */
+    public LedgerReconciler(JdbcSecurityLedger ledger, LedgerAuthorizations authorizations, LedgerBffTransactions bff,
+                            LedgerAuthorizationCodec codec, LedgerMutationFences mutations, LedgerAuditOutbox audit,
+                            LedgerProjections projections) {
+        this(ledger, authorizations, bff, codec, mutations, audit, projections, new SecurityRetentionProperties());
+    }
     private final LedgerOperationCodec operations = new LedgerOperationCodec();
     private final LedgerClusterClaims clusterClaims = new LedgerClusterClaims();
     private final LedgerContextCodec contexts = new LedgerContextCodec();
@@ -94,9 +104,17 @@ public final class LedgerReconciler {
         return processed;
     }
     private void execute(LedgerOutboxQueue queue, LedgerEntry claimed) {
-        try { finish(claimed, converge(claimed.payload())); }
+        try {
+            if (claimed.payload().startsWith(LedgerMutationFences.TASK_PREFIX)) {
+                var result = mutations.fetch(claimed.payload());
+                finish(claimed, result.terminal() ? null : Instant.now().plusSeconds(RETRY_SECONDS), result);
+            } else {
+                finish(claimed, claimed.id().startsWith(LedgerPasswordGrace.PREFIX)
+                        ? authorizations.deliverGrace(claimed.payload()) : converge(claimed.payload()), null);
+            }
+        }
         catch (RuntimeException exception) {
-            try { finish(claimed, Instant.now().plusSeconds(queue == LedgerOutboxQueue.AUDIT ? AUDIT_RETRY_SECONDS : RETRY_SECONDS)); }
+            try { finish(claimed, Instant.now().plusSeconds(queue == LedgerOutboxQueue.AUDIT ? AUDIT_RETRY_SECONDS : RETRY_SECONDS), null); }
             catch (RuntimeException unavailable) { /* 已持久租约到期后由另一节点接管。 */ }
             log.warn("[SecurityLedger] reconciliation retained for retry");
         }
@@ -116,14 +134,12 @@ public final class LedgerReconciler {
         fields.put(LedgerField.LEASE_FENCE, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.LEASE_FENCE)), 1)));
         fields.put(LedgerField.ATTEMPTS, Long.toString(Math.addExact(Long.parseLong(fields.get(LedgerField.ATTEMPTS)), 1)));
         fields.put(LedgerField.LEASE_UNTIL, now.plusSeconds(LEASE_SECONDS).toString());
-        var next = new LedgerEntry(row.id(), Math.incrementExact(row.version()), row.expiresAt(), row.payload(), fields);
+        var next = new LedgerEntry(row.id(), Math.incrementExact(row.version()), row.expiresAt(), LedgerPasswordGrace.claim(row, now), fields);
         return tx.compareAndSet(LedgerTable.OUTBOX, row.version(), next) ? next : null;
     }
     private Instant converge(String sid) {
         if (sid.startsWith(LedgerProjections.OUTBOX_PREFIX)) { projections.deliver(sid); return null; }
         if (sid.startsWith(LedgerAuditOutbox.TASK_PREFIX)) { audit.deliver(sid); return null; }
-        if (sid.startsWith(LedgerMutationFences.TASK_PREFIX))
-            return mutations.reconcile(sid) ? null : Instant.now().plusSeconds(RETRY_SECONDS);
         var row = ledger.transaction(tx -> tx.read(LedgerTable.SESSION, sid, false).orElse(null));
         if (row == null) return null;
         var state = LedgerLifecycle.getEnum(row.fields().get(LedgerField.STATUS));
@@ -132,8 +148,16 @@ public final class LedgerReconciler {
         String operationId = authorization.getAttribute(LedgerAuthorizations.OPERATION);
         if (state == LedgerLifecycle.PENDING && operationId != null) {
             var operation = ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, operationId, false).orElse(null));
-            if (operation == null || !operation.expiresAt().isAfter(Instant.now()) || terminal(operation)) {
-                authorizations.revoke(sid); return null;
+            if (operation == null || terminal(operation)) {
+                authorizations.revokeObserved(sid, row.version());
+                return null;
+            }
+            if (!operation.expiresAt().isAfter(Instant.now())) {
+                return ledger.transaction(tx -> {
+                    if (operation.expiresAt().isAfter(tx.now())) return operation.expiresAt();
+                    bff.expireCandidate(tx, row, operation);
+                    return null;
+                });
             }
             if (operations.decode(operation.payload()).getIssued() != null) bff.completeCandidate(operationId);
             return Instant.now().plusSeconds(RETRY_SECONDS);
@@ -155,8 +179,13 @@ public final class LedgerReconciler {
         if (root.fields().containsKey(LedgerField.APP_ID)) {
             var delivery = contexts.decode(root.payload());
             if (delivery.getDeliveredAt() == null) {
-                if (!delivery.getRecoveryExpiresAt().isAfter(Instant.now())) { authorizations.revoke(sid); return null; }
-                return delivery.getRecoveryExpiresAt();
+                return ledger.transaction(tx -> {
+                    if (delivery.getRecoveryExpiresAt().isAfter(tx.now())) return delivery.getRecoveryExpiresAt();
+                    authorizations.expireUndelivered(tx, row);
+                    var current = tx.read(LedgerTable.SESSION, sid, false).orElse(null);
+                    if (current == null || !LedgerLifecycle.ACTIVE.getValue().equals(current.fields().get(LedgerField.STATUS))) return null;
+                    return current.version() == row.version() ? current.expiresAt() : tx.now().plusSeconds(RETRY_SECONDS);
+                });
             }
         }
         return row.expiresAt();
@@ -175,14 +204,22 @@ public final class LedgerReconciler {
             return deadline.isAfter(tx.now()) ? deadline : null;
         });
     }
-    private void finish(LedgerEntry claimed, Instant nextAt) {
+    private void finish(LedgerEntry claimed, Instant nextAt, SecurityMutationResult result) {
         ledger.transaction(tx -> {
             var current = tx.read(LedgerTable.OUTBOX, claimed.id(), true).orElse(null);
             if (current == null || current.version() != claimed.version()
                     || !current.fields().get(LedgerField.LEASE_FENCE).equals(claimed.fields().get(LedgerField.LEASE_FENCE))) return null;
             var fields = fields(current); fields.put(LedgerField.STATUS, (nextAt == null ? LedgerOutboxStatus.DONE : LedgerOutboxStatus.PENDING).getValue());
-            fields.remove(LedgerField.LEASE_UNTIL); fields.put(LedgerField.AVAILABLE_AT, (nextAt == null ? tx.now() : nextAt).toString());
-            tx.compareAndSet(LedgerTable.OUTBOX, current.version(), new LedgerEntry(current.id(), current.version() + 1, current.expiresAt(), current.payload(), fields)); return null;
+            Instant now = tx.now();
+            if (result != null && !Instant.parse(current.fields().get(LedgerField.LEASE_UNTIL)).isAfter(now)) return null;
+            fields.remove(LedgerField.LEASE_UNTIL);
+            fields.put(LedgerField.AVAILABLE_AT, (nextAt == null ? now : nextAt).toString());
+            String payload = nextAt == null && result == null && retention.isProofWritesEnabled()
+                    ? LedgerDelivery.completed(current, now) : current.payload();
+            var next = new LedgerEntry(current.id(), current.version() + 1, current.expiresAt(), payload, fields);
+            if (!tx.compareAndSet(LedgerTable.OUTBOX, current.version(), next)) throw new IllegalStateException("Lost task lease");
+            if (nextAt == null && result != null) mutations.completed(tx, next, result, now);
+            return null;
         });
     }
     private static boolean due(LedgerEntry row, Instant now) {
