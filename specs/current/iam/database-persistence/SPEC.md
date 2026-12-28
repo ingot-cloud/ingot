@@ -2,19 +2,20 @@
 
 ## 权威定义与说明
 
-`databases/iam/manifest.json` 管理 65 张运行表和 550 个字段。IAM 自有 54 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
+`databases/iam/manifest.json` 管理 67 张运行表和 570 个字段。IAM 自有 56 张表采用 `iam_` 前缀，包含 `iam_dictionary`、`iam_social_config` 和 `iam_account_social_binding`。字典覆盖平台、租户和应用三种作用域。社交绑定关联全局 IAM 账号。下载任务表 `iam_download_task` 由 IAM 实现下载框架的存储接口。
 
 | 框架模块 | 共享表 |
 |---|---|
 | `ingot-security-account-adapter` | `fw_security_account_lock_state` |
-| `ingot-security-credential-data` | `fw_security_password_history`、`fw_security_password_expiration` |
+| `ingot-security-credential-data` | `fw_security_password_history` |
+| `ingot-audit` | `fw_audit_outbox` |
 | `ingot-security-event-store-mysql` | `fw_security_event` |
 | `ingot-id` | `fw_id_leaf_alloc` |
 | `ingot-file-client` | `fw_file_operation`、`fw_file_binding`、`fw_file_reference`、`fw_file_outbox`、`fw_file_source_request`、`fw_file_nonce` |
 
 框架共享表来源以 [framework-tables.json](../../../../databases/framework-tables.json) 为准，文件绑定由 `ingot-file-client` 的 `file-binding.sql` 提供。独立接入时在消费服务的数据源对应库执行，使用 `CREATE TABLE IF NOT EXISTS`。IAM、Member 和 Security 的完整初始化按各自依赖收录共享表，具体对应关系见[数据库脚本索引](../../../../databases/README.md)。
 
-首次部署 IAM 只执行 [ingot_iam.sql](../../../../databases/ingot_iam.sql)。它固定删除并重建 `ingot_iam`，创建运行表，写入默认应用、资源、权限、角色、菜单、关联关系及平台管理员。初始账号为 `platform`，初始密码为 `11111111`，`must_change_password=TRUE`。历史迁移表、租户测试数据和运行记录不进入初始化。已有业务数据的保留需要对应版本的迁移方案。
+[环境初始化](../../../../databases/init/iam.sql)使用安装工具提供的平台初始哈希，创建账号时登记改密时刻并要求首次改密。重放种子不重置密码和时间。[完整重建脚本](../../../../databases/ingot_iam.sql)先删除数据库，只能用于确认可重新生成的环境。保留既有业务数据须按版本执行增量。
 
 所有表和字段的中文说明在权威 DDL 维护。通过 `tools/iam/generate_database.py` 生成完整初始化和数据字典，通过 `generate_database_review.py` 生成主键与索引评估。
 
@@ -62,11 +63,13 @@ Provider 由 `com.ingot.cloud.iam.InIamApplication` 启动并扫描模块根包�
 
 授权候选、角色、分配、委派及负责人等查询中需要在 SQL 内表达的空对象范围，使用目标列的 `IN (NULL)`，使该范围匹配不到任何行。该谓词保持所在分支的空范围语义，其他合法 `OR` 分支仍按自身条件求值。负责人查询按实际范围组合条件。查询兼容现行 Druid MySQL Wall 规则，沿用现有防护配置和数据库结构。
 
-## 密码历史索引
+## 账号安全与密码历史
 
-`fw_security_password_history`保留原自增id主键、`UNIQUE(user_id,sequence_number)`及`idx_created_at`；不再维护与联合唯一键左前缀重叠的`idx_user_id`。按用户读取、槽位覆盖、历史检查和删除的服务行为不变，最近历史仍按created_at倒序及limit查询。
+IAM 首装以 `iam_account.password_changed_at`、`must_change_password` 和可空 JSON `password_grace_state` 表达密码时刻、强改和有界宽限。历史哈希容量 300，`fw_security_password_history` 按用户和槽位唯一，按版本与 ID 由新到旧读取，保留 `idx_created_at`，不再单建 `idx_user_id`。首装结构不含 `fw_security_password_expiration`。
 
-框架权威DDL、IAM共库初始化和数据字典保持一致。密码过期表及其他框架表结构不随该索引精简改变。
+存量库依次核对 045 锁状态和旧表、046 历史列扩展与宽限、047 变更确认截止，再按 [048、049](../../../../databases/iam/migrations/README.md) 核对租户成员版本和姓名索引。已发迁移对照其发布时的结构，不能把 046 后的哈希容量作为 028 的目标。保留旧表直到所有兼容、观察和回退条件满足。
+
+`fw_security_account_lock_state.pending_auto_lock_id` 引用已登记的自动锁定操作。锁状态不改写到 IAM 账号冗余字段。行为见[账号保护](../../security/account-protection/SPEC.md)、[凭证安全](../../security/credential-security/SPEC.md)。
 
 ## 审计游标索引与文件绑定
 
@@ -95,6 +98,8 @@ Leaf高水位只向前推进，历史数据回填和结构回退均不得降低�
 
 ## 安全变更结果
 
-`iam_security_mutation`记录固定安全操作、账号/原租户范围、请求摘要、执行fence、UTC租约/截止及COMMITTED/ROLLED_BACK结果，不存密码、token、Cookie或业务载荷。完整初始化已包含该表；已有库使用[039可重入迁移](../../../../databases/iam/migrations/039_security_mutation_result.sql)。Auth的九张身份权威表归Auth库，不计入IAM共库60表。
+`iam_security_mutation` 记录固定安全操作、账号或原租户范围、请求摘要、执行代次、UTC 租约与截止，以及 `COMMITTED` 或 `ROLLED_BACK` 结果。表内不保存密码、令牌、Cookie 或业务载荷。初装已包含该表。存量库按顺序核对 [039 表结构](../../../../databases/iam/migrations/039_security_mutation_result.sql)和 [047 终态确认](../../../../databases/iam/migrations/047_security_retention.sql)。Auth 的九张账本表归 Auth 库，独立于 IAM 的 67 张表。
 
 IAM业务事务在fence约束下写本地结果，Auth根据受认证结果查询推进凭据/正式撤销范围并可靠恢复；未知结果保持阻断，不删结果或清Auth栅栏冒充回滚。结构与安全门禁详见[会话账本](../../security/session-ledger/SPEC.md)。
+
+`iam_security_mutation.auth_retain_until` 是对本代 Auth 的终态确认截止，未确认时为空。只有保护期已过、状态和执行代次仍匹配且没有待锁引用的记录才可进入专项回收。回执重试不滑动首次确认时刻。若提高保留要求，以同一时刻核算延长后的截止，不能反向缩短。

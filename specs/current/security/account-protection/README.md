@@ -6,12 +6,12 @@
 
 账号域登录失败计数、自动锁定、安全事件持久化与定时自动解锁已覆盖 **ADMIN（IAM）与 Member（APP）** 全部用户类型，共用同一套用例与表结构语义：
 
-- 登录失败经 Auth 异步回调到对应服务（ADMIN→IAM、APP→Member），原子递增 `failed_login_count`，达阈值触发自动锁定。
+- 登录失败和二次确认共用账号失败计数窗口。IAM 达阈同时登记待锁意图，正式锁定前阻断认证，由原操作继续处理。Member 本地完成。
 - 锁定状态与失败计数**永远落 DB**（`fw_security_account_lock_state`）；安全事件经 `CompositeSecurityEventPort` → recording 写入 canonical `fw_security_event`（legacy `account_security_event` 表已物理下线）。
 - 临时锁定到期后 `AccountLockTask` 自动解锁并清零失败计数；登录成功同样清零。
 - 认证 meta 经 `AuthContextSupport` 填充失败次数、锁定截止时间与阈值提示。
 - 状态变更 DURABLE 事件 **边沿触发**；锁定后 skip 失败计数递增，仍可发 `LOGIN_FAILURE`。
-- 锁定态经 Redis 双 Key 同步；BFF 拦截加密登录、Gateway 拦截已认证 API（JWT + OnlineToken 补全 userType）、Auth 缓存兜底。
+- Redis 的名称和账号信号用于提前拦截。Gateway 依赖账本确认的身份，缓存缺失不解除数据库锁。
 - lockout **策略参数**统一前缀 `ingot.security.account.*`；消费侧一律经 `AccountLockoutPolicyLoader.getLockoutPolicy(userType)` 读取。
 - `mode=local`（缺省）即时读 Nacos；`mode=remote` 走分层缓存 `L1 → L2 → 安全中心 → LKG → Nacos 地板`。B/C 在 remote 下由中心表 `account_lockout_policy_config` 分行（APP 禁止永久自动锁）。
 
@@ -40,7 +40,7 @@
 | local 策略加载（即时映射 + 热刷新） | `ingot-security-account-core/.../service/impl/LocalAccountLockoutPolicyLoader.java` |
 | remote 分层缓存链 | `ingot-security-account-adapter/.../config/AccountLockoutPolicyRemoteAutoConfiguration.java` |
 | 安全中心 lockout 表与管理面 | `account_lockout_policy_config`；`AccountLockoutPolicyAPI` / `InnerAccountLockoutPolicyAPI` |
-| 登录成功/失败记录与自动锁定 | `ingot-security-account-core/.../service/RecordLoginUseCaseService.java` |
+| 登录与自动锁定 | `RecordLoginUseCaseService`、`AccountFailureService`、`IamAutoLocks` |
 | Redis 锁定信号 | `AccountLockSignalPort` / `RedisAccountLockSignalAdapter`；Key 见 `RedisKeyConstants.AccountLock` |
 | BFF 登录短路 | `ingot-bff/.../BffAuthService.java` |
 | Gateway 已认证拦截 | `ingot-gateway/.../AccountLockFilter.java`；userType 经 `AuthContextRelayFilter` + OnlineToken |

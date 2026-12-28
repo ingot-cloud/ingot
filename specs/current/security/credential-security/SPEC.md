@@ -1,6 +1,6 @@
 # 凭证安全 SPEC
 
-> 记录当前已验收并在线生效的系统事实。
+> IAM 首装按账号密码状态判断。存量切读与 Member 账号的差异见下文。
 
 ## 1. 策略配置（`ingot.security.credential`）
 
@@ -13,45 +13,30 @@
 | `policy.expiration.*` | `enabled` / `maxDays` / `warningDaysBefore` / `graceLoginCount` | 密码过期与宽限登录次数 |
 | `policy.initial-password.*` | `generation`(RANDOM/FIXED) / `length` / `fixedPassword` / `validHours` / `oneTime` / `forceChangeOnFirstLogin` | 初始密码生成与有效期 |
 
-初始密码默认值（兼容现状）：`generation=RANDOM`、`length=10`、`fixedPassword=Ingot@123456`、`validHours=72`、`oneTime=true`、`forceChangeOnFirstLogin=true`。
+三组首装使用本地凭证策略，普通定期过期默认关闭。安全中心的远程种子启用 90 天普通期限，切换前须评估已有账号的实际截止和恢复路径。初始密码默认有效 72 小时，要求首次改密。
 
 四类策略统一映射为 `CredentialPolicyType`（`STRENGTH` / `HISTORY` / `EXPIRATION` / `INITIAL_PASSWORD`），均可经安全中心下发或 Nacos 兜底（见 §7）。
 
-## 2. 数据模型
+## 2. 数据模型与改密
 
-- `fw_security_password_history`：保留自增id主键、`UNIQUE(user_id,sequence_number)`及`idx_created_at`，按用户查询可使用联合唯一键左前缀，不维护独立`idx_user_id`。环形槽位覆盖、version递增、历史校验和按用户删除行为保留；最近历史仍按created_at倒序及limit读取。框架权威DDL由`ingot-security-credential-data`维护，IAM共库结构与其一致，见[持久化契约](../../iam/database-persistence/SPEC.md)。
-- `fw_security_password_expiration`（`ingot_iam`）：`user_id`、`last_changed_at`、`expires_at`、`force_change TINYINT(1)`、`grace_login_remaining INT`、`next_warning_at`。
-  - 两张凭证表的权威 DDL 由凭证数据模块发布，IAM 初始化收录其建表定义。见[数据库脚本索引](../../../../databases/README.md)。
-- `iam_account` 记录 `must_change_password` 和 `password_changed_at`，`member_user` 记录 `must_change_pwd` 和 `password_changed_at`。
-- `expires_at` 为空时视为「永不过期」（`maxDays<=0`），`next_warning_at` 亦为空，判定不抛 NPE。
+- IAM 的 `iam_account` 保存当前哈希、`password_changed_at`、`must_change_password` 以及按需写入的 `password_grace_state`。密码状态只由凭证用例更新。普通资料变更不改口令，软删除保留恢复所需的历史与锁状态。
+- `fw_security_password_history` 按用户和槽位唯一，哈希列容量 300。按版本和 ID 倒序取最近 N 次，当前密码占一个名额。按版本复用槽位，成功写入时收缩多余槽位。不能按原创建时间推断环形槽位的新旧。不自动重编码无法还原的旧历史。
+- 强度校验、历史比对和编码在持有账号写锁前完成。一次变更沿用同一策略快照与同一份新哈希，带原账号版本提交。重置须先核验操作人和可见范围。随机口令重复最多尝试三次，固定口令重复直接拒绝。
+- IAM 首装不建 `fw_security_password_expiration`。兼容结构仅供旧实现和升级，详见[存量步骤](../../../../tools/iam/password-grace.md)和[持久化契约](../../iam/database-persistence/SPEC.md)。
 
-## 3. 宽限期扣减（登录成功链路）
+## 3. 到期与宽限
 
-```
-登录 → AuthContextSupport(LOGIN 只读判定)
-  - 硬过期(宽限耗尽) → credentialsNonExpired=false → CredentialsExpiredException
-  - 软过期(宽限内)   → 放行
-→ 认证成功 → RecordLoginUseCaseService.recordSuccess()
-→ CredentialSecurityService.consumeGraceLoginOnSuccess(userId)
-```
+`PasswordWindow` 按本次生效策略和 UTC 改密时间计算。初始或重置凭证需要强改且有效小时数为正时，按小时限制。普通策略启用且天数为正时按天计算，提前预警只用于展示。到达截止即过期。初始超期优先阻断，不能用普通宽限绕过。缺少必需账号、改密时刻或可信状态时中止 IAM 认证。
 
-`consumeGraceLoginOnSuccess` 判定顺序（任一不满足返回 `-1`，不扣减）：
+普通宽限为 0–32 次。IAM 在账号行锁内核验本次口令、策略、占用和剩余额度。实际密码登录需要宽限时，Auth 先在 SECURITY 通道持久化带操作、账号、代次、策略版本和截止的任务，在事务外请求预占。授权正式保存或 BFF 登录提交时同事务标记 `ACTIVATED`。原操作未提交时由 Auth 在锁内决定 `ABORTED`，待截止及签名窗口过去后才可释放。IAM 按原请求幂等确认，不独自根据超时退还次数。未决记录保护原操作、会话和上下文。
 
-1. `userId != null`；
-2. 已加载 `PasswordExpirationPolicy`（过期策略启用）；
-3. `passwordExpirationService.isExpired(userId) == true`（确处于过期 / 宽限）。
+预登录、组织切换、刷新和恢复不产生新占用。旧的成功回调不能重复扣减。当前策略或凭证事实变化时重新核对，未知结果保持阻断并由原任务收敛。
 
-满足时执行 `decrementGraceLogin`，剩余次数 `Math.max(0, n-1)`（幂等）。扣减异常仅告警，不阻断登录。
+## 4. 存储切换与强改
 
-## 4. force_change / mustChangePwd 对齐
+`ingot.security.password-storage` 在 Auth 与 IAM 使用同一枚举，进程启动后固定。首装默认 `TARGET`，用账号事实判定并只写账号状态。存量先显式 `SHADOW`，按旧表判定并比较账号状态。核差、回填和排空旧写入者后，`MIRROR` 用账号判定并同步旧表。完成回退演练和观察后再到 `TARGET`。不随升级自动删除旧表。
 
-| 场景 | `must_change_pwd`(账号域) | `force_change`(凭证域) |
-|---|---|---|
-| 注册 / 管理员创建（含初始密码，且要求首登改密） | `true` | `1`（`markForceChange(true)`） |
-| 管理员重置密码（`resetPassword`） | `true` | `1` |
-| 用户改密成功 | `false` | `0`（`updateLastChanged` 内清除） |
-
-`updateForceChange` 在记录不存在时静默跳过，不新建记录。
+创建或重置按有效策略设置强改标志，成功改密时清除并更新改密时刻。Member 账号仍使用 `member_user.must_change_pwd` 和 `password_changed_at`，不复用 IAM 宽限协议。
 
 ## 5. 初始密码（`DefaultInitialPasswordService`）
 
@@ -64,7 +49,7 @@
 接线：
 
 - `RegisterUserUseCaseService` 的 `ADMIN_CREATE` 由 `isForceChangeOnFirstLogin()` 决定 `mustChangePwd`（命令显式值优先）；`SELF_REGISTER` 保持默认 `true`。
-- 登录期初始密码 `validHours` 硬超期拦截落点为 `AuthContextSupport`（账号域单点）：`mustChangePwd` 且已到达 `passwordChangedAt + validHours` 时置 `credentialsNonExpired=false` 阻断并引导重置；可选依赖（`InitialPasswordService` / `UserAccountPort`）缺失时降级跳过。仅登录而不改密不延长有效期；创建与重置共用这个场景。
+- IAM 依赖在启动和请求时核验。必需事实读取失败阻断认证，按服务不可用处理，不增加密码错误计数。仅登录不延长初始密码有效期。Member 无凭证数据模块时沿用其账号域能力。
 
 ## 6. 强制改密与安全变更
 
@@ -90,13 +75,13 @@ L1 Caffeine(TTL) → L2 Redis(TTL) → ResilientCacheLayer
 ```
 
 - 远端 delegate（`RemoteCredentialPolicyConfigService`）**区分失败与合法空**：调用异常 / 连接失败 / 非成功码统一抛 `CredentialRemoteUnavailableException`（继承框架 `RemoteUnavailableException`）；成功（含空）返回真实数据。
-- Resilient 层：远程成功 → 刷新 LKG 并返回（成功空 = 合法无策略，直接接受，不兜底）；远程失败 → 回退 LKG；LKG 缺失 → 回退 Nacos 地板；**永不 fail-open 到「无策略」**。
+- 远程成功后，仅允许持久化的快照可刷新 LKG。合法空结果表示当前无策略。固定口令或未知字段禁止进入 L1、L2、LKG，已有不合格快照也不参与兜底。远端失败时依次核对合格 LKG 和本地策略。
 - 失败态返回的是**有效兜底值**（非失败空），L1/L2 本就不缓存空；远程恢复后随 L1/L2 短 TTL 过期自动回到新鲜值。
 - `ingot-security-provider` 的本地 Mapper delegate **不包裹** Resilient（无远程失败语义）；L1/L2 仍叠加其上。
 
 ### 7.2 LKG（Last-Known-Good）
 
-- 存储：Redis 独立命名空间 key `in:credential:policy:lkg`，长存 / 不过期，仅在**远程成功**时刷新（含成功空）。
+- Redis 单独保存 `in:credential:policy:lkg`，按约定常驻。只在远程成功且内容通过缓存检查时刷新，含合法空值。
 - 与 L1/L2 热缓存**分离**：`InvalidationBus` / 失效事件**不清** LKG。
 - **Redis 为唯一 LKG 源**（无进程内 `AtomicReference` 副本）：Redis 不可用 / 缺失 / 读异常时 `load()` 返回 `null` → 全集群统一落 Nacos 地板，避免负载均衡下热/冷节点在 LKG 与地板间分叉。
 

@@ -8,7 +8,7 @@ sid为OAuth2Authorization.id，JWT携带sid；普通refresh复用sid，组织切
 
 ## 2. 存储与身份集合
 
-Auth九表统一保存授权、凭据索引、会话、root/绑定、操作与撤销代次。Redis仅是非敏感派生投影，旧token:sid、用户/IP集合、oauth2授权索引和BFF v2残态均不能证明身份有效，也不能用于导入或补签。
+Auth 在持久账本保存会话、实际凭据登记、上下文、绑定、操作和撤销代次。三组初装配置默认不产生新 Redis 会话投影。旧身份键、用户与 IP 集合、授权索引及遗留 Cookie 状态均不能证明身份有效。保留旧投影任务消费，未确认全部外部读者退出的存量站点先保持兼容。
 
 部门列表、跨租户部门映射及嵌套集合以防御性复制和不可变读取保护当前身份；JSON字段和存储编码保持既有契约。API时间UTC ISO-8601，内部数据库和瞬时判断UTC，OAuth/JWT/TTL数字保留协议语义。
 
@@ -135,6 +135,8 @@ remote 缓存名 `session-concurrency-policy`：`LayeredCacheBuilder`（L1 → �
 失效域 `SecurityPolicyDomain.SESSION_CONCURRENCY`。订阅在 `SessionConcurrencyInvalidationAutoConfiguration`（不能放进经 `@EnableInAuthorizationServer` 导入的用户 `@Configuration`，否则 `@ConditionalOnBean(InvalidationBus)` 恒假）。
 
 ## 9. 运维与边界
+
+旧的在线令牌空跑任务已移除。存量调度注册、未知键和第三方授权同意须先按[逐类盘点](../../../../tools/security-storage/README.md)核对。禁用新投影不等于回收旧键。可靠投递证明、分级保留和 BFF 恢复材料擦除分别控制，详见[账本基线](../session-ledger/SPEC.md)。
 
 Auth九表、IAM安全变更结果表、部署实例、服务认证及密钥环须协调部署，见[运行手册](../../../../databases/auth/README.md)。只接受当前实例登记身份，不从旧Redis键/旧JWT导入；删除投影不能注销或恢复权威会话。回滚仅允许已验收且无已知安全缺陷的账本兼容包，不能恢复已撤销身份。
 

@@ -1,0 +1,358 @@
+{
+  "historical": {
+    "early": {
+      "mappingUtc": [
+        "2026-12-26T08:24:01.674791000Z",
+        "2026-12-26T08:41:30.398631000Z"
+      ],
+      "connectAddressUnavailableUtc": [
+        "2026-12-26T08:31:42.556995171Z",
+        "2026-12-26T08:31:42.562463921Z",
+        "2026-12-26T08:31:44.460348422Z",
+        "2026-12-26T08:31:44.557965547Z",
+        "2026-12-26T08:31:44.582027631Z",
+        "2026-12-26T08:32:20.878150050Z",
+        "2026-12-26T08:32:20.883081009Z",
+        "2026-12-26T08:32:20.987746009Z",
+        "2026-12-26T08:32:21.046145592Z",
+        "2026-12-26T08:32:23.087893426Z",
+        "2026-12-26T08:32:23.089430551Z",
+        "2026-12-26T08:32:25.108801052Z"
+      ]
+    },
+    "prior": {
+      "mappingUtc": [
+        "2026-12-26T09:24:41.881436000Z",
+        "2026-12-26T09:30:08.023431000Z"
+      ],
+      "connectAddressUnavailableUtc": [
+        "2026-12-26T09:25:31.469842555Z",
+        "2026-12-26T09:25:31.473756472Z",
+        "2026-12-26T09:25:31.476021597Z",
+        "2026-12-26T09:25:31.836131680Z",
+        "2026-12-26T09:25:32.708305416Z",
+        "2026-12-26T09:25:32.709861583Z",
+        "2026-12-26T09:25:32.711917041Z",
+        "2026-12-26T09:25:33.726971459Z",
+        "2026-12-26T09:25:35.741221418Z",
+        "2026-12-26T09:25:35.775225376Z",
+        "2026-12-26T09:25:35.848569293Z",
+        "2026-12-26T09:25:43.867514172Z",
+        "2026-12-26T09:25:46.769296715Z",
+        "2026-12-26T09:25:46.782686756Z",
+        "2026-12-26T09:27:20.192895133Z",
+        "2026-12-26T09:27:20.198046841Z",
+        "2026-12-26T09:27:20.892921300Z",
+        "2026-12-26T09:27:20.958686217Z",
+        "2026-12-26T09:27:21.907778426Z",
+        "2026-12-26T09:27:21.976347467Z",
+        "2026-12-26T09:27:22.213931551Z",
+        "2026-12-26T09:27:23.919912468Z",
+        "2026-12-26T09:27:23.989546301Z",
+        "2026-12-26T09:27:25.211917635Z"
+      ]
+    }
+  },
+  "tests": {
+    "backlogBefore": {
+      "passed": 1,
+      "connections": 4543,
+      "results": [
+        "outbox-backlog clustered=false tasks=600 statements=18670 elapsedMs=4471",
+        "outbox-backlog clustered=true tasks=600 statements=9628 elapsedMs=1808"
+      ]
+    },
+    "backlogAfter": {
+      "passed": 1,
+      "connections": 32,
+      "results": [
+        "backlog-connections clustered=false created=3 peak=3",
+        "outbox-backlog clustered=false tasks=600 statements=15657 elapsedMs=2700",
+        "backlog-connections clustered=true created=6 peak=6",
+        "outbox-backlog clustered=true tasks=600 statements=8139 elapsedMs=1097"
+      ]
+    },
+    "pooled1": {
+      "passed": 1,
+      "connections": 15,
+      "results": [
+        "outbox-immediate samples=1000 p99=11ms",
+        "outbox-connections created=3 peak=3"
+      ]
+    },
+    "pooled2": {
+      "passed": 1,
+      "connections": 16,
+      "results": [
+        "outbox-immediate samples=1000 p99=11ms",
+        "outbox-connections created=4 peak=3"
+      ]
+    },
+    "pooled3": {
+      "passed": 1,
+      "connections": 16,
+      "results": [
+        "outbox-immediate samples=1000 p99=10ms",
+        "outbox-connections created=4 peak=3"
+      ]
+    },
+    "pooledCluster": {
+      "passed": 1,
+      "connections": 17,
+      "results": [
+        "outbox-immediate samples=1000 p99=8ms",
+        "outbox-connections created=4 peak=3"
+      ]
+    },
+    "both": {
+      "passed": 2,
+      "connections": 132,
+      "results": []
+    }
+  },
+  "probe": {
+    "check": {
+      "includesControlPort": false,
+      "jdbc": [
+        "2026-12-26T12:53:20.981356Z ok 1 distinct 1 range 57110 57110 held 1",
+        "2026-12-26T12:53:23.766015Z ok 1001 distinct 998 range 55006 65526 held 1",
+        "2026-12-26T12:53:26.566541Z ok 2001 distinct 1998 range 55001 65531 held 1",
+        "2026-12-26T12:53:29.366604Z ok 3001 distinct 2997 range 55001 65531 held 1",
+        "2026-12-26T12:53:32.166754Z ok 4001 distinct 3995 range 55001 65531 held 1",
+        "2026-12-26T12:53:34.987020Z ok 5001 distinct 4991 range 55001 65531 held 1",
+        "2026-12-26T12:53:37.766516Z ok 6001 distinct 5982 range 55001 65535 held 1",
+        "2026-12-26T12:53:38.149535Z failed 6132 EOFException SQLState 08S01",
+        "2026-12-26T12:53:38.153654Z held 1",
+        "2026-12-26T12:53:38.155133Z distinct 6106 range 55001 65535",
+        "2026-12-26T12:53:39.173371Z probe 1 EOFException",
+        "2026-12-26T12:53:40.194354Z probe 2 EOFException",
+        "2026-12-26T12:53:41.209666Z probe 3 EOFException",
+        "2026-12-26T12:53:42.227366Z probe 4 EOFException",
+        "2026-12-26T12:53:43.240742Z probe 5 EOFException",
+        "2026-12-26T12:53:44.253329Z probe 6 EOFException",
+        "2026-12-26T12:53:45.266396Z probe 7 EOFException",
+        "2026-12-26T12:53:46.283612Z probe 8 EOFException",
+        "2026-12-26T12:53:47.303969Z probe 9 EOFException",
+        "2026-12-26T12:53:48.319368Z probe 10 EOFException",
+        "2026-12-26T12:53:49.338597Z recovery 11 1"
+      ],
+      "forwardFailureUtc": [
+        "2026-12-26T12:53:38.135201918Z",
+        "2026-12-26T12:53:39.171858252Z",
+        "2026-12-26T12:53:40.192757753Z",
+        "2026-12-26T12:53:41.208225920Z",
+        "2026-12-26T12:53:42.226048504Z",
+        "2026-12-26T12:53:43.239173921Z",
+        "2026-12-26T12:53:44.252063130Z",
+        "2026-12-26T12:53:45.265081547Z",
+        "2026-12-26T12:53:46.282485256Z",
+        "2026-12-26T12:53:47.302290923Z",
+        "2026-12-26T12:53:48.317946757Z"
+      ],
+      "deltaMs": [
+        14.334,
+        1.513,
+        1.597,
+        1.441,
+        1.318,
+        1.569,
+        1.266,
+        1.315,
+        1.127,
+        1.679,
+        1.422
+      ],
+      "start": [
+        "local\t1\t2026-12-26 12:53:20.840131",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t4553",
+        "Max_used_connections\t9",
+        "Threads_connected\t1",
+        "Uptime\t22",
+        "0 false"
+      ],
+      "direct": [
+        "local\t1\t2026-12-26 12:53:38.255870",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t10687",
+        "Max_used_connections\t9",
+        "Threads_connected\t2",
+        "Uptime\t40",
+        "0 false"
+      ],
+      "end": [
+        "local\t1\t2026-12-26 12:53:49.419047",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t10689",
+        "Max_used_connections\t9",
+        "Threads_connected\t1",
+        "Uptime\t51",
+        "0 false"
+      ]
+    },
+    "fresh": {
+      "includesControlPort": true,
+      "jdbc": [
+        "2026-12-26T12:56:30.212154Z ok 1 distinct 2 range 62186 62194 held 1",
+        "2026-12-26T12:56:32.997380Z ok 1001 distinct 1001 range 58356 65134 held 1",
+        "2026-12-26T12:56:35.797281Z ok 2001 distinct 2001 range 55004 65530 held 1",
+        "2026-12-26T12:56:38.597425Z ok 3001 distinct 3000 range 55002 65532 held 1",
+        "2026-12-26T12:56:41.397573Z ok 4001 distinct 3995 range 55000 65534 held 1",
+        "2026-12-26T12:56:44.197405Z ok 5001 distinct 4986 range 55000 65534 held 1",
+        "2026-12-26T12:56:46.999514Z ok 6001 distinct 5977 range 55000 65534 held 1",
+        "2026-12-26T12:56:49.797395Z ok 7001 distinct 6976 range 55000 65534 held 1",
+        "2026-12-26T12:56:52.597554Z ok 8001 distinct 7975 range 55000 65534 held 1",
+        "2026-12-26T12:56:55.397676Z ok 9001 distinct 8973 range 55000 65534 held 1",
+        "2026-12-26T12:56:58.197136Z ok 10001 distinct 9970 range 55000 65534 held 1",
+        "2026-12-26T12:56:59.828597Z failed 10578 EOFException SQLState 08S01",
+        "2026-12-26T12:56:59.831726Z held 1",
+        "2026-12-26T12:56:59.832994Z distinct 10533 range 55000 65535",
+        "2026-12-26T12:57:00.853497Z probe 1 EOFException",
+        "2026-12-26T12:57:01.880480Z probe 2 EOFException",
+        "2026-12-26T12:57:02.900823Z probe 3 EOFException",
+        "2026-12-26T12:57:03.920577Z probe 4 EOFException",
+        "2026-12-26T12:57:04.936758Z probe 5 EOFException",
+        "2026-12-26T12:57:05.956114Z probe 6 EOFException",
+        "2026-12-26T12:57:06.974871Z probe 7 EOFException",
+        "2026-12-26T12:57:07.990067Z probe 8 EOFException",
+        "2026-12-26T12:57:09.002909Z probe 9 EOFException",
+        "2026-12-26T12:57:10.019632Z probe 10 EOFException",
+        "2026-12-26T12:57:11.031885Z probe 11 EOFException",
+        "2026-12-26T12:57:12.052662Z probe 12 EOFException",
+        "2026-12-26T12:57:13.072531Z probe 13 EOFException",
+        "2026-12-26T12:57:14.081693Z probe 14 EOFException",
+        "2026-12-26T12:57:15.100993Z probe 15 EOFException",
+        "2026-12-26T12:57:16.114351Z probe 16 EOFException",
+        "2026-12-26T12:57:17.128366Z probe 17 EOFException",
+        "2026-12-26T12:57:18.141355Z probe 18 EOFException",
+        "2026-12-26T12:57:19.156553Z probe 19 EOFException",
+        "2026-12-26T12:57:20.174074Z probe 20 EOFException",
+        "2026-12-26T12:57:21.183552Z probe 21 EOFException",
+        "2026-12-26T12:57:22.200870Z probe 22 EOFException",
+        "2026-12-26T12:57:23.220702Z probe 23 EOFException",
+        "2026-12-26T12:57:24.241140Z probe 24 EOFException",
+        "2026-12-26T12:57:25.257499Z probe 25 EOFException",
+        "2026-12-26T12:57:26.275571Z probe 26 EOFException",
+        "2026-12-26T12:57:27.289779Z probe 27 EOFException",
+        "2026-12-26T12:57:28.306245Z probe 28 EOFException",
+        "2026-12-26T12:57:29.325361Z probe 29 EOFException",
+        "2026-12-26T12:57:30.338923Z probe 30 EOFException",
+        "2026-12-26T12:57:31.353335Z probe 31 EOFException",
+        "2026-12-26T12:57:32.365180Z probe 32 EOFException",
+        "2026-12-26T12:57:33.377458Z probe 33 EOFException",
+        "2026-12-26T12:57:34.395194Z recovery 34 1"
+      ],
+      "forwardFailureUtc": [
+        "2026-12-26T12:56:59.815049262Z",
+        "2026-12-26T12:57:00.851965929Z",
+        "2026-12-26T12:57:01.878800096Z",
+        "2026-12-26T12:57:02.899410347Z",
+        "2026-12-26T12:57:03.918650500Z",
+        "2026-12-26T12:57:04.934953833Z",
+        "2026-12-26T12:57:05.954231042Z",
+        "2026-12-26T12:57:06.973063251Z",
+        "2026-12-26T12:57:07.988378335Z",
+        "2026-12-26T12:57:09.001446835Z",
+        "2026-12-26T12:57:10.018024211Z",
+        "2026-12-26T12:57:11.030250336Z",
+        "2026-12-26T12:57:12.050755545Z",
+        "2026-12-26T12:57:13.070632962Z",
+        "2026-12-26T12:57:14.080272713Z",
+        "2026-12-26T12:57:15.099173297Z",
+        "2026-12-26T12:57:16.112305672Z",
+        "2026-12-26T12:57:17.126870548Z",
+        "2026-12-26T12:57:18.139677090Z",
+        "2026-12-26T12:57:19.154494924Z",
+        "2026-12-26T12:57:20.172456466Z",
+        "2026-12-26T12:57:21.181983758Z",
+        "2026-12-26T12:57:22.198916842Z",
+        "2026-12-26T12:57:23.218842134Z",
+        "2026-12-26T12:57:24.239243009Z",
+        "2026-12-26T12:57:25.255797218Z",
+        "2026-12-26T12:57:26.273670010Z",
+        "2026-12-26T12:57:27.287894927Z",
+        "2026-12-26T12:57:28.304448595Z",
+        "2026-12-26T12:57:29.323530720Z",
+        "2026-12-26T12:57:30.336717804Z",
+        "2026-12-26T12:57:31.351552846Z",
+        "2026-12-26T12:57:32.363649930Z",
+        "2026-12-26T12:57:33.375380305Z"
+      ],
+      "deltaMs": [
+        13.548,
+        1.532,
+        1.68,
+        1.413,
+        1.927,
+        1.805,
+        1.883,
+        1.808,
+        1.689,
+        1.463,
+        1.608,
+        1.635,
+        1.907,
+        1.899,
+        1.421,
+        1.82,
+        2.046,
+        1.496,
+        1.678,
+        2.059,
+        1.618,
+        1.569,
+        1.954,
+        1.86,
+        1.897,
+        1.702,
+        1.901,
+        1.885,
+        1.797,
+        1.831,
+        2.206,
+        1.783,
+        1.531,
+        2.078
+      ],
+      "start": [
+        "local\t1\t2026-12-26 12:56:30.071182",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t10924",
+        "Max_used_connections\t9",
+        "Threads_connected\t1",
+        "Uptime\t212",
+        "0 false"
+      ],
+      "direct": [
+        "local\t1\t2026-12-26 12:57:00.010194",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t21504",
+        "Max_used_connections\t9",
+        "Threads_connected\t2",
+        "Uptime\t242",
+        "0 false"
+      ],
+      "end": [
+        "local\t1\t2026-12-26 12:57:34.472607",
+        "Aborted_clients\t0",
+        "Aborted_connects\t0",
+        "Connection_errors_max_connections\t0",
+        "Connections\t21506",
+        "Max_used_connections\t9",
+        "Threads_connected\t1",
+        "Uptime\t276",
+        "0 false"
+      ]
+    }
+  }
+}

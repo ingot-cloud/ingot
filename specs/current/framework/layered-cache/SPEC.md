@@ -37,11 +37,11 @@
 
 1. Resilient 在最内侧。
 2. LKG 独立 Redis key、默认无 TTL、`evict` / `evictAll` / `evictMatching` 均不清除；只在远端成功时写入。
-3. 不缓存空值；读到 stale empty 删 key 并穿透。
+3. 热缓存不固化空值。合法的远端空快照可按域规则更新最近成功快照，读取热缓存中的陈旧空值时删除并穿透。
 4. 远端不可用 ≠ 合法空。
 5. 地板 fail-closed：无 LKG 且地板关闭时抛异常。
 6. 广播方先清本地（`InvalidationBus` 按 origin 过滤回环）。
-7. L1 TTL 不可省（Pub/Sub 无重投）。
+7. 已启用的 L1、L2 均须有不低于 1 ms 的有效 TTL。广播没有重投保证，不能用收到通知的理想路径替代过期兜底。
 8. 派生缓存失效键必须是 `(source, version)` 二元组。
 
 ## 4. 消费者 As-Built
@@ -56,6 +56,8 @@
 | 账号锁定策略 | `account-lockout-policy` | `in:sec:account:policy:snapshot` | `in:sec:account:policy:lkg` | `ingot.security.account.policy.cache.*` | `accountlockoutpolicy` |
 | 授权 SDK | `iam-authorization-fields-v3` | `in:iam:fields-v3:` + 序列化的身份、请求与预览标志 | 无 | `ingot.iam.authorization.*` | 无（仅汇总端点） |
 | MyBatis 授权快照 | `authorization-snapshot` | `in:auth:snapshot:{tenantId}:{userId}` | 无 | `ingot.mybatis.scope.*` | 无（仅汇总端点） |
+
+表中五个策略域各有一个精确的 LKG 键。仅这些策略副本允许按约定常驻。普通热缓存、授权决策、登录凭据及身份事实不适用。凭证策略须经字段白名单核验，固定口令和未知字段的配置只给本次加载者使用，不写热缓存或 LKG，已有不合格副本也不能充当降级来源。Redis 不可用时按该域的本地保底规则处理。
 
 ### 4.1 登录失败
 

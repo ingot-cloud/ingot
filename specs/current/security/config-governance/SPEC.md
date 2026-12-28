@@ -62,6 +62,12 @@
 - Compose 先加载 `common.env`，再加载对应服务的运行文件。`INGOT_SERVICE_ENV_DIR` 可显式指定运行目录，省略时沿用编排旁旧目录。检查最终进程值与 Compose 插值，变更环境后重启 Java 进程或重建容器。仅重启容器不会重读 env_file。
 - 拓扑、客户端和目录等启动期配置需受控重启或重建。动态文案和 [h2 清单刷新](../transport-crypto/SPEC.md)依各自契约生效。变更或回退时配套核对制品、配置快照、实例、历史有效密钥和持久目录。
 
+### Auth 与 IAM 首次部署
+
+`in-service-auth.yml` 与 `in-service-iam.yml` 分别声明凭证存储和回收开关。首装双方的 `ingot.security.password-storage` 为 `TARGET`，Auth 关闭新投影，启用投递证明，两端启用终态确认。`ingot.security.retention.mode` 仍为 `legacy`，不缩短旧期限。密码模式和实例标识按启动时配置核验。存量切换不得套用首装配置，详见[账本](../session-ledger/SPEC.md)。
+
+Auth 的 `ingot.security.client-cache-ttl` 默认 300 秒。客户端管理缓存不包含密钥。客户端认证和历史账本解码按相应用途查注册库，不依赖列表缓存。修改和换密成功提交后失效新旧标识及列表。客户端授权同意按独立数据处理。
+
 ## 3. 前缀地图
 
 | 前缀 | 层 | dataId | 消费者 |

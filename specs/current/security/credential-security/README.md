@@ -4,13 +4,13 @@
 
 ## 摘要
 
-框架层密码引擎（强度 / 历史 / 过期）与账号域用例（注册 / 创建 / 改密 / 重置 / 登录）已收口为完整闭环，覆盖 ADMIN 与 Member 全部用户类型：
+IAM 密码登录、改密和重置使用账号事实及同一份策略快照。Member 复用账号域流程，持久化能力见范围说明。
 
 - 平台与租户密码登录时，账号不存在或密码不匹配均提示“账号或密码不正确，请重新输入”。
-- 登录成功后，处于宽限期的软过期账号消费一次宽限次数；宽限耗尽的硬过期账号在认证阶段被拒。
+- IAM 在普通宽限内按登录操作预占、激活和确认。初始密码超期或普通宽限耗尽时拒绝登录。
 - 初始密码由统一策略生成（随机 / 固定），支持有效期与首登强制改密。
 - 密码硬过期登录提示区分初始／重置、普通、未知原因；平台与租户共用 Auth 文案配置，集中在独立 `in-security-messages.yml`，支持动态修改及缺省、空白、删除后默认回退。
-- `fw_security_password_expiration.force_change` 与账号域 `must_change_pwd` 语义对齐：创建 / 重置置位，改密成功清除。
+- IAM 首装以账号的改密时刻、强改标志和有界宽限状态为准。旧表仅供存量分步切读和回退。
 - 强制改密期间通过签发**受限 scope**（`in:init_pwd`）约束仅可访问改密相关接口，无需独立拦截器。
 - 初始密码策略统一经 `CredentialPolicyLoader` 取值，与强度/历史/过期共享同一降级阶梯；`ADMIN_CREATE` 的强制改密由 `forceChangeOnFirstLogin` 驱动，登录期 `validHours` 硬超期拦截落在账号域单点。
 - `remote` 模式采用企业级弹性降级阶梯 `L1 Caffeine → L2 Redis → Resilient(remote → LKG → Nacos 地板)`，区分「远程失败」与「合法空」，**永不 fail-open**；当前生效来源经 actuator 端点 `credentialpolicy` 可观测。
@@ -38,7 +38,7 @@
 | 初始密码生成与有效期判定 | `ingot-security-credential/.../DefaultInitialPasswordService.java` |
 | 内部过期原因与锁定上下文合并 | `ingot-security-account-web-support/.../AuthContextSupport.java`、`ingot-commons/.../CredentialExpirationReason.java` |
 | Auth 场景化提示与默认 checker 装配 | `ingot-security-common/.../CredentialExpirationMessageResolver.java`、`InUserDetailsChecker.java`；`ingot-security-authorization-server/.../LoginFailureMessagesAutoConfiguration.java` |
-| 密码过期持久化（`force_change` / 宽限次数） | `ingot-security-credential-data/.../PasswordExpirationServiceImpl.java` |
+| IAM 密码期限、预占与确认 | `PasswordWindow`、`PasswordGraceRepository`、`CredentialReservations`、`LedgerPasswordGrace` |
 | 弹性降级阶梯（remote → LKG → Nacos 地板） | `ingot-cache` `LayeredCache` + `ingot-security-credential/.../config/CredentialSecurityAutoConfiguration.java` |
 | LKG 最近成功快照（Redis 唯一源） | `ingot-cache` `LastKnownGoodStore`，key `in:credential:policy:lkg` |
 | Nacos 地板（属性→VO，安全基线非空） | `ingot-security-credential/.../internal/LocalFloorSupplier.java` |
@@ -46,7 +46,7 @@
 | 本地策略即时编译（Nacos rebinder 刷新） | `ingot-security-credential/.../LocalCredentialPolicyLoader.java` |
 | 注册 / 创建初始密码 + 强制改密置位 | `ingot-security-account-core/.../RegisterUserUseCaseService.java` |
 | 改密清除 / 重置置位 强制改密 | `ingot-security-account-core/.../ChangePasswordUseCaseService.java` |
-| 登录成功宽限扣减 | `ingot-security-account-core/.../RecordLoginUseCaseService.java` |
+| 普通登录成功记账 | `ingot-security-account-core/.../RecordLoginUseCaseService.java` |
 | 强制改密受限 scope 下发 | `ingot-pms-provider/.../identity/IdentityUtil.java`、`ingot-member-provider/.../identity/IdentityUtil.java` |
 
 ## 文档索引

@@ -1,0 +1,416 @@
+[
+  {
+    "stage": "imOriginal",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": false,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 19,
+    "connectionDelta": 5028,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "imRepeat",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": false,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 18,
+    "connectionDelta": 5027,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "imThird",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": false,
+    "cluster": false,
+    "pool": false,
+    "passed": false,
+    "failure": "callbackTimeout",
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "AUDIT",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "SECURITY",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "SECURITY",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "SECURITY",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "PROJECTION",
+        "cause": null,
+        "retryMs": null
+      },
+      {
+        "queue": "AUDIT",
+        "cause": null,
+        "retryMs": null
+      }
+    ],
+    "observedEOF": true
+  },
+  {
+    "stage": "imFourth",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": false,
+    "cluster": false,
+    "pool": false,
+    "passed": false,
+    "failure": "connectionEOF",
+    "observedEOF": true
+  },
+  {
+    "stage": "failureBefore",
+    "mode": "fault",
+    "tests": 1,
+    "separateRetry": false,
+    "cluster": false,
+    "pool": false,
+    "passed": false,
+    "failure": "recoveryTimeout",
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": null,
+        "retryMs": null
+      }
+    ]
+  },
+  {
+    "stage": "failureAfter",
+    "mode": "fault",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "connectionDelta": 96,
+    "connectionLimitErrors": 0,
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "SQLTransientConnectionException",
+        "retryMs": 1000
+      }
+    ]
+  },
+  {
+    "stage": "diag1",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 19,
+    "connectionDelta": 5027,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "diag2",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 20,
+    "connectionDelta": 5027,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "diag3",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": false,
+    "failure": "callbackTimeout",
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "EOFException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "EOFException",
+        "retryMs": 2000
+      },
+      {
+        "queue": "PROJECTION",
+        "cause": "EOFException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "AUDIT",
+        "cause": "EOFException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "PROJECTION",
+        "cause": "EOFException",
+        "retryMs": 2000
+      },
+      {
+        "queue": "AUDIT",
+        "cause": "EOFException",
+        "retryMs": 2000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "EOFException",
+        "retryMs": 4000
+      },
+      {
+        "queue": "PROJECTION",
+        "cause": "EOFException",
+        "retryMs": 4000
+      },
+      {
+        "queue": "AUDIT",
+        "cause": "EOFException",
+        "retryMs": 4000
+      }
+    ],
+    "observedEOF": true
+  },
+  {
+    "stage": "pooled1",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 11,
+    "created": 3,
+    "peak": 3,
+    "connectionDelta": 16,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooled2",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 11,
+    "created": 3,
+    "peak": 3,
+    "connectionDelta": 16,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooled3",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 10,
+    "created": 4,
+    "peak": 3,
+    "connectionDelta": 17,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooled4",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 10,
+    "created": 4,
+    "peak": 3,
+    "connectionDelta": 17,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooled5",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 10,
+    "created": 4,
+    "peak": 4,
+    "connectionDelta": 17,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooled6",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 11,
+    "created": 3,
+    "peak": 3,
+    "connectionDelta": 16,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "pooledCluster",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": true,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 8,
+    "created": 4,
+    "peak": 3,
+    "connectionDelta": 18,
+    "connectionLimitErrors": 0
+  },
+  {
+    "stage": "recovery",
+    "mode": "fault",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "connectionDelta": 92,
+    "connectionLimitErrors": 0,
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "SQLTransientConnectionException",
+        "retryMs": 1000
+      }
+    ]
+  },
+  {
+    "stage": "clusterRecovery",
+    "mode": "fault",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": true,
+    "pool": false,
+    "passed": true,
+    "connectionDelta": 92,
+    "connectionLimitErrors": 0,
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "SQLTransientConnectionException",
+        "retryMs": 1000
+      }
+    ]
+  },
+  {
+    "stage": "both",
+    "mode": "fault",
+    "tests": 2,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": false,
+    "passed": true,
+    "connectionDelta": 131,
+    "connectionLimitErrors": 0,
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "SQLTransientConnectionException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "DataAccessResourceFailureException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "DataAccessResourceFailureException",
+        "retryMs": 2000
+      }
+    ]
+  },
+  {
+    "stage": "bothCluster",
+    "mode": "fault",
+    "tests": 2,
+    "separateRetry": true,
+    "cluster": true,
+    "pool": false,
+    "passed": true,
+    "connectionDelta": 124,
+    "connectionLimitErrors": 0,
+    "deferrals": [
+      {
+        "queue": "SECURITY",
+        "cause": "SQLTransientConnectionException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "DataAccessResourceFailureException",
+        "retryMs": 1000
+      },
+      {
+        "queue": "SECURITY",
+        "cause": "DataAccessResourceFailureException",
+        "retryMs": 2000
+      }
+    ]
+  },
+  {
+    "stage": "standaloneImmediate",
+    "mode": "immediate",
+    "tests": 1,
+    "separateRetry": true,
+    "cluster": false,
+    "pool": true,
+    "passed": true,
+    "samples": 1000,
+    "p99Ms": 11,
+    "created": 3,
+    "peak": 3
+  }
+]

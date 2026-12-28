@@ -1,0 +1,290 @@
+{
+  "baseWide": {
+    "firstThree": {
+      "admit": 28.66,
+      "enterTx": 6.41,
+      "lockAuth": 35.6,
+      "memberScope": 142.62,
+      "before": 87.46,
+      "submit": 5.26,
+      "depts": 0.75,
+      "fields": 118.24,
+      "imageUpdate": 52.08,
+      "after": 117.77,
+      "audit": 169.14
+    },
+    "nextEight": {
+      "admit": 23.31,
+      "enterTx": 3.99,
+      "lockAuth": 21.96,
+      "memberScope": 68.2,
+      "before": 30.64,
+      "submit": 0.15,
+      "depts": 0.26,
+      "fields": 24.84,
+      "imageUpdate": 6.71,
+      "after": 49.47,
+      "audit": 10.32
+    },
+    "jitSamples": [
+      {
+        "node": 0,
+        "time": 1798288561303,
+        "active": 12,
+        "waiters": 1,
+        "heapMiB": 110,
+        "gcMs": 16,
+        "processors": 2,
+        "cpuMs": 8316,
+        "jitMs": 5466
+      },
+      {
+        "node": 0,
+        "time": 1798288566316,
+        "active": 13,
+        "waiters": 1,
+        "heapMiB": 68,
+        "gcMs": 33,
+        "processors": 2,
+        "cpuMs": 14071,
+        "jitMs": 9850
+      },
+      {
+        "node": 0,
+        "time": 1798288571320,
+        "active": 6,
+        "waiters": 0,
+        "heapMiB": 114,
+        "gcMs": 14,
+        "processors": 2,
+        "cpuMs": 16630,
+        "jitMs": 10997
+      },
+      {
+        "node": 0,
+        "time": 1798288576323,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 143,
+        "gcMs": 18,
+        "processors": 2,
+        "cpuMs": 18222,
+        "jitMs": 11422
+      },
+      {
+        "node": 0,
+        "time": 1798288581327,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 63,
+        "gcMs": 7,
+        "processors": 2,
+        "cpuMs": 19599,
+        "jitMs": 11756
+      },
+      {
+        "node": 0,
+        "time": 1798288586329,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 87,
+        "gcMs": 6,
+        "processors": 2,
+        "cpuMs": 20815,
+        "jitMs": 11974
+      }
+    ]
+  },
+  "baseSearch": {
+    "firstThree": {
+      "admit": 30.69,
+      "enterTx": 8.36,
+      "lockAuth": 23.71,
+      "memberScope": 94.95,
+      "before": 57.8,
+      "submit": 8.51,
+      "depts": 0.64,
+      "fields": 56.25,
+      "imageUpdate": 29.59,
+      "after": 76.2,
+      "audit": 199.85
+    },
+    "nextEight": {
+      "admit": 22.58,
+      "enterTx": 3.98,
+      "lockAuth": 23.73,
+      "memberScope": 89.59,
+      "before": 32.39,
+      "submit": 0.21,
+      "depts": 0.2,
+      "fields": 35.42,
+      "imageUpdate": 8.44,
+      "after": 58.45,
+      "audit": 12.62
+    },
+    "jitSamples": [
+      {
+        "node": 0,
+        "time": 1798288660838,
+        "active": 12,
+        "waiters": 2,
+        "heapMiB": 114,
+        "gcMs": 15,
+        "processors": 2,
+        "cpuMs": 8521,
+        "jitMs": 5482
+      },
+      {
+        "node": 0,
+        "time": 1798288665848,
+        "active": 14,
+        "waiters": 1,
+        "heapMiB": 91,
+        "gcMs": 44,
+        "processors": 2,
+        "cpuMs": 14316,
+        "jitMs": 10273
+      },
+      {
+        "node": 0,
+        "time": 1798288670859,
+        "active": 11,
+        "waiters": 0,
+        "heapMiB": 84,
+        "gcMs": 22,
+        "processors": 2,
+        "cpuMs": 18121,
+        "jitMs": 12500
+      },
+      {
+        "node": 0,
+        "time": 1798288675862,
+        "active": 8,
+        "waiters": 0,
+        "heapMiB": 150,
+        "gcMs": 14,
+        "processors": 2,
+        "cpuMs": 20019,
+        "jitMs": 13046
+      },
+      {
+        "node": 0,
+        "time": 1798288680863,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 105,
+        "gcMs": 11,
+        "processors": 2,
+        "cpuMs": 21515,
+        "jitMs": 13332
+      },
+      {
+        "node": 0,
+        "time": 1798288685868,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 60,
+        "gcMs": 8,
+        "processors": 2,
+        "cpuMs": 22898,
+        "jitMs": 13516
+      }
+    ]
+  },
+  "wideTwo": {
+    "firstThree": {
+      "admit": 15.96,
+      "enterTx": 3.71,
+      "lockAuth": 11.49,
+      "memberScope": 79.34,
+      "before": 42.8,
+      "submit": 5.23,
+      "depts": 2.09,
+      "fields": 69.88,
+      "imageUpdate": 25.27,
+      "after": 35.35,
+      "audit": 140.27
+    },
+    "nextEight": {
+      "admit": 11.49,
+      "enterTx": 1.55,
+      "lockAuth": 10.47,
+      "memberScope": 56.41,
+      "before": 20.32,
+      "submit": 0.14,
+      "depts": 0.2,
+      "fields": 19.87,
+      "imageUpdate": 4.73,
+      "after": 29.09,
+      "audit": 5.05
+    },
+    "jitSamples": [
+      {
+        "node": 0,
+        "time": 1798288760954,
+        "active": 8,
+        "waiters": 0,
+        "heapMiB": 119,
+        "gcMs": 17,
+        "processors": 2,
+        "cpuMs": 8666,
+        "jitMs": 5477
+      },
+      {
+        "node": 0,
+        "time": 1798288765961,
+        "active": 8,
+        "waiters": 0,
+        "heapMiB": 72,
+        "gcMs": 38,
+        "processors": 2,
+        "cpuMs": 14165,
+        "jitMs": 8972
+      },
+      {
+        "node": 0,
+        "time": 1798288770964,
+        "active": 6,
+        "waiters": 0,
+        "heapMiB": 112,
+        "gcMs": 18,
+        "processors": 2,
+        "cpuMs": 16370,
+        "jitMs": 9762
+      },
+      {
+        "node": 0,
+        "time": 1798288775966,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 141,
+        "gcMs": 14,
+        "processors": 2,
+        "cpuMs": 17864,
+        "jitMs": 10134
+      },
+      {
+        "node": 0,
+        "time": 1798288780975,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 62,
+        "gcMs": 9,
+        "processors": 2,
+        "cpuMs": 19279,
+        "jitMs": 10510
+      },
+      {
+        "node": 0,
+        "time": 1798288785981,
+        "active": 4,
+        "waiters": 0,
+        "heapMiB": 87,
+        "gcMs": 5,
+        "processors": 2,
+        "cpuMs": 20698,
+        "jitMs": 10876
+      }
+    ]
+  }
+}

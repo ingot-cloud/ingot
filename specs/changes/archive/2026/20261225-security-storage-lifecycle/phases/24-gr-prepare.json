@@ -1,0 +1,735 @@
+{
+  "description": "Single-host isolated single-primary GR seed. Memory fields in bytes. Cache observations independent of cgroup samples.",
+  "initial": {
+    "memoryLimit": 1022361600,
+    "state": "exited",
+    "oomKilled": true,
+    "exitCode": 137,
+    "atUTC": "2026-12-27T21:51:42.098664888Z",
+    "samples": 2,
+    "start": {
+      "db1": {
+        "anon": 977567744,
+        "mem": 1022308352,
+        "file": 33189888,
+        "state": "ONLINE",
+        "role": "PRIMARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db2": {
+        "anon": 868495360,
+        "mem": 1022222336,
+        "file": 143843328,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db3": {
+        "anon": 852377600,
+        "mem": 941002752,
+        "file": 79028224,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      }
+    },
+    "end": {
+      "db1": {
+        "anon": 977317888,
+        "mem": 1007448064,
+        "file": 18440192,
+        "state": "ONLINE",
+        "role": "PRIMARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db2": {
+        "anon": 868519936,
+        "mem": 1007079424,
+        "file": 128753664,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db3": {
+        "anon": 852414464,
+        "mem": 940486656,
+        "file": 79048704,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      }
+    },
+    "peaks": {
+      "anon": {
+        "db1": 977567744,
+        "db2": 868519936,
+        "db3": 852414464
+      },
+      "mem": {
+        "db1": 1022308352,
+        "db2": 1022222336,
+        "db3": 941002752
+      },
+      "apply": {
+        "db1": 0,
+        "db2": 0,
+        "db3": 0
+      },
+      "certify": {
+        "db1": 0,
+        "db2": 0,
+        "db3": 0
+      }
+    }
+  },
+  "recovery": {
+    "primary": "db2",
+    "members": 3,
+    "queues": 0,
+    "equalCounts": {
+      "session": 234,
+      "context": 234,
+      "token": 468,
+      "outbox": 234
+    },
+    "fixtureRemoved": true
+  },
+  "retry": {
+    "limitsInOrderIncludingSteady": [
+      2147483648,
+      2818572288,
+      3221225472
+    ],
+    "seedMs": 470849,
+    "samples": 97,
+    "start": {
+      "db1": {
+        "anon": 649801728,
+        "mem": 799227904,
+        "file": 142327808,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db2": {
+        "anon": 896966656,
+        "mem": 1010036736,
+        "file": 103329792,
+        "state": "ONLINE",
+        "role": "PRIMARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db3": {
+        "anon": 862625792,
+        "mem": 1022525440,
+        "file": 150327296,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      }
+    },
+    "end": {
+      "db1": {
+        "anon": 2344984576,
+        "mem": 2732064768,
+        "file": 363888640,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db2": {
+        "anon": 2506260480,
+        "mem": 2760654848,
+        "file": 235417600,
+        "state": "ONLINE",
+        "role": "PRIMARY",
+        "certify": 0,
+        "apply": 0
+      },
+      "db3": {
+        "anon": 2375389184,
+        "mem": 2746777600,
+        "file": 348000256,
+        "state": "ONLINE",
+        "role": "SECONDARY",
+        "certify": 0,
+        "apply": 0
+      }
+    },
+    "peaks": {
+      "anon": {
+        "db1": 2346274816,
+        "db2": 2511101952,
+        "db3": 2377482240
+      },
+      "mem": {
+        "db1": 2770370560,
+        "db2": 2777255936,
+        "db3": 2789445632
+      },
+      "apply": {
+        "db1": 24,
+        "db2": 0,
+        "db3": 22
+      },
+      "certify": {
+        "db1": 1,
+        "db2": 1,
+        "db3": 4
+      }
+    },
+    "limitChangeInSteadySecondsAfterPrevious": 1325.93,
+    "cacheSamples": [
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 24.16,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 622806751,
+            "cert": 12253648,
+            "tracked": 1155956161,
+            "max": 2818572288,
+            "total": 1914245120,
+            "anon": 1665228800,
+            "file": 232411136
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 796530079,
+            "cert": 12298704,
+            "tracked": 1345936569,
+            "max": 2818572288,
+            "total": 2211799040,
+            "anon": 2051985408,
+            "file": 144527360
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 809979710,
+            "cert": 12339536,
+            "tracked": 1318702887,
+            "max": 2818572288,
+            "total": 2158133248,
+            "anon": 1941299200,
+            "file": 200323072
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 57.94,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 717078746,
+            "cert": 22374352,
+            "tracked": 1262039236,
+            "max": 2818572288,
+            "total": 2079055872,
+            "anon": 1860800512,
+            "file": 202756096
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 890716764,
+            "cert": 22402512,
+            "tracked": 1451924790,
+            "max": 2818572288,
+            "total": 2286243840,
+            "anon": 2147614720,
+            "file": 123793408
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 904107593,
+            "cert": 22440528,
+            "tracked": 1424624558,
+            "max": 2818572288,
+            "total": 2340528128,
+            "anon": 2140491776,
+            "file": 183111680
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 81.15,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 782044900,
+            "cert": 10904784,
+            "tracked": 1313668883,
+            "max": 2818572288,
+            "total": 2012770304,
+            "anon": 1931976704,
+            "file": 67928064
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 955682360,
+            "cert": 10938576,
+            "tracked": 1503568358,
+            "max": 2818572288,
+            "total": 2378436608,
+            "anon": 2322509824,
+            "file": 42582016
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 969104765,
+            "cert": 10980816,
+            "tracked": 1476340698,
+            "max": 2818572288,
+            "total": 2286354432,
+            "anon": 2208395264,
+            "file": 63660032
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 105.84,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 849076117,
+            "cert": 18085584,
+            "tracked": 1389113712,
+            "max": 2818572288,
+            "total": 2062237696,
+            "anon": 1998667776,
+            "file": 50376704
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1022697647,
+            "cert": 18119376,
+            "tracked": 1578965121,
+            "max": 2818572288,
+            "total": 2438479872,
+            "anon": 2396385280,
+            "file": 29384704
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1036069212,
+            "cert": 18154576,
+            "tracked": 1551764838,
+            "max": 2818572288,
+            "total": 2333487104,
+            "anon": 2281271296,
+            "file": 38449152
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 122.88,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 894078528,
+            "cert": 22905168,
+            "tracked": 1439741001,
+            "max": 2818572288,
+            "total": 2314874880,
+            "anon": 2156130304,
+            "file": 143302656
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1067706746,
+            "cert": 22944592,
+            "tracked": 1629722956,
+            "max": 2818572288,
+            "total": 2558730240,
+            "anon": 2443915264,
+            "file": 99381248
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073733213,
+            "cert": 22968528,
+            "tracked": 1594952146,
+            "max": 2818572288,
+            "total": 2457780224,
+            "anon": 2317312000,
+            "file": 124293120
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 136.83,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 931650991,
+            "cert": 9302480,
+            "tracked": 1461564184,
+            "max": 2818572288,
+            "total": 2424700928,
+            "anon": 2195329024,
+            "file": 211218432
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073738753,
+            "cert": 9327824,
+            "tracked": 1620001331,
+            "max": 2818572288,
+            "total": 2630086656,
+            "anon": 2469101568,
+            "file": 144719872
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073733625,
+            "cert": 9355984,
+            "tracked": 1579145908,
+            "max": 2818572288,
+            "total": 2548178944,
+            "anon": 2344361984,
+            "file": 185876480
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 173.24,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1028760934,
+            "cert": 19701968,
+            "tracked": 1570831759,
+            "max": 2818572288,
+            "total": 2614931456,
+            "anon": 2296897536,
+            "file": 297521152
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073740964,
+            "cert": 19748432,
+            "tracked": 1631932330,
+            "max": 2818572288,
+            "total": 2702569472,
+            "anon": 2500161536,
+            "file": 185241600
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741754,
+            "cert": 19786448,
+            "tracked": 1591267955,
+            "max": 2818572288,
+            "total": 2657480704,
+            "anon": 2367619072,
+            "file": 269139968
+          }
+        }
+      },
+      {
+        "stage": "prepare",
+        "secAfterLimitChange": 199.25,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073736565,
+            "cert": 10048720,
+            "tracked": 1604595448,
+            "max": 2818572288,
+            "total": 2736246784,
+            "anon": 2342068224,
+            "file": 371118080
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741682,
+            "cert": 10088144,
+            "tracked": 1620820226,
+            "max": 2818572288,
+            "total": 2756313088,
+            "anon": 2504122368,
+            "file": 232882176
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073737512,
+            "cert": 10123344,
+            "tracked": 1580043413,
+            "max": 2818572288,
+            "total": 2748735488,
+            "anon": 2377469952,
+            "file": 347856896
+          }
+        }
+      },
+      {
+        "stage": "first",
+        "secAfterLimitChange": 317.08,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073735438,
+            "cert": 2901712,
+            "tracked": 1596341903,
+            "max": 2818572288,
+            "total": 2702405632,
+            "anon": 2345250816,
+            "file": 334376960
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741822,
+            "cert": 2902768,
+            "tracked": 1610326076,
+            "max": 2818572288,
+            "total": 2781769728,
+            "anon": 2544787456,
+            "file": 218701824
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741710,
+            "cert": 2902768,
+            "tracked": 1571690441,
+            "max": 2818572288,
+            "total": 2720714752,
+            "anon": 2374287360,
+            "file": 323612672
+          }
+        }
+      },
+      {
+        "stage": "steadyStart",
+        "secAfterLimitChange": 878.46,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073733839,
+            "cert": 3043216,
+            "tracked": 1596525518,
+            "max": 2818572288,
+            "total": 2640302080,
+            "anon": 2453893120,
+            "file": 168026112
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073739031,
+            "cert": 3043216,
+            "tracked": 1609558343,
+            "max": 2818572288,
+            "total": 2752131072,
+            "anon": 2631204864,
+            "file": 105451520
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741331,
+            "cert": 3043216,
+            "tracked": 1571872072,
+            "max": 2818572288,
+            "total": 2628714496,
+            "anon": 2434342912,
+            "file": 174833664
+          }
+        }
+      },
+      {
+        "stage": "steadyEarly",
+        "secAfterLimitChange": 1267.17,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073726910,
+            "cert": 3194224,
+            "tracked": 1596705977,
+            "max": 2818572288,
+            "total": 2616283136,
+            "anon": 2561114112,
+            "file": 39645184
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073733774,
+            "cert": 3195280,
+            "tracked": 1611331666,
+            "max": 2818572288,
+            "total": 2799951872,
+            "anon": 2750418944,
+            "file": 35999744
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073739456,
+            "cert": 3195280,
+            "tracked": 1572063029,
+            "max": 2818572288,
+            "total": 2598551552,
+            "anon": 2541776896,
+            "file": 40591360
+          }
+        }
+      },
+      {
+        "stage": "beforeChange",
+        "secAfterLimitChange": 1308.9,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741490,
+            "cert": 3097072,
+            "tracked": 1596597165,
+            "max": 2818572288,
+            "total": 2627612672,
+            "anon": 2564825088,
+            "file": 46821376
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073737466,
+            "cert": 3097072,
+            "tracked": 1613275072,
+            "max": 2818572288,
+            "total": 2802360320,
+            "anon": 2764529664,
+            "file": 24141824
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073737723,
+            "cert": 3098128,
+            "tracked": 1571938072,
+            "max": 2818572288,
+            "total": 2610679808,
+            "anon": 2545373184,
+            "file": 49631232
+          }
+        }
+      },
+      {
+        "stage": "afterChange",
+        "secAfterLimitChange": 1326.23,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073738400,
+            "cert": 3187888,
+            "tracked": 1596749811,
+            "max": 3221225472,
+            "total": 2631266304,
+            "anon": 2564886528,
+            "file": 50733056
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741292,
+            "cert": 3188944,
+            "tracked": 1613266991,
+            "max": 3221225472,
+            "total": 2802528256,
+            "anon": 2765123584,
+            "file": 22978560
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073739714,
+            "cert": 3188944,
+            "tracked": 1572096487,
+            "max": 3221225472,
+            "total": 2615496704,
+            "anon": 2545655808,
+            "file": 53547008
+          }
+        }
+      },
+      {
+        "stage": "steadyMiddle",
+        "secAfterLimitChange": 1997.52,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073741647,
+            "cert": 2931280,
+            "tracked": 1596466426,
+            "max": 3221225472,
+            "total": 2858201088,
+            "anon": 2674769920,
+            "file": 164233216
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073740747,
+            "cert": 2931280,
+            "tracked": 1613240097,
+            "max": 3221225472,
+            "total": 3036467200,
+            "anon": 2888052736,
+            "file": 131022848
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073739745,
+            "cert": 2932336,
+            "tracked": 1571807438,
+            "max": 3221225472,
+            "total": 2846486528,
+            "anon": 2653126656,
+            "file": 173101056
+          }
+        }
+      },
+      {
+        "stage": "steadyFourth",
+        "secAfterLimitChange": 2080.46,
+        "nodes": {
+          "db1": {
+            "xcomMax": 1073741824,
+            "xcom": 1073739071,
+            "cert": 3052720,
+            "tracked": 1596618858,
+            "max": 3221225472,
+            "total": 2917687296,
+            "anon": 2777022464,
+            "file": 122507264
+          },
+          "db2": {
+            "xcomMax": 1073741824,
+            "xcom": 1073736105,
+            "cert": 3052720,
+            "tracked": 1613263607,
+            "max": 3221225472,
+            "total": 3146854400,
+            "anon": 2984005632,
+            "file": 145039360
+          },
+          "db3": {
+            "xcomMax": 1073741824,
+            "xcom": 1073734445,
+            "cert": 3052720,
+            "tracked": 1571946642,
+            "max": 3221225472,
+            "total": 2906144768,
+            "anon": 2757181440,
+            "file": 129716224
+          }
+        }
+      }
+    ]
+  }
+}

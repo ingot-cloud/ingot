@@ -22,12 +22,12 @@ Filter 顺序见 [access-protection](../access-protection/SPEC.md)：`BlacklistF
 | 项 | 事实 |
 |---|---|
 | Redis key | `in:gw:vc:pass:{scope}:{token}` |
-| value | 剩余可消费次数（整数） |
+| value | 剩余可消费次数。原子核验正 PTTL 和计数，耗尽后删除。 |
 | TTL | 策略 `passTokenTtlSec`（≥ 1） |
 | 签发 | `POST /vc/image/check` 滑块成功且 Header `In-Vc-Scope` 能 `findByScope` |
 | 消费 scope | 只认请求头 `In-Vc-Scope`，禁止回退 ALWAYS scope 或 `default` |
 | 路径绑定 | 消费前 `matchByScope(path, method, scope)`；不命中则不 DECR、不跳过限流 |
-| Redis 不可用 | 带 scope 的 check fail-closed；消费视为无效 |
+| Redis 不可用 | 带 scope 的检查无法确认写入时拒绝发放。无法确认正剩余期限时消费失败。 |
 
 传输：**请求头**（禁止 query、禁止 `In-Inner-*`）：
 
@@ -81,3 +81,7 @@ Platform：`/platform/security/policy/challenges`；写入校验 scope、类型�
 3. 不写 `CHALLENGE_*` 安全事件。
 4. 前端仓库不在本能力范围；未接 412 拦截的旧登录会失败。
 5. pattern `method` 必须是 `ANY` 或具体动词；前端传 `*` 会导致挑战匹配失败（限流仍可能 429）。
+
+## 验证码存储
+
+短信和邮件验证码验证成功后，原子比较读取的原字节并确认剩余期限为正，再删除该次读取对应的记录。错误答案不续期。自定义 `VCRepository` 须提供原子消费能力。图形挑战和二次证明依照组件的读取顺序分别核销，升级验证组件时须复核调用顺序。发送间隔和启用的短信日额度在同一次检查通过后写入，校验计数首占开启 60 秒窗口。验证码或配额存储异常时不签发通过凭证。

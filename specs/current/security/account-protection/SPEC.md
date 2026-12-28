@@ -1,6 +1,6 @@
 # 账号保护 SPEC
 
-> 记录当前已验收并在线生效的系统事实。
+> ADMIN 由 IAM 负责，APP 由 Member 负责。失败计数与锁定事实按账号保存在各自数据库。
 
 ## 1. 策略配置（`ingot.security.account`）
 
@@ -24,16 +24,16 @@
 
 旧前缀 `ingot.account.*` 已废弃，代码不再读取。
 
-## 2. 策略加载 seam
+## 2. 策略加载
 
-消费侧（`RecordLoginUseCaseService`、`AuthContextSupport`）**只经** `AccountLockoutPolicyLoader.getLockoutPolicy(UserTypeEnum)` 取不可变 `LockoutPolicy` 值对象，不直读 `@ConfigurationProperties`。
+`AccountFailureService`、`AuthContextSupport` 等通过 `AccountLockoutPolicyLoader.getLockoutPolicy(UserTypeEnum)` 获取不可变的 `LockoutPolicy`。
 
 - `LocalAccountLockoutPolicyLoader`：`mode=local` 每次调用即时从 `AccountDomainProperties` 映射，无进程内缓存；Nacos 经 `ConfigurationPropertiesRebinder` 重绑定后下次读取即生效。
 - `CachedAccountLockoutPolicyLoader`（account-adapter）：`mode=remote` 走 `ingot-cache` 链，从全量快照按 `userType` 取行；缺行回落快照第一行（地板单元素）。
 - 缓存名 `account-lockout-policy`；L2 `in:sec:account:policy:snapshot`；LKG `in:sec:account:policy:lkg`。失效域 `SecurityPolicyDomain.ACCOUNT_LOCKOUT`。Actuator `GET /actuator/accountlockoutpolicy`。
 - 安全中心：表 `account_lockout_policy_config`（migration `018`）；Platform `/platform/security/account/lockout-policies`；Inner `/inner/security/account/lockout-policies`；前端契约见 change 内 `PLATFORM-API.md`。
 
-**策略 vs 用户数据分离**：seam 仅覆盖 lockout 策略参数；`fw_security_account_lock_state` 锁定状态与失败计数永远落 DB，不进入 remote/LKG/缓存链。
+分层缓存只保存锁定策略参数。每个账号的失败次数、锁定状态和待锁引用保存在 `fw_security_account_lock_state`，不进入策略缓存或最近成功快照。
 
 ## 3. 数据模型
 
@@ -51,28 +51,16 @@
 
 锁定和事件表分别由账号保护适配器和 MySQL 事件存储模块维护。IAM 与 Member 的完整初始化收录对应定义。历史 009、012、013 脚本按原版本归档。建表入口见[数据库脚本索引](../../../../databases/README.md)。
 
-## 4. 登录事件回调链路
+## 4. 登录事件与自动锁定
 
-```
-Auth 登录成功/失败
-  → LoginEventListener（@Async）
-    → userType=0 (ADMIN) → RemoteIamLoginRecordService → IAM InnerLoginRecordAPI
-    → userType=1 (APP)   → RemoteMemberLoginRecordService → Member InnerLoginRecordAPI
-  → RecordLoginUseCase.recordSuccess / recordFailure（userType 区分）
-    → LockStatePort（incrementFailCount / resetFailCount）
-    → SecurityEventPort（publishEvent）
-    → 达阈值 → LockAccountUseCase.lockAutomatically
-```
+Auth 通过异步监听器向 IAM 或 Member 的内部登录记录入口发送事件。账号缺少直接标识时，接收端按本域支持的登录标识查找。回调的异步边界仍存在，通知到达账号服务前的丢失不由本地补偿重放。
 
-回调特性：
+登录失败与二次确认复用 `AccountFailureService`。可识别的账号在短事务内按账号域与账号 ID 锁定状态，启用策略时按 UTC 核对上次失败和窗口，达到窗口边界先清零再递增。已锁或已有待锁引用不再累计。失败事件可继续登记。二次确认失败先提交计数，再返回原业务错误。计数、事件或意图处理失败不得误报为密码错误。
 
-- **异步**：失败不阻断当次登录响应。
-- **幂等安全**：缺 `userId` 时按 `username` 在对应用户体系查找；查不到静默忽略（防枚举）。
-- **DTO 归属**：IAM / Member 各持 `LoginRecordDTO`。
-
-自动锁定在**本次失败异步回调落库后**生效；当次请求仍返回 bad credentials，下次登录才命中 locked（与 ADMIN 历史行为一致）。
-
-锁定后继续 `recordFailure`：**仍发** `LOGIN_FAILURE`（电平遥测）；**跳过** `incrementFailCount` 与 `lockAutomatically`。
+- IAM 在同一事务登记失败和固定的 LOCK 意图，`fw_security_account_lock_state.pending_auto_lock_id` 引用 `iam_security_mutation`。待锁时阻断新认证。提交后在账号锁外调用 Auth，核对原操作、执行代次、账号版本、引用与截止，再同事务写正式锁、清引用和提交终态。按实际生效的时长从正式锁定时起算。后续提高阈值不能撤销已登记的意图。
+- 执行中断时按原操作恢复。每次至多领取 100 项，租约 60 秒，执行硬截止 120 秒，重试延迟为 2、4、8、16、32 秒并受截止限制。逾期先隔离旧执行者，再按原租户接续意图。策略关闭或不可判定时保留待锁并告警。
+- Member 使用本地事务，不需要 Auth 跨库意图。两库锁表均有待锁列，Member 不用它模拟远程确认。
+- 登录成功在锁内重验状态，不能清除并发形成的正式锁或待锁引用。锁定信号只在正式锁提交后发布。
 
 ## 5. 解锁与失败计数清零
 
@@ -94,7 +82,7 @@ Auth 登录成功/失败
 - `AccountLockTask` 自动注册，扫描 `ingot_member.fw_security_account_lock_state` 过期锁定。
 - 手动锁定/解锁（`BizUserServiceImpl`）经既有 `LockAccountUseCase` / `UnlockAccountUseCase` 落库。
 
-`lockout.enabled=false` 时：不递增失败计数、不自动锁定、不发安全事件（与 ADMIN baseline 一致）。
+`lockout.enabled=false` 关闭新自动锁定。对可识别的未锁账号仍保留失败记账与事件。
 
 ## 8. 状态变更边沿事件
 
@@ -110,31 +98,10 @@ Auth 登录成功/失败
 
 ## 9. Redis 锁定信号与分层拦截
 
-锁定 **transition 成功后** afterCommit 双写 Redis（解锁双删），fail-open：
+正式锁提交后写账号和名称两个快速拦截信号，解锁提交后删除，改名清理旧名称。临时信号到达 `lockedUntil` 失效，永久锁的信号默认 30 天。`in:sec:account:locked:uid:{userType}:{userId}` 和 `in:sec:account:locked:name:{userType}:{username}` 的缺失、过期或 Redis 失败均不能解除数据库锁。
 
-```text
-in:sec:account:locked:uid:{userType}:{userId}
-in:sec:account:locked:name:{userType}:{username}
-```
+BFF 和 Auth 可用名称信号提前拦截。Gateway 的 `AuthContextRelayFilter` 复用已验证的会话身份或按原令牌及 sid 查权威服务。`AccountLockFilter` 取得用户类型与账号后检查 UID 信号，命中返回 403 和 `ACCOUNT_LOCKED`。缺少锁提示时仍执行正常的账本和账号校验。身份不可确认不能靠 Redis 投影放行。
 
-临时锁 TTL 至 `lockedUntil`；永久锁 TTL 默认 30 天（`ingot.security.account.signal.permanent-lock-ttl-days`，配在 `in-security-policy.yml`）。与网关 `in:gw:bl:tmp:*` 命名空间独立。
+## 10. 运维边界
 
-| 层级 | 职责 | 身份来源 |
-|---|---|---|
-| BFF | 加密登录短路（`ingot.security.account.bff`，默认 enabled，配在 `in-service-bff.yml`） | 解密后 username → name key；默认不调 Auth |
-| Gateway | 已认证 API 短路（`ingot.security.account.gateway`，`AccountLockFilter`，配在 `in-service-gateway.yml`） | JWT `i` + OnlineToken/`ut` 补全的 userType → uid key；命中 **403** `ACCOUNT_LOCKED` |
-| Auth | UserDetails 缓存兜底 | name key hit 则跳过 Feign，返回 `locked=true` |
-| IAM/Member 领域层 | 边沿检测、事件、信号写入 | DB `LockStatePort` |
-
-Gateway 瘦身 JWT 通常不含 `ut`：`AuthContextRelayFilter` 用 `jti` 读 `token:jti:{jti}`（OnlineToken.userType）补全；Auth 与 Gateway 须共用同一 Redis。无 JWT / 解析失败 / Redis down / exclude 路径 → **fail-open**。Gateway **不**解析 `/bff/**` body。
-
-`AccountLockSignalPort` 在 account-core 装配（有 `StringRedisTemplate` 用 Redis，否则 NoOp）。账号用例（`UnlockAccountUseCaseService` 等）仅在 classpath 存在 account-adapter 时扫描，避免 BFF/Auth 误装事务依赖。
-
-## 10. 已知限制 / 后续跟踪
-
-1. **`attemptWindowMinutes` 滑动窗口**：已在 L4（[access-protection](../access-protection/README.md)）于 `RecordLoginUseCaseService` 实现；窗口外失败计数归零后再递增。
-2. **V1 单元测试**：`InnerLoginRecordAPI`、`LoginEventListener` 自动化测试待后续补齐（验收以手工集成/regression 为准）。`LocalAccountLockoutPolicyLoader` 已有单元测试。
-3. Gateway 明文 Auth token 路径的 name key 检查未做（生产主路径为 BFF 加密登录 + JWT uid Filter）。
-4. 手动重复锁定不延长 `lockedUntil`；延长需求另开 change。
-5. 安全中心前端页面不在本能力代码仓；管理面契约见 [PLATFORM-API.md](../../../changes/archive/2026/20260825-security-account-lockout-remote/PLATFORM-API.md)。
-6. 生产 Nacos 默认仍为 `mode=local`；切 `remote` 需先执行 migration 018/019。
+重复锁定不延长原锁期限。三组首装模板的策略来源与目标环境实际生效配置须分别核实。存量 IAM、Member 分别先按 [045](../../../../databases/iam/migrations/045_account_security.sql) 和 [001](../../../../databases/member/migrations/001_pending_auto_lock.sql) 扩展结构。存在待锁引用时不可回退到不识别该状态的旧包。

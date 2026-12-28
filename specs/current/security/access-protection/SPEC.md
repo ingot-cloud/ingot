@@ -58,7 +58,7 @@ Actuator：`GET /actuator/securitypolicy`（来源）、`GET /actuator/layeredca
 
 窗口内限流 429 达阈值 → `TempBlockStore.tryBlockFirst`（Redis SETNX）写入临时封禁 → 后续请求 403。
 
-**升级事件边沿**：仅首次占位成功时 `BlacklistEventReporter.report` 一条 `RATE_LIMIT_VIOLATION`；已存在则只刷新 TTL，不上报。同一 key 一次 temp-block 生命周期至多 1 条。去重在 `SentinelBlockHandler` 内完成（同波并发可能已越过 `BlacklistFilter`）。
+首次占位成功时由 `BlacklistEventReporter.report` 登记一次 `RATE_LIMIT_VIOLATION`。同一生效期内重复触发仅可延长到更晚截止，不能以更短策略缩短已有封禁。
 
 ### 1.5 Nacos 地板
 
@@ -106,7 +106,7 @@ Platform：`/platform/security/access/login-failure-policies`（CRUD）；变更
 
 达阈值：**仅临时封禁**，不触发 L2 账号 lockout（D3）。  
 `invalid_client` **不计入** Client 维度（D10）。  
-超阈值 DURABLE（`LOGIN_FAIL_*_EXCEED`）：`tryBlockFirst` 成功才 `reportEvent`；已封禁则只刷新 TTL。
+超阈值事件 `LOGIN_FAIL_*_EXCEED` 同样仅在首次封禁后上报。重复触发按较晚截止续期。
 
 ### 2.4 接线
 
@@ -144,10 +144,9 @@ LOGIN_FAIL_CLIENT_EXCEED, LOGIN_FAIL_ACCOUNT_IP_EXCEED
 
 平台调用 `GET /api/security/platform/security/policy/honeypot-events`，须有 `platform-security:honeypot-event:read` 和有效 ALL 范围。仅返回中心最近 24 小时接收的网关蜜罐命中，按接收时间和主键倒序每页 20 条。首屏不传游标，后续原样传递时间与十进制字符串 ID。字段、错误及路径映射见[查询契约](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)。不提供租户读取、导出或写操作。
 
-## 5. 与 L2 账号保护交叉
+## 5. 账号维度与入口保护
 
-- L4 修复 `RecordLoginUseCaseService`：`attemptWindowMinutes` 滑动窗口重置已上线（见 [account-protection](../account-protection/SPEC.md)）。
-- 账号 lockout 仍由 `ingot.security.account.lockout` 配置，remote 中心化**不在** L4 范围。
+[账号失败计数](../account-protection/SPEC.md)独立于按来源、设备或客户端触发的快速封禁。登录失败和敏感操作二次确认共享账号维度窗口及自动锁定条件。事实存储不可用时不得把内部故障计成密码错误。临时封禁键失效不解除正式账号锁。
 
 ## 6. 已知限制
 

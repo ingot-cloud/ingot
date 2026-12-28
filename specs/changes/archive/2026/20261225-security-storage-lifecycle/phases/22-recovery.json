@@ -1,0 +1,568 @@
+{
+  "lab": "temporary-single-host",
+  "mysql": "8.4.13",
+  "router": "8.4.10",
+  "cutoverUTC": "2026-12-27T13:00:00Z",
+  "preflight": {
+    "platform": {
+      "csrf": 200,
+      "prepare": 200,
+      "publicKey": 200,
+      "singleSubmission": 412,
+      "stop": "challenge_required"
+    },
+    "tenant": {
+      "publicKey": 200,
+      "singleSubmission": null
+    }
+  },
+  "snapshots": {
+    "initialized": {
+      "auth": {
+        "auth_security_binding": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 0
+        },
+        "auth_security_context": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_control": {
+          "rows": 1,
+          "missingTime": 1,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 0
+        },
+        "auth_security_operation": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_outbox": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_scope": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_session": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_signing_key": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_token": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "oauth2_registered_client": {
+          "rows": 2,
+          "missingTime": 2,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        }
+      },
+      "outboxMembers": [
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:47:35.975564Z"
+        },
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:47:36.124516Z"
+        },
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:47:36.298954Z"
+        }
+      ],
+      "iam": {
+        "legacyTable": 0,
+        "currentAccounts": 1,
+        "historySlots": 0,
+        "noChangeTime": 0,
+        "graceState": 0,
+        "unresolved": 0,
+        "historyWithoutAccount": 0
+      },
+      "redis": {
+        "evicted_keys": 0,
+        "maxmemory": 171966464,
+        "maxmemory_policy": "noeviction",
+        "used_memory": 1110160,
+        "alertCount": 0,
+        "matchedFamilies": 0
+      }
+    },
+    "challengeStopped": {
+      "auth": {
+        "auth_security_binding": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 32768
+        },
+        "auth_security_context": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_control": {
+          "rows": 1,
+          "missingTime": 1,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 0
+        },
+        "auth_security_operation": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 98304
+        },
+        "auth_security_outbox": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_scope": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_session": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_signing_key": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_token": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "oauth2_registered_client": {
+          "rows": 2,
+          "missingTime": 2,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        }
+      },
+      "outboxMembers": [
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:53:58.987784Z"
+        },
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:53:59.143275Z"
+        },
+        {
+          "physicalRows": 0,
+          "currentRows": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152,
+          "bytesPerRow": null,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:53:59.316710Z"
+        }
+      ],
+      "iam": {
+        "legacyTable": 0,
+        "currentAccounts": 1,
+        "historySlots": 0,
+        "noChangeTime": 0,
+        "graceState": 0,
+        "unresolved": 0,
+        "historyWithoutAccount": 0
+      },
+      "redis": {
+        "evicted_keys": 0,
+        "maxmemory": 171966464,
+        "maxmemory_policy": "noeviction",
+        "used_memory": 1255408,
+        "alertCount": 0,
+        "matchedFamilies": 0
+      }
+    },
+    "receiptsChecked": {
+      "auth": {
+        "auth_security_binding": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 32768
+        },
+        "auth_security_context": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_control": {
+          "rows": 1,
+          "missingTime": 1,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 0
+        },
+        "auth_security_operation": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 98304
+        },
+        "auth_security_outbox": {
+          "rows": 1001,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 2605056,
+          "indexBytes": 786432
+        },
+        "auth_security_scope": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_session": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        },
+        "auth_security_signing_key": {
+          "rows": 0,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 16384
+        },
+        "auth_security_token": {
+          "rows": 2,
+          "missingTime": 0,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 65536
+        },
+        "oauth2_registered_client": {
+          "rows": 2,
+          "missingTime": 2,
+          "addedPreviousUtcDay": 0,
+          "dataBytes": 16384,
+          "indexBytes": 49152
+        }
+      },
+      "outboxMembers": [
+        {
+          "physicalRows": 1001,
+          "currentRows": 1001,
+          "dataBytes": 2605056,
+          "indexBytes": 786432,
+          "bytesPerRow": 3388.1,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:59:44.838274Z"
+        },
+        {
+          "physicalRows": 1001,
+          "currentRows": 1001,
+          "dataBytes": 2605056,
+          "indexBytes": 786432,
+          "bytesPerRow": 3388.1,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:59:45.033516Z"
+        },
+        {
+          "physicalRows": 1001,
+          "currentRows": 1001,
+          "dataBytes": 2605056,
+          "indexBytes": 786432,
+          "bytesPerRow": 3388.1,
+          "pastLegacyWindow": 0,
+          "addedPreviousUtcDay": 0,
+          "eligibilityVerified": false,
+          "observedAtUtc": "2026-12-27T13:59:45.192754Z"
+        }
+      ],
+      "iam": {
+        "legacyTable": 0,
+        "currentAccounts": 1,
+        "historySlots": 0,
+        "noChangeTime": 0,
+        "graceState": 0,
+        "unresolved": 0,
+        "historyWithoutAccount": 0
+      },
+      "redis": {
+        "evicted_keys": 0,
+        "maxmemory": 171966464,
+        "maxmemory_policy": "noeviction",
+        "used_memory": 1309616,
+        "alertCount": 0,
+        "matchedFamilies": 0
+      }
+    }
+  },
+  "failureDrill": [
+    {
+      "sec": 0.947,
+      "step": "before",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      }
+    },
+    {
+      "sec": 4.849,
+      "step": "loss",
+      "health": {
+        "iam": "n/a:unreachable",
+        "auth": "n/a:503",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "n/a:503"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 9.315,
+      "step": "loss",
+      "health": {
+        "iam": "n/a:unreachable",
+        "auth": "n/a:unreachable",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "n/a:unreachable"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 13.194,
+      "step": "loss",
+      "health": {
+        "iam": "n/a:unreachable",
+        "auth": "n/a:unreachable",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "n/a:unreachable"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 17.068,
+      "step": "loss",
+      "health": {
+        "iam": "n/a:unreachable",
+        "auth": "n/a:unreachable",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "n/a:unreachable"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 20.953,
+      "step": "loss",
+      "health": {
+        "iam": "n/a:unreachable",
+        "auth": "n/a:unreachable",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "n/a:unreachable"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 23.644,
+      "step": "loss",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      },
+      "routerWritable": false
+    },
+    {
+      "sec": 24.546,
+      "step": "loss",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      },
+      "routerWritable": true
+    },
+    {
+      "sec": 24.546,
+      "step": "healthy",
+      "delayMs": 23599
+    },
+    {
+      "sec": 31.873,
+      "step": "rejoined",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      },
+      "consistentMembers": 3
+    },
+    {
+      "sec": 34.972,
+      "step": "redis_paused",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "n/a:unreachable",
+        "bff": "n/a:unreachable",
+        "security": "n/a:unreachable"
+      }
+    },
+    {
+      "sec": 40.989,
+      "step": "redis_paused",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "n/a:unreachable",
+        "bff": "n/a:unreachable",
+        "security": "n/a:unreachable"
+      }
+    },
+    {
+      "sec": 41.049,
+      "step": "redis_restored",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      }
+    },
+    {
+      "sec": 42.027,
+      "step": "auth_stopped",
+      "health": {
+        "iam": "UP",
+        "auth": "n/a:unreachable",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      }
+    },
+    {
+      "sec": 54.615,
+      "step": "auth_restarted",
+      "health": {
+        "iam": "UP",
+        "auth": "UP",
+        "gateway": "UP",
+        "bff": "UP",
+        "security": "UP"
+      }
+    }
+  ]
+}

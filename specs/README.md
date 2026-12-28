@@ -204,6 +204,10 @@ current/<domain>/<capability>/
 
 已归档（2026）：
 
+### 2026-12-28 归档
+
+- [安全数据模型精简与存储生命周期治理](./changes/archive/2026/20261225-security-storage-lifecycle/README.md)（completed，首装与隔离功能验收）。[联合验证](./changes/archive/2026/20261225-security-storage-lifecycle/phases/24-final.md) · [账本基线](./current/security/session-ledger/SPEC.md) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#storage-lifecycle)
+
 ### 2026-12-22 归档
 
 - [默认文件服务与平台文件中心](./changes/archive/2026/20261222-framework-file-defaults/README.md)（completed，本机 DEV 与双站功能验收通过）。[当前基线](./current/framework/file-center/README.md) · [验收记录](./changes/archive/2026/20261222-framework-file-defaults/TASKS.md)

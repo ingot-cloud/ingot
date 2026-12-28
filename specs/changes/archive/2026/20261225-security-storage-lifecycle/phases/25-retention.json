@@ -1,0 +1,537 @@
+{
+  "original": {
+    "1": {
+      "rounds": [
+        {
+          "round": 0,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 299,
+          "dueLeft": 1,
+          "elapsedUs": 97272
+        },
+        {
+          "round": 1,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 1,
+          "elapsedUs": 91384
+        },
+        {
+          "round": 2,
+          "workers": 2,
+          "rate": 5,
+          "deleted": 200,
+          "dueLeft": 101,
+          "elapsedUs": 71099
+        },
+        {
+          "round": 3,
+          "workers": 2,
+          "rate": 10,
+          "deleted": 200,
+          "dueLeft": 501,
+          "elapsedUs": 79929
+        },
+        {
+          "round": 4,
+          "workers": 3,
+          "rate": 20,
+          "deleted": 300,
+          "dueLeft": 1401,
+          "elapsedUs": 88824
+        },
+        {
+          "round": 5,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 1101,
+          "elapsedUs": 71996
+        },
+        {
+          "round": 6,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 801,
+          "elapsedUs": 70195
+        },
+        {
+          "round": 7,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 501,
+          "elapsedUs": 83809
+        },
+        {
+          "round": 8,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 201,
+          "elapsedUs": 73219
+        },
+        {
+          "round": 9,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 201,
+          "dueLeft": 0,
+          "elapsedUs": 79303
+        }
+      ]
+    }
+  },
+  "single": {
+    "1": {
+      "rounds": [
+        {
+          "round": 0,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 299,
+          "dueLeft": 1,
+          "elapsedUs": 108862
+        },
+        {
+          "round": 1,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 1,
+          "elapsedUs": 91182
+        },
+        {
+          "round": 2,
+          "workers": 2,
+          "rate": 5,
+          "deleted": 200,
+          "dueLeft": 101,
+          "elapsedUs": 79773
+        },
+        {
+          "round": 3,
+          "workers": 2,
+          "rate": 10,
+          "deleted": 200,
+          "dueLeft": 501,
+          "elapsedUs": 84631
+        },
+        {
+          "round": 4,
+          "workers": 3,
+          "rate": 20,
+          "deleted": 300,
+          "dueLeft": 1401,
+          "elapsedUs": 71545
+        },
+        {
+          "round": 5,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 1101,
+          "elapsedUs": 83817
+        },
+        {
+          "round": 6,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 801,
+          "elapsedUs": 83159
+        },
+        {
+          "round": 7,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 501,
+          "elapsedUs": 76177
+        },
+        {
+          "round": 8,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 201,
+          "elapsedUs": 90624
+        },
+        {
+          "round": 9,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 201,
+          "dueLeft": 0,
+          "elapsedUs": 64572
+        }
+      ],
+      "read": {
+        "reads": 4812,
+        "p95Us": 9636,
+        "maxUs": 106540
+      },
+      "done": {
+        "standalone": true,
+        "protected": 2
+      }
+    },
+    "6": {
+      "rounds": [
+        {
+          "round": 0,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 64126
+        },
+        {
+          "round": 1,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 87266
+        },
+        {
+          "round": 2,
+          "workers": 2,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 91375
+        },
+        {
+          "round": 3,
+          "workers": 2,
+          "rate": 10,
+          "deleted": 600,
+          "dueLeft": 0,
+          "elapsedUs": 143308
+        },
+        {
+          "round": 4,
+          "workers": 3,
+          "rate": 20,
+          "deleted": 1200,
+          "dueLeft": 0,
+          "elapsedUs": 169404
+        }
+      ],
+      "read": {
+        "reads": 2136,
+        "p95Us": 9383,
+        "maxUs": 29474
+      },
+      "done": {
+        "standalone": true,
+        "protected": 2
+      }
+    },
+    "singleClock": [
+      {
+        "round": 0,
+        "tokens": 100,
+        "receipts": 99,
+        "dueLeft": 101,
+        "elapsedUs": 54413
+      },
+      {
+        "round": 1,
+        "tokens": 100,
+        "receipts": 100,
+        "dueLeft": 21,
+        "elapsedUs": 98759
+      },
+      {
+        "round": 2,
+        "tokens": 70,
+        "receipts": 71,
+        "dueLeft": 0,
+        "elapsedUs": 74880
+      },
+      {
+        "round": 3,
+        "tokens": 60,
+        "receipts": 60,
+        "dueLeft": 0,
+        "elapsedUs": 68300
+      },
+      {
+        "round": 4,
+        "tokens": 60,
+        "receipts": 60,
+        "dueLeft": 0,
+        "elapsedUs": 84078
+      },
+      {
+        "round": 5,
+        "tokens": 60,
+        "receipts": 60,
+        "dueLeft": 0,
+        "elapsedUs": 67638
+      },
+      {
+        "foreground": 2670
+      }
+    ],
+    "observed": {
+      "samples": 218,
+      "maxGapMs": 5010,
+      "nodes": {
+        "database": {
+          "Threads_runningMax": 3,
+          "Threads_connectedMax": 5,
+          "Innodb_row_lock_waitsDelta": 0,
+          "Created_tmp_disk_tablesDelta": 0,
+          "anonMiBMax": 658.2,
+          "intervalCoresMax": 0.091
+        }
+      }
+    },
+    "fixedArrivals": [
+      {
+        "workers": 2,
+        "batches": 6,
+        "due": 1300,
+        "left": 100,
+        "elapsedUs": 311401
+      },
+      {
+        "workers": 2,
+        "batches": 7,
+        "due": 1300,
+        "left": 0,
+        "elapsedUs": 237058
+      },
+      {
+        "workers": 1,
+        "batches": 10,
+        "due": 1300,
+        "left": 300,
+        "elapsedUs": 274543
+      }
+    ]
+  },
+  "routerGroup": {
+    "1": {
+      "rounds": [
+        {
+          "round": 0,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 299,
+          "dueLeft": 1,
+          "elapsedUs": 136371
+        },
+        {
+          "round": 1,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 1,
+          "elapsedUs": 114044
+        },
+        {
+          "round": 2,
+          "workers": 2,
+          "rate": 5,
+          "deleted": 200,
+          "dueLeft": 101,
+          "elapsedUs": 91684
+        },
+        {
+          "round": 3,
+          "workers": 2,
+          "rate": 10,
+          "deleted": 200,
+          "dueLeft": 501,
+          "elapsedUs": 93920
+        },
+        {
+          "round": 4,
+          "workers": 3,
+          "rate": 20,
+          "deleted": 300,
+          "dueLeft": 1401,
+          "elapsedUs": 97333
+        },
+        {
+          "round": 5,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 1101,
+          "elapsedUs": 90001
+        },
+        {
+          "round": 6,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 801,
+          "elapsedUs": 108071
+        },
+        {
+          "round": 7,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 501,
+          "elapsedUs": 99519
+        },
+        {
+          "round": 8,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 300,
+          "dueLeft": 201,
+          "elapsedUs": 93017
+        },
+        {
+          "round": 9,
+          "workers": 3,
+          "rate": 0,
+          "deleted": 201,
+          "dueLeft": 0,
+          "elapsedUs": 99704
+        }
+      ],
+      "read": {
+        "reads": 4609,
+        "p95Us": 15269,
+        "maxUs": 37462
+      },
+      "done": {
+        "standalone": false,
+        "protected": 2
+      }
+    },
+    "6": {
+      "rounds": [
+        {
+          "round": 0,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 100592
+        },
+        {
+          "round": 1,
+          "workers": 3,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 110485
+        },
+        {
+          "round": 2,
+          "workers": 2,
+          "rate": 5,
+          "deleted": 300,
+          "dueLeft": 0,
+          "elapsedUs": 141691
+        },
+        {
+          "round": 3,
+          "workers": 2,
+          "rate": 10,
+          "deleted": 600,
+          "dueLeft": 0,
+          "elapsedUs": 176159
+        },
+        {
+          "round": 4,
+          "workers": 3,
+          "rate": 20,
+          "deleted": 1200,
+          "dueLeft": 0,
+          "elapsedUs": 244178
+        }
+      ],
+      "read": {
+        "reads": 2093,
+        "p95Us": 14539,
+        "maxUs": 37814
+      },
+      "done": {
+        "standalone": false,
+        "protected": 2
+      }
+    },
+    "observed": {
+      "samples": 159,
+      "maxGapMs": 5010,
+      "nodes": {
+        "db1": {
+          "Threads_runningMax": 5,
+          "Threads_connectedMax": 9,
+          "Innodb_row_lock_waitsDelta": 0,
+          "Created_tmp_disk_tablesDelta": 0,
+          "role": "PRIMARY",
+          "applyPeak": 0,
+          "certifyPeak": 0,
+          "newConflicts": 0,
+          "anonMiBMax": 1473.2,
+          "intervalCoresMax": 0.138
+        },
+        "db2": {
+          "Threads_runningMax": 4,
+          "Threads_connectedMax": 3,
+          "Innodb_row_lock_waitsDelta": 0,
+          "Created_tmp_disk_tablesDelta": 0,
+          "role": "SECONDARY",
+          "applyPeak": 0,
+          "certifyPeak": 1,
+          "newConflicts": 0,
+          "anonMiBMax": 1278.8,
+          "intervalCoresMax": 0.084
+        },
+        "db3": {
+          "Threads_runningMax": 4,
+          "Threads_connectedMax": 3,
+          "Innodb_row_lock_waitsDelta": 0,
+          "Created_tmp_disk_tablesDelta": 0,
+          "role": "SECONDARY",
+          "applyPeak": 0,
+          "certifyPeak": 0,
+          "newConflicts": 0,
+          "anonMiBMax": 1307.0,
+          "intervalCoresMax": 0.084
+        },
+        "router": {
+          "anonMiBMax": 31.6,
+          "intervalCoresMax": 0.115
+        }
+      }
+    },
+    "fixedArrivals": [
+      {
+        "workers": 2,
+        "batches": 6,
+        "due": 1300,
+        "left": 100,
+        "elapsedUs": 429907
+      },
+      {
+        "workers": 2,
+        "batches": 7,
+        "due": 1300,
+        "left": 0,
+        "elapsedUs": 376947
+      },
+      {
+        "workers": 1,
+        "batches": 10,
+        "due": 1300,
+        "left": 300,
+        "elapsedUs": 411582
+      }
+    ]
+  }
+}

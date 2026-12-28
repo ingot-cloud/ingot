@@ -1,0 +1,53 @@
+{
+  "scope": "Local JDK 21 bootJar outputs used for development verification. No target site or published release.",
+  "artifacts": {
+    "audit": {
+      "artifact": "ingot-audit-service-2.0.0.jar",
+      "sizeBytes": 54875686,
+      "sha256": "e37e7016276518d86e77512555a4259d8486e6c476384a5adbca7a2378d99703",
+      "entry": "com.ingot.cloud.audit.InAuditApplication"
+    },
+    "auth": {
+      "artifact": "ingot-auth-provider-2.0.0.jar",
+      "sizeBytes": 114232264,
+      "sha256": "1b63d709d8bb7a16d89a9fe7c20bf8d4537eb2eb19685afd0a1dbfac6b1ee184",
+      "entry": "com.ingot.cloud.auth.InAuthApplication"
+    },
+    "bff": {
+      "artifact": "ingot-bff-2.0.0.jar",
+      "sizeBytes": 108774352,
+      "sha256": "c05691bf86d433870579b593ec2dc8624b9476fb1f4553b0a9b7913a75da8967",
+      "entry": "com.ingot.cloud.bff.InBffApplication"
+    },
+    "file": {
+      "artifact": "ingot-file-provider-2.0.0.jar",
+      "sizeBytes": 123605042,
+      "sha256": "a8fc309a9f2bd92732125fa15cc3ef183c78c50d436d6ce0169750eacedced87",
+      "entry": "com.ingot.cloud.file.InFileApplication"
+    },
+    "gateway": {
+      "artifact": "ingot-gateway-2.0.0.jar",
+      "sizeBytes": 118409174,
+      "sha256": "17f8d2ea8c4460bd6081d21d94c0b4d40f1bac8a16fcd5d363ed236cdbcb03cf",
+      "entry": "com.ingot.cloud.gateway.InGatewayApplication"
+    },
+    "iam": {
+      "artifact": "ingot-iam-provider-2.0.0.jar",
+      "sizeBytes": 144133161,
+      "sha256": "4e56a724c8468dc0e3e2efdeb68dc811841883e2876abc83d83b097558581d41",
+      "entry": "com.ingot.cloud.iam.InIamApplication"
+    },
+    "member": {
+      "artifact": "ingot-member-provider-2.0.0.jar",
+      "sizeBytes": 120188464,
+      "sha256": "0221d2083f165959bf134131f89817e0a2bc466dd3325e71915e9e5bbbd5f7fb",
+      "entry": "com.ingot.cloud.member.InMemberApplication"
+    },
+    "security": {
+      "artifact": "ingot-security-provider-2.0.0.jar",
+      "sizeBytes": 112883436,
+      "sha256": "f4545a3487d93f60478e07129fa50456c482b9e75de27eca9bc2a58993f0c313",
+      "entry": "com.ingot.cloud.security.InSecurityApplication"
+    }
+  }
+}

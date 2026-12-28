@@ -1,0 +1,1314 @@
+{
+  "singleBase": {
+    "mysql": null,
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 36,
+          "maxWaiters": 10,
+          "maxHeapMiB": 108,
+          "medianGcMs": 77
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 6,
+          "maxActive": 22,
+          "maxWaiters": 0,
+          "maxHeapMiB": 118,
+          "medianGcMs": 40.5
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 12,
+          "maxWaiters": 0,
+          "maxHeapMiB": 116,
+          "medianGcMs": 37
+        }
+      ]
+    }
+  },
+  "single3": {
+    "mysql": {
+      "peakThreads": 8,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 2077
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 10,
+          "maxWaiters": 1,
+          "maxHeapMiB": 128,
+          "medianGcMs": 24
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 6,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 34.5
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 37
+        }
+      ]
+    }
+  },
+  "single6": {
+    "mysql": {
+      "peakThreads": 9,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 698
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 13,
+          "maxWaiters": 2,
+          "maxHeapMiB": 121,
+          "medianGcMs": 34
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 6,
+          "maxActive": 11,
+          "maxWaiters": 0,
+          "maxHeapMiB": 119,
+          "medianGcMs": 30.5
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 12,
+          "maxWaiters": 0,
+          "maxHeapMiB": 119,
+          "medianGcMs": 34
+        }
+      ]
+    }
+  },
+  "multiBase": {
+    "mysql": {
+      "peakThreads": 39,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 0,
+      "mixedSeconds": 1778,
+      "cores": 3.93,
+      "medMemMiB": 2760.68,
+      "peakThreadsMixed": 9,
+      "tempDiskMixed": 0,
+      "dbReadsMixed": 824,
+      "pairsMixed": 0,
+      "lockWaits": 0
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 27,
+          "maxWaiters": 17,
+          "maxHeapMiB": 98,
+          "medianGcMs": 26
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 27,
+          "maxWaiters": 20,
+          "maxHeapMiB": 124,
+          "medianGcMs": 26
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 26,
+          "maxWaiters": 22,
+          "maxHeapMiB": 131,
+          "medianGcMs": 14
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 27,
+          "maxWaiters": 7,
+          "maxHeapMiB": 128,
+          "medianGcMs": 38
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 27,
+          "maxWaiters": 4,
+          "maxHeapMiB": 139,
+          "medianGcMs": 35
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 27,
+          "maxWaiters": 6,
+          "maxHeapMiB": 128,
+          "medianGcMs": 38
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 25,
+          "maxActive": 20,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 14
+        },
+        {
+          "node": 1,
+          "samples": 25,
+          "maxActive": 22,
+          "maxWaiters": 1,
+          "maxHeapMiB": 153,
+          "medianGcMs": 10
+        },
+        {
+          "node": 2,
+          "samples": 25,
+          "maxActive": 20,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 14
+        }
+      ],
+      "mixed": [
+        {
+          "node": 0,
+          "samples": 361,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 132,
+          "medianGcMs": 12,
+          "firstHeapMiB": 94.5,
+          "firstGcMs": 12.0,
+          "lastHeapMiB": 95.5,
+          "lastGcMs": 13.0
+        },
+        {
+          "node": 1,
+          "samples": 361,
+          "maxActive": 4,
+          "maxWaiters": 1,
+          "maxHeapMiB": 157,
+          "medianGcMs": 9,
+          "firstHeapMiB": 121.0,
+          "firstGcMs": 9.0,
+          "lastHeapMiB": 108.5,
+          "lastGcMs": 9.0
+        },
+        {
+          "node": 2,
+          "samples": 361,
+          "maxActive": 4,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 12,
+          "firstHeapMiB": 96.5,
+          "firstGcMs": 13.0,
+          "lastHeapMiB": 94.5,
+          "lastGcMs": 12.0
+        }
+      ]
+    }
+  },
+  "test4": {
+    "mysql": {
+      "peakThreads": 17,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 0
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 16,
+          "maxWaiters": 6,
+          "maxHeapMiB": 122,
+          "medianGcMs": 32
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 17,
+          "maxWaiters": 5,
+          "maxHeapMiB": 129,
+          "medianGcMs": 23
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 16,
+          "maxWaiters": 5,
+          "maxHeapMiB": 105,
+          "medianGcMs": 30
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 15,
+          "maxWaiters": 0,
+          "maxHeapMiB": 132,
+          "medianGcMs": 28
+        },
+        {
+          "node": 1,
+          "samples": 7,
+          "maxActive": 16,
+          "maxWaiters": 0,
+          "maxHeapMiB": 113,
+          "medianGcMs": 26
+        },
+        {
+          "node": 2,
+          "samples": 7,
+          "maxActive": 15,
+          "maxWaiters": 0,
+          "maxHeapMiB": 88,
+          "medianGcMs": 26
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 119,
+          "medianGcMs": 13
+        },
+        {
+          "node": 1,
+          "samples": 7,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 14
+        },
+        {
+          "node": 2,
+          "samples": 7,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 11
+        }
+      ]
+    }
+  },
+  "test6": {
+    "mysql": {
+      "peakThreads": 21,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 0
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 19,
+          "maxWaiters": 5,
+          "maxHeapMiB": 122,
+          "medianGcMs": 26
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 20,
+          "maxWaiters": 6,
+          "maxHeapMiB": 127,
+          "medianGcMs": 22
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 19,
+          "maxWaiters": 7,
+          "maxHeapMiB": 128,
+          "medianGcMs": 25
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 21,
+          "maxWaiters": 3,
+          "maxHeapMiB": 133,
+          "medianGcMs": 33
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 19,
+          "maxWaiters": 3,
+          "maxHeapMiB": 130,
+          "medianGcMs": 32
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 19,
+          "maxWaiters": 4,
+          "maxHeapMiB": 126,
+          "medianGcMs": 31
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 17,
+          "maxWaiters": 0,
+          "maxHeapMiB": 132,
+          "medianGcMs": 14
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 14,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 13
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 14,
+          "maxWaiters": 0,
+          "maxHeapMiB": 119,
+          "medianGcMs": 14
+        }
+      ]
+    }
+  },
+  "pair4": {
+    "mysql": {
+      "peakThreads": 16,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 444
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 18,
+          "maxWaiters": 7,
+          "maxHeapMiB": 122,
+          "medianGcMs": 29
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 17,
+          "maxWaiters": 8,
+          "maxHeapMiB": 126,
+          "medianGcMs": 26
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 20,
+          "maxWaiters": 5,
+          "maxHeapMiB": 122,
+          "medianGcMs": 26
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 13,
+          "maxWaiters": 0,
+          "maxHeapMiB": 133,
+          "medianGcMs": 14.0
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 13,
+          "maxWaiters": 0,
+          "maxHeapMiB": 126,
+          "medianGcMs": 19.0
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 13,
+          "maxWaiters": 0,
+          "maxHeapMiB": 122,
+          "medianGcMs": 14.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 120,
+          "medianGcMs": 11
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 123,
+          "medianGcMs": 11
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 126,
+          "medianGcMs": 11
+        }
+      ]
+    }
+  },
+  "pair3": {
+    "mysql": {
+      "peakThreads": 13,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 422
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 4,
+          "maxHeapMiB": 120,
+          "medianGcMs": 32
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 12,
+          "maxWaiters": 4,
+          "maxHeapMiB": 130,
+          "medianGcMs": 21
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 13,
+          "maxWaiters": 5,
+          "maxHeapMiB": 119,
+          "medianGcMs": 26
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 128,
+          "medianGcMs": 14.0
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 126,
+          "medianGcMs": 14.5
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 107,
+          "medianGcMs": 13.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 123,
+          "medianGcMs": 11
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 128,
+          "medianGcMs": 11
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 11
+        }
+      ]
+    }
+  },
+  "skew3": {
+    "mysql": {
+      "peakThreads": 9,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 2619
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 11,
+          "maxWaiters": 4,
+          "maxHeapMiB": 120,
+          "medianGcMs": 15
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 3
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 3
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 25.0
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 125,
+          "medianGcMs": 4.0
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 126,
+          "medianGcMs": 4.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 8,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 43.5
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 2.5
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 3.0
+        }
+      ],
+      "mixed": [
+        {
+          "node": 0,
+          "samples": 19,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 40
+        },
+        {
+          "node": 1,
+          "samples": 19,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 117,
+          "medianGcMs": 3
+        },
+        {
+          "node": 2,
+          "samples": 19,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 128,
+          "medianGcMs": 2
+        }
+      ]
+    }
+  },
+  "skewSplit": {
+    "mysql": {
+      "peakThreads": 10,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 2543
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 10,
+          "maxWaiters": 2,
+          "maxHeapMiB": 127,
+          "medianGcMs": 14
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 134,
+          "medianGcMs": 3
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 3
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 128,
+          "medianGcMs": 24.5
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 136,
+          "medianGcMs": 3.5
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 132,
+          "medianGcMs": 4.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 8,
+          "maxWaiters": 0,
+          "maxHeapMiB": 115,
+          "medianGcMs": 27.0
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 3.0
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 1,
+          "maxWaiters": 0,
+          "maxHeapMiB": 98,
+          "medianGcMs": 2.5
+        }
+      ],
+      "mixed": [
+        {
+          "node": 0,
+          "samples": 19,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 25
+        },
+        {
+          "node": 1,
+          "samples": 19,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 135,
+          "medianGcMs": 3
+        },
+        {
+          "node": 2,
+          "samples": 19,
+          "maxActive": 2,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 3
+        }
+      ]
+    }
+  },
+  "druid12": {
+    "mysql": null,
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 27,
+          "maxWaiters": 15,
+          "maxHeapMiB": 146,
+          "medianGcMs": 38
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 25,
+          "maxWaiters": 16,
+          "maxHeapMiB": 141,
+          "medianGcMs": 25
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 27,
+          "maxWaiters": 15,
+          "maxHeapMiB": 83,
+          "medianGcMs": 25
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 27,
+          "maxWaiters": 9,
+          "maxHeapMiB": 145,
+          "medianGcMs": 39
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 28,
+          "maxWaiters": 13,
+          "maxHeapMiB": 159,
+          "medianGcMs": 35
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 28,
+          "maxWaiters": 14,
+          "maxHeapMiB": 131,
+          "medianGcMs": 50
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 22,
+          "maxWaiters": 0,
+          "maxHeapMiB": 142,
+          "medianGcMs": 11
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 22,
+          "maxWaiters": 0,
+          "maxHeapMiB": 159,
+          "medianGcMs": 10
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 23,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 17
+        }
+      ]
+    }
+  },
+  "druid3": {
+    "mysql": {
+      "peakThreads": 12,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 535
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 4,
+          "maxHeapMiB": 125,
+          "medianGcMs": 29
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 5,
+          "maxHeapMiB": 152,
+          "medianGcMs": 34
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 5,
+          "maxHeapMiB": 149,
+          "medianGcMs": 28
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 13,
+          "maxWaiters": 1,
+          "maxHeapMiB": 156,
+          "medianGcMs": 11.5
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 13,
+          "maxWaiters": 0,
+          "maxHeapMiB": 124,
+          "medianGcMs": 15.5
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 11,
+          "maxWaiters": 0,
+          "maxHeapMiB": 102,
+          "medianGcMs": 12.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 137,
+          "medianGcMs": 3.0
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 13.0
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 141,
+          "medianGcMs": 3.5
+        }
+      ],
+      "varying": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 154,
+          "medianGcMs": 3
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 19
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 10,
+          "maxWaiters": 0,
+          "maxHeapMiB": 151,
+          "medianGcMs": 3
+        }
+      ]
+    }
+  },
+  "multiFinal": {
+    "mysql": {
+      "peakThreads": 13,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 492,
+      "mixedSeconds": 1774,
+      "cores": 3.87,
+      "medMemMiB": 1670.45,
+      "peakThreadsMixed": 10,
+      "tempDiskMixed": 0,
+      "dbReadsMixed": 835,
+      "pairsMixed": 0,
+      "lockWaits": 0
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 12,
+          "maxWaiters": 4,
+          "maxHeapMiB": 126,
+          "medianGcMs": 23
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 13,
+          "maxWaiters": 4,
+          "maxHeapMiB": 116,
+          "medianGcMs": 24
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 12,
+          "maxWaiters": 4,
+          "maxHeapMiB": 125,
+          "medianGcMs": 32
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 24,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 12.0
+        },
+        {
+          "node": 1,
+          "samples": 24,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 106,
+          "medianGcMs": 12.0
+        },
+        {
+          "node": 2,
+          "samples": 24,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 12.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 24,
+          "maxActive": 6,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 11.0
+        },
+        {
+          "node": 1,
+          "samples": 24,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 11.0
+        },
+        {
+          "node": 2,
+          "samples": 24,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 11.0
+        }
+      ],
+      "mixed": [
+        {
+          "node": 0,
+          "samples": 360,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 11.0,
+          "firstHeapMiB": 93.5,
+          "firstGcMs": 11.0,
+          "lastHeapMiB": 91.0,
+          "lastGcMs": 11.0
+        },
+        {
+          "node": 1,
+          "samples": 360,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 11.0,
+          "firstHeapMiB": 93.5,
+          "firstGcMs": 11.0,
+          "lastHeapMiB": 82.5,
+          "lastGcMs": 11.0
+        },
+        {
+          "node": 2,
+          "samples": 360,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 11.0,
+          "firstHeapMiB": 95.5,
+          "firstGcMs": 11.0,
+          "lastHeapMiB": 91.0,
+          "lastGcMs": 11.0
+        }
+      ]
+    }
+  },
+  "default3": {
+    "mysql": {
+      "peakThreads": 20,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 433
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 23,
+          "maxWaiters": 10,
+          "maxHeapMiB": 127,
+          "medianGcMs": 29
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 22,
+          "maxWaiters": 7,
+          "maxHeapMiB": 123,
+          "medianGcMs": 19
+        },
+        {
+          "node": 2,
+          "samples": 5,
+          "maxActive": 22,
+          "maxWaiters": 8,
+          "maxHeapMiB": 119,
+          "medianGcMs": 37
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 12,
+          "maxActive": 20,
+          "maxWaiters": 1,
+          "maxHeapMiB": 130,
+          "medianGcMs": 15.5
+        },
+        {
+          "node": 1,
+          "samples": 12,
+          "maxActive": 20,
+          "maxWaiters": 0,
+          "maxHeapMiB": 120,
+          "medianGcMs": 12.5
+        },
+        {
+          "node": 2,
+          "samples": 12,
+          "maxActive": 21,
+          "maxWaiters": 2,
+          "maxHeapMiB": 128,
+          "medianGcMs": 13.5
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 13,
+          "maxActive": 4,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 11
+        },
+        {
+          "node": 1,
+          "samples": 13,
+          "maxActive": 4,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 12
+        },
+        {
+          "node": 2,
+          "samples": 13,
+          "maxActive": 5,
+          "maxWaiters": 0,
+          "maxHeapMiB": 130,
+          "medianGcMs": 11
+        }
+      ]
+    }
+  },
+  "two4": {
+    "mysql": {
+      "peakThreads": 11,
+      "maxTempDisk": 0,
+      "digestLost": 0,
+      "maxPairsSeen": 357
+    },
+    "processes": {
+      "initial": [
+        {
+          "node": 0,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 2,
+          "maxHeapMiB": 132,
+          "medianGcMs": 30
+        },
+        {
+          "node": 1,
+          "samples": 5,
+          "maxActive": 14,
+          "maxWaiters": 2,
+          "maxHeapMiB": 80,
+          "medianGcMs": 23
+        }
+      ],
+      "search-wide": [
+        {
+          "node": 0,
+          "samples": 6,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 17.0
+        },
+        {
+          "node": 1,
+          "samples": 6,
+          "maxActive": 9,
+          "maxWaiters": 0,
+          "maxHeapMiB": 131,
+          "medianGcMs": 18.0
+        }
+      ],
+      "scope-half": [
+        {
+          "node": 0,
+          "samples": 7,
+          "maxActive": 6,
+          "maxWaiters": 0,
+          "maxHeapMiB": 127,
+          "medianGcMs": 16
+        },
+        {
+          "node": 1,
+          "samples": 7,
+          "maxActive": 6,
+          "maxWaiters": 0,
+          "maxHeapMiB": 129,
+          "medianGcMs": 17
+        }
+      ]
+    }
+  }
+}

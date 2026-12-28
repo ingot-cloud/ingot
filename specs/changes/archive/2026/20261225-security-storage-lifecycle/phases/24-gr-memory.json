@@ -1,0 +1,1227 @@
+{
+  "adjusted": [
+    {
+      "node": "db1",
+      "role": "SECONDARY",
+      "sampleCount": 950,
+      "measuredCount": 852,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 2332.51,
+          "file": 225.48,
+          "mem": 2573.92,
+          "samples": 60
+        },
+        "300": {
+          "anon": 2337.73,
+          "file": 207.23,
+          "mem": 2563.19,
+          "samples": 60
+        },
+        "600": {
+          "anon": 2438.4,
+          "file": 22.89,
+          "mem": 2476.15,
+          "samples": 60
+        },
+        "900": {
+          "anon": 2445.24,
+          "file": 53.09,
+          "mem": 2514.58,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 2544.71,
+          "file": 110.4,
+          "mem": 2672.08,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 2548.68,
+          "file": 146.58,
+          "mem": 2717.59,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 2648.95,
+          "file": 94.87,
+          "mem": 2760.61,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 2649.22,
+          "file": 59.06,
+          "mem": 2724.2,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 2649.0,
+          "file": 33.1,
+          "mem": 2697.45,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 2649.0,
+          "file": 67.37,
+          "mem": 2733.09,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 2649.0,
+          "file": 104.83,
+          "mem": 2770.63,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 2649.01,
+          "file": 38.88,
+          "mem": 2702.44,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 2649.26,
+          "file": 91.35,
+          "mem": 2756.91,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 2649.02,
+          "file": 93.21,
+          "mem": 2760.2,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 2649.27,
+          "file": 97.33,
+          "mem": 2764.56,
+          "samples": 12
+        }
+      },
+      "over36MiB": [
+        [
+          555,
+          "fresh-0",
+          94.77
+        ],
+        [
+          1115,
+          "steady",
+          96.36
+        ],
+        [
+          1686,
+          "steady",
+          102.47
+        ],
+        [
+          2251,
+          "steady",
+          96.66
+        ]
+      ],
+      "peakAnonMiB": 2649.39,
+      "peakFileMiB": 341.64
+    },
+    {
+      "node": "db2",
+      "role": "PRIMARY",
+      "sampleCount": 950,
+      "measuredCount": 852,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 2491.99,
+          "file": 142.24,
+          "mem": 2649.7,
+          "samples": 60
+        },
+        "300": {
+          "anon": 2503.3,
+          "file": 127.29,
+          "mem": 2646.79,
+          "samples": 60
+        },
+        "600": {
+          "anon": 2614.32,
+          "file": 38.33,
+          "mem": 2661.73,
+          "samples": 60
+        },
+        "900": {
+          "anon": 2637.01,
+          "file": 35.42,
+          "mem": 2676.63,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 2738.91,
+          "file": 71.57,
+          "mem": 2825.79,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 2750.64,
+          "file": 117.49,
+          "mem": 2884.98,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 2849.59,
+          "file": 172.17,
+          "mem": 3039.3,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 2849.61,
+          "file": 186.56,
+          "mem": 3054.93,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 2849.71,
+          "file": 187.14,
+          "mem": 3055.3,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 2849.71,
+          "file": 177.79,
+          "mem": 3046.31,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 2849.71,
+          "file": 128.47,
+          "mem": 2994.94,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 2849.71,
+          "file": 37.55,
+          "mem": 2901.89,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 2856.76,
+          "file": 65.77,
+          "mem": 2940.21,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 2859.2,
+          "file": 31.46,
+          "mem": 2905.38,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 2859.33,
+          "file": 39.0,
+          "mem": 2913.29,
+          "samples": 12
+        }
+      },
+      "over36MiB": [
+        [
+          555,
+          "fresh-0",
+          61.61
+        ],
+        [
+          1120,
+          "steady",
+          88.68
+        ],
+        [
+          1686,
+          "steady",
+          86.18
+        ],
+        [
+          2251,
+          "steady",
+          88.77
+        ]
+      ],
+      "peakAnonMiB": 2859.55,
+      "peakFileMiB": 221.25
+    },
+    {
+      "node": "db3",
+      "role": "SECONDARY",
+      "sampleCount": 950,
+      "measuredCount": 852,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 2316.25,
+          "file": 215.84,
+          "mem": 2552.08,
+          "samples": 60
+        },
+        "300": {
+          "anon": 2319.66,
+          "file": 207.98,
+          "mem": 2545.87,
+          "samples": 60
+        },
+        "600": {
+          "anon": 2421.23,
+          "file": 23.06,
+          "mem": 2459.98,
+          "samples": 60
+        },
+        "900": {
+          "anon": 2425.78,
+          "file": 55.71,
+          "mem": 2496.59,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 2526.45,
+          "file": 114.12,
+          "mem": 2659.43,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 2529.7,
+          "file": 154.42,
+          "mem": 2708.28,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 2629.57,
+          "file": 99.41,
+          "mem": 2746.52,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 2629.83,
+          "file": 60.9,
+          "mem": 2707.47,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 2629.58,
+          "file": 25.94,
+          "mem": 2671.53,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 2629.58,
+          "file": 66.1,
+          "mem": 2712.72,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 2629.58,
+          "file": 179.84,
+          "mem": 2828.57,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 2629.84,
+          "file": 249.96,
+          "mem": 2899.94,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 2629.59,
+          "file": 280.9,
+          "mem": 2933.41,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 2629.58,
+          "file": 69.32,
+          "mem": 2716.3,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 2629.58,
+          "file": 92.72,
+          "mem": 2739.72,
+          "samples": 12
+        }
+      },
+      "over36MiB": [
+        [
+          550,
+          "fresh-0",
+          51.05
+        ],
+        [
+          1115,
+          "steady",
+          98.17
+        ],
+        [
+          1686,
+          "steady",
+          98.39
+        ],
+        [
+          2251,
+          "steady",
+          98.45
+        ]
+      ],
+      "peakAnonMiB": 2630.98,
+      "peakFileMiB": 326.7
+    }
+  ],
+  "fixed": [
+    {
+      "node": "db1",
+      "role": "PRIMARY",
+      "sampleCount": 987,
+      "measuredCount": 851,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 1278.54,
+          "file": 670.59,
+          "mem": 1984.36,
+          "tracked": 762.39,
+          "xcom": 256.0,
+          "certBytes": 2.99,
+          "samples": 60
+        },
+        "300": {
+          "anon": 1377.88,
+          "file": 620.44,
+          "mem": 1983.63,
+          "tracked": 761.61,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "600": {
+          "anon": 1392.3,
+          "file": 568.75,
+          "mem": 1985.53,
+          "tracked": 761.65,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "900": {
+          "anon": 1404.11,
+          "file": 569.78,
+          "mem": 1999.07,
+          "tracked": 761.68,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 1402.48,
+          "file": 588.59,
+          "mem": 2018.69,
+          "tracked": 761.68,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 1401.46,
+          "file": 607.4,
+          "mem": 2035.02,
+          "tracked": 761.73,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 1401.46,
+          "file": 626.22,
+          "mem": 2054.61,
+          "tracked": 761.85,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 1402.1,
+          "file": 645.09,
+          "mem": 2074.28,
+          "tracked": 761.89,
+          "xcom": 256.0,
+          "certBytes": 3.02,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 1407.29,
+          "file": 637.0,
+          "mem": 2076.71,
+          "tracked": 764.63,
+          "xcom": 256.0,
+          "certBytes": 3.22,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 1420.46,
+          "file": 639.61,
+          "mem": 2087.46,
+          "tracked": 764.87,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 1424.95,
+          "file": 644.65,
+          "mem": 2097.24,
+          "tracked": 765.6,
+          "xcom": 256.0,
+          "certBytes": 3.11,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 1429.4,
+          "file": 665.79,
+          "mem": 2123.24,
+          "tracked": 765.63,
+          "xcom": 256.0,
+          "certBytes": 3.1,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 1429.67,
+          "file": 665.08,
+          "mem": 2123.1,
+          "tracked": 765.6,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 1436.47,
+          "file": 605.46,
+          "mem": 2068.93,
+          "tracked": 765.57,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 1437.06,
+          "file": 577.52,
+          "mem": 2039.46,
+          "tracked": 765.51,
+          "xcom": 256.0,
+          "certBytes": 3.0,
+          "samples": 11
+        }
+      },
+      "over36MiB": [
+        [
+          1117,
+          "fresh-2",
+          80.22
+        ]
+      ],
+      "peakAnonMiB": 1437.25,
+      "peakFileMiB": 709.43
+    },
+    {
+      "node": "db2",
+      "role": "SECONDARY",
+      "sampleCount": 987,
+      "measuredCount": 851,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 1143.6,
+          "file": 1327.71,
+          "mem": 2521.53,
+          "tracked": 752.04,
+          "xcom": 256.0,
+          "certBytes": 2.99,
+          "samples": 60
+        },
+        "300": {
+          "anon": 1237.94,
+          "file": 1227.7,
+          "mem": 2495.4,
+          "tracked": 752.05,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "600": {
+          "anon": 1247.77,
+          "file": 1124.42,
+          "mem": 2412.26,
+          "tracked": 752.06,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "900": {
+          "anon": 1257.67,
+          "file": 1122.66,
+          "mem": 2421.08,
+          "tracked": 752.06,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 1258.45,
+          "file": 1160.17,
+          "mem": 2459.73,
+          "tracked": 752.06,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 1255.81,
+          "file": 1197.67,
+          "mem": 2497.43,
+          "tracked": 752.07,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 1255.75,
+          "file": 1235.18,
+          "mem": 2536.33,
+          "tracked": 752.09,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 1256.11,
+          "file": 1272.8,
+          "mem": 2574.86,
+          "tracked": 752.11,
+          "xcom": 256.0,
+          "certBytes": 3.02,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 1256.96,
+          "file": 1256.8,
+          "mem": 2559.84,
+          "tracked": 752.35,
+          "xcom": 256.0,
+          "certBytes": 3.22,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 1257.66,
+          "file": 1247.13,
+          "mem": 2550.63,
+          "tracked": 752.16,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 1257.66,
+          "file": 1215.15,
+          "mem": 2518.0,
+          "tracked": 752.23,
+          "xcom": 256.0,
+          "certBytes": 3.11,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 1257.66,
+          "file": 1215.05,
+          "mem": 2518.27,
+          "tracked": 752.22,
+          "xcom": 256.0,
+          "certBytes": 3.1,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 1257.91,
+          "file": 1211.82,
+          "mem": 2514.75,
+          "tracked": 752.16,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 1260.66,
+          "file": 1135.87,
+          "mem": 2439.71,
+          "tracked": 752.16,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 1261.35,
+          "file": 1089.61,
+          "mem": 2392.95,
+          "tracked": 752.09,
+          "xcom": 256.0,
+          "certBytes": 3.0,
+          "samples": 11
+        }
+      },
+      "over36MiB": [
+        [
+          1117,
+          "fresh-2",
+          86.48
+        ]
+      ],
+      "peakAnonMiB": 1261.71,
+      "peakFileMiB": 1393.77
+    },
+    {
+      "node": "db3",
+      "role": "SECONDARY",
+      "sampleCount": 987,
+      "measuredCount": 851,
+      "fiveMinutesMiB": {
+        "0": {
+          "anon": 1145.21,
+          "file": 1405.7,
+          "mem": 2600.38,
+          "tracked": 752.85,
+          "xcom": 256.0,
+          "certBytes": 2.99,
+          "samples": 60
+        },
+        "300": {
+          "anon": 1240.48,
+          "file": 1300.39,
+          "mem": 2575.08,
+          "tracked": 752.85,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "600": {
+          "anon": 1250.58,
+          "file": 1192.44,
+          "mem": 2485.65,
+          "tracked": 752.87,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "900": {
+          "anon": 1260.06,
+          "file": 1188.6,
+          "mem": 2490.39,
+          "tracked": 752.87,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1200": {
+          "anon": 1263.13,
+          "file": 1226.12,
+          "mem": 2534.54,
+          "tracked": 752.86,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1500": {
+          "anon": 1284.16,
+          "file": 1263.61,
+          "mem": 2593.52,
+          "tracked": 752.87,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "1800": {
+          "anon": 1284.08,
+          "file": 1301.13,
+          "mem": 2632.48,
+          "tracked": 752.88,
+          "xcom": 256.0,
+          "certBytes": 2.98,
+          "samples": 60
+        },
+        "2100": {
+          "anon": 1284.87,
+          "file": 1338.75,
+          "mem": 2671.63,
+          "tracked": 752.91,
+          "xcom": 256.0,
+          "certBytes": 3.02,
+          "samples": 60
+        },
+        "2400": {
+          "anon": 1285.72,
+          "file": 1345.93,
+          "mem": 2680.31,
+          "tracked": 753.15,
+          "xcom": 256.0,
+          "certBytes": 3.22,
+          "samples": 60
+        },
+        "2700": {
+          "anon": 1286.36,
+          "file": 1307.06,
+          "mem": 2640.56,
+          "tracked": 752.95,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3000": {
+          "anon": 1286.36,
+          "file": 1270.7,
+          "mem": 2603.0,
+          "tracked": 753.02,
+          "xcom": 256.0,
+          "certBytes": 3.11,
+          "samples": 60
+        },
+        "3300": {
+          "anon": 1286.36,
+          "file": 1269.02,
+          "mem": 2601.12,
+          "tracked": 753.01,
+          "xcom": 256.0,
+          "certBytes": 3.1,
+          "samples": 60
+        },
+        "3600": {
+          "anon": 1286.4,
+          "file": 1236.63,
+          "mem": 2568.64,
+          "tracked": 752.96,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "3900": {
+          "anon": 1289.36,
+          "file": 1150.92,
+          "mem": 2483.6,
+          "tracked": 752.95,
+          "xcom": 256.0,
+          "certBytes": 3.05,
+          "samples": 60
+        },
+        "4200": {
+          "anon": 1290.06,
+          "file": 1102.57,
+          "mem": 2434.41,
+          "tracked": 752.89,
+          "xcom": 256.0,
+          "certBytes": 3.0,
+          "samples": 11
+        }
+      },
+      "over36MiB": [
+        [
+          1117,
+          "fresh-2",
+          85.51
+        ]
+      ],
+      "peakAnonMiB": 1290.38,
+      "peakFileMiB": 1431.19
+    }
+  ],
+  "cacheAdjustmentBytes": [
+    {
+      "point": "earlyBefore",
+      "secAfterFirstCacheProbe": 0.0,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073736385,
+          "tracked": 1596487040,
+          "anon": 2776555520,
+          "file": 124264448,
+          "objects": 2023878,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073740801,
+          "tracked": 1613159770,
+          "anon": 2984853504,
+          "file": 159744000,
+          "objects": 2023929,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 1073741824,
+          "xcom": 1073741322,
+          "tracked": 1571830459,
+          "anon": 2757386240,
+          "file": 132231168,
+          "objects": 2024098,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "earlyAfter",
+      "secAfterFirstCacheProbe": 0.73,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073736013,
+          "tracked": 1596489380,
+          "anon": 2776276992,
+          "file": 118906880,
+          "objects": 2024090,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073736329,
+          "tracked": 1614682576,
+          "anon": 2984931328,
+          "file": 159809536,
+          "objects": 2024063,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 591782361,
+          "tracked": 1089567670,
+          "anon": 2757636096,
+          "file": 130486272,
+          "objects": 1474114,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "compare",
+      "secAfterFirstCacheProbe": 5.5,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073741292,
+          "tracked": 1596555389,
+          "anon": 2776711168,
+          "file": 118013952,
+          "objects": 2026227,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073741325,
+          "tracked": 1613225365,
+          "anon": 2985082880,
+          "file": 160624640,
+          "objects": 2026272,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435300,
+          "tracked": 766611963,
+          "anon": 2757713920,
+          "file": 123535360,
+          "objects": 710660,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "check",
+      "secAfterFirstCacheProbe": 14.34,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073741749,
+          "tracked": 1596633538,
+          "anon": 2776530944,
+          "file": 109252608,
+          "objects": 2030032,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073733505,
+          "tracked": 1613295369,
+          "anon": 2985537536,
+          "file": 162050048,
+          "objects": 2030043,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435016,
+          "tracked": 766681915,
+          "anon": 2757382144,
+          "file": 119595008,
+          "objects": 710652,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "afterMinute",
+      "secAfterFirstCacheProbe": 71.41,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073738435,
+          "tracked": 1596605696,
+          "anon": 2777501696,
+          "file": 103227392,
+          "objects": 2055051,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073740393,
+          "tracked": 1613274224,
+          "anon": 2987405312,
+          "file": 171200512,
+          "objects": 2055027,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435285,
+          "tracked": 766660928,
+          "anon": 2757398528,
+          "file": 108978176,
+          "objects": 710653,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "matchedBefore",
+      "secAfterFirstCacheProbe": 83.41,
+      "nodes": {
+        "db1": {
+          "limit": 1073741824,
+          "xcom": 1073735302,
+          "tracked": 1596686871,
+          "anon": 2777755648,
+          "file": 103403520,
+          "objects": 2060301,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 1073741824,
+          "xcom": 1073734946,
+          "tracked": 1613329854,
+          "anon": 2988310528,
+          "file": 173064192,
+          "objects": 2060265,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435219,
+          "tracked": 766740334,
+          "anon": 2757636096,
+          "file": 108990464,
+          "objects": 710643,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "matchedAfter",
+      "secAfterFirstCacheProbe": 84.42,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 791743148,
+          "tracked": 1313774909,
+          "anon": 2777743360,
+          "file": 103456768,
+          "objects": 1738300,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 772603306,
+          "tracked": 1314413933,
+          "anon": 2984841216,
+          "file": 173137920,
+          "objects": 1716624,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435400,
+          "tracked": 766763515,
+          "anon": 2757402624,
+          "file": 109031424,
+          "objects": 710631,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "uniform",
+      "secAfterFirstCacheProbe": 85.24,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 387395569,
+          "tracked": 909927574,
+          "anon": 2777731072,
+          "file": 103456768,
+          "objects": 1025625,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 405055865,
+          "tracked": 947226415,
+          "anon": 2988257280,
+          "file": 173137920,
+          "objects": 1072401,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435103,
+          "tracked": 766785618,
+          "anon": 2757656576,
+          "file": 109060096,
+          "objects": 710560,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "postUniform",
+      "secAfterFirstCacheProbe": 94.93,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 268435257,
+          "tracked": 791506890,
+          "anon": 2778066944,
+          "file": 105267200,
+          "objects": 710325,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 268435019,
+          "tracked": 808429707,
+          "anon": 2988097536,
+          "file": 174936064,
+          "objects": 710277,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268427229,
+          "tracked": 766851616,
+          "anon": 2757750784,
+          "file": 110673920,
+          "objects": 710298,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "endSteady",
+      "secAfterFirstCacheProbe": 540.01,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 268435345,
+          "tracked": 791418116,
+          "anon": 2778091520,
+          "file": 53669888,
+          "objects": 710123,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 268435281,
+          "tracked": 808418700,
+          "anon": 2988433408,
+          "file": 194789376,
+          "objects": 710079,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435343,
+          "tracked": 766761836,
+          "anon": 2757627904,
+          "file": 54972416,
+          "objects": 710085,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "burst",
+      "secAfterFirstCacheProbe": 1377.31,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 268435318,
+          "tracked": 791268281,
+          "anon": 2777776128,
+          "file": 105177088,
+          "objects": 711524,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 268435454,
+          "tracked": 808323760,
+          "anon": 2988503040,
+          "file": 124243968,
+          "objects": 711541,
+          "queue": 0
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435418,
+          "tracked": 766613038,
+          "anon": 2757525504,
+          "file": 198946816,
+          "objects": 711540,
+          "queue": 0
+        }
+      }
+    },
+    {
+      "point": "afterFirst",
+      "secAfterFirstCacheProbe": 2447.21,
+      "nodes": {
+        "db1": {
+          "limit": 268435456,
+          "xcom": 268435272,
+          "tracked": 790280650,
+          "anon": 2777800704,
+          "file": 88027136,
+          "objects": 685826,
+          "queue": 0
+        },
+        "db2": {
+          "limit": 268435456,
+          "xcom": 268435188,
+          "tracked": 799919795,
+          "anon": 3014684672,
+          "file": 30416896,
+          "objects": 685844,
+          "queue": 1
+        },
+        "db3": {
+          "limit": 268435456,
+          "xcom": 268435252,
+          "tracked": 765611525,
+          "anon": 2757353472,
+          "file": 104103936,
+          "objects": 685841,
+          "queue": 1
+        }
+      }
+    }
+  ],
+  "units": "Five-minute medians and changes in MiB. Bin offsets relative to first measured sample. Changes over 36 MiB between consecutive samples use seconds from meter startup, including seed. Cache adjustment probes in bytes, except object and queue counts."
+}
