@@ -3,13 +3,17 @@
 从批准的版本构建双端前端，再使用同一检出中的 `@ingot/shared` 信封加密实现。Node 22 负责固定速率发起和结果采集。测试网络、制品、账号来源及验收方法见 [P02 方案](../../specs/changes/archive/2026/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md)。
 
 ```sh
-node tools/session-ledger-perf/bundle-crypto.mjs "$FRONTEND_CHECKOUT" "$CRYPTO_BUNDLE"
+node tools/session-ledger-perf/bundle-crypto.mjs "$FRONTEND_CHECKOUT" "$CRYPTO_BUNDLE" "$ENVIRONMENT" "$FRONTEND_TRUST_JSON"
 node tools/session-ledger-perf/run.mjs --check "$PLAN" "$FIXTURE"
 node tools/session-ledger-perf/run.mjs --run "$PLAN" "$FIXTURE" "$EVIDENCE"
 node tools/session-ledger-perf/report.mjs "$EVIDENCE" measure > "$SUMMARY"
 node tools/session-ledger-perf/assess.mjs "$CAMPAIGN" > "$ASSESSMENT"
-node --test tools/session-ledger-perf/*.test.mjs
+INGOT_PERF_FRONTEND="$FRONTEND_CHECKOUT" node --test tools/session-ledger-perf/*.test.mjs
 ```
+
+跨仓验签测试需要设 `INGOT_PERF_FRONTEND` 指向已按锁文件安装依赖的当前 h2 检出。只在回归测试中使用三组仓库模板作为输入。历史 A 不执行这项测试。
+
+h2 的 `ENVIRONMENT` 取 `dev`、`test` 或 `prod`。`FRONTEND_TRUST_JSON` 使用同一候选构建清单中的公开 `frontendTrust` 文件，含 `environment`、`minimumGeneration` 和 `roots`。从独立交付记录核对摘要，不从待测接口取得信任根。工具复用对应检出的发布校验器，环境不匹配、输入不合法或未加载信任模块时终止。历史 h1 或专门验证仓库公开样例时省略最后两个参数，沿用原检出内容。
 
 每版从对应检出分别构建 `cryptoModule`，用 `--check` 核对模块导出和 SHA-256。历史 A（`ingot@28beaeb11`、`ingot-admin@b2e55a4`）的 `baseline` 计划显式写入 `"cryptoProtocol": "h1"`，沿用其整包信封与公钥接口。省略时使用 h2。B 拒绝 h1，任一版本都不会在失败后自动切换协议或重发登录。比较 A/B 时分别登记协议、模块摘要及 Gateway 配置，协议成本参与端到端对照。
 
@@ -167,6 +171,8 @@ mysql --login-path="$PERF_MYSQL_LOGIN" --database="$PERF_AUTH_DB" \
 
 ### V8 历史容量快照
 
+`mysql-outbox-capacity.sql` 保留历史统计口径。新增 `pastLegacyWindow` 为本代已完成且超过 365 天的记录数。`eligible` 只扣除直接关联根中无截止或未满 365 天的记录，`eligibilityVerified` 固定为 false。它是该窗口的初筛上限，未验证完成证明、较长期限、确认、操作及其余引用。现场还要以[完整盘点](../security-storage/auth_retention_inventory.sql)和应用预演复核。不能用此数计作可删空间或清理吞吐。
+
 在专用隔离库按成员单独运行 [mysql-outbox-capacity.sql](./mysql-outbox-capacity.sql)。它会全表扫描，仅用于容量核对，放在发压窗口之外。账号需要读取 Auth 控制表、outbox 和 context 的查询列及表统计信息。缺失当前控制行时无输出，不能按零行验收。
 
 ```sh
@@ -174,7 +180,7 @@ mysql --defaults-extra-file="$MYSQL_OPTIONS" --batch --raw --skip-column-names "
   < tools/session-ledger-perf/mysql-outbox-capacity.sql
 ```
 
-表和索引字节按物理总行数摊分，空表的 `bytesPerRow` 为空。上一完整 UTC 日新增数、已完成超过 365 天仍受关联上下文保护的数量、符合清理时间及引用条件的候选数均按当前账本统计。候选数不代表密文已校验或已删除。用多日代表性日增量 × 365 × 实测每行字节估算各成员的基础空间，另计滞留、碎片、日志、迁移及磁盘余量。清理窗口单独核对期初候选、新到期、实际删除和期末候选。
+表和索引字节按物理总行数摊分，空表的 `bytesPerRow` 为空。上一完整 UTC 日新增数、已完成超过 365 天仍受关联上下文保护的数量、通过旧期限及直接根检查的候选上限均按当前账本统计。候选数不代表密文已校验或已删除。用多日代表性日增量 × 365 × 实测每行字节估算各成员的基础空间，另计滞留、碎片、日志、迁移及磁盘余量。清理窗口单独核对期初候选、新到期、实际删除和期末候选。
 
 ### 审计积压恢复
 
@@ -233,7 +239,45 @@ LEDGER_TEST_CAPACITY=true ./gradlew :ingot-service:ingot-auth:ingot-auth-provide
   --rerun --tests '*LedgerLocalCapacityIntegrationTest' --info
 ```
 
-测试以合成身份写入 Auth 实际账本，按计划时刻至返回统计读取和轮换的时延，失败直接使测试失败。先测单池，再重建三次池，最后在同一 JVM 的三个和两个独立连接池上叠加轮换。通过 `authority-local` 核对分位数和样本数。测试使用 standalone 和本地合成授权，无法替代三节点 GR 的 HTTP 往返、登录、切换或正式流量验收。
+测试使用首装的停写投影设置，合成授权不包含 BFF 操作。造数和测量后各输出一次 `authority-inventory`，核对有效会话、AT 和 RT 索引、已消费 RT、待处理身份任务与零投影。每次保存授权都会增加身份任务。这里不运行投递或清理工作者，不能把这些待办按已投递审计估算。
+
+测试以合成身份写入 Auth 实际账本，按计划时刻至返回统计读取和轮换的时延，失败直接使测试失败。先测单池，再重建三次池，最后在同一 JVM 的三个和两个独立连接池上叠加轮换。通过 `authority-local` 核对分位数和样本数。测试默认使用 standalone 和本地合成授权，无法替代三节点 GR 的 HTTP 往返、登录、切换或正式流量验收。
+
+排查缩减池数后的等待时，可单独跑三组连接预算对照。24 个调用线程不变，每秒 1667 读加 111 次轮换，每组 30 秒，三轮按 ABC、BCA、CAB 排列。A 为三池各 8，B 为两池各 8，C 为两池各 12。每组从新连接池直接接流，共用同一 MySQL 和 10 万会话，RT 不重复。`authority-pool` 分池输出活跃峰值、借用数、等待次数和累计等待毫秒，包含建连等待。多线程的累计等待可能高于墙钟时间。该对照不改变应用连接配置。
+
+```sh
+LEDGER_TEST_CAPACITY=true LEDGER_TEST_POOL_BUDGETS=true \
+  ./gradlew :ingot-service:ingot-auth:ingot-auth-provider:test --rerun \
+  --tests '*LedgerLocalCapacityIntegrationTest.comparePoolBudgets' --info
+```
+
+若需在同一个隔离测试库复测 P02 到达量，单独启用长测。额外预留造数和收尾时间。三次新建连接池各跑 3 分钟，每秒 100 读加 5 次轮换。三个池一起稳态 30 分钟，再跑三轮 200 读加 10 次轮换各 4 分钟，每轮后回到 100 读加 5 次轮换 5 分钟。最后 100 读加 20 次轮换 1 分钟，再恢复 4 分钟。总计划 71 分钟、498000 读、25800 次轮换。所有 RT 都来自夹具，按阶段单调推进，每个只用一次。初始合成凭据时限仅在该长测设为 3 小时。
+
+```sh
+LEDGER_TEST_CAPACITY=true LEDGER_TEST_CAPACITY_MIXED=true \
+  ./gradlew :ingot-service:ingot-auth:ingot-auth-provider:test --rerun \
+  --tests '*LedgerLocalCapacityIntegrationTest.measureMixedLedgerTraffic' --info
+```
+
+`authority-phase` 及 `authority-complete` 给出阶段和实际总耗时。长测和连接预算对照在本地调度器上每 5 秒输出一组 `authority-sample`，包含计划秒数、实际取样毫秒和各池的在用、上限及等待数。最后一次在该段请求全部返回后取样。外部采样和本地调度时间要分开核对。该测试只调 Auth 服务进程内的账本方法，不含协议处理、浏览器、挑战、组织切换或真实授权端点。首次 HTTP 预检出现 412 仍按 P02 停止。不得将此结果计入正式 A/B 或站点门禁。
+
+使用专用的三成员单主 GR 集群做相同的进程内对照时，将 `LEDGER_TEST_JDBC_URL` 指到该测试集群的 Router 读写端口，仍使用专用的 `ingot_ledger_test`，并切换至该测试库的凭据。在上述长测命令显式增加 `LEDGER_TEST_CAPACITY_GR=true`。初始化和每次账本操作都执行 GR 守卫，造数结束和全场结束各检查一次三成员在线、当前为主库和 10 万有效会话。预留三份数据、复制及二进制日志空间。只在已经隔离的测试集群创建和删除随机库。该模式也可用于短测和连接池对照。请勿在正式集群或已有业务库上使用。
+
+### 清理容量和工作者降容
+
+在上述专用隔离库上单独执行。每项新建随机库并在结束后回收。测试使用临时数据，按数据库时钟与实际 60 秒固定延时跨过各轮截止。前两项并发调度三名工作者，中途撤下一名，分别用缺省一批和显式六批核对每分钟到期 300、300、300、600、1200 行时的提交、保护记录与前台读取。第三项验证普通凭据和回执的单批边界。第四项直接预置 1300 条到期回执，等于每秒 20 条持续 65 秒的到期量，对照两个工作者各六、七批与单工作者十批的上限。该项不等待真实时钟。预留约 20 分钟，不能代替现场吞吐验收或授权更改实际保留期。
+
+```sh
+LEDGER_TEST_RETENTION_LOAD=true ./gradlew :ingot-service:ingot-auth:ingot-auth-provider:test --rerun \
+  --tests '*LedgerRetentionIntegrationTest.threeWorkersDrainReceiptsAfterAWorkerLossAndBursts' \
+  --tests '*LedgerRetentionIntegrationTest.optionalBatchesCatchUpDuringWorkerLossAndBursts' \
+  --tests '*LedgerRetentionIntegrationTest.scheduledCleanupKeepsUpWithNewDeadlinesAndPreservesForegroundReads' \
+  --tests '*LedgerRetentionIntegrationTest.outboxCapacityAfterSixtyFiveSecondsAtTwentyPerSecond' --info
+```
+
+对照三成员单主 GR 时，把专用测试库连接和身份切换至 Router 读写入口，并另设 `LEDGER_TEST_RETENTION_GR=true`。两项工作者实验各自在开始和结束核对主库及三名在线成员，执行每笔物理事务时重新校验主库、落盘和本代控制记录。观察 `RETENTION_RATE` 的扫描轮次、工作者、批数、实际清理量和到期积压，`RETENTION_READ` 为并行读取样本，`RETENTION_DONE` 表示最终对账通过。`RETENTION_LIMIT` 单列固定到期量下的轮后积压。单批压力档需保留积压证据。
+
+### 年度空间和理论清理上限
 
 将 [V8 快照](#v8-历史容量快照)的单个非空 JSON 和假设文件交给年度容量估算工具。假设文件示例为 `{"rates":[1,2,5,10],"freeFraction":0.30,"workers":[1,2,3]}`。rates 是平均每秒写入的 outbox 行数，workers 是同一主库上独立执行保留清理的 Auth 实例数。先按业务事件实测任务放大倍数，不能直接填 Gateway QPS。
 
@@ -241,4 +285,6 @@ LEDGER_TEST_CAPACITY=true ./gradlew :ingot-service:ingot-auth:ingot-auth-provide
 node tools/session-ledger-perf/capacity.mjs "$SNAPSHOT_JSON" "$ASSUMPTIONS_JSON"
 ```
 
-模型按 365 天计算每个成员的 outbox 数据和索引。保留可用空间时按基础空间除以一减预留比例计算。按每实例每分钟至多 100 条推算保留期满后的最小日积压增量，假定进入可清理状态的速度与新增速度相同。清理耗时、锁竞争、关联保护、实际载荷变化和其他表需另行评估。零增量只表示理论上限足够，不能据此放行。
+假设文件可选 `outboxBatches` 为 1–10 的整数，缺省 1。仅对照明确启用 `ingot.security.retention.outbox-batches` 的 Auth 实例。估算假定每批都能扫描并回收 100 行，忽略调度与事务耗时。各批共享最多 5 秒，短页、受保护记录和负载保护都可能降低实际速度。若批大小低于 100，这一上界还会进一步高估。不能据此自动提速或认定有余量。
+
+模型按 365 天计算每个成员的 outbox 数据和索引。保留可用空间时按基础空间除以一减预留比例计算。默认按每实例每分钟最多一批、每批最多 100 条推算保留期满后的最小日积压增量，假定进入可清理状态的速度与新增速度相同。清理耗时、锁竞争、关联保护、实际载荷变化和其他表需另行评估。零增量只表示理论上限足够，不能据此放行。

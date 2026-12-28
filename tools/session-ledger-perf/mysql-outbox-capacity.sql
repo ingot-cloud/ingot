@@ -1,5 +1,7 @@
 -- Offline V8 snapshot. Scans all rows. Run separately on each isolated Auth member.
--- Match LedgerRetention and JdbcSecurityLedger.purgeRetained. Never read payloads.
+-- Legacy age/root screen only. The compatible "eligible" field is an upper bound
+-- for this 365-day screen. Only the ledger can validate proofs and the complete reference group.
+-- Never read payloads or use this snapshot as a deletion list.
 SET SESSION information_schema_stats_expiry = 0;
 WITH ledger AS (
     SELECT authority_incarnation, UTC_TIMESTAMP(6) AS observed_at,
@@ -27,7 +29,10 @@ SELECT JSON_OBJECT(
     'physicalRows', c.physical_rows,
     'currentRows', c.current_rows,
     'addedPreviousUtcDay', c.added,
+    'pastLegacyWindow', c.past_retention,
     'protectedPastRetention', c.protected_rows,
+    'eligibilityScope', 'legacy-age-and-root-only',
+    'eligibilityVerified', JSON_EXTRACT('false', '$'),
     'eligible', c.past_retention - c.protected_rows,
     'dataBytes', t.DATA_LENGTH,
     'indexBytes', t.INDEX_LENGTH,

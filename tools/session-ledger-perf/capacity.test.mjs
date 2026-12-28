@@ -23,3 +23,19 @@ test("unmeasured size and invalid assumptions fail without a projection", () => 
     assert.throws(() => projectCapacity(snapshot, ...args));
   }
 });
+
+test("optional bounded batches change only the ideal cleanup ceiling", () => {
+  const single = projectCapacity(snapshot, [5, 10, 20], 0.30, [2, 3]);
+  const extra = projectCapacity(snapshot, [5, 10, 20], 0.30, [2, 3], 6);
+  assert.equal(single.outboxBatches, 1);
+  assert.equal(extra.outboxBatches, 6);
+  for (const [i, scenario] of extra.scenarios.entries()) {
+    assert.equal(scenario.provisionedGiB, single.scenarios[i].provisionedGiB);
+    assert.deepEqual(scenario.cleanup.map((x) => x.maxDailyDeletes), [1_728_000, 2_592_000]);
+  }
+  assert.equal(projectCapacity(snapshot, [20], 0.30, [1], 10).scenarios[0].cleanup[0].minimumDailyBacklogGrowth, 288_000);
+  for (const value of [0, -1, 11, 2.5, null, true, "2"]) {
+    assert.throws(() => projectCapacity(snapshot, [1], 0.30, [2], value));
+  }
+  assert.throws(() => projectCapacity(snapshot, [1], 0.30, [10_000_000_000], 10));
+});
