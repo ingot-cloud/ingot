@@ -575,6 +575,73 @@ def audit_issues(environments):
     return issues
 
 
+def password_storage_issues(configs, environments):
+    """Ensure all selected credential writers agree on the activation protocol."""
+    modes = set()
+    issues = []
+    for service in sorted({"iam", "auth"} & environments.keys()):
+        documents = configs[service][1]
+        configured = effective_field(documents, ("ingot", "security", "password-storage"))
+        env = environments[service]
+        if configured == "${INGOT_PASSWORD_STORAGE:TARGET}":
+            configured = env.get("INGOT_PASSWORD_STORAGE", "TARGET")
+        elif "INGOT_PASSWORD_STORAGE" in env:
+            issues.append(f"{service}: INGOT_PASSWORD_STORAGE is not referenced by ingot.security.password-storage")
+        value = env.get("INGOT_SECURITY_PASSWORD_STORAGE", configured)
+        if not isinstance(value, str) or value not in {"SHADOW", "MIRROR", "TARGET"}:
+            issues.append(f"{service}: missing or invalid ingot.security.password-storage")
+        else:
+            modes.add(value)
+    if len(modes) > 1:
+        issues.append("Auth/IAM: inconsistent ingot.security.password-storage")
+    return issues
+
+
+def valid_outbox_batches(value):
+    return re.fullmatch(r"[1-9]|10", str(value)) is not None
+
+
+def retention_binding_issues(configs, environments):
+    """Compare the IAM confirmation target with the selected Auth ledger, without printing either ID."""
+    path = ("ingot", "security", "retention")
+
+    def flag(service, name):
+        override = "INGOT_SECURITY_RETENTION_" + name.replace("-", "").upper()
+        value = environments[service].get(override, effective_field(configs[service][1], (*path, name), False))
+        return str(value).lower()
+
+    if "auth" in environments:
+        count = effective_field(configs["auth"][1], (*path, "outbox-batches"), 1)
+        if not valid_outbox_batches(environments["auth"].get("INGOT_SECURITY_RETENTION_OUTBOXBATCHES", count)):
+            return ["auth: invalid retention.outbox-batches"]
+
+    statuses = {s: flag(s, "confirmation-enabled") for s in ("auth", "iam") if s in environments}
+    if any(value not in {"true", "false"} for value in statuses.values()):
+        return ["Auth/IAM: invalid retention.confirmation-enabled"]
+    proofs = {s: flag(s, "proof-writes-enabled") for s in statuses}
+    if any(value not in {"true", "false"} for value in proofs.values()):
+        return ["Auth/IAM: invalid retention.proof-writes-enabled"]
+    sender = statuses.get("auth") == "true"
+    if sender and proofs["auth"] != "true":
+        return ["auth: confirmation-enabled requires proof-writes-enabled"]
+    if "iam" not in environments:
+        return []
+    receiver = statuses["iam"]
+    if sender and receiver != "true":
+        return ["Auth/IAM: confirmation-enabled requires an enabled IAM receiver"]
+    peer = environments["iam"].get("INGOT_SECURITY_RETENTION_AUTHINCARNATION",
+                                   effective_field(configs["iam"][1], (*path, "auth-incarnation")))
+    if receiver == "false" and peer in (None, "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION"):
+        return []
+    if not isinstance(peer, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", peer) or PLACEHOLDER.search(peer):
+        return ["iam: invalid retention.auth-incarnation"]
+    if "auth" in environments:
+        ledger = effective_field(configs["auth"][1], ("ingot", "security", "ledger", "incarnation"))
+        if environments["auth"].get("INGOT_SECURITY_LEDGER_INCARNATION", ledger) != peer:
+            return ["Auth/IAM: retention.auth-incarnation differs from ledger.incarnation"]
+    return []
+
+
 def validate(configs, environments, group):
     """Same checks for staged, file and process inputs."""
     # 对照导入快照解析实际缺省值，环境显式覆盖优先，不能由未传开关跳过材料校验。
@@ -584,7 +651,8 @@ def validate(configs, environments, group):
         defaults = dict(re.findall(r"\$\{(FC1_[A-Z_]*ENABLED):(true|false)\}", text))
         resolved[service] = {**defaults, **values}
     environments = resolved
-    issues = file_issues(environments) + audit_issues(environments)
+    issues = file_issues(environments) + audit_issues(environments) + password_storage_issues(configs, environments)
+    issues.extend(retention_binding_issues(configs, environments))
     checked = lru_cache(maxsize=128)(validate_value)
     pairs = set()
     services = environments.keys()

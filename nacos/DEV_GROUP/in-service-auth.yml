@@ -26,7 +26,10 @@ ingot:
     peer-sha256: ${FC1_PEER_SHA256:}
   security:
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
+    client-cache-ttl: ${INGOT_CLIENT_CACHE_TTL:300s}
     ledger:
+      # 首装不生成新投影。存量有旧读者时保留写入，重启生效。
+      projection-writes-enabled: ${INGOT_LEDGER_PROJECTION_WRITES_ENABLED:false}
       # 提交后按需消费 outbox；改为 false 恢复每秒扫描，重启 Auth 生效。
       adaptive-outbox: ${AUTH_LEDGER_ADAPTIVE_OUTBOX:true}
       cluster-outbox: ${AUTH_LEDGER_CLUSTER_OUTBOX:false}
@@ -41,6 +44,9 @@ ingot:
       session-seconds: ${BFF_SESSION_TTL:7200}
       transaction-seconds: 600
       recovery-seconds: 60
+      # 全部 Auth 和回退包支持双读并应用 006 后，先开擦除，再按 apps 的键灰度。
+      recovery-erasure-enabled: false
+      compact-bff-apps: []
       max-active-transactions: 5
       apps:
         tenant-admin:
@@ -72,7 +78,28 @@ ingot:
         security:
           secret: ${SECURITY_AUTHORITY_HMAC_KEY}
           role: RESOURCE
+    # 首装 TARGET。存量先扩展并显式设 SHADOW，排空在途后 Auth 与 IAM 统一切 MIRROR。
+    password-storage: ${INGOT_PASSWORD_STORAGE:TARGET}
     # Auth → IAM 安全变更通道，目标是 IAM；两把双向密钥与会话权威密钥隔离。TEST/PROD 核对内部加密通道。
+    # 首装写入投递证明并启用双端确认。存量先升级读者并停旧清理。短保留需另行验收。
+    retention:
+      mode: legacy
+      enabled: []
+      proof-writes-enabled: true
+      confirmation-enabled: true
+      mutation-days: 90
+      batch-size: 100
+      # 仅 Outbox 满页时可续扫。全部批次共用下方预算，扩批前须独立验证主库和在线负载。
+      outbox-batches: 1
+      budget-millis: 5000
+      max-running-threads: 64
+      max-replication-queue: 100
+      backfill-enabled: false
+      chain-days: 7
+      security-done-days: 7
+      audit-done-days: 30
+      projection-done-days: 1
+      projection-exited: false
     mutation-peer:
       base-url: http://localhost:5200
       client-id: auth-mutation

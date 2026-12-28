@@ -95,6 +95,7 @@ public final class SpringConfigCheck {
                 fromProcess(authority + "callers." + caller + ".secret", caller.toUpperCase(Locale.ROOT) + "_AUTHORITY_HMAC_KEY");
             }
             fromProcess("ingot.security.ledger.index-key", "AUTH_LEDGER_INDEX_KEY");
+            expect("ingot.security.retention.outbox-batches", "1");
         } else {
             expect(authority + "client-id", service);
             fromProcess(authority + "client-secret", service.toUpperCase(Locale.ROOT) + "_AUTHORITY_HMAC_KEY");

@@ -22,6 +22,91 @@ SPEC.loader.exec_module(preflight)
 class EnvironmentPreflightTest(unittest.TestCase):
     """Check conditional consumers, redaction, and independently distributed HMAC values."""
 
+    def test_password_storage_requires_matching_writers_and_explicit_compatible_config(self):
+        docs = [{"ingot": {"security": {"password-storage": "${INGOT_PASSWORD_STORAGE:TARGET}"}}}]
+        configs = {name: ("", docs) for name in ("auth", "iam")}
+        env = {"iam": {}, "auth": {}}
+        self.assertEqual([], preflight.password_storage_issues(configs, env))
+        env["iam"]["INGOT_PASSWORD_STORAGE"] = "SHADOW"
+        self.assertTrue(preflight.password_storage_issues(configs, env))
+        env["auth"]["INGOT_PASSWORD_STORAGE"] = "SHADOW"
+        self.assertEqual([], preflight.password_storage_issues(configs, env))
+        env["auth"]["INGOT_SECURITY_PASSWORD_STORAGE"] = "unknown"
+        self.assertTrue(preflight.password_storage_issues(configs, env))
+        self.assertTrue(preflight.password_storage_issues({"iam": ("", [{}])}, {"iam": {}}))
+
+    def test_password_storage_override_must_reach_the_snapshot(self):
+        fixed = {"iam": ("", [{"ingot": {"security": {"password-storage": "TARGET"}}}])}
+        self.assertEqual([], preflight.password_storage_issues(fixed, {"iam": {}}))
+        self.assertTrue(preflight.password_storage_issues(fixed, {"iam": {"INGOT_PASSWORD_STORAGE": "SHADOW"}}))
+
+    def test_retention_confirmation_requires_the_same_initialized_instance(self):
+        instance = "test-ledger-instance-01"
+        target = {"confirmation-enabled": False, "auth-incarnation": "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION"}
+        configs = {"auth": ("", [{"ingot": {"security": {"ledger": {"incarnation": instance}}}}]),
+                   "iam": ("", [{"ingot": {"security": {"retention": target}}}])}
+        env = {"iam": {}, "auth": {}}
+        self.assertFalse(preflight.retention_binding_issues(configs, env))
+        target["confirmation-enabled"] = True
+        self.assertTrue(preflight.retention_binding_issues(configs, {"iam": {}}))
+        target["auth-incarnation"] = instance
+        self.assertFalse(preflight.retention_binding_issues(configs, env))
+        for service, key in (("iam", "INGOT_SECURITY_RETENTION_AUTHINCARNATION"),
+                             ("auth", "INGOT_SECURITY_LEDGER_INCARNATION")):
+            env[service][key] = "other-ledger-instance-02"
+            issues = preflight.retention_binding_issues(configs, env)
+            self.assertTrue(issues)
+            self.assertNotIn(instance, str(issues))
+            self.assertNotIn("other-ledger-instance-02", str(issues))
+            del env[service][key]
+
+    def test_confirmation_receiver_must_precede_sender(self):
+        sender = {"confirmation-enabled": True, "proof-writes-enabled": False}
+        env = {"auth": {}, "iam": {}}
+        source = {"ledger": {"incarnation": "local-test-instance-01"}, "retention": sender}
+        target = {"confirmation-enabled": False, "auth-incarnation": "local-test-instance-01"}
+        configs = {"auth": ("", [{"ingot": {"security": source}}]),
+                   "iam": ("", [{"ingot": {"security": {"retention": target}}}])}
+        self.assertTrue(preflight.retention_binding_issues(configs, {"auth": {}}))
+        sender["proof-writes-enabled"] = True
+        self.assertTrue(preflight.retention_binding_issues(configs, env))
+        target["confirmation-enabled"] = True
+        self.assertFalse(preflight.retention_binding_issues(configs, env))
+        env["iam"]["INGOT_SECURITY_RETENTION_CONFIRMATIONENABLED"] = "false"
+        self.assertTrue(preflight.retention_binding_issues(configs, env))
+        env["auth"]["INGOT_SECURITY_RETENTION_CONFIRMATIONENABLED"] = "false"
+        self.assertFalse(preflight.retention_binding_issues(configs, env))
+
+    def test_malformed_proof_flag_is_rejected_during_a_staged_rollout(self):
+        for service in ("auth", "iam"):
+            configs = {service: ("", [{"ingot": {"security": {"retention": {"confirmation-enabled": False}}}}])}
+            env = {service: {"INGOT_SECURITY_RETENTION_PROOFWRITESENABLED": "mistyped"}}
+            self.assertTrue(preflight.retention_binding_issues(configs, env))
+
+    def test_auth_outbox_batch_limit_uses_the_effective_value_or_single_batch_default(self):
+        retention = {}
+        configs = {"auth": ("", [{"ingot": {"security": {"retention": retention}}}])}
+        self.assertEqual([], preflight.retention_binding_issues(configs, {"auth": {}}))
+        for value in (1, 2, "10"):
+            retention["outbox-batches"] = value
+            self.assertEqual([], preflight.retention_binding_issues(configs, {"auth": {}}))
+        for value in (0, 11, -1, True, 1.5, "invalid"):
+            retention["outbox-batches"] = value
+            self.assertEqual(["auth: invalid retention.outbox-batches"],
+                             preflight.retention_binding_issues(configs, {"auth": {}}))
+        override = {"auth": {"INGOT_SECURITY_RETENTION_OUTBOXBATCHES": "1"}}
+        self.assertEqual([], preflight.retention_binding_issues(configs, override))
+        retention["outbox-batches"] = 1
+        override["auth"]["INGOT_SECURITY_RETENTION_OUTBOXBATCHES"] = "11"
+        self.assertTrue(preflight.retention_binding_issues(configs, override))
+
+    def test_confirmation_flag_must_be_an_explicit_boolean(self):
+        configs = {"auth": ("", [{"ingot": {"security": {"retention": {"proof-writes-enabled": True}}}}])}
+        for value in ("unexpected", "1", "", "on"):
+            result = preflight.retention_binding_issues(
+                configs, {"auth": {"INGOT_SECURITY_RETENTION_CONFIRMATIONENABLED": value}})
+            self.assertTrue(result)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -198,8 +283,9 @@ class EnvironmentPreflightTest(unittest.TestCase):
     def test_separately_valid_but_mismatched_caller_keys_are_rejected(self):
         config = self.folder / "DEV_GROUP"
         shutil.copytree(preflight.ROOT / "nacos/DEV_GROUP", config)
-        auth = config / "in-service-auth.yml"
-        auth.write_text(auth.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "fixture-incarnation"))
+        for name in ("auth", "iam"):
+            snapshot = config / f"in-service-{name}.yml"
+            snapshot.write_text(snapshot.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "fixture-incarnation"))
         names = ["MYSQL_USERNAME", "MYSQL_PASSWORD", "BFF_AUTHORITY_HMAC_KEY", "GATEWAY_AUTHORITY_HMAC_KEY",
                  "IAM_AUTHORITY_HMAC_KEY", "MEMBER_AUTHORITY_HMAC_KEY", "FILE_AUTHORITY_HMAC_KEY", "SECURITY_AUTHORITY_HMAC_KEY",
                  "AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY", "AUTH_LEDGER_ENCRYPTION_KEY_V1", "AUTH_LEDGER_INDEX_KEY"]
@@ -237,8 +323,9 @@ class EnvironmentPreflightTest(unittest.TestCase):
     def test_all_seven_services_form_a_complete_coherent_environment(self):
         config = self.folder / "DEV_GROUP"
         shutil.copytree(preflight.ROOT / "nacos/DEV_GROUP", config)
-        auth = config / "in-service-auth.yml"
-        auth.write_text(auth.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "fixture-incarnation"))
+        for name in ("auth", "iam"):
+            snapshot = config / f"in-service-{name}.yml"
+            snapshot.write_text(snapshot.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "fixture-incarnation"))
         pem = subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"],
                              capture_output=True, check=True).stdout
         private = subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-outform", "DER"],

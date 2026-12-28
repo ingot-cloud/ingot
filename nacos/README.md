@@ -78,6 +78,9 @@
 | DRUID_USERNAME、DRUID_PASSWORD | 主动开启控制台的数据库服务 | 默认关闭；启用时必填并限制访问范围 |
 | INITIAL_PASSWORD_FIXED_VALUE | 主动采用 FIXED 初始密码模式的消费者 | RANDOM 默认不消费；FIXED 时必须明确注入，不使用历史默认密码 |
 
+
+三个 Group 的 `in-service-auth.yml` 与 `in-service-iam.yml` 均含 `ingot.security.retention`。首装使用 legacy，短期类别为空，开启投递证明及双端确认。存量保留原值。该项与事件库 retention 独立。启用 IAM 确认前必须替换 `auth-incarnation` 为 Auth 实际控制记录值，禁止使用占位值。务必先扩库和升级全部读者，确认旧作业已退出。按[分类清理手册](../databases/auth/README.md#可靠投递和保留)逐实例发布并验证生效值，不能仅凭仓库模板判定线上已启用。
+
 `ledger.incarnation` 必须在 Auth Nacos 中替换为已初始化控制记录的原值；仓库的 `REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION` 是不可运行的部署占位。`current-key-id` 必须存在于 encryption-keys，当前模板 v1。已有环境保留实例、期限和仍有效的历史密钥版本，不恢复已作废的 kid，不能为了填齐模板重新生成或清库。详见[账本运行手册](../databases/auth/README.md)。
 
 ## MySQL 拓扑：所有环境显式选择
@@ -95,15 +98,18 @@
 
 ### 配置整理与数据库迁移的边界
 
-这些表由此前账本版本引入，本次配置整理不执行建表或初始化。已存在本机库需由操作者核对后补以下增量，不重新导入全量初始化/种子文件：
+DEV、TEST、PROD 三份仓库模板供空库首次安装使用。推送配置不执行建表、实例初始化、历史数据迁移或回收。首装先执行 [Auth 数据库准备](../databases/auth/README.md#数据库准备) 和 [IAM 初装](../databases/iam/README.md)。升级存量库按各自迁移记录核对差量，不重放初装脚本或种子。
 
-| 顺序 | 目标库 | 脚本 |
+| 核对点 | 首装 | 已有实例 |
 |---|---|---|
-| 1 | ingot_auth | [001：九表](../databases/auth/migrations/001_security_ledger.sql) |
-| 2 | ingot_auth | [002：七个保留索引](../databases/auth/migrations/002_security_ledger_retention_indexes.sql)，仅执行一次；部分执行过先逐项核对 |
-| 3 | ingot_iam | [039：安全变更结果](../databases/iam/migrations/039_security_mutation_result.sql) |
+| Auth 账本和 IAM 变更 | Auth 001–006，IAM 初装已含变更、宽限及确认列 | 核对 Auth 003–006、IAM 039、045–049 等所需增量、索引和指纹，按库内已执行版本补齐 |
+| 口令存储 | 两端均为 `TARGET` | 先用 `SHADOW`，经[迁移对账](../tools/iam/password-grace.md)后分步切换 |
+| Auth 会话投影 | `INGOT_LEDGER_PROJECTION_WRITES_ENABLED` 默认 `false`，仍处理遗留任务 | 有旧读者或回退依赖时保留写入，先核对采集、消费及回退窗口 |
+| 投递与回执 | 双方 `ingot.security.retention.proof-writes-enabled`、`confirmation-enabled` 均为 `true`。IAM 的 `auth-incarnation` 与 Auth 的 `ledger.incarnation` 对齐 | 先升级兼容读者和停旧作业，再按 [Auth 操作手册](../databases/auth/README.md#可靠投递和保留) 分步启用。不能覆盖原实例号 |
+| Auth Outbox 清理 | `ingot.security.retention.outbox-batches` 为 1。每批最多 100 行，同一轮共用最多 5 秒 | 缺省仍为 1。评审通过后才可设置 1–10，退回 1 只影响后续执行。IAM 不使用此开关 |
+| 保留和恢复 | `legacy`，链路 30 天、已证明任务 365 天。不补扫、不缩短期限，不启用 BFF v2 写入或恢复材料擦除 | 按已批准的保留期限及开关运行。只有预演验证及独立审批通过后才可按类别缩短 |
 
-建表后，持久实例/密钥准备、离线initialize（PREPARE）、promote（REQUIRED）仍是独立维护步骤。普通服务启动和Nacos推送都不执行这些动作；allow-switch是后续独立启用组织切换。表结构、保留期和归档回收留待后续专题，现有30/365天及清理批次不是Nacos可调参数。本轮不变更它们。完整登录验证须等待匹配数据库及控制状态准备，配置/绑定检查可以先完成。
+建表后用匹配的持久实例和密钥完成离线 `initialize`、`promote`，分别核对 PREPARE、REQUIRED。组织切换另行 `allow-switch`。环境工具只生成待核对快照。登录前核对实际控制记录、进程覆盖及两端加载的生效值。
 
 ## DEV：IDE 配置
 
@@ -154,6 +160,8 @@ DEV 默认日志 `${user.home}/.ingot/logs`，Sentinel `${user.home}/.ingot/sent
 单机模板默认每服务一实例。Swarm 新部署的 spool 父目录按 `{{.Service.Name}}/{{.Task.Slot}}` 隔离；升级已有部署前必须先对照原有目录和挂载，保留/有界迁移旧状态，不能直接切空目录。任务重调度还需可访问相应持久卷。已有 BFF_SECURITY_SPOOL_DIRECTORY 会优先于公共路径，多副本时也必须单独核对。
 
 ## 预检、启动与验证
+
+仓库三套 h2 初装模板可在后端仓库根目录用 `python3 -B services-env/h2_templates.py status` 只读验签。到期前按[模板签发与恢复流程](../docs/guides/deployment/SECRETS-LIFECYCLE.md#仓库初装模板)逐组续签。已有实例继续使用其自身的签发端和信任根。
 
 预检是本地只读工具，需要 Python 3 和 PyYAML；不调用 Nacos、不执行 SQL、不启动容器，不打印秘密。它检查实际必填变量、占位、用途格式、可用的本地两端 HMAC、h2 清单及 RSA 或 SM2 公私钥配对、重复 YAML。它不能证明远端账本已准备或服务已就绪。
 
@@ -368,6 +376,9 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `IAM_AUTHORITY_HMAC_KEY` | auth, iam | 必填 |
 | `IAM_DATABASE` | iam | 必填 |
 | `IAM_MUTATION_HMAC_KEY` | auth, iam | 必填 |
+| `INGOT_CLIENT_CACHE_TTL` | auth | 可选覆盖 |
+| `INGOT_LEDGER_PROJECTION_WRITES_ENABLED` | auth | 可选覆盖 |
+| `INGOT_PASSWORD_STORAGE` | auth, iam | 可选覆盖 |
 | `INGOT_SECURITY_LEDGER_STORAGE_MODE` | auth, iam | 可选实例覆盖，默认读对应 Group 的显式拓扑 |
 | `INITIAL_PASSWORD_FIXED_VALUE` | bff, file, iam, member, security | FIXED 时必填 |
 | `LOG_FILE_MAX_HISTORY` | audit, auth, bff, file, gateway, iam, member, security | 可选覆盖 |

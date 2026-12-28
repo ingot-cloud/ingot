@@ -35,8 +35,23 @@ ingot:
       hybrid:
         # 浏览器路径去掉前端 /api 后，本服务再拼上的网关入口前缀。
         gateway-prefix: "/iam"
+    # 首装 TARGET。存量先扩展并显式设 SHADOW，排空在途后 Auth 与 IAM 统一切 MIRROR。
+    password-storage: ${INGOT_PASSWORD_STORAGE:TARGET}
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     # IAM → Auth 安全变更通道复用公共 Auth 地址；此通道双向密钥与普通资源查询密钥隔离。
+    # 首装写入投递证明并启用双端确认。存量先升级读者并停旧清理。短保留需另行验收。
+    retention:
+      mode: legacy
+      enabled: []
+      proof-writes-enabled: true
+      confirmation-enabled: true
+      mutation-days: 90
+      batch-size: 100
+      budget-millis: 5000
+      max-running-threads: 64
+      max-replication-queue: 100
+      # 接收确认前必须与当前 Auth 控制记录的 incarnation 一致。
+      auth-incarnation: REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION
     mutation-peer:
       base-url: ${ingot.security.session-authority.base-url}
       client-id: iam-mutation

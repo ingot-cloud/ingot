@@ -91,6 +91,35 @@ python3 -B services-env/secrets_ops.py sync --env test
 
 ## h2 签发端
 
+### 仓库初装模板
+
+仓库 `nacos/{DEV,TEST,PROD}_GROUP/in-security-crypto.yml` 只作为初装输入。Setup 为新实例单独准备材料。不要用模板根替换任何已交付的信任根，也不要把本节工具用于准备目录或站点。已有实例走[原签发端续签](#单独授权-h2-续签)或个人 DEV 向导。
+
+在后端仓库根目录使用 Python 3.9+、PyYAML 和 cryptography。只读检查只需公开文件。续签在受控 POSIX 签发机上逐组执行，示例选 DEV，另两组分别指定 `test`、`prod`。
+
+```bash
+python3 -B services-env/h2_templates.py status
+python3 -B services-env/h2_templates.py renew --env dev
+python3 -B services-env/h2_templates.py status
+git diff --stat -- nacos/*_GROUP/in-security-crypto.yml
+./gradlew :ingot-framework:ingot-security:ingot-security-crypto:test --tests '*DeployedKeySetTest'
+```
+
+签发满 14 天或剩余不超过 7 天时，`renew` 在锁内核对初装占位、环境、原双根、活动 kid、套件、传输公钥及已登记清单。只更新同一载荷的世代与时间并重新双签，世代加一，有效期 30 天。未进入续签窗口时重复执行不会改动文件。过期来源仅在双签、全部绑定和独立记录一致时可用于补签，公开检查始终按当前时间严格验签。核对差异只含 `key-set`。工具不会换根、生成丢失的材料、发布 Nacos 或提交 Git。
+
+每组按 `~/.ingot/` 下的相对路径保管，`<env>` 取小写。签发账户独占目录 0700 和文件 0600，禁止链接。签发、灾备和最新检查点分权保管，另存到独立设备。
+
+| 路径 | 用途 |
+|---|---|
+| `h2-template-issuer/<env>/` | `roots.json` 保存两把 P-256 PKCS8 Base64 的 JSON 数组，`recovery.recipient` 仅为该组灾备公钥 |
+| `h2-template-checkpoints/<env>/` | `record.json` 为最新签发记录，`issuer.lock` 为互斥文件，`backup.json` 单独登记密文摘要、收件人指纹与根指纹。每次签发后独立保存最新记录 |
+| `backups/h2-templates/<env>/` | age 加密的根备份。只含初次登记信息和该组签发材料，不包含运行私钥或后续世代 |
+| `recovery-identities/h2-templates/<env>.agekey` | 各组独立 X25519 恢复身份。由灾备保管人分开离线保管，日常续签无需读取 |
+
+先提交检查点，再原子替换 YAML。若两步之间中断，修复写入条件后重跑同一命令，仅当文件正好是记录中的直接前一代时才补写已签清单。发现其他分歧先停写，禁止删记录重建或回退检查点。
+
+恢复须按[隔离恢复流程](./SECRETS-RECOVERY.md)在新目录进行。先用独立登记的 SHA-256 核对密文和收件人。用 `ingot-age decrypt PUBLIC_KEY` 传入身份**文件路径**，从标准输入读密文，将输出直接写入权限 0600 的新文件。该模板包是 JSON，核实 `scope` 为 `template:<env>` 和 `recipient` 指纹，从 `keys` 导出根数组，逐把重算 SPKI 指纹并与登记和当前双根比对。包内 `initial` 只能用于核对初次签发。另取最新独立签发记录并核对世代、绑定和双签，确认未吊销后才可恢复。缺最新记录、来源不明或疑似泄露时停止并单独处理。
+
 ### 已有环境切换传输套件
 
 从 `RSA_AES256GCM` 切到 `SM2_SM4GCM`，或从国密切回 RSA，都按[传输密钥轮换](../../../specs/current/security/transport-crypto/SPEC.md#密钥与清单)处理。首次部署另见 [h2 双套件初装](../../../services-env/README.md#h2-双套件初装)。以下为正常轮换，泄露处置见下文。

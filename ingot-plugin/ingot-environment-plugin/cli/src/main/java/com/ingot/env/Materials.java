@@ -112,6 +112,29 @@ final class Materials {
         });
     }
 
+    // 新实例只替换模板的准确占位。导入快照必须保留原身份，未启用回执的旧占位可以继续使用。
+    static void checkRetentionBinding(Contract c, String id, boolean initializing) {
+        String path = RETENTION + "." + AUTH_INCARNATION;
+        String peer = c.effective(IAM, path, "");
+        require(c.effective(AUTH, RETENTION + ".outbox-batches", "1").matches("[1-9]|10"),
+                "请核对 auth retention.outbox-batches");
+        boolean receiver = retentionFlag(c, IAM, "confirmation-enabled");
+        boolean proof = retentionFlag(c, AUTH, "proof-writes-enabled");
+        retentionFlag(c, IAM, "proof-writes-enabled");
+        if (retentionFlag(c, AUTH, "confirmation-enabled")) {
+            require(receiver && proof, "启用 Auth 确认需同时开启投递证明和 IAM 接收");
+        }
+        boolean matches = PLACE.equals(peer) ? initializing || !receiver : id.equals(peer);
+        require(matches && peer.equals(at(c.docs.get(IAM_FILE), path)), "请核对 IAM retention.auth-incarnation 与 Auth 账本实例");
+        if (!PLACE.equals(peer)) checkId(peer);
+    }
+
+    private static boolean retentionFlag(Contract c, String service, String name) {
+        String value = c.effective(service, RETENTION + "." + name, "false");
+        require("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value), "请核对 " + service + " retention." + name);
+        return Boolean.parseBoolean(value);
+    }
+
     static Map<String, String> render(Contract c, Map<String, Object> material) {
         String id = (String) material.get(INCARNATION);
         checkId(id);
@@ -125,9 +148,15 @@ final class Materials {
                 && c.source.equals(c.root.resolve("nacos").resolve(c.group));
         boolean provision = Boolean.TRUE.equals(material.get("provision"));
         var output = new TreeMap<>(c.text);
-        if (!id.equals(c.ledger.get(INCARNATION))) {
-            require(PLACE.equals(c.ledger.get(INCARNATION)) && (fresh || provision), "快照与账本实例不一致");
+        boolean initializing = PLACE.equals(c.ledger.get(INCARNATION)) && (fresh || provision);
+        require(id.equals(c.ledger.get(INCARNATION)) || initializing, "快照与账本实例不一致");
+        checkRetentionBinding(c, id, initializing);
+        if (initializing) {
             output.put(AUTH_FILE, replace(c.text.get(AUTH_FILE), Map.of(List.of("ingot", "security", "ledger", INCARNATION), id)));
+            if (PLACE.equals(at(c.docs.get(IAM_FILE), RETENTION + "." + AUTH_INCARNATION))) {
+                output.put(IAM_FILE, replace(c.text.get(IAM_FILE),
+                        Map.of(List.of("ingot", "security", "retention", AUTH_INCARNATION), id)));
+            }
         }
         var edits = new HashMap<List<String>, String>();
         var publics = new TreeMap<String, String>();

@@ -628,7 +628,10 @@ class SetupTest(unittest.TestCase):
                          report["h2"]["rootSpkiSha256"])
         self.assertEqual(8, len(report["hmacFromTo"]))
         declared = set().union(*Contract("dev", self.dev / "nacos/DEV_GROUP").allowed.values())
-        protected = {key for key in declared if re.search("PASSWORD|USERNAME|SECRET|_KEY($|_)", key)}
+        # INGOT_PASSWORD_STORAGE names a rollout mode, never a credential holder.
+        self.assertIn("INGOT_PASSWORD_STORAGE", declared)
+        protected = {key for key in declared - {"INGOT_PASSWORD_STORAGE"}
+                     if re.search("PASSWORD|USERNAME|SECRET|_KEY($|_)", key)}
         self.assertEqual(protected, set(report["holders"]))
         for service in set(SERVICES) - {"auth"}:
             self.assertEqual([service, "auth"], report["hmacFromTo"][service.upper() + "_AUTHORITY_HMAC_KEY"])
@@ -674,6 +677,103 @@ class SetupTest(unittest.TestCase):
         (self.dev / "runtime/bff.env").unlink()
         self.assertEqual(failure, self.cmd(*args, ok=False))
         self.assertFalse((self.dev / "runtime/bff.env").exists())
+
+    def assert_ledger_binding(self, snapshot, expected):
+        def security(service):
+            config = yaml.safe_load((snapshot / f"in-service-{service}.yml").read_text())
+            return config["ingot"]["security"]
+        auth, iam = security("auth"), security("iam")
+        self.assertTrue(expected == auth["ledger"]["incarnation"])
+        self.assertTrue(expected == iam["retention"]["auth-incarnation"])
+        self.assertEqual(auth["ledger"]["projection-writes-enabled"], "${INGOT_LEDGER_PROJECTION_WRITES_ENABLED:false}")
+        for config in auth, iam:
+            retention = config["retention"]
+            self.assertIs(retention["proof-writes-enabled"], True)
+            self.assertIs(retention["confirmation-enabled"], True)
+            self.assertEqual(retention["mode"], "legacy")
+            self.assertEqual(retention["enabled"], [])
+        self.assertIs(auth["retention"]["backfill-enabled"], False)
+        self.assertEqual(1, auth["retention"]["outbox-batches"])
+        self.assertNotIn("outbox-batches", iam["retention"])
+
+    def test_password_storage_modes_are_checked_before_initialization(self):
+        for values in ({"IAM__INGOT_PASSWORD_STORAGE": "SHADOW"}, {"INGOT_PASSWORD_STORAGE": "unknown"}):
+            with self.subTest(keys=list(values)):
+                self.configure("mode = 'NEW'", {**INPUT, **values})
+                self.assertIn("password-storage", self.cmd("setup", "--env", "dev", ok=False))
+                self.assertFalse((self.dev / "secrets.json").exists())
+        self.fresh({**INPUT, "INGOT_PASSWORD_STORAGE": "TARGET"})
+
+    def test_retention_uses_initialized_ledger_and_rejects_other_instances(self):
+        source = self.root / "nacos/DEV_GROUP/in-service-iam.yml"
+        original = source.read_text()
+        snapshot = self.fresh()
+        instance = json.loads((self.dev / "secrets.json").read_bytes())["incarnation"]
+        self.assert_ledger_binding(snapshot, instance)
+        self.assertTrue(source.read_text() == original)
+        iam = snapshot / source.name
+        before = iam.read_bytes()
+        self.cmd("setup", "--env", "dev")
+        self.assertTrue(before == iam.read_bytes())
+        args = ["check", "--env", "dev", "--service", "iam", "--process-env", "--config-dir", snapshot]
+        env = {**self.env, **read_env(self.dev / "runtime/common.env"), **read_env(self.dev / "runtime/iam.env")}
+        self.cmd(*args, env=env)
+        iam.write_bytes(before.replace(instance.encode(), b"other-test-instance-0001"))
+        failure = self.cmd(*args, env=env, ok=False)
+        self.assertIn("auth-incarnation", failure)
+        self.assertNotIn(instance, failure)
+        self.assertNotIn("other-test-instance-0001", failure)
+
+    def test_retention_rollout_keeps_old_placeholders_only_when_disabled(self):
+        folder = self.root / "nacos/DEV_GROUP"
+        auth, iam = (folder / f"in-service-{name}.yml" for name in ("auth", "iam"))
+        self.configure("mode = 'NEW'", INPUT)
+        iam.write_text(iam.read_text().replace("confirmation-enabled: true", "confirmation-enabled: false"))
+        self.assertIn("IAM 接收", self.cmd("setup", "--env", "dev", ok=False))
+        auth.write_text(auth.read_text().replace("confirmation-enabled: true", "confirmation-enabled: false"))
+        self.cmd("setup", "--env", "dev")
+        snapshot = self.dev / "nacos/DEV_GROUP"
+        path = snapshot / iam.name
+        instance = json.loads((self.dev / "secrets.json").read_bytes())["incarnation"]
+        path.write_text(path.read_text().replace(instance, "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION"))
+        args = ["check", "--env", "dev", "--service", "iam", "--process-env", "--config-dir", snapshot]
+        env = {**self.env, **read_env(self.dev / "runtime/common.env"), **read_env(self.dev / "runtime/iam.env")}
+        self.cmd(*args, env=env)
+        path.write_text(path.read_text().replace("confirmation-enabled: false", "confirmation-enabled: true"))
+        self.assertIn("auth-incarnation", self.cmd(*args, env=env, ok=False))
+
+    def test_auth_outbox_batch_limit_and_legacy_snapshot(self):
+        source = self.root / "nacos/DEV_GROUP/in-service-auth.yml"
+        original = source.read_text()
+        self.configure("mode = 'NEW'", INPUT)
+        for value in ("0", "11", "true", "1.5"):
+            source.write_text(original.replace("outbox-batches: 1", f"outbox-batches: {value}"))
+            self.assertIn("outbox-batches", self.cmd("setup", "--env", "dev", ok=False))
+            self.assertFalse((self.dev / "secrets.json").exists())
+        source.write_text(original.replace("      outbox-batches: 1", ""))
+        self.cmd("setup", "--env", "dev")
+        self.assertNotIn("outbox-batches:", (self.dev / "nacos/DEV_GROUP/in-service-auth.yml").read_text())
+
+    def test_invalid_proof_flag_fails_even_before_confirmation(self):
+        self.configure("mode = 'NEW'", INPUT)
+        for service in ("auth", "iam"):
+            source = self.root / f"nacos/DEV_GROUP/in-service-{service}.yml"
+            source.write_text(source.read_text().replace("confirmation-enabled: true", "confirmation-enabled: false"))
+        for service in ("auth", "iam"):
+            source = self.root / f"nacos/DEV_GROUP/in-service-{service}.yml"
+            original = source.read_text()
+            source.write_text(original.replace("proof-writes-enabled: true", "proof-writes-enabled: mistyped"))
+            self.assertIn("proof-writes-enabled", self.cmd("setup", "--env", "dev", ok=False))
+            source.write_text(original)
+
+    def test_setup_refuses_to_rebind_an_explicit_iam_instance(self):
+        source = self.root / "nacos/DEV_GROUP/in-service-iam.yml"
+        source.write_text(source.read_text().replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", "other-test-instance-0001"))
+        self.configure("mode = 'NEW'", INPUT)
+        failure = self.cmd("setup", "--env", "dev", ok=False)
+        self.assertIn("auth-incarnation", failure)
+        self.assertNotIn("other-test-instance-0001", failure)
+        self.assertFalse((self.dev / "nacos/DEV_GROUP/in-service-iam.yml").exists())
 
     def test_dev_distribution_idea_and_readonly(self):
         self.idea.mkdir(parents=True, mode=0o700)
@@ -1047,6 +1147,8 @@ class SetupTest(unittest.TestCase):
             managed["ledger_versions"] = c.ring
             managed["keys"]["AUTH_LEDGER_ENCRYPTION_KEY_OLD"] = base64.b64encode(os.urandom(32)).decode()
             text = c.render(managed)
+            iam = yaml.safe_load(text["in-service-iam.yml"])
+            self.assertTrue(iam["ingot"]["security"]["retention"]["auth-incarnation"] == material["incarnation"])
             rows = c.expand(dict(INPUT, NACOS_SERVER_ADDR="fixture:8848"))
             for s, row in rows.items():
                 row.update({k: v for k, v in managed["keys"].items() if k in c.allowed[s]})
@@ -1079,6 +1181,7 @@ class SetupTest(unittest.TestCase):
             self.cmd("setup", *options)
             self.assertFalse(self.idea.exists())
             self.assertEqual(fixture["keys"], json.loads(saved.read_text())["keys"])
+            self.assert_ledger_binding(base / "nacos" / GROUPS[env], fixture["incarnation"])
             report = json.loads(self.cmd("inventory", *options))
             self.assertEqual(env, report["environment"])
             self.assertEqual("local-verified", report["h2"]["signingRoots"])
@@ -1449,7 +1552,7 @@ esac
             material = json.loads((self.dev / "secrets.json").read_text())
             dev = self.dev / "nacos/DEV_GROUP"
             for name, text in c.text.items():
-                if name == "in-service-auth.yml":
+                if name in ("in-service-auth.yml", "in-service-iam.yml"):
                     text = text.replace("REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION", material["incarnation"])
                 if name == "in-security-crypto.yml":
                     # 运行材料来自 DEV，清单、根和公钥必须整份换成 DEV，不能只换 public-key。

@@ -29,7 +29,9 @@ public final class InstallScripts {
                     "databases/auth/migrations/001_security_ledger.sql",
                     "databases/auth/migrations/002_security_ledger_retention_indexes.sql",
                     "databases/auth/migrations/003_security_outbox_channel.sql",
-                    "databases/auth/migrations/004_security_outbox_channel_indexes.sql");
+                    "databases/auth/migrations/004_security_outbox_channel_indexes.sql",
+                    "databases/auth/migrations/005_security_retention.sql",
+                    "databases/auth/migrations/006_security_recovery.sql");
             case "iam" -> List.of("databases/iam/migrations/039_security_mutation_result.sql");
             case "member", "security", "file", "audit" -> List.of();
             default -> throw new IllegalArgumentException("未知初装库");

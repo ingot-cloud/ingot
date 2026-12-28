@@ -8,6 +8,14 @@
 
 TEST 和 PROD 可以直接使用带有[受保护配置](../release/README.md#受保护的客户配置)的客户包。独立 Compose 或 Swarm 入口自动安装本次服务的运行配置和字段密钥。仅需单独持有 age 解密凭据，Worker 无需接收任何字段密钥文件。需要由工具编排数据库、Nacos 或中间件安装时，选择包根的 `deploy.sh` 流程。
 
+## IAM 口令生命周期
+
+三组模板使用 `ingot.security.password-storage`，可通过 `INGOT_PASSWORD_STORAGE` 统一设置。新库使用 `TARGET`。存量先应用 046，Auth 与 IAM 均显式选择 `SHADOW`。按 [P2 操作手册](../../tools/iam/password-grace.md) 完成包检查、排空、回填与对账后统一切 `MIRROR`，通过观察窗口后才进入 `TARGET`。按节点重启生效。预检会拒绝两端模式不一致、未知模式和快照没有引用的 `INGOT_PASSWORD_STORAGE` 覆盖。包检查与本地配置预检都不能代替现场核验。
+
+## 首装与存量确认
+
+按[首装与迁移清单](../../nacos/README.md#配置整理与数据库迁移的边界)核对六份服务模板。生成快照后联合预检 Auth、IAM 及其运行环境，比较实际实例号。只检查一个服务不能完成跨端比对。两端的 `confirmation-enabled` 和 `proof-writes-enabled` 仅接受 `true` 或 `false`。启用发送前必须启用投递证明和 IAM 接收。已有部署先核对控制记录、旧读者和各副本覆盖，再决定是否停写投影。回退先停止 Auth 新确认，随后按兼容性调整 IAM，保留已生成的证明。
+
 ## 加密交付
 
 ### 前提和验包

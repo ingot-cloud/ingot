@@ -457,6 +457,14 @@ compose {
 
 Auth、Gateway、IAM 和 Member 的 PROD 镜像默认以 128 MiB 初始堆启动，最大堆按容器内存上限的 50% 计算。平台向容器直接注入 `JAVA_OPTS` 时，整项会覆盖镜像默认值。请保留 `-Dspring.profiles.active=prod`，并核对堆大小与对应的 `*_MEMORY` 限额。
 
+### 首装账本与确认目标
+
+NEW 从三组首装模板生成快照时，把同一稳定实例号写入 Auth 的 `ingot.security.ledger.incarnation` 和 IAM 的 `ingot.security.retention.auth-incarnation`。只替换准确占位，已有显式值必须匹配。重复运行不换实例，不回写仓库。导入的旧快照尚未启用确认时可以保留原 IAM 占位，启用前先核实 Auth 控制记录并补齐。工具遇到不同实例、无效布尔开关或确认端未就绪时拒绝，不打印实例号。
+
+生成材料前先核对 Auth 和 IAM 的同一口令存储模式。选择 `SHADOW`、`MIRROR` 或 `TARGET` 时，两端的快照必须都引用 `INGOT_PASSWORD_STORAGE` 才能统一用该变量覆盖。若直接写入快照，移除未引用的变量并核对两端最终值。单进程检查不能替代两端联合核对。
+
+初装开关见 [Nacos 配置](../nacos/README.md#配置整理与数据库迁移的边界)。已有安装在确认配置来源变化前先核对原投影读者、兼容程序、回退包和当前确认状态。按实际版本保留历史开关，不直接用首装模板替换在线快照。
+
 ### 预制初装材料
 
 环境负责人可预先将完整私有 `secrets.json` 放入全新实例目录，在 `env.gradle` 选 NEW 并填 `configDir` 指向配套初装快照。工具核对 `provision`、实例、各版本引用及公私钥后复用。仅限独立空库首装。没有原字段材料时生成首套密钥，已有预制字段密钥时须同时指定 `fieldCrypto.sourceDir` 和匹配作用域。

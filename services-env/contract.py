@@ -22,6 +22,7 @@ module = pf.module
 load = pf.load_yaml
 PLACE = "REPLACE_WITH_INITIALIZED_LEDGER_INCARNATION"
 LEDGER = ("ingot", "security", "ledger")
+RETENTION = ("ingot", "security", "retention")
 HYBRID = ("ingot", "security", "crypto", "hybrid")
 HMAC = {s.upper() + "_AUTHORITY_HMAC_KEY" for s in SERVICES if s != "auth"}
 HMAC.update(("AUTH_MUTATION_HMAC_KEY", "IAM_MUTATION_HMAC_KEY"))
@@ -227,7 +228,19 @@ class Contract:
         original = self.ledger["incarnation"]
         require(original == incarnation or original == PLACE and (fresh or material.get("provision", False)),
                 "快照 incarnation 与材料不一致，请核对原实例")
+        retention = at(self.docs["in-service-iam.yml"], RETENTION)
+        auth = at(self.docs["in-service-auth.yml"], RETENTION)
+        require(pf.valid_outbox_batches(auth.get("outbox-batches", 1)), "请核对 auth retention.outbox-batches")
+        receiver = retention["confirmation-enabled"]
+        if auth["confirmation-enabled"]:
+            require(receiver is True and auth["proof-writes-enabled"] is True, "启用 Auth 确认需同时开启投递证明和 IAM 接收")
+        peer = retention["auth-incarnation"]
+        require(peer == incarnation or peer == PLACE and (original == PLACE or receiver is False),
+                "请核对 IAM retention.auth-incarnation 与 Auth 账本实例")
         if original == PLACE:
+            if peer == PLACE:
+                name = "in-service-iam.yml"
+                text[name] = replace_scalars(text[name], {(*RETENTION, "auth-incarnation"): incarnation})
             name = "in-service-auth.yml"
             text[name] = replace_scalars(text[name], {(*LEDGER, "incarnation"): incarnation})
         updates = {}

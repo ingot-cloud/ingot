@@ -21,6 +21,8 @@ final class Environment {
     static final String COMMON = "common", INPUT = "inputs.env", RUNTIME = "runtime";
     private static final String DRUID = "DRUID_STAT_VIEW_ENABLED", DIRECTORY = "INGOT_SERVICE_ENV_DIR";
     private static final Pattern JVM = Pattern.compile("-D([\\w.-]+)=([^\\s]+)");
+    private static final String PASSWORD_STORAGE = "INGOT_PASSWORD_STORAGE";
+    private static final Set<String> PASSWORD_MODES = Set.of("SHADOW", "MIRROR", "TARGET");
     private final Contract c;
 
     Environment(Contract contract) {
@@ -101,7 +103,18 @@ final class Environment {
             row.putIfAbsent(NAMESPACE, "ingot");
             if (DEV.equals(c.env)) row.putIfAbsent(ADDRESS, "localhost:8848,localhost:18848,localhost:28848");
         });
+        require(passwordStorage(AUTH, rows.get(AUTH)).equals(passwordStorage(IAM, rows.get(IAM))),
+                "Auth/IAM password-storage 必须一致");
         return rows;
+    }
+
+    private String passwordStorage(String service, Map<String, String> row) {
+        String configured = c.effective(service, "ingot.security.password-storage", "");
+        boolean variable = "${INGOT_PASSWORD_STORAGE:TARGET}".equals(configured);
+        require(variable || !row.containsKey(PASSWORD_STORAGE), service + " password-storage 未引用环境变量");
+        String mode = variable ? row.getOrDefault(PASSWORD_STORAGE, "TARGET") : configured;
+        require(PASSWORD_MODES.contains(mode), service + " password-storage 配置不合法");
+        return mode;
     }
 
     void validate(String s, Map<String, String> row, boolean beforeGeneration) {
@@ -152,6 +165,10 @@ final class Environment {
         }
         validate(s, row, false);
         if (AUTH.equals(s)) Materials.checkId((String) c.ledger.get(INCARNATION));
+        if (IAM.equals(s) || AUTH.equals(s)) {
+            passwordStorage(s, row);
+            Materials.checkRetentionBinding(c, String.valueOf(c.ledger.get(INCARNATION)), false);
+        }
         Materials.checkProcessPairs(c, row, expected);
     }
 

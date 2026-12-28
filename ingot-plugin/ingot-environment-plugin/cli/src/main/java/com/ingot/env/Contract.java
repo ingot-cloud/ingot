@@ -18,7 +18,8 @@ import static com.ingot.env.Formats.*;
 final class Contract {
     static final String DEV = "dev", AUTH = "auth", IAM = "iam", BFF = "bff", MEMBER = "member", GATEWAY = "gateway";
     static final String SECURITY_SERVICE = "security";
-    static final String AUTH_FILE = "in-service-auth.yml", CRYPTO_FILE = "in-security-crypto.yml";
+    static final String AUTH_FILE = "in-service-auth.yml", IAM_FILE = "in-service-iam.yml", CRYPTO_FILE = "in-security-crypto.yml";
+    static final String RETENTION = "ingot.security.retention", AUTH_INCARNATION = "auth-incarnation";
     static final String SECURITY = "ingot.security", LEDGER = SECURITY + ".ledger", HYBRID = SECURITY + ".crypto.hybrid";
     static final String MODE = "INGOT_SECURITY_LEDGER_STORAGE_MODE", DATABASE = "IAM_DATABASE";
     static final String MYSQL_DATABASE = "MYSQL_DATABASE";
