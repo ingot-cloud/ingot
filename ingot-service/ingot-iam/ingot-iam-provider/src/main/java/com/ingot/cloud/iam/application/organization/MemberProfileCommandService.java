@@ -238,7 +238,8 @@ public class MemberProfileCommandService {
                 scopes.requirePlatformMemberUpdate(actor.context(), id);
             else
                 scopes.requireVisibleMember(actor.context(), IamAction.TENANT_MEMBER_UPDATE, id);
-            ResourceDetail<MemberRecord> current = queries.load(domain, actor, id);
+            MemberRecord current = domain == AuthorizationDomain.PLATFORM ? queries.load(domain, actor, id).record()
+                    : queries.tenantProfileBeforeUpdate(actor, id);
             IamIds.requireVersion(input.expectedVersion(), version.toString());
             var resource = domain == AuthorizationDomain.PLATFORM ? PLATFORM_MEMBER_RESOURCE
                     : BuiltinResourceProviders.TENANT_MEMBER_RESOURCE;
@@ -246,29 +247,29 @@ public class MemberProfileCommandService {
             if (input.suppliedFields().contains(MemberFieldKey.VALUE_DISPLAY_NAME)
                     && (input.displayName() == null || input.displayName().isBlank()))
                 throw new BizException(IamReasonCode.INVALID_ARGUMENT);
-            var actualDepartments = domain == AuthorizationDomain.PLATFORM ? List.<String>of()
+            var departments = domain == AuthorizationDomain.PLATFORM ? List.<MemberDepartmentView>of()
                     : members.departmentViews(IamIds.require(actor.context().tenantId()), List.of(BigInteger.valueOf(id)))
-                        .getOrDefault(BigInteger.valueOf(id), List.of()).stream().map(MemberDepartmentView::id).toList();
+                        .getOrDefault(BigInteger.valueOf(id), List.of());
             var writeDecision = fieldWrites.require(resource, domain == AuthorizationDomain.PLATFORM ? IamAction.VALUE_PLATFORM_MEMBER_UPDATE
                     : IamAction.VALUE_TENANT_MEMBER_UPDATE,
-                    new ScopeTarget(memberId, memberId, actor.context().tenantId(), actualDepartments), submitted);
-            String avatar = fromWorkbook ? current.record().avatar() : images.bind(actor.context(),
+                    new ScopeTarget(memberId, memberId, actor.context().tenantId(),
+                            departments.stream().map(MemberDepartmentView::id).toList()), submitted);
+            String avatar = fromWorkbook ? current.avatar() : images.bind(actor.context(),
                     domain == AuthorizationDomain.PLATFORM
                     ? ImageUploadPurpose.PLATFORM_MEMBER_UPDATE : ImageUploadPurpose.TENANT_MEMBER_UPDATE,
-                    IamIds.text(id), input.avatar(), current.record().avatar());
+                    IamIds.text(id), input.avatar(), current.avatar());
             if (domain == AuthorizationDomain.PLATFORM) {
                 requireApplied(members.updatePlatform(id, input.displayName(), avatar, input.phone(),
                         input.email(), version, input.suppliedFields()));
             }
             else {
                 long tenantId = IamIds.require(actor.context().tenantId());
-                long viewerId = IamIds.require(actor.context().memberId());
                 requireApplied(members.updateTenant(tenantId, id, input.displayName(), avatar, input.phone(),
                         input.email(), version, input.suppliedFields()));
             }
-            ResourceDetail<MemberRecord> next = queries.loadAfterUpdate(domain, actor, id, writeDecision);
+            ResourceDetail<MemberRecord> next = queries.loadAfterUpdate(domain, actor, id, writeDecision, departments);
             audits.write(actor.context(), access.nextId(), "member", memberId, AuditChangeType.UPDATE,
-                    Map.of(AuditField.NAME, String.valueOf(current.record().displayName())),
+                    Map.of(AuditField.NAME, String.valueOf(current.displayName())),
                     Map.of(AuditField.NAME, String.valueOf(next.record().displayName())),
                     Map.of("member", next.version()));
             return next;

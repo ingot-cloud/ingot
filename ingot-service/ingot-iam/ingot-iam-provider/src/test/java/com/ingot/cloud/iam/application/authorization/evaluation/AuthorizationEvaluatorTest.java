@@ -158,7 +158,7 @@ class AuthorizationEvaluatorTest {
         jdbc.execute("CREATE TABLE iam_platform_member(id BIGINT PRIMARY KEY,account_id BIGINT,status VARCHAR(16))");
         jdbc.execute("CREATE TABLE iam_account(id BIGINT PRIMARY KEY,enabled BOOLEAN,deleted_at TIMESTAMP)");
         jdbc.execute("ALTER TABLE iam_account ADD COLUMN must_change_password BOOLEAN DEFAULT FALSE NOT NULL");
-        jdbc.execute("CREATE TABLE fw_security_account_lock_state(user_id BIGINT,user_type VARCHAR(16),locked BOOLEAN,locked_until TIMESTAMP)");
+        jdbc.execute("CREATE TABLE fw_security_account_lock_state(user_id BIGINT,user_type VARCHAR(16),locked BOOLEAN,locked_until TIMESTAMP,pending_auto_lock_id VARCHAR(64))");
         jdbc.update("INSERT INTO iam_account(id,enabled,deleted_at) VALUES (1,TRUE,NULL)");
         jdbc.update("INSERT INTO iam_platform_member VALUES (1001,1,'ACTIVE')");
         jdbc.execute("CREATE TABLE iam_tenant_member(id BIGINT PRIMARY KEY,tenant_id BIGINT,account_id BIGINT,status VARCHAR(16))");
@@ -200,6 +200,33 @@ class AuthorizationEvaluatorTest {
         jdbc.update("INSERT INTO iam_resource(id,application_id,name,enabled) VALUES(6,2,'成员',TRUE)");
         jdbc.update("UPDATE iam_action SET resource_id=6,name='成员状态' WHERE id=12");
         evaluator = com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.evaluator(dataSource);
+    }
+
+    @Test
+    void memberUpdateChecksLivePermissionsWithoutConsumingOrReplacingTheFullVersion() {
+        entitleTenantApplication();
+        jdbc.update("UPDATE iam_tenant SET owner_member_id=101 WHERE id=10");
+        jdbc.update("INSERT INTO iam_action(id,application_id,resource_id,code,name,enabled) "
+                + "VALUES(140,2,6,?,'编辑',TRUE)", IamAction.VALUE_TENANT_MEMBER_UPDATE);
+        var before = evaluator.evaluateForExecution(TENANT, true);
+        var permissions = evaluator.tenantMemberPermissions(TENANT);
+        assertEquals(before.actionCodes(), permissions.actionCodes());
+        assertEquals(before.scopes(), permissions.scopes());
+        assertEquals(before.governedCodes(), permissions.governedCodes());
+        assertThrows(IllegalStateException.class, permissions::version);
+        evaluator.require(TENANT, IamAction.TENANT_MEMBER_UPDATE);
+        jdbc.update("UPDATE iam_tenant_member SET version=version+1 WHERE id=9999");
+        assertNotEquals(before.version(), evaluator.evaluateForExecution(TENANT, true).version());
+        // 仅完整版本依赖该表。成员操作仍逐次核对开通，不能复用先前的拥有者权限。
+        jdbc.execute("DROP TABLE iam_menu");
+        evaluator.require(TENANT, IamAction.TENANT_MEMBER_UPDATE);
+        var scopes = com.ingot.cloud.iam.infrastructure.persistence.IamMybatisTestAccess.resourceAccess(dataSource);
+        assertTrue(scopes.memberRead(TENANT, IamAction.TENANT_MEMBER_UPDATE).coversAll());
+        assertThrows(BizException.class, () -> evaluator.evaluate(TENANT));
+        jdbc.update("UPDATE iam_tenant_app_entitlement SET enabled=FALSE WHERE tenant_id=10");
+        assertThrows(BizException.class, () -> scopes.memberRead(TENANT, IamAction.TENANT_MEMBER_UPDATE));
+        assertThrows(BizException.class, () -> evaluator.require(TENANT, IamAction.TENANT_MEMBER_UPDATE));
+        assertFalse(evaluator.tenantMemberPermissions(TENANT).actionCodes().contains(IamAction.VALUE_TENANT_MEMBER_UPDATE));
     }
 
     @Test
@@ -320,6 +347,9 @@ class AuthorizationEvaluatorTest {
         assertTrue(cached.evaluate(PLATFORM).actionCodes().isEmpty());
         org.mockito.Mockito.verify(cache, org.mockito.Mockito.never()).get(org.mockito.ArgumentMatchers.anyString());
         assertTrue(evaluator.evaluateForExecution(TENANT, true).actionCodes().isEmpty());
+        var denied = assertThrows(BizException.class, () -> evaluator.scope(TENANT, IamAction.TENANT_MEMBER_UPDATE));
+        assertEquals(IamReasonCode.PASSWORD_CHANGE_REQUIRED.getCode(), denied.getCode());
+        assertTrue(evaluator.tenantMemberPermissions(TENANT).actionCodes().isEmpty());
         assertFalse(evaluator.platformAdministrator(PLATFORM));
         var failure = assertThrows(BizException.class, () -> evaluator.admit(PLATFORM, IamAction.PLATFORM_TENANT_CREATE));
         assertEquals(IamReasonCode.PASSWORD_CHANGE_REQUIRED.getCode(), failure.getCode());
@@ -821,7 +851,9 @@ class AuthorizationEvaluatorTest {
         jdbc.update("UPDATE iam_role_assignment SET valid_until=NULL,delegation_grant_id=1 WHERE id=41");
         assertFalse(evaluator.platformAdministrator(PLATFORM));
         jdbc.update("UPDATE iam_role_assignment SET delegation_grant_id=NULL WHERE id=41");
-        jdbc.update("INSERT INTO fw_security_account_lock_state VALUES (1,'0',TRUE,NULL)");
+        jdbc.update("INSERT INTO fw_security_account_lock_state VALUES (1,'0',TRUE,NULL,NULL)");
+        assertFalse(evaluator.platformAdministrator(PLATFORM));
+        jdbc.update("UPDATE fw_security_account_lock_state SET locked=FALSE,pending_auto_lock_id='pending'");
         assertFalse(evaluator.platformAdministrator(PLATFORM));
         jdbc.update("DELETE FROM fw_security_account_lock_state");
         jdbc.update("UPDATE iam_account SET enabled=FALSE WHERE id=1");

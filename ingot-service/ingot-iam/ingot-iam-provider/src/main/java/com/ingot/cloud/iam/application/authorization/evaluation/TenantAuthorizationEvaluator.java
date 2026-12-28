@@ -1,5 +1,6 @@
 package com.ingot.cloud.iam.application.authorization.evaluation;
 
+import com.ingot.cloud.iam.application.authorization.read.IamReadRequestContext;
 import com.ingot.cloud.iam.domain.authorization.ResolvedActionScope;
 import com.ingot.cloud.iam.domain.authorization.ScopeBinder;
 import com.ingot.cloud.iam.domain.authorization.ScopeClause;
@@ -61,6 +62,11 @@ public class TenantAuthorizationEvaluator {
 
     /** 按当前事实生成授权视图；调用方先校验凭证及改密限制。 */
     public AuthorizationView evaluate(AuthorizationContext actor) {
+        return evaluate(actor, !IamReadRequestContext.tenantPermissionsOnly(actor));
+    }
+
+    /** 单次求值可省略只用于完整版本的依赖汇总，身份、授权来源和截止时间总是重读。 */
+    AuthorizationView evaluate(AuthorizationContext actor, boolean includeVersion) {
         BigInteger tenant = new BigInteger(actor.tenantId()), member = new BigInteger(actor.memberId());
         var identity = live.owner(tenant, member);
         if (identity == null) throw new BizException(IamReasonCode.IDENTITY_INVALID);
@@ -70,10 +76,13 @@ public class TenantAuthorizationEvaluator {
         List<RoleFieldSource> fieldSources = new ArrayList<>();
         List<Object> fingerprint = new ArrayList<>();
         fingerprint.add(identity);
-        fingerprint.add(live.dependencies(tenant));
-        var applications=live.applications(tenant);
-        fingerprint.add(applications);
+        if (includeVersion) {
+            fingerprint.add(live.dependencies(tenant));
+        }
         boolean owner = member.equals(identity.ownerMemberId());
+        // 非拥有者的开通和期限由下方成员实际命中的授权确定。全租户应用列表只进入完整版本。
+        var applications = owner || includeVersion ? live.applications(tenant) : List.<TenantAdministrationRows.Application>of();
+        if (includeVersion) fingerprint.add(applications);
         if (owner) {
             var actions = live.ownerActions(tenant);
             fingerprint.add(actions);
@@ -154,7 +163,7 @@ public class TenantAuthorizationEvaluator {
         codes.forEach(code -> resolved.put(code, new ResolvedActionScope(scopes.getOrDefault(code, List.of()))));
         fingerprint.add(resolved);fingerprint.add(governed);
         return new AuthorizationView(List.copyOf(codes), List.copyOf(governed), resolved,
-            fingerprint(fingerprint), deadline, fieldSources, false, owner);
+            includeVersion ? fingerprint(fingerprint) : null, deadline, fieldSources, false, owner);
     }
 
     /** 诊断租户来源，不把内部快照标识作为可分配版本输出。 */

@@ -5,14 +5,21 @@ import com.ingot.cloud.iam.configuration.IamFieldCryptoConfiguration;
 import com.ingot.framework.data.mybatis.crypto.FieldCryptoInterceptor;
 import com.ingot.framework.security.data.FieldCrypto;
 import com.ingot.framework.security.data.FieldCrypto.Column;
-import com.ingot.cloud.iam.application.assignment.PlatformAssignmentFacade;
+import com.ingot.cloud.iam.application.authorization.candidate.PlatformAuthorizationCandidateQueryService;
+import com.ingot.cloud.iam.application.authorization.candidate.PlatformScopeBindingValidator;
+import com.ingot.cloud.iam.application.authorization.scope.TenantScopeCandidates;
+import com.ingot.cloud.iam.application.delegation.DelegationAdmission;
+import com.ingot.cloud.iam.application.role.PlatformRoleFacade;
+import com.ingot.cloud.iam.fixture.PlatformAssignmentFacadeFixture;
 import com.ingot.cloud.iam.application.authorization.extension.LocalResourceAuthorizationClient;
 import com.ingot.cloud.iam.application.organization.MemberFacade;
 import com.ingot.cloud.iam.application.organization.MemberProfileCommandService;
 import com.ingot.cloud.iam.application.organization.MemberQueryService;
 import com.ingot.cloud.iam.application.organization.OrganizationMemberDepartments;
 import com.ingot.cloud.iam.application.organization.OrganizationMemberQueryService;
+import com.ingot.cloud.iam.domain.authorization.ObjectScope;
 import com.ingot.cloud.iam.infrastructure.persistence.OrganizationMemberRepository;
+import com.ingot.cloud.iam.interfaces.http.platform.PlatformAssignmentAPI;
 import com.ingot.cloud.iam.interfaces.http.platform.PlatformGroupAPI;
 import com.ingot.cloud.iam.interfaces.http.platform.PlatformMemberCommandAPI;
 import com.ingot.cloud.iam.interfaces.http.tenant.TenantMemberCommandAPI;
@@ -53,6 +60,8 @@ import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMemberDepartment
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMenuMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamPlatformMemberMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamResourceMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantAdministrationMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantRoleWorkspaceMapper;
@@ -62,7 +71,6 @@ import com.ingot.cloud.iam.interfaces.http.tenant.TenantAssignmentAPI;
 import com.ingot.cloud.iam.interfaces.http.tenant.TenantDelegationAPI;
 import com.ingot.cloud.iam.interfaces.http.tenant.TenantRoleCommandAPI;
 import com.ingot.framework.authorization.AuthorizationAccess;
-import com.ingot.framework.authorization.field.ClientFieldPolicyProvider;
 import com.ingot.framework.authorization.field.FieldWriteExecutor;
 import com.ingot.framework.commons.model.iam.AuthorizationCandidatePage;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
@@ -141,6 +149,7 @@ import static org.mockito.Mockito.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class TenantLiveMySqlHttpTest {
     private String container;
+    private Path fixturePath;
     private JdbcTemplate jdbc;
     private com.zaxxer.hikari.HikariDataSource pool;
     private AnnotationConfigServletWebServerApplicationContext first,second;
@@ -177,25 +186,37 @@ class TenantLiveMySqlHttpTest {
         }
     }
 
+    private Path adminDirectory;
+
     @BeforeAll
     void start(@org.junit.jupiter.api.io.TempDir Path folder) throws Exception {
-        container=command("docker","run","--detach","--rm","--pull=never","--name","iam-tenant-live-"+UUID.randomUUID(),"-p","127.0.0.1::3306","-e","MYSQL_ALLOW_EMPTY_PASSWORD=yes","-e","MYSQL_ROOT_HOST=%","-e","MYSQL_DATABASE=fixture","mysql:8.4");
+        var database = new ArrayList<>(List.of("docker", "run", "--detach", "--rm", "--pull=never",
+                "--name", "iam-tenant-live-" + UUID.randomUUID(), "-p", "127.0.0.1::3306",
+                "-e", "MYSQL_ALLOW_EMPTY_PASSWORD=yes", "-e", "MYSQL_ROOT_HOST=%", "-e", "MYSQL_DATABASE=fixture",
+                "mysql:8.4"));
+        if (System.getenv("IAM_GROUP_RW_SCENARIO") != null) {
+            GroupReadCluster.configureDatabase(database);
+        }
+        container = command(database.toArray(String[]::new));
         var address=command("docker","port",container,"3306/tcp");
         var jdbcOptions="?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false";
         var source=new DriverManagerDataSource("jdbc:mysql://"+address+"/fixture"+jdbcOptions,"root","");
         jdbc=new JdbcTemplate(source);long deadline=System.nanoTime()+Duration.ofSeconds(60).toNanos();
         while(true){try{jdbc.execute("SELECT 1");break;}catch(Exception e){if(System.nanoTime()>deadline)throw e;Thread.sleep(500);}}
-        Path root=Path.of("").toAbsolutePath();while(!Files.exists(root.resolve("databases/iam/manifest.json")))root=root.getParent();
+        Path root = Path.of("").toAbsolutePath();
+        while (root != null && !Files.isRegularFile(root.resolve("databases/iam/manifest.json"))) {
+            root = root.getParent();
+        }
+        assertNotNull(root, "请在 ingot 仓库内运行 IAM 测试");
+        adminDirectory = root.resolveSibling("ingot-admin");
         new ResourceDatabasePopulator(new FileSystemResource(root.resolve("databases/ingot_iam.sql"))).execute(source);
-        pool=new com.zaxxer.hikari.HikariDataSource();pool.setJdbcUrl("jdbc:mysql://"+address+"/ingot_iam"+jdbcOptions);pool.setUsername("root");pool.setPassword("");pool.setMaximumPoolSize(64);pool.setMinimumIdle(8);pool.setConnectionTimeout(5000);jdbc=new JdbcTemplate(pool);
+        connect("jdbc:mysql://"+address+"/ingot_iam"+jdbcOptions);
         var path = Files.writeString(folder.resolve("iam.json"), """
                 {"scope":"test:live","domain":"iam","active":"a","indexId":"i","indexKey":"%s",
                  "keys":{"a":{"suite":"SM4GCM","key":"%s"}}}
                 """.formatted(java.util.Base64.getEncoder().encodeToString(new byte[32]),
                 java.util.Base64.getEncoder().encodeToString(new byte[16])));
-        crypto = FieldCrypto.load(path, "iam");
-        encrypted = new IamFieldCryptoConfiguration().iamFieldCrypto(path, jdbc);
-        IamMybatisTestAccess.observeSql(pool, encrypted);
+        bindCrypto(path);
         accounts(jdbc, 1, 4, "fixture-", 1);
         jdbc.update("INSERT INTO iam_platform_member(id,account_id,display_name) VALUES(1001,1,'平台')");
         // 平台超管查询使用秒级时钟，夹具种子在首个请求前应已生效。
@@ -208,9 +229,57 @@ class TenantLiveMySqlHttpTest {
         jdbc.update("INSERT INTO iam_tenant_app_entitlement(id,tenant_id,application_id,enabled,valid_from,source) SELECT 600+tenant.id,tenant.id,app.id,TRUE,'2000-01-01','INITIALIZATION' FROM iam_tenant tenant JOIN iam_application app ON app.code='iam-tenant'");
         jdbc.update("INSERT INTO iam_field_policy(tenant_id,resource_id,default_revision_id) SELECT t.id,d.resource_id,d.id FROM iam_tenant t JOIN iam_default_policy_revision d ON d.kind='FIELD' WHERE d.revision=(SELECT MAX(revision) FROM iam_default_policy_revision WHERE kind='FIELD' AND resource_id=d.resource_id)");
         jdbc.update("INSERT INTO iam_app_audience(tenant_id,application_id,audience_kind) SELECT tenant.id,app.id,'ALL' FROM iam_tenant tenant JOIN iam_application app ON app.code='iam-tenant'");
+        seedWorkspaceGroups();
         first = node(pool);
         second = node(pool);
     }
+    void serve(String url, Path fixture, int id) throws Exception {
+        if (System.getenv("IAM_GROUP_RW_SCENARIO") != null) {
+            // 多个写节点的审计 ID 不能与父进程或彼此重叠。
+            ids.set(30_000_000L + id * 1_000_000L);
+            GroupReadTraffic.register(ACTORS);
+        }
+        if (Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_DRUID"))) {
+            try (var druid = GroupReadCluster.druid(url)) {
+                jdbc = new JdbcTemplate(druid);
+                bindCrypto(fixture);
+                try (var web = node(druid)) {
+                    GroupReadCluster.serve(id, web.getWebServer().getPort(), druid::getActiveCount,
+                            druid::getWaitThreadCount);
+                }
+            }
+            return;
+        }
+        try {
+            connect(url);
+            bindCrypto(fixture);
+            first = node(pool);
+            var bean = pool.getHikariPoolMXBean();
+            GroupReadCluster.serve(id, first.getWebServer().getPort(), bean::getActiveConnections,
+                    bean::getThreadsAwaitingConnection);
+        } finally {
+            stop();
+        }
+    }
+
+    private void connect(String url) {
+        pool = new com.zaxxer.hikari.HikariDataSource();
+        pool.setJdbcUrl(url);
+        pool.setUsername("root");
+        pool.setPassword("");
+        pool.setMaximumPoolSize(64);
+        pool.setMinimumIdle(8);
+        pool.setConnectionTimeout(5000);
+        jdbc = new JdbcTemplate(pool);
+    }
+
+    private void bindCrypto(Path path) throws Exception {
+        fixturePath = path;
+        crypto = FieldCrypto.load(path, "iam");
+        encrypted = new IamFieldCryptoConfiguration().iamFieldCrypto(path, jdbc);
+        IamMybatisTestAccess.observeSql(jdbc.getDataSource(), encrypted);
+    }
+
     private AnnotationConfigServletWebServerApplicationContext node(DataSource source) {
         var web=new AnnotationConfigServletWebServerApplicationContext();
         var evaluator=IamMybatisTestAccess.evaluator(source);
@@ -226,6 +295,7 @@ class TenantLiveMySqlHttpTest {
         var sessionStore=new SessionRepository(IamMybatisTestAccess.mapper(source,IamPlatformMemberMapper.class),IamMybatisTestAccess.mapper(source,IamTenantMemberMapper.class),IamMybatisTestAccess.mapper(source,IamApplicationMapper.class),IamMybatisTestAccess.mapper(source,IamMenuMapper.class),IamMybatisTestAccess.entitlements(source));
         var sessions=new SessionService(access,evaluator,sessionStore,new org.springframework.mock.env.MockEnvironment(),live);
         var local = spy(registerResourceClients(web, source, identities, evaluator));
+        web.registerBean(LocalResourceAuthorizationClient.class, () -> local);
         doAnswer(invocation -> {
             AuthorizationDecision decision = (AuthorizationDecision) invocation.callRealMethod();
             var request = invocation.getArgument(0, AuthorizationRequest.class);
@@ -237,7 +307,11 @@ class TenantLiveMySqlHttpTest {
             return decision;
         }).when(local).preview(any(AuthorizationRequest.class));
         var authorization = new AuthorizationAccess(local);
-        web.registerBean(ServletWebServerFactory.class,()->new TomcatServletWebServerFactory(0));
+        web.registerBean(ServletWebServerFactory.class, () -> {
+            var factory = new TomcatServletWebServerFactory(0);
+            factory.setAddress(java.net.InetAddress.getLoopbackAddress());
+            return factory;
+        });
         web.registerBean(TenantRoleCommandAPI.class,()->new TenantRoleCommandAPI(roleService,assignmentService,identities));
         web.registerBean(PlatformSharedRoleCommandAPI.class,()->new PlatformSharedRoleCommandAPI(roleService,identities));
         web.registerBean(TenantAssignmentAPI.class,()->new TenantAssignmentAPI(assignmentService));
@@ -252,7 +326,10 @@ class TenantLiveMySqlHttpTest {
                 mock(com.ingot.cloud.iam.application.asset.MemberAvatarAccess.class), transactions);
         var groups = IamMybatisTestAccess.groups(source);
         var members = IamMybatisTestAccess.memberQueries(source);
-        var organizationMembers = new OrganizationMemberRepository(IamMybatisTestAccess.mapper(source, IamTenantMemberMapper.class));
+        var memberMapper = IamMybatisTestAccess.mapper(source, IamTenantMemberMapper.class);
+        var organizationMembers = new OrganizationMemberRepository(memberMapper,
+                Integer.parseInt(System.getenv().getOrDefault("INGOT_IAM_GROUP_SEARCH_CONCURRENCY", "6")),
+                Integer.parseInt(System.getenv().getOrDefault("INGOT_IAM_GROUP_FILTER_CONCURRENCY", "12")));
         var departments = new DepartmentQueryRepository(IamMybatisTestAccess.mapper(source, IamDepartmentMapper.class),
                 IamMybatisTestAccess.mapper(source, IamMemberDepartmentMapper.class),
                 IamMybatisTestAccess.mapper(source, IamTenantMemberMapper.class));
@@ -279,11 +356,17 @@ class TenantLiveMySqlHttpTest {
                 new com.ingot.cloud.iam.infrastructure.persistence.AuthorizationScopeTransportCompiler(closure,
                         IamMybatisTestAccess.mapper(source, IamMemberDepartmentMapper.class)),
                 evaluator, manifests, com.ingot.cloud.iam.infrastructure.persistence.FieldTestSupport.noCache());
-        var platformAssignments = mock(PlatformAssignmentFacade.class);
+        // 平台人员页在打开用户组前读取分配上下文，按当前测试身份查询真实权限与委派。
+        var editor = mock(PlatformAuthorizationCandidateQueryService.class);
+        var platformAssignments = PlatformAssignmentFacadeFixture.create(access, IamMybatisTestAccess.audits(source),
+                changes, mock(PlatformRoleFacade.class), IamMybatisTestAccess.roles(source),
+                IamMybatisTestAccess.assignments(source), mock(DelegationAdmission.class), resources, editor,
+                mock(PlatformScopeBindingValidator.class), mock(TenantScopeCandidates.class), transactions);
+        web.registerBean(PlatformAssignmentAPI.class, () -> new PlatformAssignmentAPI(platformAssignments, editor));
         var memberQueries = new MemberQueryService(platformFields, access, authorization, resources,
                 new com.ingot.cloud.iam.application.authorization.evaluation.ObjectCapabilities(evaluator, resources),
                 fields, members, groups, platformAssignments);
-        var writes = new FieldWriteExecutor(new ClientFieldPolicyProvider(authorization, registry));
+        var writes = new FieldWriteExecutor(local.fieldPolicies());
         var memberCommands = new MemberProfileCommandService(platformFields, FieldTestSupport.projection(), writes,
                 access, resources, IamMybatisTestAccess.audits(source), members, platformAssignments,
                 groupService, transactions, IamMybatisTestAccess.images(), memberQueries);
@@ -428,11 +511,7 @@ class TenantLiveMySqlHttpTest {
     @EnabledIfEnvironmentVariable(named="IAM_TENANT_LIVE_BROWSER_TEST",matches="true")
     void actualBrowserComponentsAgainstLiveControllers() throws Exception {
         jdbc.update("UPDATE iam_app_audience SET audience_kind='ALL'");
-        Path frontend=Path.of("").toAbsolutePath();while(!Files.exists(frontend.resolve("databases/iam/manifest.json")))frontend=frontend.getParent();frontend=frontend.resolveSibling("ingot-admin");
-        var process=new ProcessBuilder("/Users/jy/.nvm/versions/node/v22.17.0/bin/node","scripts/verify-tenant-live-browser.mjs").directory(frontend.toFile()).redirectErrorStream(true);
-        process.environment().put("IAM_FIXTURE_URL","http://127.0.0.1:"+first.getWebServer().getPort());
-        process.environment().put("PLAYWRIGHT_CHROMIUM_EXECUTABLE","/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
-        var running=process.start();var output=new String(running.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);System.out.println(output);assertEquals(0,running.waitFor(),output);
+        runBrowser(adminDirectory, "scripts/verify-tenant-live-browser.mjs");
     }
     /** 浏览器夹具目录适配器；角色保存、分配、会话仍调用生产控制器。 */
     @org.springframework.web.bind.annotation.RestController
@@ -810,14 +889,17 @@ class TenantLiveMySqlHttpTest {
         assertEquals(assignmentsBefore,jdbc.queryForList("SELECT * FROM iam_role_assignment WHERE role_id=? ORDER BY id",role));
         return changed;
     }
-    @Test
-    @Order(50)
-    void groupSummaryRetainsPageAndPermissionsWithoutLoadingBindings() throws Exception {
+    private void seedWorkspaceGroups() {
         jdbc.update("INSERT INTO iam_platform_group(id,name) VALUES (5101,'Group Platform'),(5102,'Group Platform 2')");
         jdbc.update("INSERT INTO iam_platform_group_member(group_id,member_id) VALUES (5101,1001)");
         jdbc.update("INSERT INTO iam_tenant_group(id,tenant_id,name) VALUES (5103,10,'Group Tenant'),(5104,10,'Group Tenant 2')");
         jdbc.update("INSERT INTO iam_tenant_group_member(tenant_id,group_id,member_id) VALUES (10,5103,104)");
         jdbc.update("INSERT INTO iam_tenant_group_department(tenant_id,group_id,department_id,include_descendants) VALUES (10,5103,11,TRUE)");
+    }
+
+    @Test
+    @Order(50)
+    void groupSummaryRetainsPageAndPermissionsWithoutLoadingBindings() throws Exception {
         for (String domain : List.of("platform", "tenant")) {
             String actor = domain.equals("platform") ? "platform" : "owner-a";
             String path = "/v1/" + domain + "/groups";
@@ -843,6 +925,49 @@ class TenantLiveMySqlHttpTest {
         }
         var otherTenant = successfulGet("owner-b", "/v1/tenant/groups?name=Group&view=SUMMARY");
         assertTrue(otherTenant.path("items").isEmpty());
+    }
+
+    @Test
+    @Order(61)
+    void groupReadsAvoidVersionAggregationButRecheckGrantsAndPreserveSessionVersions() throws Exception {
+        String path = "/v1/tenant/groups?name=Group&view=SUMMARY";
+        String capabilities = "/v1/me/capabilities";
+        String version = successfulGet("owner-a", capabilities).path("version").asText();
+        assertFalse(version.isBlank());
+        long before = authorizationVersionQueries();
+        assertTrue(before > 0);
+        successfulGet("owner-a", path);
+        successfulGet("owner-a", "/v1/tenant/groups/5103/effective-members");
+        assertEquals(before, authorizationVersionQueries());
+
+        // 其他成员的版本也在会话指纹内，组列表优化不能改变会话的失效范围。
+        jdbc.update("UPDATE iam_tenant_member SET version=version+1 WHERE tenant_id=10 AND id=104");
+        String changed = successfulGet("owner-a", capabilities).path("version").asText();
+        assertNotEquals(version, changed);
+        assertEquals(changed, successfulGet("owner-a", "/v1/me/bootstrap").path("version").asText());
+        assertEquals(1, jdbc.update("UPDATE iam_tenant_member SET version=version+1 WHERE tenant_id=20 AND id=202"));
+        assertEquals(changed, successfulGet("owner-a", capabilities).path("version").asText());
+        assertTrue(authorizationVersionQueries() > before);
+
+        var created = catalogResponse(first, "owner-a", "POST", "/v1/tenant/roles",
+                Map.of("code", "group-reader", "name", "只读用户组",
+                        "definition", definition(action(IamAction.VALUE_TENANT_GROUP_READ))));
+        String role = created.path("id").asText();
+        var from = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class).toInstant(ZoneOffset.UTC);
+        assign("owner-a", "102", role, null, from);
+        before = authorizationVersionQueries();
+        assertTrue(catalogResponse(second, "member-a", "GET", path, null).path("total").asInt() > 0);
+        assertEquals(1, jdbc.update("UPDATE iam_role_definition SET enabled=FALSE WHERE id=?", role));
+        assertEquals(403, request(second, "member-a", "GET", path, null).statusCode());
+        assertEquals(before, authorizationVersionQueries());
+    }
+
+    private long authorizationVersionQueries() {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(COUNT_STAR),0) FROM performance_schema.events_statements_summary_by_digest
+                 WHERE SCHEMA_NAME='ingot_iam' AND DIGEST_TEXT LIKE 'SELECT %'
+                   AND DIGEST_TEXT LIKE '%iam_field_policy%UNION ALL%iam_tenant_member%'
+                """, Long.class);
     }
 
     @Test
@@ -1186,6 +1311,13 @@ class TenantLiveMySqlHttpTest {
         return "";
     }
 
+    private long departmentReads() {
+        return statementCounts().entrySet().stream()
+                .filter(entry -> entry.getKey().contains("iam_member_department")
+                        && entry.getKey().contains("primaryDepartment"))
+                .mapToLong(Map.Entry::getValue).sum();
+    }
+
     private Map<String, Long> statementCounts() {
         var counts = new java.util.HashMap<String, Long>();
         jdbc.query("""
@@ -1222,8 +1354,13 @@ class TenantLiveMySqlHttpTest {
     @Order(52)
     @EnabledIfEnvironmentVariable(named="IAM_GROUP_BROWSER_SCRIPT", matches=".+")
     void groupWorkspaceBrowserAgainstMySql() throws Exception {
-        var command = new ProcessBuilder(System.getenv().getOrDefault("IAM_GROUP_NODE", "node"),
-                System.getenv("IAM_GROUP_BROWSER_SCRIPT")).redirectErrorStream(true);
+        runBrowser(Path.of("").toAbsolutePath(), System.getenv("IAM_GROUP_BROWSER_SCRIPT"));
+    }
+
+    private void runBrowser(Path directory, String script) throws Exception {
+        assertTrue(Files.isRegularFile(directory.resolve(script)), () -> "找不到浏览器脚本 " + script);
+        String node = System.getenv().getOrDefault("IAM_BROWSER_NODE", System.getenv().getOrDefault("IAM_GROUP_NODE", "node"));
+        var command = new ProcessBuilder(node, script).directory(directory.toFile()).redirectErrorStream(true);
         command.environment().put("IAM_FIXTURE_URL", "http://127.0.0.1:" + first.getWebServer().getPort());
         var process = command.start();
         String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -1235,10 +1372,14 @@ class TenantLiveMySqlHttpTest {
     @Order(51)
     @EnabledIfEnvironmentVariable(named="IAM_GROUP_READ_BENCHMARK",matches="true")
     void largeGroupReadBenchmark() throws Exception {
+        if (Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_BENCHMARK"))) {
+            measureFilteredGroupReads();
+            return;
+        }
         var small = mysqlWorkload();
         successfulGet("owner-a", "/v1/me/capabilities");
         var smallAfter = mysqlWorkload();
-        seedLargeUserAssociations();
+        seedLargeUserAssociations(GroupReadTraffic.Profile.STANDARD);
         var large = mysqlWorkload();
         successfulGet("owner-a", "/v1/me/capabilities");
         var largeAfter = mysqlWorkload();
@@ -1247,6 +1388,9 @@ class TenantLiveMySqlHttpTest {
                 "largeSelects", largeAfter.selects() - large.selects(),
                 "smallRows", smallAfter.rows() - small.rows(),
                 "largeRows", largeAfter.rows() - large.rows())));
+        if (System.getenv("IAM_GROUP_BENCHMARK_ROUND") == null) {
+            measureDeepAndSessionReads();
+        }
         for (String domain : List.of("platform", "tenant")) {
             String actor = domain.equals("platform") ? "platform" : "owner-a";
             String groups = "/v1/" + domain + "/groups?name=Perf&pageSize=20&view=SUMMARY";
@@ -1295,8 +1439,11 @@ class TenantLiveMySqlHttpTest {
                 "SELECT COUNT(*),SUM(version),MAX(id) FROM iam_tenant_member WHERE tenant_id=10",
                 "SELECT id FROM iam_tenant_member WHERE tenant_id=10 AND status='ACTIVE' ORDER BY id LIMIT 20 OFFSET 80000",
                 "SELECT member_id FROM iam_tenant_group_member WHERE tenant_id=10 AND group_id=5220 ORDER BY member_id LIMIT 20 OFFSET 8000")) {
-            System.out.println("IAM_GROUP_EXPLAIN " + json.writeValueAsString(
-                    Map.of("sql", sql, "plan", jdbc.queryForObject("EXPLAIN ANALYZE " + sql, String.class))));
+            String plan = jdbc.queryForObject("EXPLAIN ANALYZE " + sql, String.class);
+            System.out.println("IAM_GROUP_EXPLAIN " + json.writeValueAsString(Map.of("sql", sql, "plan", plan)));
+            if (sql.contains("SUM(version)")) {
+                assertTrue(plan.contains("Covering index") && plan.contains("idx_iam_tenant_member_version"), plan);
+            }
         }
     }
 
@@ -1322,7 +1469,7 @@ class TenantLiveMySqlHttpTest {
         assertEquals(404, request(second, "owner-b", "GET", path, null).statusCode());
     }
 
-    private void seedLargeUserAssociations() {
+    private void seedLargeUserAssociations(GroupReadTraffic.Profile profile) {
         jdbc.execute("CREATE TABLE fixture_sequence (n INT NOT NULL PRIMARY KEY)");
         jdbc.execute("""
                 INSERT INTO fixture_sequence (n)
@@ -1331,11 +1478,15 @@ class TenantLiveMySqlHttpTest {
                 SELECT a.n+10*b.n+100*c.n+1000*d.n+10000*e.n
                   FROM digits a CROSS JOIN digits b CROSS JOIN digits c CROSS JOIN digits d CROSS JOIN digits e
                 """);
-        accounts(jdbc, 20000000, 100000, "scale-fixture-", 0);
-        jdbc.execute("""
+        // 仅建数连接合并批量 INSERT，承压节点沿用原 JDBC 和连接池配置。
+        try (var seed = new org.springframework.jdbc.datasource.SingleConnectionDataSource(
+                pool.getJdbcUrl() + "&rewriteBatchedStatements=true", "root", "", true)) {
+            accounts(new JdbcTemplate(seed), 20000000, 100000, "scale-fixture-", 0);
+        }
+        jdbc.update("""
                 INSERT INTO iam_tenant_member (id, tenant_id, account_id, display_name)
-                SELECT n+21000000,10,n+20000000,CONCAT('Member ',n) FROM fixture_sequence
-                """);
+                SELECT n*?+21000000,10,n+20000000,CONCAT('Member ',n) FROM fixture_sequence
+                """, profile.step);
         jdbc.execute("""
                 INSERT INTO iam_platform_member (id, account_id, display_name)
                 SELECT n+22000000,n+20000000,CONCAT('Platform member ',n) FROM fixture_sequence WHERE n < 10000
@@ -1343,16 +1494,16 @@ class TenantLiveMySqlHttpTest {
         jdbc.execute("INSERT INTO iam_tenant_group (id,tenant_id,name) SELECT 5200+n,10,CONCAT(IF(n < 20,'Perf ','Large '),n) FROM fixture_sequence WHERE n < 28");
         jdbc.execute("INSERT INTO iam_platform_group (id,name) SELECT 5200+n,CONCAT(IF(n < 20,'Perf ','Large '),n) FROM fixture_sequence WHERE n < 30");
         jdbc.execute("INSERT INTO iam_department (id,tenant_id,parent_id,name) SELECT 5300+n,10,IF(n=0,12,5299+n),CONCAT('Dept ',n) FROM fixture_sequence WHERE n < 9 ORDER BY n");
-        jdbc.execute("""
+        jdbc.update("""
                 INSERT INTO iam_member_department (tenant_id,member_id,department_id,is_primary)
-                SELECT 10,21000000+member.n,5300+dept.n,dept.n=0
+                SELECT 10,21000000+member.n*?,5300+dept.n,dept.n=0
                   FROM fixture_sequence member JOIN fixture_sequence dept ON dept.n < 9
-                """);
-        jdbc.execute("""
+                """, profile.step);
+        jdbc.update("""
                 INSERT INTO iam_tenant_group_member (tenant_id,group_id,member_id)
-                SELECT 10,IF(n < 2000, 5200+(n DIV 100), 5220+((n-2000) DIV 12250)),21000000+n
+                SELECT 10,IF(n < 2000, 5200+(n DIV 100), 5220+((n-2000) DIV 12250)),21000000+n*?
                   FROM fixture_sequence
-                """);
+                """, profile.step);
         jdbc.execute("""
                 INSERT INTO iam_platform_group_member (group_id,member_id)
                 SELECT 5200+grp.n,22000000+member.n
@@ -1361,10 +1512,26 @@ class TenantLiveMySqlHttpTest {
                  WHERE (grp.n < 20 AND member.n < 100)
                     OR (grp.n >= 20 AND member.n < 9800)
                 """);
-        jdbc.execute("INSERT INTO iam_tenant_group_department (tenant_id,group_id,department_id,include_descendants) VALUES (10,5220,5307,TRUE)");
+        if (profile.distributed) {
+            // 每人只属于一个直接来源部门。序号每十人轮转，稀疏和连续编号都无法用单部门证明覆盖。
+            jdbc.execute("""
+                    INSERT INTO iam_department (id,tenant_id,parent_id,name)
+                    SELECT 5500+n,10,12,CONCAT('Distributed ',n) FROM fixture_sequence WHERE n<10
+                    """);
+            jdbc.update("""
+                    INSERT INTO iam_member_department (tenant_id,member_id,department_id)
+                    SELECT 10,21000000+n*?,5500+MOD(n,10) FROM fixture_sequence
+                    """, profile.step);
+            jdbc.execute("""
+                    INSERT INTO iam_tenant_group_department (tenant_id,group_id,department_id,include_descendants)
+                    SELECT 10,5220,5500+n,FALSE FROM fixture_sequence WHERE n<10
+                    """);
+        } else {
+            jdbc.execute("INSERT INTO iam_tenant_group_department (tenant_id,group_id,department_id,include_descendants) VALUES (10,5220,5307,TRUE)");
+        }
         jdbc.execute("DROP TABLE fixture_sequence");
         assertEquals(100000L, jdbc.queryForObject("SELECT COUNT(*) FROM iam_tenant_member WHERE id >= 21000000", Long.class));
-        assertEquals(900000L, jdbc.queryForObject("SELECT COUNT(*) FROM iam_member_department WHERE member_id >= 21000000", Long.class));
+        assertEquals(profile.distributed ? 1000000L : 900000L, jdbc.queryForObject("SELECT COUNT(*) FROM iam_member_department WHERE member_id >= 21000000", Long.class));
         assertEquals(100000L, jdbc.queryForObject("SELECT COUNT(*) FROM iam_tenant_group_member WHERE member_id >= 21000000", Long.class));
         assertEquals(100000L, jdbc.queryForObject("SELECT COUNT(*) FROM iam_platform_group_member WHERE member_id >= 22000000", Long.class));
     }
@@ -1375,13 +1542,324 @@ class TenantLiveMySqlHttpTest {
         return data(response);
     }
 
+    /** 以真实角色限制成员范围，群组读取资格和字段校验仍走 HTTP。 */
+    private void measureFilteredGroupReads() throws Exception {
+        jdbc.update("INSERT INTO iam_department(id,tenant_id,name) VALUES(5400,10,'Scope small'),(5401,10,'Scope half')");
+        jdbc.update("INSERT INTO iam_member_department(tenant_id,member_id,department_id) VALUES(10,102,5400),(10,103,5401)");
+        var definition = Map.of("grants", List.of(
+                Map.of("actionId", action(IamAction.VALUE_TENANT_GROUP_READ), "scopes", List.of(Map.of("kind", "ALL"))),
+                Map.of("actionId", action(IamAction.VALUE_TENANT_DEPARTMENT_READ), "scopes", List.of(Map.of("kind", "ALL"))),
+                Map.of("actionId", action(IamAction.VALUE_TENANT_MEMBER_READ),
+                        "scopes", List.of(Map.of("kind", ScopeKind.MEMBER_DEPARTMENTS.getValue())))),
+                "parameterDefinitions", List.of());
+        String role = catalogResponse(first, "owner-a", "POST", "/v1/tenant/roles",
+                Map.of("code", "scoped-reader", "name", "本部门成员查询", "definition", definition)).path("id").asText();
+        var from = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class).toInstant(ZoneOffset.UTC);
+        assign("owner-a", "102", role, null, from);
+        assign("owner-a", "103", role, null, from);
+        String mode = System.getenv("IAM_GROUP_RW_SCENARIO");
+        var profile = mode == null ? GroupReadTraffic.Profile.STANDARD
+                : GroupReadTraffic.Profile.valueOf(System.getenv().getOrDefault("IAM_GROUP_RW_PROFILE", "STANDARD"));
+        seedLargeUserAssociations(profile);
+        jdbc.update("""
+                INSERT INTO iam_member_department(tenant_id,member_id,department_id)
+                SELECT 10,id,5400 FROM iam_tenant_member WHERE tenant_id=10 AND id>=21000000 AND MOD(id,100)=0
+                UNION ALL
+                SELECT 10,id,5401 FROM iam_tenant_member WHERE tenant_id=10 AND id>=21000000 AND MOD(id,2)=0
+                """);
+        int nodes = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_FILTER_NODES", "0"));
+        if (mode != null) {
+            runConcurrentPages(mode, nodes, role, from, profile);
+            return;
+        }
+        var cases = List.of(
+                new FilterRead("search-wide", "owner-a", "Member", 1, 4000),
+                new FilterRead("search-narrow", "owner-a", "ber 99", 1, 40),
+                new FilterRead("search-empty", "owner-a", "missing", 1, 1),
+                new FilterRead("scope-small", "member-a", "", 100, 40),
+                new FilterRead("scope-half", "delegate-a", "", 2, 2000),
+                new FilterRead("scope-search", "delegate-a", "ber 9", 2, 200),
+                new FilterRead("scope-small-search", "member-a", "ber 9", 100, 5),
+                new FilterRead("small-group-search", "owner-a", "Member", 1, 4, 5200),
+                new FilterRead("small-group-scope", "delegate-a", "", 2, 2, 5200),
+                new FilterRead("small-group-combined", "delegate-a", "Member", 2, 2, 5200));
+        var expectedIds = new LinkedHashMap<FilterRead, int[]>();
+        for (var test : cases) {
+            var expected = java.util.stream.IntStream.range(0, test.groupId() == 5220 ? 100000 : 100)
+                    .filter(n -> n % test.step() == 0 && ("Member " + n).contains(test.name())).toArray();
+            expectedIds.put(test, expected);
+        }
+        int trials = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_FILTER_STARTS", "0"));
+        assertTrue(nodes >= 0 && nodes <= 4 && trials >= 0 && trials <= 5);
+        int failures = 0;
+        for (int attempt = 1; attempt <= Math.max(1, trials); attempt++) {
+            try (var cluster = new GroupReadCluster()) {
+                int[] ports = nodes == 0 ? new int[]{first.getWebServer().getPort()}
+                        : cluster.start(nodes, pool.getJdbcUrl(), fixturePath);
+                for (int port : ports) {
+                    for (var test : cases) {
+                        int[] expected = expectedIds.get(test);
+                        assertFilteredPage(port, test, test.page(), expected);
+                        assertFilteredPage(port, test, (expected.length + 19) / 20 + 1, expected);
+                    }
+                }
+                failures += loadFilteredPages(cases, expectedIds, ports, nodes > 0, trials == 0 ? 0 : attempt,
+                        attempt < trials);
+                if (attempt >= trials) {
+                    assertEquals(1, jdbc.update("UPDATE iam_role_definition SET enabled=FALSE WHERE id=?", role));
+                    String path = "/v1/tenant/groups/5220/effective-members";
+                    assertEquals(403, request(second, "member-a", "GET", path, null).statusCode());
+                    for (int port : ports) assertEquals(403, request(port, "member-a", "GET", path, null).statusCode());
+                }
+            }
+        }
+        assertEquals(0, failures, "过滤分页存在拒发、响应失败、数据不符或提前停止");
+    }
+
+    /** 在隔离库内为每个读取者单独授权。受限读取者的两个部门分别只含奇数、偶数成员。 */
+    private void runConcurrentPages(String mode, int nodes, String scopedRole, Instant from,
+            GroupReadTraffic.Profile profile) throws Exception {
+        var scenario = GroupReadTraffic.Scenario.valueOf(mode);
+        int seconds = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_RW_SECONDS", "1800"));
+        System.out.println("IAM_GROUP_RW_BUFFER bytes=" + jdbc.queryForObject("SELECT @@innodb_buffer_pool_size", Long.class));
+        System.out.println("IAM_GROUP_RW_TABLES instances=" + jdbc.queryForObject("SELECT @@table_open_cache_instances", Integer.class)
+                + " size=" + jdbc.queryForObject("SELECT @@table_open_cache", Integer.class));
+        // 两小时上限用于跨多轮连接更替观测，仍逐窗执行相同的过载与错误判定。
+        assertTrue(seconds >= 30 && seconds <= Duration.ofHours(2).toSeconds() && seconds % 30 == 0);
+        assertTrue(nodes >= 2 && nodes <= 4);
+        int writers = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_RW_WRITERS", "1"));
+        assertTrue(writers >= 1 && writers <= 3);
+        int idle = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_RW_IDLE_SECONDS", "0"));
+        assertTrue(idle >= 0 && idle <= 300);
+        System.out.printf("IAM_GROUP_RW_SETTINGS profile=%s writers=%d skew=%s%n", profile, writers,
+                Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_SKEW")));
+        if (writers > 1) {
+            String update = action(IamAction.VALUE_TENANT_MEMBER_UPDATE);
+            var grant = definition(action(IamAction.VALUE_TENANT_MEMBER_READ), update,
+                    action(IamAction.VALUE_TENANT_DEPARTMENT_READ));
+            String editor = catalogResponse(first, "owner-a", "POST", "/v1/tenant/roles",
+                    Map.of("code", "rw-editor", "name", "成员编辑", "definition", grant)).path("id").asText();
+            // 轻量角色目录没有注册字段。和字段联调夹具一样，同时提供当前版本的显示名编辑权限。
+            String resource = jdbc.queryForObject("SELECT resource_id FROM iam_action WHERE id=?",
+                    BigInteger.class, new BigInteger(update)).toString();
+            var snapshot = Map.of(resource, Map.of("visibility", Map.of("displayName", "FULL"),
+                    "operations", Map.of("displayName", new FieldOperations(true, false))));
+            assertEquals(1, jdbc.update("UPDATE iam_role_revision SET resource_field_permissions=? "
+                    + "WHERE id=(SELECT current_revision_id FROM iam_role_definition WHERE id=?)",
+                    json.writeValueAsString(snapshot), editor));
+            assign("owner-a", "102", editor, null, from);
+            if (writers == 3) assign("owner-a", "103", editor, null, from);
+        }
+        String role = scopedRole;
+        if (scenario == GroupReadTraffic.Scenario.WIDE) {
+            var grants = definition(action(IamAction.VALUE_TENANT_GROUP_READ),
+                    action(IamAction.VALUE_TENANT_DEPARTMENT_READ), action(IamAction.VALUE_TENANT_MEMBER_READ));
+            role = catalogResponse(first, "owner-a", "POST", "/v1/tenant/roles",
+                    Map.of("code", "wide-reader", "name", "全组成员查询", "definition", grants)).path("id").asText();
+        } else {
+            jdbc.update("INSERT INTO iam_department(id,tenant_id,name) VALUES(5402,10,'Scope odd')");
+            jdbc.update("""
+                    INSERT INTO iam_member_department(tenant_id,member_id,department_id)
+                    SELECT 10,id,5402 FROM iam_tenant_member WHERE tenant_id=10 AND id>=21000000 AND MOD(id,2)=1
+                    """);
+        }
+        accounts(jdbc, GroupReadTraffic.ACCOUNT, GroupReadTraffic.USERS, "rw-user-", 0);
+        for (int i = 0; i < GroupReadTraffic.USERS; i++) {
+            int member = GroupReadTraffic.MEMBER + i;
+            jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name) VALUES(?,10,?,?)",
+                    member, GroupReadTraffic.ACCOUNT + i, "Reader " + i);
+            if (scenario != GroupReadTraffic.Scenario.WIDE) {
+                jdbc.update("INSERT INTO iam_member_department(tenant_id,member_id,department_id) VALUES(10,?,?)",
+                        member, 5401 + i % 2);
+            }
+            assign("owner-a", Integer.toString(member), role, null, from);
+        }
+        try (var cluster = new GroupReadCluster()) {
+            int[] ports = cluster.start(nodes, pool.getJdbcUrl(), fixturePath);
+            var traffic = new GroupReadTraffic(scenario, profile, writers, (port, actor, method, path, body) -> {
+                var response = request(port, actor, method, path, body);
+                assertEquals(200, response.statusCode(), () -> method + " " + path);
+                return data(response);
+            });
+            System.out.println("IAM_GROUP_RW_BOUNDARY");
+            for (int port : ports) traffic.verifyAll(port);
+            if (Boolean.parseBoolean(System.getenv("IAM_GROUP_RW_READINESS"))) traffic.verifyReadiness(ports);
+            var load = new GroupReadLoad(null, json, ports);
+            // 仅供外部观测对齐第一批请求，不把额外只读就绪检查计入首窗。
+            System.out.println("IAM_GROUP_RW_ARRIVAL");
+            int failures = load.run(mode, 1, seconds, 30, traffic::check, traffic.writers());
+            traffic.verifyChanges();
+            for (int port : ports) traffic.verifyAll(port);
+            // 先对已执行的窗口查版本、审计和撤权，最后仍要求达到全部计划数且零失败。
+            int perWriter = traffic.completedWrites();
+            int updates = 0;
+            for (int lane = 0; lane < writers; lane++) {
+                int member = profile.target(lane);
+                int version = jdbc.queryForObject("SELECT version FROM iam_tenant_member WHERE tenant_id=10 AND id=?",
+                        Integer.class, member);
+                assertEquals(perWriter, version);
+                assertEquals(version, jdbc.queryForObject("SELECT COUNT(*) FROM iam_authorization_audit "
+                        + "WHERE tenant_id=10 AND target_type='member' AND target_id=? AND change_type='UPDATE'",
+                        Integer.class, Integer.toString(member)));
+                updates += version;
+            }
+            assertEquals(1, jdbc.update("UPDATE iam_role_definition SET enabled=FALSE WHERE id=?", role));
+            for (int port : ports) {
+                for (int user = 0; user < GroupReadTraffic.USERS; user++) {
+                    assertEquals(403, request(port, GroupReadTraffic.actor(user), "GET",
+                            "/v1/tenant/groups/5220/effective-members", null).statusCode());
+                }
+            }
+            System.out.println("IAM_GROUP_RW_CHECK updates=" + updates + " revoked=" + ports.length * GroupReadTraffic.USERS);
+            assertEquals(0, failures, "过滤分页存在拒发、响应失败、数据不符或提前停止");
+            assertEquals(seconds * 5 * writers, updates);
+        }
+        // 仅在独立内存观测中保留空闲样本。节点已经关闭，时间不计入任何吞吐或延迟。
+        if (idle > 0) {
+            System.out.println("IAM_GROUP_RW_IDLE startMs=" + System.currentTimeMillis() + " seconds=" + idle);
+            Thread.sleep(Duration.ofSeconds(idle));
+        }
+    }
+
+    private int loadFilteredPages(List<FilterRead> cases, Map<FilterRead, int[]> expectedIds, int[] ports,
+            boolean remote, int burst, boolean burstOnly) throws Exception {
+        int failures = 0;
+        boolean stress = Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_STRESS"));
+        boolean variants = Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_VARIANTS"));
+        int soak = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_FILTER_SOAK_SECONDS", "0"));
+        int hot = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_FILTER_HOT_SECONDS", "0"));
+        if (stress || variants || soak != 0 || hot != 0 || burst != 0) {
+            assertTrue(soak >= 0 && soak <= 3600 && soak % 30 == 0);
+            assertTrue(hot >= 0 && hot <= 3600 && hot % 30 == 0);
+            var load = new GroupReadLoad(remote ? null : pool.getHikariPoolMXBean(), json, ports);
+            if (burst > 0) {
+                var wide = cases.getFirst();
+                failures += load.run("initial", burst, 4, 4,
+                        (i, port) -> assertFilteredPage(port, wide, wide.page(), expectedIds.get(wide)));
+                if (burstOnly) return failures;
+            }
+            if (stress) {
+                for (int round = 1; round <= 3; round++) {
+                    for (var test : cases) {
+                        failures += load.run(test.label(), round, 4, 4,
+                                (i, port) -> assertFilteredPage(port, test, test.page(), expectedIds.get(test)));
+                    }
+                }
+            }
+            // 分别打满两个历史过载场景，避免混合比例掩盖单个慢查询的持续积压。
+            if (hot > 0) {
+                for (var test : cases) {
+                    if (test.label().equals("search-wide") || test.label().equals("scope-half")) {
+                        failures += load.run(test.label(), 1, hot, 30,
+                                (i, port) -> assertFilteredPage(port, test, test.page(), expectedIds.get(test)));
+                    }
+                }
+            }
+            if (variants) {
+                // 各词均命中全部 Member，轮换检索词和页码，核对不同分页不能串页。
+                var wide = cases.getFirst();
+                var terms = List.of("M", "e", "m", "b", "r", "Me", "em", "mb", "be", "er",
+                        "Mem", "emb", "mbe", "ber", "Memb", "embe", "mber");
+                failures += load.run("varying", 1, 60, 30, (i, port) -> {
+                    int page = 1 + (i * 37) % 5000;
+                    var test = new FilterRead("varying", wide.actor(), terms.get(i % terms.size()), 1, page);
+                    assertFilteredPage(port, test, page, expectedIds.get(wide));
+                });
+            }
+            if (soak > 0) {
+                var large = cases.stream().filter(test -> test.groupId() == 5220).toList();
+                failures += load.run("mixed", 1, soak, 30, (i, port) -> {
+                    var test = large.get(i % large.size());
+                    int[] expected = expectedIds.get(test);
+                    int pages = Math.max(1, (expected.length + 19) / 20);
+                    int sequence = i / large.size();
+                    int page = sequence % 2 == 0 ? test.page() : 1 + (sequence / 2 * 37) % pages;
+                    assertFilteredPage(port, test, page, expected);
+                });
+            }
+        } else {
+            assertFalse(remote, "独立 JVM 模式需要指定 100 QPS 压测场景");
+            int qps = Boolean.parseBoolean(System.getenv("IAM_GROUP_FILTER_HIGH_LOAD")) ? 20 : 5;
+            for (int round = 1; round <= 3; round++) {
+                for (var test : cases) {
+                    measureReads("tenant", test.actor(), test.path(test.page()), null, qps, round, test.label());
+                }
+            }
+        }
+        return failures;
+    }
+
+    private void assertFilteredPage(int port, FilterRead test, int page, int[] expected) throws Exception {
+        var response = request(port, test.actor(), "GET", test.path(page), null);
+        assertEquals(200, response.statusCode(), test.label());
+        var data = data(response);
+        assertEquals(expected.length, data.path("total").asInt(), test.label());
+        var rows = data.path("items");
+        int offset = (page - 1) * 20;
+        assertEquals(Math.clamp(expected.length - offset, 0, 20), rows.size(), test.label());
+        for (int i = 0; i < rows.size(); i++) {
+            int n = expected[offset + i];
+            assertEquals(21000000 + n, rows.get(i).at("/member/id").asInt(), test.label());
+            assertEquals(test.groupId() == 5200 || (n >= 2000 && n < 14250), rows.get(i).at("/membership/direct").asBoolean());
+            assertEquals(test.groupId() == 5200 ? 0 : 1, rows.get(i).at("/membership/departments").size());
+        }
+    }
+
+    private record FilterRead(String label, String actor, String name, int step, int page, int groupId) {
+        FilterRead(String label, String actor, String name, int step, int page) {
+            this(label, actor, name, step, page, 5220);
+        }
+
+        String path(int number) {
+            return "/v1/tenant/groups/" + groupId + "/effective-members?pageSize=20&page=" + number
+                    + (name.isEmpty() ? "" : "&name=" + name.replace(" ", "%20"));
+        }
+    }
+
+    private void measureDeepAndSessionReads() throws Exception {
+        String capabilities = "/v1/me/capabilities";
+        String bootstrap = "/v1/me/bootstrap";
+        String group = "/v1/tenant/groups/5220/effective-members?pageSize=20&page=";
+        var facts = successfulGet("owner-a", capabilities);
+        var session = successfulGet("owner-a", bootstrap);
+        assertFalse(facts.path("version").asText().isBlank());
+        assertEquals(facts.path("version"), session.path("version"));
+        assertEquals(facts.path("actionCodes"), session.path("actionCodes"));
+        for (int page : List.of(400, 4000, 5000, 5001)) {
+            var result = successfulGet("owner-a", group + page);
+            assertEquals(100000, result.path("total").asInt());
+            var rows = result.path("items");
+            assertEquals(page == 5001 ? 0 : 20, rows.size());
+            for (int i = 0; i < rows.size(); i++) {
+                int offset = (page - 1) * 20 + i;
+                assertEquals(21000000 + offset, rows.get(i).at("/member/id").asInt());
+                assertEquals(offset >= 2000 && offset < 14250, rows.get(i).at("/membership/direct").asBoolean());
+                assertEquals(1, rows.get(i).at("/membership/departments").size());
+            }
+        }
+        for (int round = 1; round <= 3; round++) {
+            for (int page : List.of(400, 4000)) {
+                measureReads("tenant", "owner-a", group + page, null, 5, round, "page-" + page);
+            }
+            measureReads("tenant", "owner-a", capabilities, null, 20, round, "capabilities");
+            measureReads("tenant", "owner-a", bootstrap, null, 20, round, "bootstrap");
+        }
+        measureReads("tenant", "owner-a", capabilities, null, 100, 1, "capabilities");
+        measureReads("tenant", "owner-a", bootstrap, null, 100, 1, "bootstrap");
+    }
+
     private void measureGroupReads(String domain, String actor, String groups, String members, int qps, int round)
             throws Exception {
+        measureReads(domain, actor, groups, members, qps, round, null);
+    }
+
+    private void measureReads(String domain, String actor, String path, String members, int qps, int round,
+            String scenario) throws Exception {
         int durationSeconds = 4;
         long spacing = 1_000_000_000L / qps;
         long deadline = System.nanoTime() + spacing;
         long firstSend = deadline;
-        var before = mysqlWorkload();
+        var before = mysqlWorkload(true);
         int waiting = 0;
         List<Future<ReadTiming>> requests = new ArrayList<>();
         try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -1391,7 +1869,7 @@ class TenantLiveMySqlHttpTest {
                 waiting = Math.max(waiting, pool.getHikariPoolMXBean().getThreadsAwaitingConnection());
                 requests.add(workers.submit(() -> {
                     long sent = System.nanoTime();
-                    var response = request(first, actor, "GET", groups, null);
+                    var response = request(first, actor, "GET", path, null);
                     int bytes = response.body().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
                     if (response.statusCode() != 200) return new ReadTiming(sent, 0, bytes, false);
                     if (members != null) {
@@ -1409,7 +1887,7 @@ class TenantLiveMySqlHttpTest {
             long errors = samples.size() - durations.size();
             var report = new java.util.LinkedHashMap<String, Object>();
             report.put("domain", domain);
-            report.put("case", members == null ? "groups" : "groups-and-first-members");
+            report.put("case", scenario != null ? scenario : members == null ? "groups" : "groups-and-first-members");
             report.put("round", round);
             report.put("qps", qps);
             report.put("actualQps", samples.size() * 1e9 / Math.max(spacing * samples.size(),
@@ -1419,14 +1897,26 @@ class TenantLiveMySqlHttpTest {
             report.put("p50Ms", percentile(durations, .5));
             report.put("p95Ms", percentile(durations, .95));
             report.put("p99Ms", percentile(durations, .99));
-            var after = mysqlWorkload();
+            var after = mysqlWorkload(true);
             report.put("meanSelects", (after.selects() - before.selects()) / (double) samples.size());
             report.put("meanSelectMs", (after.sqlMs() - before.sqlMs()) / samples.size());
             report.put("meanRowsExamined", (after.rows() - before.rows()) / (double) samples.size());
             report.put("meanBytes", samples.stream().mapToInt(ReadTiming::bytes).average().orElseThrow());
             report.put("peakConnectionWaiters", waiting);
-            System.out.println("IAM_GROUP_PERFORMANCE " + json.writeValueAsString(report));
-            if (qps == 20) assertEquals(0L, errors, report.toString());
+            System.out.println((scenario == null ? "IAM_GROUP_PERFORMANCE " : "IAM_DEEP_PERFORMANCE ")
+                    + json.writeValueAsString(report));
+            if (qps == 20 || domain.equals("tenant")) {
+                assertEquals(0L, errors, report.toString());
+            }
+            if (domain.equals("tenant") && (scenario == null || scenario.startsWith("small-group-"))) {
+                // 该小组只有 100 个直接成员，列表和联查均不应在每次请求中遍历 10 万成员。
+                assertTrue(after.rows() - before.rows() < 100_000L * samples.size(), report::toString);
+            }
+            if (scenario != null && scenario.startsWith("page-")) {
+                // MySQL 8.4 的固定大组夹具。含 WITH 的摘要须覆盖去重集合，同时防止恢复两次全组展开。
+                long rows = after.rows() - before.rows();
+                assertTrue(rows >= 100_000L * samples.size() && rows < 200_000L * samples.size(), report::toString);
+            }
         }
     }
 
@@ -1519,6 +2009,89 @@ class TenantLiveMySqlHttpTest {
     }
 
     @Test
+    @Order(62)
+    void largeNameSearchVerifiesPartialCoverageAndFallsBackAtTheGapLimit() {
+        var mapper = IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class);
+        new TransactionTemplate(new DataSourceTransactionManager(pool)).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            accounts(jdbc, 32100001, 145, "gap-check-", 0);
+            jdbc.update("""
+                    INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name)
+                    SELECT id,10,id,'Gap candidate' FROM iam_account WHERE id BETWEEN 32100001 AND 32100144
+                    """);
+            jdbc.update("INSERT INTO iam_tenant_group(id,tenant_id,name) VALUES(3210,10,'Coverage')");
+            jdbc.update("INSERT INTO iam_tenant_group_department VALUES(10,3210,11,TRUE),(10,3210,12,FALSE)");
+            jdbc.update("""
+                    INSERT INTO iam_member_department(tenant_id,member_id,department_id)
+                    SELECT 10,id,11 FROM iam_tenant_member WHERE id BETWEEN 32100001 AND 32100016
+                    """);
+            jdbc.update("INSERT INTO iam_member_department(tenant_id,member_id,department_id) "
+                    + "VALUES(10,32100017,12),(10,32100001,12)");
+            jdbc.update("INSERT INTO iam_tenant_group_member(tenant_id,group_id,member_id) "
+                    + "VALUES(10,3210,32100001),(10,3210,32100018)");
+
+            // 部门外还有 128 人，其中一人来自下级，一人显式绑定。多重来源不能重复计数。
+            String pattern = "%Gap candidate%";
+            var last = mapper.pageLargeNameSearch(10, 3210, 16, 10, pattern);
+            assertEquals(18, last.getFirst().getEffectiveTotal());
+            assertEquals(List.of(32100017L, 32100018L), last.stream().map(row -> row.getId().longValueExact()).toList());
+            var scoped = mapper.pageDepartmentNameSearch(10, 3210, 0, 20, pattern, BigInteger.valueOf(12));
+            assertEquals(2, scoped.getFirst().getEffectiveTotal());
+            assertEquals(List.of(32100001L, 32100017L), scoped.stream().map(row -> row.getId().longValueExact()).toList());
+
+            // 达到截断上限时必须查全量来源，尾部绑定和越界页的总数仍然准确。
+            jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name) "
+                    + "VALUES(32100145,10,32100145,'Gap candidate')");
+            jdbc.update("INSERT INTO iam_tenant_group_member(tenant_id,group_id,member_id) VALUES(10,3210,32100145)");
+            var pair = mapper.pageTwoEffectiveSearches(10, 3210, 18, 1, 19, 1, pattern);
+            assertEquals(2, pair.size());
+            assertEquals(BigInteger.valueOf(32100145), pair.getFirst().getId());
+            assertNull(pair.getLast().getId());
+            assertTrue(pair.stream().allMatch(row -> row.getEffectiveTotal() == 19));
+            jdbc.update("DELETE FROM iam_tenant_group_department WHERE tenant_id=10 AND group_id=3210");
+            assertEquals(3, mapper.pageLargeNameSearch(10, 3210, 0, 1, pattern).getFirst().getEffectiveTotal());
+        });
+    }
+
+    @Test
+    @Order(63)
+    void onlyTransactionalMemberFieldWritesSkipTheVersion() {
+        var local = first.getBean(LocalResourceAuthorizationClient.class);
+        var policies = local.fieldPolicies();
+        var member = MemberResources.TENANT_MEMBER;
+        String action = IamAction.VALUE_TENANT_MEMBER_UPDATE;
+        var update = new AuthorizationRequest(member, List.of(action));
+        authenticateFixture(ACTORS.get("owner-a"));
+        try {
+            assertNotNull(policies.write(member, action).version());
+            new TransactionTemplate(new DataSourceTransactionManager(pool)).executeWithoutResult(status -> {
+                status.setRollbackOnly();
+                var full = local.evaluate(update);
+                var write = policies.write(member, action);
+                assertNull(write.version());
+                assertNotNull(full.version());
+                assertNotNull(local.preview(update).version());
+                assertNotNull(policies.read(member, action).version());
+                assertEquals(full.actions().get(action).scope(), write.actions().get(action).scope());
+                assertTrue(write.actions().get(action).allowed());
+                assertNotNull(write.actions().get(action).fields());
+                assertThrows(com.ingot.framework.authorization.SdkAuthorizationException.class,
+                        () -> policies.write(member, IamAction.VALUE_TENANT_MEMBER_READ));
+                // 同一事务内也经 Mapper 写入，使当前 SqlSession 感知变更。
+                var members = IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class);
+                assertEquals(1, members.update(null, Wrappers.<IamTenantMemberEntity>update()
+                        .eq("tenant_id", 10).eq("id", 102).setSql("version=version+1")));
+                assertNotEquals(full.version(), local.evaluate(update).version());
+                assertEquals(1, members.update(null, Wrappers.<IamTenantMemberEntity>update()
+                        .eq("tenant_id", 10).eq("id", 101).set("status", "REMOVED")));
+                assertThrows(com.ingot.framework.commons.error.BizException.class, () -> policies.write(member, action));
+            });
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     @Order(57)
     void tenantMemberEditHintsMatchTheScopedFieldWriteDecision() throws Exception {
         String actor = "field-editor";
@@ -1531,7 +2104,7 @@ class TenantLiveMySqlHttpTest {
                 BigInteger.class, new BigInteger(update)).toString();
         jdbc.update("INSERT INTO iam_account(id,username,username_idx,password_hash) VALUES(?,?,?,'fixture')",
                 account(14801, "field-editor"));
-        var member = new com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity();
+        var member = new IamTenantMemberEntity();
         member.setId(BigInteger.valueOf(14811));
         member.setTenantId(BigInteger.TEN);
         member.setAccountId(BigInteger.valueOf(14801));
@@ -1540,11 +2113,21 @@ class TenantLiveMySqlHttpTest {
         member.setEmail(email);
         IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class).insert(member);
         jdbc.update("INSERT INTO iam_member_department(tenant_id,member_id,department_id) VALUES(10,14811,12)");
+        // 直接分页和先过滤再分页都必须以实体映射解密，不能把密文交给字段投影。
+        var repository = new OrganizationMemberRepository(IamMybatisTestAccess.mapper(pool, IamTenantMemberMapper.class));
+        for (String search : List.of("", "字段验证")) {
+            var rows = repository.pageEffective(10, ObjectScope.all(), search, 5103, 1, 20).getRecords();
+            var row = rows.stream().filter(item -> member.getId().equals(item.getId())).findFirst().orElseThrow();
+            assertEquals(phone, row.getPhone());
+            assertEquals(email, row.getEmail());
+        }
         ACTORS.put(actor, new AuthorizationContext(AuthorizationDomain.TENANT, "10", "14801", "14811"));
         try {
             String readRole = catalogResponse(first, "owner-a", "POST", "/v1/tenant/roles",
                     Map.of("code", "field-reader", "name", "仅查看", "definition", definition(read))).path("id").asText();
-            assign("owner-a", "14811", readRole, null);
+            // 该用例依赖已生效授权。和读侧使用同一数据库时钟，避免 JVM 与容器时钟偏差。
+            var activeFrom = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class).toInstant(ZoneOffset.UTC);
+            assign("owner-a", "14811", readRole, null, activeFrom);
             var readOnly = catalogResponse(second, actor, "GET", target, null);
             assertEquals(FieldVisibility.MASKED.name(), readOnly.at("/fieldAccess/phone/visibility").asText());
             assertFalse(readOnly.at("/fieldAccess/displayName/editable").booleanValue());
@@ -1563,7 +2146,7 @@ class TenantLiveMySqlHttpTest {
             assertEquals(1, jdbc.update("UPDATE iam_role_revision SET resource_field_permissions=? "
                     + "WHERE id=(SELECT current_revision_id FROM iam_role_definition WHERE id=?)",
                     json.writeValueAsString(snapshot), editRole));
-            assign("owner-a", "14811", editRole, null);
+            assign("owner-a", "14811", editRole, null, activeFrom);
             var before = catalogResponse(second, actor, "GET", target, null);
             String version = before.path("version").asText();
             assertEquals(FieldVisibility.MASKED.name(), before.at("/fieldAccess/phone/visibility").asText());
@@ -1589,10 +2172,18 @@ class TenantLiveMySqlHttpTest {
             var expired = catalogResponse(first, actor, "GET", target, null);
             assertEquals(before.path("record"), expired.path("record"));
             expired.path("fieldAccess").forEach(field -> assertFalse(field.path("editable").booleanValue()));
+            long appointments = departmentReads();
             var saved = catalogResponse(first, actor, "PATCH", target,
                     Map.of("expectedVersion", version, "displayName", "已更新"));
+            assertEquals(1L, departmentReads() - appointments, "资料写入和回显共用锁内任职");
+            assertFalse(before.at("/record/departments").isEmpty());
+            assertEquals(before.at("/record/departments"), saved.at("/record/departments"));
             assertEquals("已更新", saved.at("/record/displayName").asText());
             assertNotEquals(version, saved.path("version").asText());
+            var audit = jdbc.queryForMap("SELECT safe_before,safe_after FROM iam_authorization_audit "
+                    + "WHERE tenant_id=10 AND target_type='member' AND target_id='14811' AND change_type='UPDATE'");
+            assertEquals(json.valueToTree(Map.of("NAME", "字段验证")), json.readTree(audit.get("safe_before").toString()));
+            assertEquals(json.valueToTree(Map.of("NAME", "已更新")), json.readTree(audit.get("safe_after").toString()));
             assertEquals(before.path("fieldAccess"), saved.path("fieldAccess"));
             assertEquals(before.at("/record/phone"), saved.at("/record/phone"));
         }
@@ -1604,14 +2195,33 @@ class TenantLiveMySqlHttpTest {
 
     private String action(String code){return jdbc.queryForObject("SELECT id FROM iam_action WHERE code=?",BigInteger.class,code).toString();}
     private Map<String,Object> definition(String... actions){return Map.of("grants",Arrays.stream(actions).map(id->Map.of("actionId",id,"scopes",List.of(Map.of("kind","ALL")))).toList(),"parameterDefinitions",List.of());}
-    private void assign(String actor,String member,String role,String source) throws Exception {
-        Map<String,Object> item=new LinkedHashMap<>();item.put("subject",Map.of("type","MEMBER","id",member));item.put("roleId",role);item.put("scopeBindings",Map.of());if(source!=null){item.put("delegationGrantId",source);item.put("validUntil",Instant.now().plusSeconds(3600).toString());}
-        var response=request(first,actor,"POST","/v1/tenant/assignments",Map.of("items",List.of(item)));assertEquals(200,response.statusCode(),response.body());
+    private void assign(String actor, String member, String role, String source) throws Exception {
+        assign(actor, member, role, source, null);
     }
+
+    private void assign(String actor, String member, String role, String source, Instant validFrom) throws Exception {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("subject", Map.of("type", "MEMBER", "id", member));
+        item.put("roleId", role);
+        item.put("scopeBindings", Map.of());
+        if (validFrom != null) {
+            item.put("validFrom", validFrom.toString());
+        }
+        if (source != null) {
+            item.put("delegationGrantId", source);
+            item.put("validUntil", Instant.now().plusSeconds(3600).toString());
+        }
+        var response = request(first, actor, "POST", "/v1/tenant/assignments", Map.of("items", List.of(item)));
+        assertEquals(200, response.statusCode(), response.body());
+    }
+
     private List<String> codes(AnnotationConfigServletWebServerApplicationContext node,String actor) throws Exception {var response=request(node,actor,"GET","/v1/me/capabilities",null);assertEquals(200,response.statusCode(),response.body());List<String> codes=new ArrayList<>();data(response).path("actionCodes").forEach(v->codes.add(v.asText()));return codes;}
     private JsonNode data(HttpResponse<String> response) throws Exception{return json.readTree(response.body()).path("data");}
     private HttpResponse<String> request(AnnotationConfigServletWebServerApplicationContext node,String actor,String method,String path,Object body) throws Exception {
-        return http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+node.getWebServer().getPort()+path)).header("X-Fixture-Actor",actor).header("Content-Type","application/json").method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
+        return request(node.getWebServer().getPort(), actor, method, path, body);
+    }
+    private HttpResponse<String> request(int port,String actor,String method,String path,Object body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).header("X-Fixture-Actor",actor).header("Content-Type","application/json").method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
     }
     private static String command(String... args) throws Exception {var process=new ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.INHERIT).start();String text=new String(process.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).trim();if(process.waitFor()!=0)throw new IllegalStateException("隔离测试命令失败");return text;}
     @Configuration

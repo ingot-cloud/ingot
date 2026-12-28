@@ -407,7 +407,7 @@ public class MemberQueryService {
                 domain == AuthorizationDomain.PLATFORM ? IamAction.PLATFORM_MEMBER_READ : IamAction.TENANT_MEMBER_READ,
                 id);
         return load(domain, actor, id, () -> authorization.preview(BuiltinResourceProviders.TENANT_MEMBER_RESOURCE,
-                IamAction.VALUE_TENANT_MEMBER_UPDATE));
+                IamAction.VALUE_TENANT_MEMBER_UPDATE), null);
     }
 
     /**
@@ -513,16 +513,29 @@ public class MemberQueryService {
     }
 
     ResourceDetail<MemberRecord> load(AuthorizationDomain domain, ActiveIdentity actor, long memberId) {
-        return load(domain, actor, memberId, null);
+        return load(domain, actor, memberId, null, null);
     }
 
+    /** 已锁定且通过对象范围检查。只取资料变更需要的旧值，仍按真实查看人和目标执行字段投影。 */
+    MemberRecord tenantProfileBeforeUpdate(ActiveIdentity actor, long memberId) {
+        long tenantId = IamIds.require(actor.context().tenantId());
+        var row = members.findTenant(tenantId, memberId);
+        if (row == null) throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
+        var resource = BuiltinResourceProviders.TENANT_MEMBER_RESOURCE;
+        var snapshot = fields.snapshot(tenantId, resource);
+        var batch = fields.prepare(snapshot, IamIds.require(actor.context().memberId()), List.of(memberId));
+        return fields.project(tenantMember(row, List.of(), null), fields.memberAccess(batch, memberId),
+                resource, snapshot.masks());
+    }
+
+    /** 资料写入不会修改任职。回显只沿用本次锁内读取的任职，成员版本、资料和字段投影仍重新求值。 */
     ResourceDetail<MemberRecord> loadAfterUpdate(AuthorizationDomain domain, ActiveIdentity actor, long memberId,
-            AuthorizationDecision writeDecision) {
-        return load(domain, actor, memberId, () -> writeDecision);
+            AuthorizationDecision writeDecision, List<MemberDepartmentView> lockedDepartments) {
+        return load(domain, actor, memberId, () -> writeDecision, lockedDepartments);
     }
 
     private ResourceDetail<MemberRecord> load(AuthorizationDomain domain, ActiveIdentity actor, long memberId,
-            Supplier<AuthorizationDecision> writeDecision) {
+            Supplier<AuthorizationDecision> writeDecision, List<MemberDepartmentView> lockedDepartments) {
         if (domain == AuthorizationDomain.PLATFORM) {
             IamPlatformMemberEntity row = members.findPlatform(memberId);
             if (row == null) {
@@ -543,13 +556,14 @@ public class MemberQueryService {
         if (row == null) {
             throw new BizException(IamReasonCode.OBJECT_NOT_FOUND);
         }
-        List<MemberDepartmentView> departments = members.departmentViews(tenantId, List.of(row.getId()))
-            .getOrDefault(row.getId(), List.of());
+        List<MemberDepartmentView> departments = lockedDepartments != null ? lockedDepartments
+                : members.departmentViews(tenantId, List.of(row.getId())).getOrDefault(row.getId(), List.of());
         MemberRecord raw = tenantMemberDetail(row, departments);
         var snapshot = fields.snapshot(tenantId, BuiltinResourceProviders.TENANT_MEMBER_RESOURCE);
-        var caps = capabilities.snapshot(actor.context());
         var batch = fields.prepare(snapshot, viewerId, List.of(row.getId().longValueExact()));
-        var rowCapabilities = capabilities.tenantMembers(caps, List.of(raw)).getOrDefault(raw.id(), Map.of());
+        var rowCapabilities = writeDecision == null
+                ? capabilities.tenantMembers(capabilities.snapshot(actor.context()), List.of(raw)).getOrDefault(raw.id(), Map.of())
+                : capabilities.afterTenantMemberUpdate(actor.context(), raw);
         Map<String, FieldAccess> writeFields = null;
         if (writeDecision != null) {
             var target = new ScopeTarget(raw.id(), raw.id(), actor.context().tenantId(),

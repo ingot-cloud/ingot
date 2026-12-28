@@ -13,4 +13,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface IamReadOnlyRequest {
+    /** 仅限不消费授权版本的租户查询。仍实时计算全部操作、范围、字段来源和截止时间。 */
+    boolean tenantPermissionsOnly() default false;
 }

@@ -34,6 +34,12 @@ public class OrganizationMemberDepartments {
 
     /** 同时具备成员和部门读取资格才附带任职，缺少资格时返回空投影。 */
     public Map<BigInteger, List<MemberDepartmentView>> visible(ActiveIdentity actor, List<BigInteger> ids) {
+        return visible(actor, ids, null);
+    }
+
+    /** 组内成员页可传入同租户、同页的真实任职。预载数据不代表有权读取。 */
+    Map<BigInteger, List<MemberDepartmentView>> visible(ActiveIdentity actor, List<BigInteger> ids,
+            Map<BigInteger, List<MemberDepartmentView>> loaded) {
         if (ids.isEmpty() || !access.allows(AuthorizationDomain.TENANT, IamAction.TENANT_MEMBER_READ, false)
                 || !access.allows(AuthorizationDomain.TENANT, IamAction.TENANT_DEPARTMENT_READ, false)) return Map.of();
         var scope = scopes.memberRead(actor.context(), IamAction.TENANT_MEMBER_READ);
@@ -41,7 +47,16 @@ public class OrganizationMemberDepartments {
         var allowedMembers = members.visibleTenantIds(tenant, ids, scope, true);
         var readable = ids.stream().distinct().filter(allowedMembers::contains).toList();
         if (readable.isEmpty()) return Map.of();
-        var views = members.departmentViews(tenant, readable);
+        Map<BigInteger, List<MemberDepartmentView>> views;
+        if (loaded == null) {
+            views = members.departmentViews(tenant, readable);
+        } else {
+            views = new LinkedHashMap<>();
+            for (var id : readable) {
+                var values = loaded.get(id);
+                if (values != null) views.put(id, values);
+            }
+        }
         var allowed = departments.matchingIds(tenant, views.values().stream().flatMap(List::stream)
                 .map(value -> BigInteger.valueOf(IamIds.require(value.id()))).distinct().toList(),
                 scopes.departmentRead(actor.context(), IamAction.TENANT_DEPARTMENT_READ));

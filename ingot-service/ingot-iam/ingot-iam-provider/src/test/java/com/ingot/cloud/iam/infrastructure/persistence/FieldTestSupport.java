@@ -69,7 +69,8 @@ public final class FieldTestSupport {
     /** 单元策略测试中的当前平台上限。 */
     public static ResourceFieldMetadata metadata() {
         var registry = new BuiltinResourceProviders(new FixtureFields(), mock(AuthorizationCandidateMapper.class)).registry(List.of());
-        var service = mock(ResourceFieldMetadata.class);
+        // 仅提供字段目录，不做交互验证。长稳测试中不要为每次查目录保留调用栈。
+        var service = mock(ResourceFieldMetadata.class, withSettings().stubOnly());
         when(service.requireFresh(any(), anyBoolean())).thenAnswer(invocation ->
                 new ResourceFieldMetadata.Entry("10", registry.require(invocation.getArgument(0)).descriptor()));
         return service;

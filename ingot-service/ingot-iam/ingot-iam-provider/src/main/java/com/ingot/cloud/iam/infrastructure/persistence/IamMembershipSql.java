@@ -113,13 +113,8 @@ public final class IamMembershipSql {
                       <=d.max_assignment_duration_seconds*1000000+FLOOR(d.max_assignment_duration_nanos/1000)))
             """;
 
-    /**
-     * 组视角的有效成员集合：显式成员并入部门来源成员，连带下级的部门规则沿部门树向下展开后去重。
-     *
-     * <p>整段是完整的 {@code SELECT member_id ...}，可直接使用或包在 {@code SELECT COUNT(*) FROM (...)} 中；
-     * 使用时必须绑定 {@code tenantId} 与 {@code groupId}。</p>
-     */
-    public static final String GROUP_MEMBERSHIP = """
+    /** 直接绑定和部门来源共享同一组、租户参数。递归部门始终去重。 */
+    private static final String GROUP_REACH = """
             WITH RECURSIVE group_reach (id, deep) AS (
                 SELECT gd.department_id,gd.include_descendants FROM iam_tenant_group_department gd
                  WHERE gd.tenant_id=#{tenantId} AND gd.group_id=#{groupId}
@@ -128,20 +123,130 @@ public final class IamMembershipSql {
                   JOIN iam_department d ON d.tenant_id=#{tenantId} AND d.parent_id=g.id
                  WHERE g.deep
             )
+            """;
+    private static final String GROUP_DIRECT = """
             SELECT gm.member_id FROM iam_tenant_group_member gm
              WHERE gm.tenant_id=#{tenantId} AND gm.group_id=#{groupId}
-            UNION
-            SELECT md.member_id FROM iam_member_department md
-              JOIN group_reach g ON g.id=md.department_id
-             WHERE md.tenant_id=#{tenantId}
             """;
 
+    private static final String GROUP_FROM_DEPARTMENTS = """
+            SELECT /*+ JOIN_FIXED_ORDER() */ md.member_id FROM group_reach g
+              JOIN iam_member_department md ON md.tenant_id=#{tenantId} AND md.department_id=g.id
+            """;
+
+    /** 组视角的有效成员集合，显式成员并入部门来源后去重。 */
+    public static final String GROUP_MEMBERSHIP = GROUP_REACH + GROUP_DIRECT + " UNION " + GROUP_FROM_DEPARTMENTS;
+
+    private static final String REACHED_SOURCES = GROUP_DIRECT + " UNION ALL " + GROUP_FROM_DEPARTMENTS;
+
+    /** 来源允许重复。只用于有界探测或半连接，不能直接计数或分页。 */
+    public static final String GROUP_SOURCES = GROUP_REACH + REACHED_SOURCES;
+
+    private static final String GROUP_CANDIDATES = GROUP_REACH + ", candidates (member_id) AS ( ";
+
+    /** 单部门任职由复合主键保证租户、部门内每人唯一。 */
+    public static final String LARGE_DEPARTMENT = GROUP_CANDIDATES + """
+            SELECT member_id FROM iam_member_department
+             WHERE tenant_id=#{tenantId} AND department_id=#{departmentId}
+            """;
+
+    /** 大组姓名检索先按租户取唯一候选。调用方在此处追加已授权的单部门条件。 */
+    public static final String LARGE_NAME_SEARCH = GROUP_CANDIDATES + """
+            SELECT /*+ INDEX(iam_tenant_member idx_iam_tenant_member_name) */ id AS member_id
+              FROM iam_tenant_member WHERE tenant_id=#{tenantId} AND display_name LIKE #{pattern} ESCAPE '!'
+            """;
+
+    private static final int COVERAGE_SAMPLE = 16;
+    private static final int GAP_LIMIT = 129;
+
     /**
-     * Wrapper 可用的有效成员判定：绑定 {@code {0}=tenantId}、{@code {1}=groupId}，规则与 {@link #GROUP_MEMBERSHIP} 相同。
+     * 用样本选取一个组内可达部门，不要求样本全部在该部门。样本只影响执行路径。
+     * 复合外键保证任职的成员属于同租户，主键保证每人只计一次。人数填满首尾 ID 间所有整数时，
+     * 该区间必有来源。ID 稀疏时，只有人数等于区间内全部租户成员数才能证明同样的结论。
+     * 没有证明覆盖的候选逐一核对全部来源，达到上限时丢弃截断结果并回到完整半连接。
+     * 证明、过滤、计数和取页在同一语句内完成，覆盖区间不扩大原授权候选集合。
      */
-    public static final String MEMBERSHIP_EXISTS = "EXISTS(SELECT 1 FROM ("
-            + GROUP_MEMBERSHIP.replace("#{tenantId}", "{0}").replace("#{groupId}", "{1}")
-            + ") membership WHERE membership.member_id=iam_tenant_member.id)";
+    public static final String FILTERED_MEMBERSHIP = """
+            ), covering_department (id) AS (
+                SELECT /*+ JOIN_FIXED_ORDER() */ md.department_id AS id
+                  FROM (SELECT /*+ NO_MERGE(seed) */ seed.member_id FROM candidates seed LIMIT\s""" + COVERAGE_SAMPLE + " " + """
+                       ) pick
+                  JOIN iam_member_department md ON md.tenant_id=#{tenantId} AND md.member_id=pick.member_id
+                  JOIN group_reach g ON g.id=md.department_id
+                 GROUP BY md.department_id
+                 ORDER BY COUNT(*) DESC, md.department_id LIMIT 1
+            ), department_span (first_id, last_id, members) AS (
+                SELECT (SELECT /*+ INDEX(lo idx_iam_department_members) */ lo.member_id FROM iam_member_department lo
+                         WHERE lo.tenant_id=#{tenantId} AND lo.department_id=c.id ORDER BY lo.member_id LIMIT 1),
+                       (SELECT /*+ INDEX(hi idx_iam_department_members) */ hi.member_id FROM iam_member_department hi
+                         WHERE hi.tenant_id=#{tenantId} AND hi.department_id=c.id ORDER BY hi.member_id DESC LIMIT 1),
+                       (SELECT /*+ INDEX(md idx_iam_department_members) */ COUNT(*) FROM iam_member_department md
+                         WHERE md.tenant_id=#{tenantId} AND md.department_id=c.id)
+                  FROM covering_department c LIMIT 1
+            ), covered (first_id, last_id) AS (
+                SELECT CASE WHEN s.last_id-s.first_id=s.members-1 THEN s.first_id
+                            WHEN s.members=(SELECT /*+ INDEX(m uk_iam_tenant_member_domain) */ COUNT(*)
+                                   FROM iam_tenant_member m WHERE m.tenant_id=#{tenantId}
+                                    AND m.id BETWEEN s.first_id AND s.last_id) THEN s.first_id
+                       END AS first_id, s.last_id
+                  FROM department_span s LIMIT 1
+            ), gaps (member_id) AS (
+                SELECT /*+ NO_MERGE(h) */ h.member_id FROM candidates h
+                  LEFT JOIN covered c ON TRUE
+                 WHERE c.first_id IS NULL OR h.member_id NOT BETWEEN c.first_id AND c.last_id
+                 LIMIT\s""" + GAP_LIMIT + " " + """
+            ), excluded (member_id) AS (
+                SELECT h.member_id FROM gaps h
+                 WHERE\s""" + GAP_LIMIT + " " + """
+                       > (SELECT COUNT(*) FROM gaps)
+                   AND NOT EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM iam_tenant_group_member gm
+                        WHERE gm.tenant_id=#{tenantId} AND gm.group_id=#{groupId} AND gm.member_id=h.member_id)
+                   AND NOT EXISTS (SELECT /*+ NO_SEMIJOIN() JOIN_FIXED_ORDER() */ 1 FROM iam_member_department md
+                         JOIN group_reach g ON g.id=md.department_id
+                        WHERE md.tenant_id=#{tenantId} AND md.member_id=h.member_id)
+            ), membership (member_id) AS (
+                SELECT /*+ NO_MERGE(hit) */ hit.member_id FROM candidates hit
+                 WHERE\s""" + GAP_LIMIT + " " + """
+                       > (SELECT COUNT(*) FROM gaps)
+                   AND hit.member_id NOT IN (SELECT /*+ SEMIJOIN(FIRSTMATCH) NO_MERGE(e) */
+                       e.member_id + 0 FROM excluded e)
+                UNION ALL
+                SELECT /*+ NO_MERGE(t) */ t.member_id FROM candidates t
+                 WHERE (SELECT COUNT(*) FROM gaps) >=""" + GAP_LIMIT + " " + """
+                   AND t.member_id IN (SELECT /*+ SEMIJOIN(FIRSTMATCH) */
+                       src.member_id + 0 FROM (""" + REACHED_SOURCES + ") src)) ";
+
+    // 大组半连接每个连接缓冲 4 MiB、每次排序 3 MiB。分页的多份 ID 中间表只需定长列，
+    // 用语句级 MEMORY 减少并发分配峰值，不改连接默认值和临时表大小上限。
+    private static final String GROUP_BUFFERS = "/*+ SET_VAR(internal_tmp_mem_storage_engine=MEMORY) "
+            + "SET_VAR(join_buffer_size=4194304) SET_VAR(sort_buffer_size=3145728) */ ";
+
+    private static final String PAGE_COLUMNS = """
+            totals.effectiveTotal, m.id, m.tenant_id AS tenantId, m.display_name AS displayName,
+                   m.avatar, m.phone, m.email, m.status
+            """;
+    private static final String COUNT_AND_PAGE = """
+              FROM (SELECT /*+ NO_MERGE(membership) */ COUNT(*) AS effectiveTotal FROM membership) totals
+              LEFT JOIN (SELECT /*+ NO_MERGE(membership) */ member_id FROM membership
+            """;
+    private static final String MEMBER_DETAIL = """
+              LEFT JOIN iam_tenant_member m ON m.tenant_id=#{tenantId} AND m.id=p.member_id
+            """;
+    private static final String FIRST_PAGE = PAGE_COLUMNS + COUNT_AND_PAGE + """
+                          ORDER BY member_id LIMIT #{size} OFFSET #{offset}) p ON TRUE
+            """ + MEMBER_DETAIL;
+
+    /** 计数和取页复用已去重集合。越界时仍返回总数，仅对当页成员取资料。 */
+    public static final String EFFECTIVE_PAGE = "SELECT " + FIRST_PAGE + " ORDER BY p.member_id";
+
+    /** 大组半连接的计数和分页使用同一份唯一成员集合。 */
+    public static final String LARGE_FILTERED_PAGE = "SELECT " + GROUP_BUFFERS + FIRST_PAGE + " ORDER BY p.member_id";
+
+    /** 两个已排队请求只共用 SQL 内的筛选集合。每页独立排序、取资料，越界时也带自己的总数行。 */
+    public static final String TWO_EFFECTIVE_PAGES = "SELECT " + GROUP_BUFFERS + "1 AS pageSlot, " + FIRST_PAGE
+            + " UNION ALL SELECT 2 AS pageSlot, " + PAGE_COLUMNS + COUNT_AND_PAGE + """
+                          ORDER BY member_id LIMIT #{secondSize} OFFSET #{secondOffset}) p ON TRUE
+            """ + MEMBER_DETAIL + " ORDER BY pageSlot, id";
 
     private IamMembershipSql() { }
 }

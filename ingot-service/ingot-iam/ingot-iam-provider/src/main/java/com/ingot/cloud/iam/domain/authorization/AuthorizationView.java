@@ -11,7 +11,7 @@ import java.util.Map;
  * @param governedCodes 至少来自一条非委派授权的操作码，即操作者的完整治理资格
  * @param scopes 各操作的范围并集；缺省键表示有操作无对象
  * @param platformAdministrator 服务器有效系统直接分配产生的特权
- * @param version 参与求值的版本指纹
+ * @param version 参与求值的版本指纹。仅用于请求内权限判断的租户视图不生成此值
  * @param expiresAt 热缓存截止；取热窗口与最近授权/委派/开通边界的较早者
  * @author jy
  * @since 1.0.0
@@ -40,6 +40,17 @@ public record AuthorizationView(List<String> actionCodes, List<String> governedC
         actionCodes = actionCodes == null ? List.of() : List.copyOf(actionCodes);
         governedCodes = governedCodes == null ? List.of() : List.copyOf(governedCodes);
         scopes = scopes == null ? Map.of() : Map.copyOf(scopes);
+    }
+
+    /**
+     * 返回完整授权版本，防止仅用于权限判断的视图被误用于会话或远端决策。
+     * @throws IllegalStateException 本次读取没有加载版本依赖
+     */
+    public String version() {
+        if (version == null) {
+            throw new IllegalStateException("当前权限视图未计算授权版本");
+        }
+        return version;
     }
 
     /**

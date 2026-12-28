@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 
 import com.ingot.cloud.iam.domain.identity.ActiveIdentity;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
+import com.ingot.framework.commons.model.iam.AuthorizationDomain;
 import com.ingot.framework.security.core.context.SecurityAuthContext;
 import com.ingot.framework.security.core.userdetails.InUser;
 import jakarta.servlet.DispatcherType;
@@ -26,6 +27,7 @@ public final class IamReadRequestContext {
     private static final String ATTRIBUTE = IamReadRequestContext.class.getName();
     private final Authentication authentication;
     private final AuthorizationContext actor;
+    private final boolean tenantPermissionsOnly;
     private final Thread owner = Thread.currentThread();
     private ActiveIdentity identity;
     private Boolean passwordRequired;
@@ -41,19 +43,32 @@ public final class IamReadRequestContext {
         return c.earliest != null && c.earliest.isBefore(session) ? c.earliest : session;
     }
 
-    private IamReadRequestContext(Authentication authentication, AuthorizationContext actor) {
+    private IamReadRequestContext(Authentication authentication, AuthorizationContext actor, boolean tenantPermissionsOnly) {
         this.authentication = authentication;
         this.actor = actor;
+        this.tenantPermissionsOnly = tenantPermissionsOnly;
     }
 
     /** 在可信同步GET的方法鉴权前建立隔离上下文，不执行或代替认证。 */
     public static void begin(HttpServletRequest request) {
+        begin(request, false);
+    }
+
+    /** 只接受服务端方法声明的读取范围，默认保留完整版本。 */
+    public static void begin(HttpServletRequest request, boolean tenantPermissionsOnly) {
         clear(request);
         var authentication = SecurityAuthContext.getAuthentication();
         if (eligible(request) && authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof InUser user && user.getAuthorizationContext() != null) {
-            request.setAttribute(ATTRIBUTE, new IamReadRequestContext(authentication, user.getAuthorizationContext()));
+            request.setAttribute(ATTRIBUTE, new IamReadRequestContext(authentication, user.getAuthorizationContext(),
+                    tenantPermissionsOnly));
         }
+    }
+
+    /** 身份、线程或事务不匹配时仍走完整求值，禁止将局部视图带到其他调用。 */
+    public static boolean tenantPermissionsOnly(AuthorizationContext actor) {
+        var context = current(actor);
+        return context != null && context.tenantPermissionsOnly && actor.domain() == AuthorizationDomain.TENANT;
     }
 
     /** 请求结束、异常或异步移交时丢弃结果，不传播至工作线程。 */
@@ -101,7 +116,7 @@ public final class IamReadRequestContext {
         if (!fileScope(request) || authentication == null || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof InUser user) || user.getAuthorizationContext() == null)
             return action.get();
-        request.setAttribute(ATTRIBUTE, new IamReadRequestContext(authentication, user.getAuthorizationContext()));
+        request.setAttribute(ATTRIBUTE, new IamReadRequestContext(authentication, user.getAuthorizationContext(), false));
         try {
             return action.get();
         } finally {

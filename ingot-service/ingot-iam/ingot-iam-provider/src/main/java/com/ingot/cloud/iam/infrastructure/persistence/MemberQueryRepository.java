@@ -5,7 +5,6 @@ import java.util.Set;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,12 +14,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ingot.cloud.iam.domain.authorization.ObjectScope;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamAccountEntity;
-import com.ingot.cloud.iam.infrastructure.persistence.entity.IamDepartmentEntity;
-import com.ingot.cloud.iam.infrastructure.persistence.entity.IamMemberDepartmentEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamPlatformMemberEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamAccountMapper;
-import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamDepartmentMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMemberDepartmentMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamPlatformMemberMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
@@ -47,7 +43,6 @@ public class MemberQueryRepository {
     private final IamAccountMapper accounts;
     private final IamPlatformMemberMapper platformMembers;
     private final IamTenantMemberMapper tenantMembers;
-    private final IamDepartmentMapper departments;
     private final IamMemberDepartmentMapper memberDepartments;
 
 
@@ -392,33 +387,9 @@ public class MemberQueryRepository {
         if (memberIds == null || memberIds.isEmpty()) {
             return result;
         }
-        BigInteger tenant = BigInteger.valueOf(tenantId);
-        List<IamMemberDepartmentEntity> links = memberDepartments.selectList(
-                Wrappers.<IamMemberDepartmentEntity>lambdaQuery()
-                        .eq(IamMemberDepartmentEntity::getTenantId, tenant)
-                        .in(IamMemberDepartmentEntity::getMemberId, memberIds));
-        if (links.isEmpty()) {
-            return result;
-        }
-        List<BigInteger> departmentIds = links.stream().map(IamMemberDepartmentEntity::getDepartmentId).distinct()
-                .toList();
-        Map<BigInteger, IamDepartmentEntity> names = new LinkedHashMap<>();
-        for (IamDepartmentEntity department : departments.selectList(Wrappers.<IamDepartmentEntity>lambdaQuery()
-                .select(IamDepartmentEntity::getId, IamDepartmentEntity::getName)
-                .eq(IamDepartmentEntity::getTenantId, tenant)
-                .in(IamDepartmentEntity::getId, departmentIds))) {
-            names.put(department.getId(), department);
-        }
-        links.sort(Comparator.comparing((IamMemberDepartmentEntity row) -> !Boolean.TRUE.equals(row.getIsPrimary()))
-                .thenComparing(IamMemberDepartmentEntity::getDepartmentId));
-        for (IamMemberDepartmentEntity link : links) {
-            IamDepartmentEntity department = names.get(link.getDepartmentId());
-            if (department == null) {
-                continue;
-            }
-            result.computeIfAbsent(link.getMemberId(), key -> new ArrayList<>())
-                    .add(new MemberDepartmentView(department.getId().toString(), department.getName(),
-                            Boolean.TRUE.equals(link.getIsPrimary())));
+        for (var row : memberDepartments.pageAssignments(tenantId, memberIds)) {
+            result.computeIfAbsent(row.memberId(), key -> new ArrayList<>())
+                    .add(new MemberDepartmentView(row.departmentId().toString(), row.name(), row.primaryDepartment()));
         }
         return result;
     }

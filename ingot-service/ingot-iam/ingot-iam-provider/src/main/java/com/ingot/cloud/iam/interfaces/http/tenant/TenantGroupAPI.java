@@ -55,7 +55,7 @@ public class TenantGroupAPI implements RShortcuts {
      * @return 组页
      */
     @Operation(summary = "用户组列表")
-    @IamReadOnlyRequest
+    @IamReadOnlyRequest(tenantPermissionsOnly = true)
     @GetMapping
     public R<?> list(
             @RequestParam(defaultValue = "" + IamPages.DEFAULT_PAGE) int page,
@@ -92,7 +92,7 @@ public class TenantGroupAPI implements RShortcuts {
      * @param name 显示名包含匹配，可空
      * @return 有效成员页
      */
-    @com.ingot.cloud.iam.application.authorization.read.IamReadOnlyRequest
+    @IamReadOnlyRequest(tenantPermissionsOnly = true)
     @GetMapping("/{id}/effective-members")
     @Operation(summary = "组织组有效成员")
     public R<PageResponse<com.ingot.cloud.iam.application.group.model.GroupEffectiveMemberRecord>> effectiveMembers(

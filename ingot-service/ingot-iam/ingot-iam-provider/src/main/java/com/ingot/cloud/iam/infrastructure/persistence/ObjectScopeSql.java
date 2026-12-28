@@ -24,6 +24,15 @@ public final class ObjectScopeSql {
     private ObjectScopeSql() {
     }
 
+    /** 仅当完整成员范围等价于单个部门任职时返回该部门，其余情况必须使用通用范围条件。 */
+    static BigInteger singleMemberDepartment(ObjectScope scope) {
+        if (scope.coversAll() || scope.clauses().size() != 1) return null;
+        var clause = scope.clauses().getFirst();
+        if (!clause.requiredIds().isEmpty() || clause.departmentSets().size() != 1) return null;
+        var departments = clause.departmentSets().getFirst();
+        return departments.size() == 1 ? departments.iterator().next() : null;
+    }
+
     /**
      * 限制平台成员查询；全域不加条件，空范围恒假。
      *

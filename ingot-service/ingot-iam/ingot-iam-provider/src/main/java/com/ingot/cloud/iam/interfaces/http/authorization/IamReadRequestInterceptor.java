@@ -18,8 +18,11 @@ public final class IamReadRequestInterceptor implements AsyncHandlerInterceptor 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         IamReadRequestContext.clear(request);
-        if (handler instanceof HandlerMethod method && method.hasMethodAnnotation(IamReadOnlyRequest.class)) {
-            IamReadRequestContext.begin(request);
+        if (handler instanceof HandlerMethod method) {
+            var read = method.getMethodAnnotation(IamReadOnlyRequest.class);
+            if (read != null) {
+                IamReadRequestContext.begin(request, read.tenantPermissionsOnly());
+            }
         }
         return true;
     }

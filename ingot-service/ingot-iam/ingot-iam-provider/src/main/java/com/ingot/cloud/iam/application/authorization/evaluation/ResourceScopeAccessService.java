@@ -55,8 +55,7 @@ public class ResourceScopeAccessService {
      * @return 类型化范围
      */
     public ObjectScope memberRead(AuthorizationContext actor, IamAction action) {
-        evaluator.require(actor, action);
-        return compiler.members(actor, evaluator.evaluate(actor).scope(action.getCode()));
+        return compiler.members(actor, evaluator.scope(actor, action));
     }
 
     /**

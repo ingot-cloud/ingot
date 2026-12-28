@@ -73,4 +73,13 @@ public class IamTenantMemberEntity {
     @TableField("updated_at")
     private LocalDateTime updatedAt;
 
+    /** 有效成员分页同一条 SQL 的总数。保留实体映射以应用手机号和邮箱的租户解密。 */
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long effectiveTotal;
+
+    /** 合并语句中的请求序号，不入库、不对外输出。 */
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer pageSlot;
 }

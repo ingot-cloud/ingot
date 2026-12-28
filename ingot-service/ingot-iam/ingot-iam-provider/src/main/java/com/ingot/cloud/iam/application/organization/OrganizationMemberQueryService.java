@@ -3,6 +3,7 @@ package com.ingot.cloud.iam.application.organization;
 import com.ingot.cloud.iam.application.authorization.IamAccess;
 import com.ingot.cloud.iam.application.shared.IamPages;
 import com.ingot.cloud.iam.domain.organization.GroupMembershipSources;
+import com.ingot.cloud.iam.domain.organization.MemberDepartmentView;
 import com.ingot.cloud.iam.domain.shared.IamIds;
 import com.ingot.cloud.iam.infrastructure.persistence.DepartmentQueryRepository;
 import com.ingot.cloud.iam.infrastructure.persistence.GroupRepository;
@@ -73,6 +74,11 @@ public class OrganizationMemberQueryService {
      */
     public PageResponse<GroupEffectiveMemberRecord> effectiveMembers(String groupId, int page, int size, String name) {
         IamPages.require(page, size);
+        return candidates.withSearchAdmission(name, waited -> effectivePage(groupId, page, size, name, waited));
+    }
+
+    private PageResponse<GroupEffectiveMemberRecord> effectivePage(String groupId, int page, int size, String name,
+            long waitedNanos) {
         var actor = access.require(AuthorizationDomain.TENANT, IamAction.TENANT_GROUP_READ);
         long id = IamIds.require(groupId);
         scopes.requireVisibleObject(actor.context(), IamAction.TENANT_GROUP_READ, id);
@@ -84,10 +90,16 @@ public class OrganizationMemberQueryService {
         var scope = scopes.memberRead(actor.context(), IamAction.TENANT_MEMBER_READ);
         var snapshot = fields.snapshotFresh(tenant, com.ingot.cloud.iam.application.authorization.extension.BuiltinResourceProviders.TENANT_MEMBER_RESOURCE);
         fields.requireOriginalLookup(snapshot, viewer, MemberFieldKey.VALUE_DISPLAY_NAME, name, scope);
-        var result = candidates.pageEffective(tenant, scope, name, id, page, size);
+        var result = candidates.pageEffective(tenant, scope, name, id, page, size, viewer, waitedNanos);
+        // 姓名原值检索和范围已经校验。越界页保留真实总数，空页不再加载行级投影。
+        if (result.getRecords().isEmpty()) {
+            return IamPages.of(List.of(), result.getTotal(), page, size);
+        }
         var memberIds = result.getRecords().stream().map(row -> row.getId()).toList();
-        var views = memberDepartments.visible(actor, memberIds);
-        var memberships = membershipsOf(actor, tenant, id, memberIds);
+        // 来源计算依赖全部任职，响应只能使用按成员和部门分别过滤后的投影。
+        var appointments = memberQueries.departmentViews(tenant, memberIds);
+        var views = memberDepartments.visible(actor, memberIds, appointments);
+        var memberships = membershipsOf(actor, tenant, id, memberIds, appointments);
         var batch = fields.prepare(snapshot, viewer, memberIds.stream().map(BigInteger::longValueExact).toList());
         List<GroupEffectiveMemberRecord> items = result.getRecords().stream().map(row -> {
             var visibleDepartments = views.getOrDefault(row.getId(), List.of());
@@ -101,7 +113,7 @@ public class OrganizationMemberQueryService {
     }
 
     private Map<BigInteger, GroupMembership> membershipsOf(ActiveIdentity actor,
-            long tenant, long groupId, List<BigInteger> memberIds) {
+            long tenant, long groupId, List<BigInteger> memberIds, Map<BigInteger, List<MemberDepartmentView>> views) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
@@ -116,21 +128,14 @@ public class OrganizationMemberQueryService {
                     closure.expand(children, List.of(row.getDepartmentId()), descendants));
         }).toList();
         Map<BigInteger, List<BigInteger>> appointments = new LinkedHashMap<>();
-        memberQueries.departmentViews(tenant, memberIds).forEach((memberId, values) -> appointments.put(memberId,
+        views.forEach((memberId, values) -> appointments.put(memberId,
                 values.stream().map(value -> BigInteger.valueOf(IamIds.require(value.id()))).toList()));
         Map<BigInteger, String> visibleNames = Map.of();
         List<BigInteger> ruleIds = links.stream().map(IamTenantGroupDepartmentEntity::getDepartmentId).distinct()
                 .toList();
         if (!ruleIds.isEmpty() && access.allows(AuthorizationDomain.TENANT, IamAction.TENANT_DEPARTMENT_READ, false)) {
-            var allowed = departments.matchingIds(tenant, ruleIds,
+            visibleNames = departments.names(tenant, ruleIds,
                     scopes.departmentRead(actor.context(), IamAction.TENANT_DEPARTMENT_READ));
-            Map<BigInteger, String> names = new LinkedHashMap<>();
-            departments.names(tenant, ruleIds).forEach((departmentId, name) -> {
-                if (allowed.contains(departmentId)) {
-                    names.put(departmentId, name);
-                }
-            });
-            visibleNames = names;
         }
         return GroupMembershipSources.resolve(memberIds, direct, rules, appointments, visibleNames);
     }

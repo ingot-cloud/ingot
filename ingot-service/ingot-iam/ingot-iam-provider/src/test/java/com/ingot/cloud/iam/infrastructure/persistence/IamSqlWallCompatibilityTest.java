@@ -102,6 +102,12 @@ class IamSqlWallCompatibilityTest {
                 if (!CONFIGURATION.hasStatement(statement) || method.isAnnotationPresent(SelectProvider.class)) continue;
                 Map<String, Object> parameters = parameters(method);
                 add(tests, statement, "bound", parameters);
+                if (method.getName().equals("pageFilteredEffectiveMembers")) {
+                    var large = new HashMap<>(parameters);
+                    large.put("large", true);
+                    add(tests, statement, "large-scope", large);
+                    addVariant(tests, statement, large, "search", true);
+                }
                 if (parameters.containsKey("domain")) {
                     addVariant(tests, statement, parameters, "domain", AuthorizationDomain.TENANT);
                 }

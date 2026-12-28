@@ -134,7 +134,7 @@ public final class IamMybatisTestAccess {
 
     /** 在当前夹具数据源上建立成员查询与写入 Repository。 */
     public static MemberRepository memberQueries(DataSource source) {
-        var queries = new MemberQueryRepository(bindings(source), mapper(source, IamAccountMapper.class), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), mapper(source, IamMemberDepartmentMapper.class));
+        var queries = new MemberQueryRepository(bindings(source), mapper(source, IamAccountMapper.class), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamMemberDepartmentMapper.class));
         return new MemberRepository(queries, new MemberWriteRepository(bindings(source), mapper(source, IamPlatformMemberMapper.class), mapper(source, IamTenantMemberMapper.class), mapper(source, IamDepartmentMapper.class), new MemberDepartmentWriteRepository(mapper(source, IamMemberDepartmentMapper.class)), queries));
     }
 

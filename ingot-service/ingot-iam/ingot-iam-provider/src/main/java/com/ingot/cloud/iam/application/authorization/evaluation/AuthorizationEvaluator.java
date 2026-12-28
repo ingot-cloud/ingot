@@ -170,8 +170,9 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
         }
         try {
             if (passwordChangeRequired(actor)) throw new BizException(IamReasonCode.PASSWORD_CHANGE_REQUIRED);
-            // 改写状态的操作按最新事实求值，不接受任何热缓存快照放行。
-            AuthorizationView view = evaluateForExecution(actor, action.getOperation().isMutating());
+            // 本次准入刚校验过改密限制，直接按最新事实求值。独立的回显检查仍自行校验。
+            AuthorizationView view = actor.domain() == AuthorizationDomain.TENANT && action == IamAction.TENANT_MEMBER_UPDATE
+                    ? tenantEvaluator.evaluate(actor, false) : evaluateForExecution(actor, action.getOperation().isMutating());
             if (!view.actionCodes().contains(action.getCode())) {
                 throw new BizException(IamReasonCode.ACTION_DENIED);
             }
@@ -273,6 +274,19 @@ public class AuthorizationEvaluator implements IamActionAuthorizer {
                 .map(row -> row.assignmentId() + KEY_SEPARATOR + row.revisionId()).collect(java.util.stream.Collectors.joining(KEY_SEPARATOR))
                 + KEY_SEPARATOR + Integer.toUnsignedString(catalogVersion);
         return new AuthorizationView(codes, codes, scopes, version, deadline.expiresAt(Instant.now()), List.of(), true);
+    }
+
+    /** 成员修改准入及回显只消费权限。每次独立求值，不向读请求或共享缓存写入不含版本的视图。 */
+    public AuthorizationView tenantMemberPermissions(AuthorizationContext actor) {
+        if (actor.domain() != AuthorizationDomain.TENANT) throw new BizException(IamReasonCode.IDENTITY_INVALID);
+        if (passwordChangeRequired(actor)) return passwordRestrictedView();
+        try {
+            return tenantEvaluator.evaluate(actor, false);
+        } catch (DataAccessException | PersistenceException exception) {
+            var failure = new BizException(IamReasonCode.AUTHORIZATION_UNAVAILABLE);
+            failure.initCause(exception);
+            throw failure;
+        }
     }
 
     private AuthorizationView evaluateFresh(AuthorizationContext actor) {

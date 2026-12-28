@@ -374,8 +374,10 @@ public class FieldAccessEvaluator {
         }
         var resource = snapshot.resource();
         var action = metadata.requireFresh(resource, false).descriptor().readAction();
-        if (!operation(snapshot, viewerId, resource, action, fieldKey).filterable()
-                || !universallyFull(snapshot, viewerId, fieldKey, scope)) {
+        // 同一次原值筛选判定使用同一份拥有者事实，回显时仍按实际行重新求值。
+        var resolved = ownerSnapshot(snapshot, viewerId);
+        if (!resolvedOperation(resolved, viewerId, action, fieldKey).filterable()
+                || !universallyFull(resolved, viewerId, fieldKey, scope)) {
             throw new BizException(IamReasonCode.ACTION_DENIED);
         }
     }
@@ -406,7 +408,10 @@ public class FieldAccessEvaluator {
     /** 按查看者和精确操作计算全局能力，匹配规则覆盖默认，多匹配取交集。 */
     public FieldOperations operation(FieldPolicySnapshot sourceSnapshot, long viewerId, ResourceKey resource,
             String action, String fieldKey) {
-        final var snapshot = ownerSnapshot(sourceSnapshot, viewerId);
+        return resolvedOperation(ownerSnapshot(sourceSnapshot, viewerId), viewerId, action, fieldKey);
+    }
+
+    private FieldOperations resolvedOperation(FieldPolicySnapshot snapshot, long viewerId, String action, String fieldKey) {
         FieldOperations matched = null;
         for (var rule : snapshot.operationRules()) {
             if (!action.equals(rule.actionCode()) || !fieldKey.equals(rule.fieldKey())
@@ -500,7 +505,7 @@ public class FieldAccessEvaluator {
     private boolean universallyFull(FieldPolicySnapshot snapshot, long viewerId, String fieldKey, ObjectScope scope) {
         Set<Long> ids = new LinkedHashSet<>();
         scope.clauses().forEach(clause -> clause.requiredIds().forEach(id -> ids.add(id.longValueExact())));
-        return universallyFull(prepare(snapshot, viewerId, ids), fieldKey, scope);
+        return universallyFull(prepareResolved(snapshot, viewerId, ids, new HashMap<>(), false), fieldKey, scope);
     }
 
     private boolean universallyFull(FieldBatch batch, String fieldKey, ObjectScope scope) {

@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Constants;
 
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.ingot.cloud.iam.infrastructure.persistence.IamPersistence;
+import com.ingot.cloud.iam.infrastructure.persistence.IamMembershipSql;
 import com.ingot.cloud.iam.infrastructure.persistence.entity.IamTenantMemberEntity;
 import com.ingot.framework.data.mybatis.common.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -83,6 +84,79 @@ public interface IamTenantMemberMapper extends BaseMapper<IamTenantMemberEntity>
     long currentOwner(@org.apache.ibatis.annotations.Param("tenantId") BigInteger tenantId,
                       @org.apache.ibatis.annotations.Param("memberId") BigInteger memberId);
 
+
+    /**
+     * 先展开并去重指定组的有效成员，再按主键匹配租户、可见范围和名称。
+     * MySQL 的连接顺序提示避免人数统计退化为逐租户成员探测组关系。
+     */
+    @Select("SELECT /*+ JOIN_FIXED_ORDER() */ COUNT(*) FROM (" + IamMembershipSql.GROUP_MEMBERSHIP
+            + ") membership JOIN iam_tenant_member ON iam_tenant_member.id=membership.member_id "
+            + "AND iam_tenant_member.tenant_id=#{tenantId} ${ew.customSqlSegment}")
+    long countEffectiveMembers(@Param("tenantId") long tenantId, @Param("groupId") long groupId,
+            @Param(Constants.WRAPPER) Wrapper<IamTenantMemberEntity> filters);
+
+    /** 两类关系均以 (tenant_id, member_id) 外键指向成员，全范围无搜索时不必逐人回查。 */
+    @Select("WITH membership AS (" + IamMembershipSql.GROUP_MEMBERSHIP + ") " + IamMembershipSql.EFFECTIVE_PAGE)
+    List<IamTenantMemberEntity> pageAllEffectiveMembers(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size);
+
+    /** 仅探测给定偏移是否仍有来源行，避免对小组按全租户条件扫描。 */
+    @Select("SELECT COUNT(*) FROM (" + IamMembershipSql.GROUP_SOURCES + " LIMIT 1 OFFSET #{offset}) sample_rows")
+    boolean hasGroupSourceAt(@Param("tenantId") long tenantId, @Param("groupId") long groupId, @Param("offset") int offset);
+
+    /** 姓名包含匹配可用覆盖索引，保留主键计划。 */
+    String SEARCH_INDEX = "/*+ INDEX(iam_tenant_member PRIMARY, idx_iam_tenant_member_name) */";
+
+    /** 组关系已经 UNION 去重，成员主键匹配和范围 EXISTS 不会产生重复行。 */
+    String FILTERED_MEMBERSHIP = " rel.member_id FROM (" + IamMembershipSql.GROUP_MEMBERSHIP
+            + ") rel JOIN iam_tenant_member ON iam_tenant_member.id=rel.member_id "
+            + "AND iam_tenant_member.tenant_id=#{tenantId} ${ew.customSqlSegment}) ";
+
+    /** 小组优先按组关系匹配，大组允许部门半连接或姓名覆盖索引。 */
+    @Select("<script>WITH membership AS (SELECT "
+            + "<choose><when test='!large'>/*+ JOIN_FIXED_ORDER() */</when>"
+            + "<when test='search'>" + SEARCH_INDEX + "</when></choose>"
+            + FILTERED_MEMBERSHIP + IamMembershipSql.EFFECTIVE_PAGE + "</script>")
+    List<IamTenantMemberEntity> pageFilteredEffectiveMembers(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size,
+            @Param("large") boolean large, @Param("search") boolean search,
+            @Param(Constants.WRAPPER) Wrapper<IamTenantMemberEntity> filters);
+
+    /** 全范围大组检索的空页证明。仅在租户内没有任何同名候选时返回总数行。 */
+    @Select("""
+            SELECT 0 AS effectiveTotal WHERE NOT EXISTS (
+                SELECT /*+ INDEX(m idx_iam_tenant_member_name) */ 1 FROM iam_tenant_member m
+                 WHERE m.tenant_id=#{tenantId} AND m.display_name LIKE #{pattern} ESCAPE '!')
+            """)
+    IamTenantMemberEntity emptyNamePage(@Param("tenantId") long tenantId, @Param("pattern") String pattern);
+
+    /** 大组全范围姓名检索。两种固定范围分别绑定，避免逐次解析整条分页语句。 */
+    @Select(IamMembershipSql.LARGE_NAME_SEARCH + IamMembershipSql.FILTERED_MEMBERSHIP + IamMembershipSql.LARGE_FILTERED_PAGE)
+    List<IamTenantMemberEntity> pageLargeNameSearch(@Param("tenantId") long tenantId, @Param("groupId") long groupId,
+            @Param("offset") long offset, @Param("size") int size, @Param("pattern") String pattern);
+
+    /** 恰好一个部门时，先求任职交集再分页计数。 */
+    @Select(IamMembershipSql.LARGE_NAME_SEARCH
+            + " AND id IN (SELECT /*+ SEMIJOIN(FIRSTMATCH) NO_MERGE(apt) */ "
+            + "apt.member_id + 0 FROM (SELECT member_id FROM iam_member_department "
+            + "WHERE tenant_id=#{tenantId} AND department_id=#{departmentId}) apt) "
+            + IamMembershipSql.FILTERED_MEMBERSHIP + IamMembershipSql.LARGE_FILTERED_PAGE)
+    List<IamTenantMemberEntity> pageDepartmentNameSearch(@Param("tenantId") long tenantId, @Param("groupId") long groupId,
+            @Param("offset") long offset, @Param("size") int size, @Param("pattern") String pattern,
+            @Param("departmentId") BigInteger departmentId);
+
+    /** 同一查看人、租户、组和姓名包含条件下的两个全范围分页，返回行按槽位及成员 ID 排序。 */
+    @Select(IamMembershipSql.LARGE_NAME_SEARCH + IamMembershipSql.FILTERED_MEMBERSHIP + IamMembershipSql.TWO_EFFECTIVE_PAGES)
+    List<IamTenantMemberEntity> pageTwoEffectiveSearches(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size,
+            @Param("secondOffset") long secondOffset, @Param("secondSize") int secondSize,
+            @Param("pattern") String pattern);
+
+    /** 仅限一个部门且无其他条件。任职主键保证该租户、部门下每个成员只命中一次。 */
+    @Select(IamMembershipSql.LARGE_DEPARTMENT + IamMembershipSql.FILTERED_MEMBERSHIP + IamMembershipSql.LARGE_FILTERED_PAGE)
+    List<IamTenantMemberEntity> pageDepartmentEffectiveMembers(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("departmentId") BigInteger departmentId,
+            @Param("offset") long offset, @Param("size") int size);
 
     /**
      * 一次统计当前页各组的有效成员，在关联内去重后应用同一成员读取范围。

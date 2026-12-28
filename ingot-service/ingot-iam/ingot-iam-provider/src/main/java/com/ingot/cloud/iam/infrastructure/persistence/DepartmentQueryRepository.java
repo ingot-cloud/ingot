@@ -181,14 +181,27 @@ public class DepartmentQueryRepository {
      * @return 部门 ID 到名称
      */
     public Map<BigInteger, String> names(long tenantId, Collection<BigInteger> ids) {
-        if (ids == null || ids.isEmpty()) {
+        return names(tenantId, ids, ObjectScope.all());
+    }
+
+    /**
+     * 同一条语句按租户、部门 ID 和读取范围筛选名称。
+     * @param tenantId 已授权租户 ID
+     * @param ids 查询页涉及的部门 ID
+     * @param scope 已编译的部门读取范围
+     * @return 可见部门及其名称
+     */
+    public Map<BigInteger, String> names(long tenantId, Collection<BigInteger> ids, ObjectScope scope) {
+        if (ids == null || ids.isEmpty() || scope.coversNone()) {
             return Map.of();
         }
-        Map<BigInteger, String> result = new LinkedHashMap<>();
-        for (IamDepartmentEntity row : departments.selectList(Wrappers.<IamDepartmentEntity>lambdaQuery()
+        var query = Wrappers.<IamDepartmentEntity>lambdaQuery()
                 .select(IamDepartmentEntity::getId, IamDepartmentEntity::getName)
                 .eq(IamDepartmentEntity::getTenantId, BigInteger.valueOf(tenantId))
-                .in(IamDepartmentEntity::getId, ids))) {
+                .in(IamDepartmentEntity::getId, ids);
+        ObjectScopeSql.restrictDepartments(query, scope);
+        Map<BigInteger, String> result = new LinkedHashMap<>();
+        for (IamDepartmentEntity row : departments.selectList(query)) {
             result.put(row.getId(), row.getName());
         }
         return result;

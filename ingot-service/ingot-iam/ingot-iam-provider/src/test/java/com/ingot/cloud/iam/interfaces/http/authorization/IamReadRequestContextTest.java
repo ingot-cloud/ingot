@@ -206,6 +206,42 @@ class IamReadRequestContextTest {
     }
 
     @Test
+    void permissionOnlyViewCannotSupplyAnIncompleteSessionVersion() {
+        var permissions = view(null, Instant.now().plusSeconds(30));
+        assertThrows(IllegalStateException.class, permissions::version);
+        assertEquals("complete", view("complete", permissions.expiresAt()).version());
+    }
+
+    @Test
+    void tenantPermissionOnlyReadsRequireAnExplicitMatchingSynchronousHandler() throws Exception {
+        var interceptor = new IamReadRequestInterceptor();
+        var response = new MockHttpServletResponse();
+        var groups = new HandlerMethod(new Handler(), Handler.class.getDeclaredMethod("groups"));
+        var marked = new HandlerMethod(new Handler(), Handler.class.getDeclaredMethod("marked"));
+        var tenant = new AuthorizationContext(AuthorizationDomain.TENANT, "10", "1", "101");
+        interceptor.preHandle(request, response, groups);
+        assertFalse(IamReadRequestContext.tenantPermissionsOnly(ACTOR));
+        authenticate(tenant);
+        interceptor.preHandle(request, response, marked);
+        assertFalse(IamReadRequestContext.tenantPermissionsOnly(tenant));
+        interceptor.preHandle(request, response, groups);
+        assertTrue(IamReadRequestContext.tenantPermissionsOnly(tenant));
+        assertFalse(IamReadRequestContext.tenantPermissionsOnly(
+                new AuthorizationContext(AuthorizationDomain.TENANT, "20", "1", "201")));
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            assertFalse(IamReadRequestContext.tenantPermissionsOnly(tenant));
+        } finally {
+            TransactionSynchronizationManager.clear();
+        }
+        interceptor.afterConcurrentHandlingStarted(request, response, groups);
+        assertFalse(IamReadRequestContext.tenantPermissionsOnly(tenant));
+        request.setMethod("POST");
+        interceptor.preHandle(request, response, groups);
+        assertFalse(IamReadRequestContext.tenantPermissionsOnly(tenant));
+    }
+
+    @Test
     void interceptorOnlyEnablesMarkedMethodsAndClearsOnFailureOrAsyncHandoff() throws Exception {
         var interceptor = new IamReadRequestInterceptor();
         var response = new MockHttpServletResponse();
@@ -233,13 +269,17 @@ class IamReadRequestContextTest {
     }
 
     private static void authenticate(AuthorizationContext actor) {
-        var user = InUser.stateless(1L, null, "web", "standard", UserTypeEnum.ADMIN.getValue(), "account", List.of(), List.of(), Map.of())
+        var user = InUser.stateless(Long.parseLong(actor.accountId()),
+                actor.tenantId() == null ? null : Long.parseLong(actor.tenantId()), "web", "standard",
+                UserTypeEnum.ADMIN.getValue(), "account", List.of(), List.of(), Map.of())
                 .toBuilder().authorizationContext(actor).build();
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
     }
 
     /** <p>模拟显式声明与普通同步方法。</p> */
     static class Handler {
+        @IamReadOnlyRequest(tenantPermissionsOnly = true)
+        public void groups() { }
         @IamReadOnlyRequest
         public void marked() { }
         public void unmarked() { }

@@ -127,6 +127,12 @@ public class ObjectCapabilities {
         return result;
     }
 
+    /** 修改后的操作提示必须重读当前事实，不能沿用更新前的授权或向外暴露局部视图。 */
+    public Map<String, ObjectCapability> afterTenantMemberUpdate(AuthorizationContext actor, MemberRecord record) {
+        var snapshot = new Snapshot(actor, evaluator.tenantMemberPermissions(actor));
+        return tenantMembers(snapshot, List.of(record)).getOrDefault(record.id(), Map.of());
+    }
+
     /**
      * 按当前页批量计算租户成员能力。每个操作最多各查一次成员范围和部门范围。
      *

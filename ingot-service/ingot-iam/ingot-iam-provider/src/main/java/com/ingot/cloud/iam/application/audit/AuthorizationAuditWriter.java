@@ -18,6 +18,7 @@ import com.ingot.cloud.iam.domain.audit.AuditField;
 import com.ingot.framework.audit.AuditChanges;
 import com.ingot.framework.audit.AuditClient;
 import com.ingot.framework.audit.AuditMode;
+import com.ingot.framework.audit.AuditRecorder;
 import com.ingot.framework.audit.AuditDocument;
 import com.ingot.framework.audit.AuditEvent;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
@@ -35,6 +36,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor(onConstructor_ = @org.springframework.beans.factory.annotation.Autowired)
 public class AuthorizationAuditWriter {
+    // 创建写入器时解析白名单和 JSON 模块，避免首次业务事务持锁时才初始化。
+    private static final AuditRecorder AUDIT = AuthorizationAuditValues.AUDIT;
     private static final String ASSIGNMENT = "assignment";
     private static final String TRACE_ID = "traceId";
     private static final int TRACE_LIMIT = 128;
@@ -94,7 +97,7 @@ public class AuthorizationAuditWriter {
         var event = AuditEvent.builder().id(Long.toString(auditId)).actorId(actor.memberId()).tenantId(actor.tenantId())
                 .targetType(targetType).targetId(targetId).action(changeType.getValue()).result(AuditEvent.COMMITTED)
                 .traceId(currentTraceId()).occurredAt(Instant.now());
-        AuthorizationAuditValues.AUDIT.record(event, changes,
+        AUDIT.record(event, changes,
                 entry -> append(entry, actor, revisions, delegationId, assignmentId));
     }
 

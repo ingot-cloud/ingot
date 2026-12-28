@@ -40,6 +40,14 @@ dependencies {
     implementation(deps.alibaba.easyexcel)
 }
 
+// 多实例压测子进程需要与启动夹具相同的类路径。
+tasks.named('test') {
+    if (System.getenv('IAM_GROUP_FILTER_NODES')) {
+        outputs.upToDateWhen { false }
+        doFirst { systemProperty 'iam.fixture.classpath', classpath.asPath }
+    }
+}
+
 tasks.register('iamPackageBoundariesCheck', Exec) {
     group = 'verification'
     description = 'Verify IAM package responsibilities and dependency direction'

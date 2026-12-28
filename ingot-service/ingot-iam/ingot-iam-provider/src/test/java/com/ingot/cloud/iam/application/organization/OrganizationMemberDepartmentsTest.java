@@ -61,6 +61,16 @@ class OrganizationMemberDepartmentsTest {
         when(departments.matchingIds(10,List.of(id(11),id(12)),departmentScope)).thenReturn(Set.of(id(11)));
         assertEquals(Map.of(id(101),List.of(new MemberDepartmentView("11","研发",true))),service.visible(actor,List.of(id(101),id(102))));
         verify(members,times(1)).departmentViews(10,List.of(id(101)));
+
+        var original = Map.of(
+                id(101), List.of(new MemberDepartmentView("11", "研发", true), new MemberDepartmentView("12", "隐藏部门", false)),
+                id(102), List.of(new MemberDepartmentView("11", "研发", true)));
+        var page = service.visible(actor, List.of(id(101), id(102)), original);
+        assertEquals(Map.of(id(101), List.of(new MemberDepartmentView("11", "研发", true))), page);
+        assertEquals(2, original.get(id(101)).size());
+        verify(members, times(1)).departmentViews(anyLong(), any());
+        when(access.allows(AuthorizationDomain.TENANT, IamAction.TENANT_DEPARTMENT_READ, false)).thenReturn(false);
+        assertTrue(service.visible(actor, List.of(id(101)), original).isEmpty());
     }
     private static BigInteger id(long value) {return BigInteger.valueOf(value);}
 }
