@@ -21,7 +21,7 @@ TEST 与 PROD 可以构建全部七个服务，按 `delivery.services` 或 `-Pin
 
 安装工具把 Auth 的实例标识同时写入 IAM 的确认配置。初始化、检查及部署预检均复核密码存储模式和双端确认配置。启动确认需要真实且一致的实例标识，Auth 发送依赖投递证明和已启用的 IAM 接收端。关闭确认的存量配置保留兼容路径。安装工具不替换已有实例的身份或清理历史数据。
 
-三组新装模板使用 [IAM 账号状态](../../security/credential-security/SPEC.md)和[持久会话账本](../../security/session-ledger/SPEC.md)。现场升级先核验迁移、实例、旧消费者及回退包，关闭新投影不授权删除旧键。签发端和恢复材料单独按[密钥生命周期](../../security/secrets-lifecycle/SPEC.md)交接。
+三组新装模板使用 [IAM 账号状态](../../security/credential-security/SPEC.md)和[持久会话账本](../../security/session-ledger/SPEC.md)。现场升级先核验迁移、实例、旧消费者及回退包，仅支持 TARGET 与关闭新投影。预检拒绝旧模式和越界的 IAM 检索并发，历史数据清理需独立授权。签发端和恢复材料单独按[密钥生命周期](../../security/secrets-lifecycle/SPEC.md)交接。
 
 ## 交付物
 

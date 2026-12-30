@@ -64,7 +64,7 @@
 
 ### Auth 与 IAM 首次部署
 
-`in-service-auth.yml` 与 `in-service-iam.yml` 分别声明凭证存储和回收开关。首装双方的 `ingot.security.password-storage` 为 `TARGET`，Auth 关闭新投影，启用投递证明，两端启用终态确认。`ingot.security.retention.mode` 仍为 `legacy`，不缩短旧期限。密码模式和实例标识按启动时配置核验。存量切换不得套用首装配置，详见[账本](../session-ledger/SPEC.md)。
+`in-service-auth.yml` 与 `in-service-iam.yml` 分别声明凭证存储和回收开关。双方的 `ingot.security.password-storage` 仅支持 `TARGET`。Auth 只允许关闭新投影。三组首装均启用投递证明和双端终态确认。`ingot.security.retention.mode` 仍为 `legacy`，不缩短旧期限。密码模式和实例标识按启动时配置核验。存量切换不得套用首装配置，详见[账本](../session-ledger/SPEC.md)。
 
 Auth 的 `ingot.security.client-cache-ttl` 默认 300 秒。客户端管理缓存不包含密钥。客户端认证和历史账本解码按相应用途查注册库，不依赖列表缓存。修改和换密成功提交后失效新旧标识及列表。客户端授权同意按独立数据处理。
 

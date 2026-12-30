@@ -204,6 +204,10 @@ current/<domain>/<capability>/
 
 已归档（2026）：
 
+### 2026-12-31 归档
+
+- [Auth 与 IAM 首装存储收尾](./changes/archive/2026/20261230-security-storage-closeout/README.md)（completed，本机范围）。[隔离验证及兼容边界](./changes/archive/2026/20261230-security-storage-closeout/VALIDATION.md)
+
 ### 2026-12-30 归档
 
 - [IAM 大组过载治理与发布前本机模拟](./changes/archive/2026/20261229-iam-group-load-recovery/README.md)（completed，本机范围）。[逐场记录](./changes/archive/2026/20261229-iam-group-load-recovery/results.md) · [当前有效成员规格](./current/iam/tenant-groups/SPEC.md) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#storage-lifecycle)

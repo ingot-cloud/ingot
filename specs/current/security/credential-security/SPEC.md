@@ -34,7 +34,7 @@
 
 ## 4. 存储切换与强改
 
-`ingot.security.password-storage` 在 Auth 与 IAM 使用同一枚举，进程启动后固定。首装默认 `TARGET`，用账号事实判定并只写账号状态。存量先显式 `SHADOW`，按旧表判定并比较账号状态。核差、回填和排空旧写入者后，`MIRROR` 用账号判定并同步旧表。完成回退演练和观察后再到 `TARGET`。不随升级自动删除旧表。
+Auth 和 IAM 启动时只接受 `ingot.security.password-storage=TARGET`。管理端密码登录须有 IAM 提供的有效密码窗口。账号状态是唯一准入和扣减依据，更新口令不再镜像旧表。旧版本迁移仅保留[离线审查、回填与回退](../../../../tools/iam/password-grace.md)。预估按有证据的已用次数计算，旧模型无法表达已用数时拒绝重建。不自动删除旧表。
 
 创建或重置按有效策略设置强改标志，成功改密时清除并更新改密时刻。Member 账号仍使用 `member_user.must_change_pwd` 和 `password_changed_at`，不复用 IAM 宽限协议。
 
