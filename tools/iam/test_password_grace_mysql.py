@@ -34,6 +34,18 @@ class PasswordGraceMysqlTest(unittest.TestCase):
         INSERT INTO fw_security_password_expiration(user_id,last_changed_at,grace_login_remaining)
         VALUES(900001,'2026-01-01',1);""")
 
+    def test_backfill_exhausted_preview_matches_persisted_decision(self):
+        self.sql("UPDATE fw_security_password_expiration SET grace_login_remaining=0")
+        now = datetime(2026, 2, 1)
+        action, sql, preview = plan(self.row(), self.proof, self.policy, now, 'backfill')
+        self.assertEqual('backfill', action)
+        self.assertEqual((0, False), preview[-2:])
+        self.sql(sql)
+        self.assertEqual(('equal', '', preview), plan(self.row(), self.proof, self.policy, now, 'compare'))
+        self.assertEqual('policy_change', plan(self.row(), self.proof, (72, 30, 7, 2), now, 'compare')[0])
+        with self.assertRaisesRegex(ValueError, 'legacy_cannot_represent'):
+            plan(self.row(), None, (72, 30, 7, 2), now, 'rebuild')
+
     def test_expansion_replay_preserves_history_and_columns(self):
         self.sql("""ALTER TABLE iam_account DROP COLUMN password_grace_state;
         ALTER TABLE fw_security_password_history MODIFY password_hash VARCHAR(255) NOT NULL;

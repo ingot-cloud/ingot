@@ -43,7 +43,7 @@ ingot:
       hybrid:
         # 浏览器路径去掉前端 /api 后，本服务再拼上的网关入口前缀。
         gateway-prefix: "/iam"
-    # 首装 TARGET。存量先扩展并显式设 SHADOW，排空在途后 Auth 与 IAM 统一切 MIRROR。
+    # 仅支持 TARGET。旧环境变量保留用于阻止误配。
     password-storage: ${INGOT_PASSWORD_STORAGE:TARGET}
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     # IAM → Auth 安全变更通道复用公共 Auth 地址；此通道双向密钥与普通资源查询密钥隔离。

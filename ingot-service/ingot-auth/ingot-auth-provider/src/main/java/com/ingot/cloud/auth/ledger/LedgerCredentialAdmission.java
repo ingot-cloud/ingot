@@ -1,7 +1,6 @@
 package com.ingot.cloud.auth.ledger;
 
 import com.ingot.framework.commons.model.security.CredentialGrace;
-import com.ingot.framework.commons.model.security.PasswordStorageMode;
 import java.util.Map;
 import com.ingot.framework.security.core.userdetails.InUser;
 import com.ingot.framework.security.oauth2.server.authorization.CredentialAdmission;
@@ -27,11 +26,6 @@ public final class LedgerCredentialAdmission implements CredentialAdmission {
     public static final String PURPOSE = "ledger-credential-admission";
     static final String WINDOW = "ingot.ledger.passwordWindow";
     private final JdbcSecurityLedger ledger;
-    @lombok.NonNull private final PasswordStorageMode storageMode;
-
-    LedgerCredentialAdmission(JdbcSecurityLedger ledger) {
-        this(ledger, PasswordStorageMode.TARGET);
-    }
 
     @Override public void verifiedPassword(InUser user, Map<String, Long> proof) {
         if (!com.ingot.framework.commons.model.security.UserTypeEnum.ADMIN.getValue().equals(user.getUserType())) {
@@ -39,8 +33,8 @@ public final class LedgerCredentialAdmission implements CredentialAdmission {
             return;
         }
         var window = user.getMetaValue(CredentialGrace.META, String.class);
-        if (storageMode.legacyAdmission() != (window == null)) throw denied();
-        if (window != null) LedgerPasswordGrace.cutoff(window);
+        if (window == null) throw denied();
+        LedgerPasswordGrace.cutoff(window);
         verified(user, proof);
         requestAttribute(WINDOW, window);
     }

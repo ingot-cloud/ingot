@@ -14,10 +14,11 @@ def verify_packages(auth, iam):
     expected = {
         'auth': {'ledger/LedgerPasswordGrace$Task': b'schemaVersion',
                  'ledger/LedgerReconciler': b'deliverGrace',
-                 'ledger/JdbcSecurityLedger': b'grace:%',
+                 'ledger/LedgerRetentionGroup': b'grace-operation',
+                 'ledger/LedgerDelivery': b'verified',
                  'ledger/LedgerBffTransactions': b'confirmLogin'},
         'iam': {'interfaces/inner/InnerCredentialGraceAPI': b'verifyGrace',
-                'infrastructure/persistence/PasswordGraceRepository': b'consumeLegacy'}
+                'infrastructure/persistence/PasswordGraceRepository': b'resolve'}
     }
     for service, path in [('auth', auth), ('iam', iam)]:
         with zipfile.ZipFile(path) as archive:
@@ -102,7 +103,9 @@ def plan(row, proof, policy, now, mode):
     if mode == 'rebuild':
         if not changed:
             raise ValueError('missing_time')
-        remaining = max(0, limit - total)
+        if total > limit:
+            raise ValueError('legacy_cannot_represent_prior_usage')
+        remaining = limit - total
         expiry = changed + timedelta(days=days) if days > 0 else None
         warn = expiry - timedelta(days=warning) if expiry else None
         values = [sql_time(t.replace(microsecond=0) if t else None) for t in
@@ -130,12 +133,11 @@ force_change=VALUES(force_change), grace_login_remaining=VALUES(grace_login_rema
         guard += " AND e.user_id IS NULL"
         prior = 0
     actual = changed or old
-    before = decision(changed or old, force, row['remaining'] or 0, policy, now)
-    after = decision(actual, force, max(0, limit-total), policy, now)
+    after = decision(actual, force, max(0, limit - prior), policy, now)
     if mode == 'compare':
         if not changed or total != prior:
             raise ValueError('unreconciled')
-        if before != after:
+        if not old or old_limit != limit:
             return ('newly_enabled' if not old else 'policy_change'), '', after
         return 'equal', '', after
     if state is not None:

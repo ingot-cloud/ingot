@@ -43,6 +43,34 @@ class SecurityRetentionBatchTest {
         }
     }
 
+    @Test void stalledRequiresThreeCompleteRoundsAndResetsAfterAnyProgressOrOnlyProtection() {
+        var progress = new SecurityRetentionBatch.Progress("fixture");
+        var blocked = new SecurityRetentionBatch("fixture");
+        blocked.count("eligible");
+        blocked.count("budget");
+        for (int i = 0; i < 3; i++) progress.committed(blocked);
+        assertFalse(progress.finish());
+        progress.committed(blocked);
+        assertFalse(progress.finish());
+        progress.committed(blocked);
+        assertTrue(progress.finish());
+        var protectedOnly = new SecurityRetentionBatch("fixture");
+        protectedOnly.count("protected");
+        protectedOnly.count("proposed_CHAIN");
+        progress.committed(protectedOnly);
+        assertFalse(progress.finish());
+        progress.committed(blocked);
+        assertFalse(progress.finish());
+        progress.committed(blocked);
+        assertFalse(progress.finish());
+        var success = new SecurityRetentionBatch("fixture");
+        success.count("deleted");
+        progress.committed(success);
+        progress.committed(blocked);
+        assertFalse(progress.finish());
+        assertFalse(progress.finish());
+    }
+
     @Test void druidWaiterOrLastOccupiedSlotStopsBatchBeforeScanning() {
         var jdbc = mock(JdbcTemplate.class);
         var pool = mock(DruidDataSource.class);

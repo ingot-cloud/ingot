@@ -110,7 +110,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "P3_REDIS_PORT", matches = "[0-9]+")
-    void disablingProducerDrainsOnlyExistingWorkAndDoesNotAffectIdentity() {
+    void retiredProducerDrainsOnlyExistingWorkAndDoesNotAffectIdentity() {
         var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("P3_REDIS_PORT")));
         factory.afterPropertiesSet();
         try {
@@ -118,11 +118,18 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
             var codec = new LedgerAuthorizationCodec(new InMemoryRegisteredClientRepository(client));
             var projections = new LedgerProjections(ledger, authorizations, codec, redis, INCARNATION);
             var worker = new LedgerReconciler(ledger, authorizations, bff, codec, null, null, projections);
-            assertTrue(new LedgerProperties().isProjectionWritesEnabled());
+            assertThrows(IllegalArgumentException.class, () -> new LedgerProperties().setProjectionWritesEnabled(true));
             var baselineKeys = exerciseIdentity();
+            assertEquals(0, projectionCount("PENDING"));
+            ledger.transaction(tx -> {
+                for (var id : jdbc.queryForList("SELECT id FROM auth_security_session", String.class)) {
+                    var session = tx.read(LedgerTable.SESSION, id, true).orElseThrow();
+                    legacyProjection(tx, session.fields().get(LedgerField.ROOT_ID), id);
+                }
+                return null;
+            });
             int pending = projectionCount("PENDING");
-            assertTrue(pending > 0);
-            authorizations.setProjectionWritesEnabled(false);
+            assertEquals(baselineKeys.size(), pending);
             worker.reconcileProjections();
             assertEquals(0, projectionCount("PENDING"));
             assertEquals(0, projectionCount("RUNNING"));
@@ -838,6 +845,89 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     }
     Prepared prepareLogin(String tenant, String account, Instant registeredDeadline) {
         return prepareLogin(tenant,account,registeredDeadline,null);
+    }
+
+    @Test
+    void abandonedLoginsRequireEnforcementAndDrainAcrossPages() {
+        Instant start = Instant.now();
+        for (int i = 0; i < 24; i++) {
+            if (i > 0) newBinding();
+            for (int j = 0; j < 5; j++) createLogin(start.plusSeconds(60));
+        }
+        var retention = freshRetention();
+        var future = spy(ledger);
+        doReturn(start.plusSeconds(366L * 86400)).when(future).now();
+        var cleaner = new LedgerRetention(future, retention, bff);
+        cleaner.clean();
+        assertEquals(120, rows(LedgerTable.OPERATION));
+        assertEquals(120, rows(LedgerTable.TOKEN));
+        enableChainCleanup(retention);
+        for (int i = 0; i < 6; i++) cleaner.clean();
+        assertFalse(retention.paused());
+        assertEquals(0, rows(LedgerTable.OPERATION));
+        assertEquals(0, rows(LedgerTable.TOKEN));
+        assertEquals(0, rows(LedgerTable.BINDING));
+    }
+
+    @Test
+    void freshInstallKeepsSessionsUntilTheirReceiptsDrainAcrossAnnualBoundary() {
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) newBinding();
+            login("2", "1");
+            var next = finish(prepareSwitch(login("2", "1"), "3"));
+            var confirm = command(BffLedgerAction.CONFIRM);
+            confirm.setId(next.getSessionId());
+            assertTrue(bff.execute(confirm).isAccepted());
+            assertTrue(logout(next).isAccepted());
+        }
+        var retention = freshRetention();
+        var codec = new LedgerAuthorizationCodec(new InMemoryRegisteredClientRepository(client));
+        var worker = new LedgerReconciler(ledger, authorizations, bff, codec, null,
+                new LedgerAuditOutbox(event -> {}), null, retention);
+        worker.reconcile();
+        worker.reconcileAudit();
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE status <> 'DONE'", Integer.class));
+        var start = Instant.now();
+        // 仅推进回收依据的时间，实际主库、时钟偏差守卫、事务和版本检查均照常执行。
+        var future = spy(ledger);
+        var cleaner = new LedgerRetention(future, retention, bff);
+        var before = inventory();
+        assertEquals(List.of(3, 6, 9, 36, 9, 42), before);
+        for (int day : new int[]{30, 90, 365}) {
+            doReturn(start.plusSeconds(day * 86400L - 60)).when(future).now();
+            cleaner.clean();
+            assertFalse(retention.paused());
+            assertEquals(before, inventory(), "day " + day);
+        }
+        doReturn(start.plusSeconds(366L * 86400)).when(future).now();
+        if (compactWriter()) {
+            var controls = new LedgerProperties();
+            controls.setRecoveryErasureEnabled(true);
+            new LedgerRecoveryErasure(future, bff, controls).sweep();
+        }
+        cleaner.clean();
+        assertEquals(List.of(3, 6, 9, 36, 9, 0), inventory());
+        cleaner.clean();
+        assertFalse(retention.paused());
+        assertEquals(List.of(0, 0, 0, 0, 0, 0), inventory());
+        assertTrue(rows(LedgerTable.SCOPE) > 0);
+    }
+
+    private SecurityRetentionProperties freshRetention() {
+        var retention = new SecurityRetentionProperties();
+        retention.setProofWritesEnabled(true);
+        retention.setConfirmationEnabled(true);
+        retention.afterPropertiesSet();
+        return retention;
+    }
+
+    private List<Integer> inventory() {
+        return List.of(LedgerTable.BINDING, LedgerTable.CONTEXT, LedgerTable.SESSION, LedgerTable.TOKEN,
+                LedgerTable.OPERATION, LedgerTable.OUTBOX).stream().map(this::rows).toList();
+    }
+
+    private int rows(LedgerTable table) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table.getValue(), Integer.class);
     }
 
     @Test

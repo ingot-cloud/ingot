@@ -20,8 +20,10 @@ public class LedgerProperties {
     public static final String PREFIX = "ingot.security.ledger";
     /** 启用提交后唤醒和有界补扫；缺省使用固定间隔，重启生效。 */
     private boolean adaptiveOutbox;
-    /** 默认开启。仅在全部读者退出后停写，已入队的投影仍使用原截止时间投递。 */
-    private boolean projectionWritesEnabled = true;
+    /** 仅拦截过期配置，生产端已退出，存量任务仍可投递。 */
+    public void setProjectionWritesEnabled(boolean enabled) {
+        if (enabled) throw new IllegalArgumentException("Ledger projection writes have been retired");
+    }
     /** 使用通道索引与 SKIP LOCKED 领取；须先部署 003、004，缺省关闭，重启生效。 */
     private boolean clusterOutbox;
     /** 共同持久部署代号，灾备恢复后必须更换。 */

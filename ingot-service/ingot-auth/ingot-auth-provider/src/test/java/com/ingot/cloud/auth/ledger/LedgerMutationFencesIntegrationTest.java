@@ -184,7 +184,46 @@ class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
         assertNull(confirmations.claim());
     }
 
+    @Test void readyRaisesOnlyDaysBeforeContactingAnOlderPeer() {
+        var settings = new SecurityRetentionProperties();
+        settings.setProofWritesEnabled(true);
+        settings.setConfirmationEnabled(true);
+        var fences = new LedgerMutationFences(ledger, authorizations, ignored -> result.get(), settings);
+        var request = request();
+        fences.block(request);
+        result.set(new SecurityMutationResult(request, SecurityMutationStatus.COMMITTED, 1));
+        new LedgerReconciler(ledger, authorizations, null, null, fences, null, null, settings).reconcile();
+        String id = ledger.transaction(tx -> tx.digest("ledger-iam-mutation", request.id()));
+        var original = ledger.transaction(tx -> LedgerMutationProof.read(tx.read(LedgerTable.OPERATION, id, false).orElseThrow()));
+        assertEquals(90, original.confirmation().days());
+        settings.setMutationDays(110);
+        new LedgerMutationConfirmations(ledger, fences, c -> new SecurityMutationConfirmation.Receipt(c, c.floor(90)),
+                settings).reconcile();
+        assertFalse(settings.paused());
+        var acked = ledger.transaction(tx -> LedgerMutationProof.read(tx.read(LedgerTable.OPERATION, id, false).orElseThrow()));
+        assertEquals(original.extend(110).confirmation(), acked.confirmation());
+        assertEquals(original.confirmation().floor(110), acked.cutoff());
+        assertEquals(acked, acked.extend(90));
+        var future = org.mockito.Mockito.spy(ledger);
+        org.mockito.Mockito.doReturn(acked.cutoff().plus(365, ChronoUnit.DAYS)).when(future).now();
+        new LedgerRetention(future, settings).clean();
+        assertFalse(settings.paused());
+        assertTrue(ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false).isPresent()).booleanValue());
+    }
+
     @Test void absoluteConfirmedDeadlineDeletesOnlyAckedOperationAndItsOwnDoneTogether() {
+        confirmedRetention(92, 90, false);
+    }
+
+    @Test void longerRetentionSurvivesRestartAndEventuallyReleasesOriginalProof() {
+        confirmedRetention(92, 110, true);
+    }
+
+    @Test void oldReceiptAlreadyPastExtendedCutoffCanDrain() {
+        confirmedRetention(112, 110, false);
+    }
+
+    private void confirmedRetention(int elapsed, int days, boolean protectedAfterRestart) {
         var settings = new SecurityRetentionProperties();
         settings.setProofWritesEnabled(true);
         settings.setConfirmationEnabled(true);
@@ -196,7 +235,7 @@ class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
         result.set(new SecurityMutationResult(request, SecurityMutationStatus.COMMITTED, 1));
         new LedgerReconciler(ledger, authorizations, null, null, fences, null, null, settings).reconcile();
         var before = scopes();
-        Instant done = Instant.now().minus(92, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        Instant done = Instant.now().minus(elapsed, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
         var past = new SecurityMutationRequest(request.id(), request.accountId(), request.userType(), request.tenantId(),
                 request.expectedVersion(), request.type(), request.requestDigest(), done.plusSeconds(1));
         // 固定独立的历史样本。以原协议编码、相同任务和版本重建已过期确认，数据库时钟保持真实。
@@ -215,6 +254,7 @@ class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
             LedgerMutationProof.save(tx, row, state, new LedgerMutationProof(proof, receipt));
             return operation;
         });
+        settings.setMutationDays(days);
         var job = new LedgerRetention(ledger, settings);
         job.clean();
         settings.setMode(SecurityRetentionProperties.Mode.OBSERVE);
@@ -223,6 +263,23 @@ class LedgerMutationFencesIntegrationTest extends LedgerMysqlFixture {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE operation_id=?", Integer.class, id));
         settings.setMode(SecurityRetentionProperties.Mode.ENFORCE);
         job.clean();
+        if (protectedAfterRestart) {
+            var row = ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false).orElseThrow());
+            assertEquals(receipt, LedgerMutationProof.read(row).receipt());
+            assertEquals(receipt.retainUntil().plus(20, ChronoUnit.DAYS), row.expiresAt());
+            new LedgerRetention(ledger, settings).clean();
+            settings.setMutationDays(90);
+            new LedgerRetention(ledger, settings).clean();
+            assertFalse(settings.paused());
+            assertEquals(row, ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false).orElseThrow()));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE operation_id=?", Integer.class, id));
+            var future = org.mockito.Mockito.spy(ledger);
+            org.mockito.Mockito.doReturn(row.expiresAt()).when(future).now();
+            new LedgerRetention(future, settings).clean();
+            assertEquals(row, ledger.transaction(tx -> tx.read(LedgerTable.OPERATION, id, false).orElseThrow()));
+            org.mockito.Mockito.doReturn(row.expiresAt().plus(1, ChronoUnit.MICROS)).when(future).now();
+            new LedgerRetention(future, settings).clean();
+        }
         job.clean();
         assertFalse(settings.paused());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_operation WHERE id=?", Integer.class, id));

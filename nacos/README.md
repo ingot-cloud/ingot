@@ -104,8 +104,8 @@ DEV、TEST、PROD 三份仓库模板供空库首次安装使用。推送配置�
 | 核对点 | 首装 | 已有实例 |
 |---|---|---|
 | Auth 账本和 IAM 变更 | Auth 001–006，IAM 初装已含变更、宽限及确认列 | 核对 Auth 003–006、IAM 039、045–049 等所需增量、索引和指纹，按库内已执行版本补齐 |
-| 口令存储 | 两端均为 `TARGET` | 先用 `SHADOW`，经[迁移对账](../tools/iam/password-grace.md)后分步切换 |
-| Auth 会话投影 | `INGOT_LEDGER_PROJECTION_WRITES_ENABLED` 默认 `false`，仍处理遗留任务 | 有旧读者或回退依赖时保留写入，先核对采集、消费及回退窗口 |
+| 口令存储 | 两端均为 `TARGET` | 只支持 TARGET。仍依赖旧表时先在原版本完成[离线对账](../tools/iam/password-grace.md) |
+| Auth 会话投影 | `INGOT_LEDGER_PROJECTION_WRITES_ENABLED` 仅允许 `false`，仍处理遗留任务 | 新投影生产已移除，旧读者或回退依赖未退出时停止升级 |
 | 投递与回执 | 双方 `ingot.security.retention.proof-writes-enabled`、`confirmation-enabled` 均为 `true`。IAM 的 `auth-incarnation` 与 Auth 的 `ledger.incarnation` 对齐 | 先升级兼容读者和停旧作业，再按 [Auth 操作手册](../databases/auth/README.md#可靠投递和保留) 分步启用。不能覆盖原实例号 |
 | Auth Outbox 清理 | `ingot.security.retention.outbox-batches` 为 1。每批最多 100 行，同一轮共用最多 5 秒 | 缺省仍为 1。评审通过后才可设置 1–10，退回 1 只影响后续执行。IAM 不使用此开关 |
 | 保留和恢复 | `legacy`，链路 30 天、已证明任务 365 天。不补扫、不缩短期限，不启用 BFF v2 写入或恢复材料擦除 | 按已批准的保留期限及开关运行。只有预演验证及独立审批通过后才可按类别缩短 |
@@ -123,7 +123,7 @@ DEV、TEST、PROD 三份仓库模板供空库首次安装使用。推送配置�
 
 ### 高负载试验示例
 
-多个 IAM 实例共用一个数据库，受限范围查询持续占用较多 CPU、写入排队时，可在隔离环境将以下两个变量一起注入 IAM 进程。仅将总上限降到 4 会使默认搜索上限 6 超出预算，导致 IAM 启动失败。
+多个 IAM 实例共用一个数据库，受限范围查询持续占用较多 CPU、写入排队时，可在隔离环境将以下两个变量一起注入 IAM 进程。仅将总上限降到 4 会使默认搜索上限 6 超出预算，环境生成与交付预检会拒绝该组合，绕开预检时 IAM 也会拒绝启动。
 
 ```dotenv
 INGOT_IAM_GROUP_FILTER_CONCURRENCY=4

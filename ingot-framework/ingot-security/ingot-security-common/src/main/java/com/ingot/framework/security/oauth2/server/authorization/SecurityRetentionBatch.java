@@ -4,8 +4,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import com.zaxxer.hikari.HikariDataSource;
@@ -21,7 +19,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 @Slf4j
 public final class SecurityRetentionBatch {
-    private static final Map<String, AtomicInteger> STALLS = new ConcurrentHashMap<>();
     private final Map<String, Long> counts = new HashMap<>();
     private final String family;
     private long oldest;
@@ -75,6 +72,34 @@ public final class SecurityRetentionBatch {
         return "guard";
     }
 
+    /** 每个串行调度器、每类各自持有，满页续批合并为一次判定。 */
+    public static final class Progress {
+        private final String family;
+        private int stalls;
+        private boolean waiting;
+        private boolean deleted;
+
+        public Progress(String family) { this.family = family; }
+
+        /** 只聚合提交成功的批次，预演和业务保护都不算待删。 */
+        public void committed(SecurityRetentionBatch batch) {
+            if (!family.equals(batch.family)) throw new IllegalArgumentException("Retention family mismatch");
+            waiting |= batch.total("eligible") > 0 || batch.total("scan_deferred") > 0;
+            deleted |= batch.total("deleted") > 0;
+            batch.publish();
+        }
+
+        /** 无候选或有进展均重置。事务失败由调用者立即熔断并独立计数。 */
+        public boolean finish() {
+            stalls = waiting && !deleted ? stalls + 1 : 0;
+            waiting = deleted = false;
+            if (stalls < 3) return false;
+            Metrics.counter("ingot.security.retention.stalled", "family", family).increment();
+            log.error("保留作业连续三轮无进展，类别={}", family);
+            return true;
+        }
+    }
+
     /** 提交后发布统计，不把预演未删除计入停滞。 */
     public void publish() {
         Long lockMicros = counts.remove("lock_read_micros");
@@ -85,9 +110,7 @@ public final class SecurityRetentionBatch {
         Metrics.summary("ingot.security.retention.oldest.seconds", "family", family).record(oldest);
         Metrics.timer("ingot.security.retention.batch", "family", family)
                 .record(System.nanoTime() - started, java.util.concurrent.TimeUnit.NANOSECONDS);
-        AtomicInteger stalls = STALLS.computeIfAbsent(family, ignored -> new AtomicInteger());
-        if (total("eligible") == 0 || total("deleted") > 0) stalls.set(0);
-        else if (stalls.incrementAndGet() >= 3) log.error("保留作业连续三轮无进展，类别={}", family);
+        if (total("oversize") > 0) log.warn("保留作业关联组超限，类别={} 命中次数={}", family, total("oversize"));
         if (!counts.isEmpty()) log.info("保留作业类别={} 计数={} 最老可删秒数={}", family, counts, oldest);
     }
 }

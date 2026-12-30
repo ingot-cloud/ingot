@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,6 +23,20 @@ import static org.mockito.ArgumentMatchers.any;
  * @since 1.0.0
  */
 class LedgerStorageWiringTest {
+    @Test
+    void rejectsRetiredProjectionAndPasswordOptionsAtBindingOrAssembly() {
+        String key = LedgerProperties.PREFIX + ".projection-writes-enabled";
+        var environment = new MockEnvironment().withProperty(key, "false");
+        assertTrue(Binder.get(environment).bind(LedgerProperties.PREFIX, LedgerProperties.class).isBound());
+        environment.setProperty(key, "true");
+        assertThrows(BindException.class, () -> Binder.get(environment).bind(LedgerProperties.PREFIX, LedgerProperties.class));
+        var config = new SecurityLedgerConfiguration();
+        var store = mock(JdbcSecurityLedger.class);
+        assertNotNull(config.ledgerCredentialAdmission(store, "TARGET"));
+        for (var mode : java.util.List.of("SHADOW", "MIRROR"))
+            assertThrows(IllegalArgumentException.class, () -> config.ledgerCredentialAdmission(store, mode));
+    }
+
     @Test
     void compactWritesRequireAnErasureWorkerAndExplicitRegisteredApps() {
         var config = new SecurityLedgerConfiguration();

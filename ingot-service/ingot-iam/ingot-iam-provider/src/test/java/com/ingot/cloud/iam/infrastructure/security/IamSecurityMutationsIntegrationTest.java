@@ -139,9 +139,40 @@ class IamSecurityMutationsIntegrationTest {
         assertEquals(proof.floor(105), receipt.retainUntil());
         settings.setMutationDays(90);
         assertEquals(receipt, retention(settings).confirm(proof));
+        var raised = new SecurityMutationConfirmation(request, 1, proof.status(), "ledger-A", at, 110);
+        assertEquals(proof.floor(110), retention(settings).confirm(raised).retainUntil());
         settings.setMutationDays(110);
         assertEquals(proof.floor(110), retention.confirm(proof).retainUntil());
         assertEquals(SecurityMutationStatus.COMMITTED, mutations.result(request).status());
+    }
+
+    @Test void defaultRetentionProtectsYearOldReceiptsAndAnIncreaseUsesTheOriginalAnchor() {
+        var request = prepare();
+        mutations.rollback(request);
+        var settings = new SecurityRetentionProperties();
+        settings.setAuthIncarnation("ledger-A");
+        settings.setProofWritesEnabled(true);
+        settings.setConfirmationEnabled(true);
+        var proof = new SecurityMutationConfirmation(request, 2, SecurityMutationStatus.ROLLED_BACK, "ledger-A",
+                Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS), 90);
+        retention(settings).confirm(proof);
+        jdbc.update("UPDATE iam_security_mutation SET auth_retain_until=UTC_TIMESTAMP(6)-INTERVAL 276 DAY,"
+                + "updated_at=UTC_TIMESTAMP(6)-INTERVAL 366 DAY,deadline=UTC_TIMESTAMP(6)-INTERVAL 367 DAY");
+        retention(settings).clean();
+        assertEquals(1, count());
+        jdbc.update("UPDATE iam_security_mutation SET auth_retain_until=UTC_TIMESTAMP(6)-INTERVAL 2 DAY,"
+                + "updated_at=UTC_TIMESTAMP(6)-INTERVAL 92 DAY,deadline=UTC_TIMESTAMP(6)-INTERVAL 93 DAY");
+        settings.setMutationDays(110);
+        settings.setMode(SecurityRetentionProperties.Mode.ENFORCE);
+        settings.setCutoverAt(Instant.now());
+        settings.setEnabled(Set.of(SecurityRetentionProperties.Kind.MUTATION));
+        settings.afterPropertiesSet();
+        retention(settings).clean();
+        settings.setMutationDays(90);
+        retention(settings).clean();
+        assertFalse(settings.paused());
+        assertEquals(110, jdbc.queryForObject("SELECT TIMESTAMPDIFF(DAY,updated_at,auth_retain_until) "
+                + "FROM iam_security_mutation", Integer.class));
     }
 
     @Test void cleanupRequiresPriorConfirmationDeadlineFenceAndFreeReferenceAndRetryCannotRecreate() {

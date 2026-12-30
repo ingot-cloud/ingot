@@ -22,7 +22,6 @@ final class Environment {
     private static final String DRUID = "DRUID_STAT_VIEW_ENABLED", DIRECTORY = "INGOT_SERVICE_ENV_DIR";
     private static final Pattern JVM = Pattern.compile("-D([\\w.-]+)=([^\\s]+)");
     private static final String PASSWORD_STORAGE = "INGOT_PASSWORD_STORAGE";
-    private static final Set<String> PASSWORD_MODES = Set.of("SHADOW", "MIRROR", "TARGET");
     private final Contract c;
 
     Environment(Contract contract) {
@@ -103,21 +102,39 @@ final class Environment {
             row.putIfAbsent(NAMESPACE, "ingot");
             if (DEV.equals(c.env)) row.putIfAbsent(ADDRESS, "localhost:8848,localhost:18848,localhost:28848");
         });
-        require(passwordStorage(AUTH, rows.get(AUTH)).equals(passwordStorage(IAM, rows.get(IAM))),
-                "Auth/IAM password-storage 必须一致");
         return rows;
     }
 
-    private String passwordStorage(String service, Map<String, String> row) {
+    private void passwordStorage(String service, Map<String, String> row) {
         String configured = c.effective(service, "ingot.security.password-storage", "");
         boolean variable = "${INGOT_PASSWORD_STORAGE:TARGET}".equals(configured);
         require(variable || !row.containsKey(PASSWORD_STORAGE), service + " password-storage 未引用环境变量");
         String mode = variable ? row.getOrDefault(PASSWORD_STORAGE, "TARGET") : configured;
-        require(PASSWORD_MODES.contains(mode), service + " password-storage 配置不合法");
-        return mode;
+        require("TARGET".equals(mode), service + " password-storage 仅支持 TARGET");
+    }
+
+    private int groupLimit(Map<String, String> row, String kind, String fallback) {
+        String name = "group-" + kind + "-concurrency";
+        String key = "INGOT_IAM_" + name.toUpperCase(Locale.ROOT).replace('-', '_');
+        String value = c.effective(IAM, "ingot.iam." + name, fallback);
+        if (("${" + key + ":" + fallback + "}").equals(value)) value = row.getOrDefault(key, fallback);
+        else require(!row.containsKey(key), name + " 未引用环境变量");
+        require(value.matches("[1-9]|1[0-2]"), name + " 必须为 1 到 12 的整数");
+        return Integer.parseInt(value);
     }
 
     void validate(String s, Map<String, String> row, boolean beforeGeneration) {
+        if (AUTH.equals(s) || IAM.equals(s)) passwordStorage(s, row);
+        if (AUTH.equals(s)) {
+            String key = "INGOT_LEDGER_PROJECTION_WRITES_ENABLED";
+            String writes = c.effective(AUTH, LEDGER + ".projection-writes-enabled", "false");
+            if ("${INGOT_LEDGER_PROJECTION_WRITES_ENABLED:false}".equals(writes))
+                writes = row.getOrDefault(key, "false");
+            else require(!row.containsKey(key), "projection-writes-enabled 未引用环境变量");
+            require("false".equalsIgnoreCase(writes), "projection-writes-enabled 仅支持 false");
+        }
+        if (IAM.equals(s)) require(groupLimit(row, "search", "6") <= groupLimit(row, "filter", "12"),
+                "group-search-concurrency 不能超过 group-filter-concurrency");
         var names = new TreeSet<>(c.required.get(s));
         names.addAll(List.of(ADDRESS, "NACOS_USERNAME", "NACOS_PASSWORD"));
         conditions(s, row).forEach((k, on) -> {
@@ -166,7 +183,6 @@ final class Environment {
         validate(s, row, false);
         if (AUTH.equals(s)) Materials.checkId((String) c.ledger.get(INCARNATION));
         if (IAM.equals(s) || AUTH.equals(s)) {
-            passwordStorage(s, row);
             Materials.checkRetentionBinding(c, String.valueOf(c.ledger.get(INCARNATION)), false);
         }
         Materials.checkProcessPairs(c, row, expected);

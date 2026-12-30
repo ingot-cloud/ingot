@@ -705,13 +705,12 @@ class AccountFailureIntegrationTest {
         }
     }
 
-    @Test void legacyMirrorReservesBeforeUseAndOnlySignedAbortCanReleaseAfterDeadline() {
+    @Test void accountReservesBeforeUseAndOnlySignedAbortCanReleaseAfterDeadline() {
         var policy = new PasswordWindow(72, 30, 7, 3);
-        var store = grace("MIRROR", policy);
-        store.mirrorPassword(1,30,7,3);
+        var store = grace("TARGET", policy);
+        jdbc.execute("DROP TABLE fw_security_password_expiration");
         var first = reserveRequest("login", policy);
         assertEquals("RESERVED", store.reserve(first).status());
-        assertEquals(2, expiration.getByUserId(1L).getGraceLoginRemaining());
         var old = CredentialGrace.Request.create(CredentialGrace.hash("late"),1, CHANGED.toString(), 2, policy.version(),
                 Instant.now().minusSeconds(600));
         jdbc.update("""
@@ -725,7 +724,6 @@ class AccountFailureIntegrationTest {
         assertEquals("RELEASED", store.resolve(abort).status());
         assertEquals("DENIED", store.reserve(old).status());
         assertEquals(2, store.remaining(1, CHANGED, 3));
-        assertEquals(2, expiration.getByUserId(1L).getGraceLoginRemaining());
         jdbc.update("UPDATE iam_account SET password_grace_state=JSON_SET(password_grace_state,'$.v',2)");
         assertThrows(org.springframework.dao.DataAccessException.class, () -> store.remaining(1, CHANGED, 3));
     }
@@ -754,17 +752,12 @@ class AccountFailureIntegrationTest {
         assertFalse(result.getCredentialsNonExpired());
     }
 
-    @Test void shadowWritesBothModelsAndTargetDoesNotAsynchronouslyConsumeAgain() {
+    @Test void retiredModesFailAndBlockedOrStalePolicyCannotReserve() {
         var policy = new PasswordWindow(72,30,7,3);
-        var shadow = grace("SHADOW", policy);
-        shadow.mirrorPassword(1,30,7,3);
-        assertEquals("DENIED", shadow.reserve(reserveRequest("shadow", policy)).status());
-        assertEquals(2, shadow.consumeLegacy(1, CHANGED, 3));
-        assertEquals(2, shadow.remaining(1, CHANGED, 3));
-        assertEquals(2, expiration.getByUserId(1L).getGraceLoginRemaining());
-        var target = new PasswordGraceRepository(graceAccounts, loader, manager, "TARGET");
-        assertEquals(-1, target.consumeLegacy(1, CHANGED, 3));
-        assertEquals(2, target.remaining(1, CHANGED, 3));
+        for (var mode : java.util.List.of("SHADOW", "MIRROR"))
+            assertThrows(IllegalArgumentException.class, () -> new PasswordGraceRepository(graceAccounts, loader, manager, mode));
+        var target = grace("TARGET", policy);
+        assertEquals("RESERVED", target.reserve(reserveRequest("first", policy)).status());
         var blocked = reserveRequest("blocked", policy);
         jdbc.update("INSERT INTO fw_security_account_lock_state(user_id,user_type,locked) VALUES (1,'0',1) ON DUPLICATE KEY UPDATE locked=1");
         assertEquals("DENIED", target.reserve(blocked).status());

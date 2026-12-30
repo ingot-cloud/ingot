@@ -576,8 +576,7 @@ def audit_issues(environments):
 
 
 def password_storage_issues(configs, environments):
-    """Ensure all selected credential writers agree on the activation protocol."""
-    modes = set()
+    """Only the account model is supported by the current services."""
     issues = []
     for service in sorted({"iam", "auth"} & environments.keys()):
         documents = configs[service][1]
@@ -588,13 +587,46 @@ def password_storage_issues(configs, environments):
         elif "INGOT_PASSWORD_STORAGE" in env:
             issues.append(f"{service}: INGOT_PASSWORD_STORAGE is not referenced by ingot.security.password-storage")
         value = env.get("INGOT_SECURITY_PASSWORD_STORAGE", configured)
-        if not isinstance(value, str) or value not in {"SHADOW", "MIRROR", "TARGET"}:
+        if value != "TARGET":
             issues.append(f"{service}: missing or invalid ingot.security.password-storage")
-        else:
-            modes.add(value)
-    if len(modes) > 1:
-        issues.append("Auth/IAM: inconsistent ingot.security.password-storage")
     return issues
+
+
+def projection_issues(configs, environments):
+    """Reject requests to recreate the retired session projection producer."""
+    issues = []
+    if "auth" in environments:
+        env = environments["auth"]
+        key = "INGOT_LEDGER_PROJECTION_WRITES_ENABLED"
+        writes = effective_field(configs["auth"][1], ("ingot", "security", "ledger", "projection-writes-enabled"), False)
+        if writes == "${INGOT_LEDGER_PROJECTION_WRITES_ENABLED:false}":
+            writes = env.get(key, "false")
+        elif key in env:
+            issues.append("auth: projection-writes-enabled does not reference its override")
+        if str(env.get("INGOT_SECURITY_LEDGER_PROJECTIONWRITESENABLED", writes)).lower() != "false":
+            issues.append("auth: projection-writes-enabled must be false")
+    return issues
+
+
+def group_concurrency_issues(configs, environments):
+    """Validate each effective IAM limit, including fixed snapshots and scoped overrides."""
+    if "iam" not in environments:
+        return []
+    env = environments["iam"]
+    invalid = ["iam: expected 1 <= group-search-concurrency <= group-filter-concurrency <= 12"]
+    limits = []
+    for kind, default in (("filter", 12), ("search", 6)):
+        name = f"group-{kind}-concurrency"
+        key = "INGOT_IAM_" + name.upper().replace("-", "_")
+        value = effective_field(configs["iam"][1], ("ingot", "iam", name), default)
+        if value == "${" + key + ":" + str(default) + "}":
+            value = env.get(key, default)
+        elif key in env:
+            return invalid
+        if not re.fullmatch(r"[1-9]|1[0-2]", str(value)):
+            return invalid
+        limits.append(int(value))
+    return invalid if limits[1] > limits[0] else []
 
 
 def valid_outbox_batches(value):
@@ -653,6 +685,8 @@ def validate(configs, environments, group):
     environments = resolved
     issues = file_issues(environments) + audit_issues(environments) + password_storage_issues(configs, environments)
     issues.extend(retention_binding_issues(configs, environments))
+    issues.extend(group_concurrency_issues(configs, environments))
+    issues.extend(projection_issues(configs, environments))
     checked = lru_cache(maxsize=128)(validate_value)
     pairs = set()
     services = environments.keys()

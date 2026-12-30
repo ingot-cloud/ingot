@@ -60,26 +60,4 @@ public interface IamAccountMapper extends BaseMapper<IamAccountEntity> {
 
     @Update("UPDATE iam_account SET password_grace_state=#{json} WHERE id=#{id}")
     int saveGrace(@Param("id") long id, @Param("json") String json);
-
-    @Update("UPDATE fw_security_password_expiration SET grace_login_remaining=grace_login_remaining-1 "
-            + "WHERE user_id=#{id} AND grace_login_remaining>0")
-    int consumeLegacy(@Param("id") long id);
-
-    @Select("SELECT grace_login_remaining FROM fw_security_password_expiration WHERE user_id=#{id} FOR UPDATE")
-    Integer legacyRemaining(@Param("id") long id);
-
-    /** 兼容期从账号的 UTC 时刻重建旧行，避免两次取时。 */
-    @Update("""
-            INSERT INTO fw_security_password_expiration
-              (user_id,last_changed_at,expires_at,force_change,grace_login_remaining,next_warning_at)
-            SELECT id, DATE_FORMAT(password_changed_at,'%Y-%m-%d %H:%i:%s'),
-              IF(#{days}>0, TIMESTAMPADD(DAY,#{days},DATE_FORMAT(password_changed_at,'%Y-%m-%d %H:%i:%s')),NULL), must_change_password, #{remaining},
-              IF(#{days}>0, TIMESTAMPADD(DAY,#{days}-#{warning},DATE_FORMAT(password_changed_at,'%Y-%m-%d %H:%i:%s')),NULL)
-            FROM iam_account WHERE id=#{id}
-            ON DUPLICATE KEY UPDATE last_changed_at=VALUES(last_changed_at), expires_at=VALUES(expires_at),
-              force_change=VALUES(force_change), grace_login_remaining=VALUES(grace_login_remaining),
-              next_warning_at=VALUES(next_warning_at)
-            """)
-    int mirrorPassword(@Param("id") long id, @Param("days") int days,
-                       @Param("warning") int warning, @Param("remaining") int remaining);
 }

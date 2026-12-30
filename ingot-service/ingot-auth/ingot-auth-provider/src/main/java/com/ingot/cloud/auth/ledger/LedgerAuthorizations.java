@@ -66,14 +66,6 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     private final SessionConcurrencyPolicyResolver policies;
     private final Set<String> bffClients;
     @lombok.Setter private LedgerPasswordGrace grace;
-    /** 仅控制新建任务，不影响旧投影任务和身份读写。 */
-    @lombok.Setter private boolean projectionWritesEnabled = true;
-
-    private void enqueueProjection(JdbcSecurityLedger tx, String root, String sid) {
-        if (projectionWritesEnabled) {
-            LedgerProjections.enqueue(tx, root, sid);
-        }
-    }
 
     Instant deliverGrace(String payload) { return grace.deliver(payload); }
 
@@ -333,8 +325,6 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                             updateStatus(tx, LedgerTable.CONTEXT, root, LedgerLifecycle.REVOKED.getValue());
                     } else {
                         outbox(tx, row.fields().get(LedgerField.ROOT_ID), sid);
-                        if (state.authorization().getAttribute(OPERATION) != null)
-                            enqueueProjection(tx, row.fields().get(LedgerField.ROOT_ID), sid);
                     }
                 }
                 return null;
@@ -451,7 +441,6 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
             }
         }
         outbox(tx, rootId, sid);
-        enqueueProjection(tx, rootId, sid);
     }
 
     /** 调用方已锁定来源 root；退休来源立即阻断资源与 refresh，缓存清理可稍后补偿。 */
@@ -472,8 +461,6 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                 updateStatus(tx, LedgerTable.TOKEN, credential, LedgerCredentialStatus.REVOKED.getValue());
         }
         outbox(tx, row.fields().get(LedgerField.ROOT_ID), row.id());
-        if (codec.decode(row.payload()).authorization().getAttribute(OPERATION) != null)
-            enqueueProjection(tx, row.fields().get(LedgerField.ROOT_ID), row.id());
     }
 
     /** BFF先按稳定顺序锁定来源和目标的全部撤销范围，再锁绑定/root/session。 */
@@ -600,7 +587,6 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
         if (hasAccess && authorization.getAttribute(ISSUANCE_FENCE) != null) registerCandidate(tx, authorization, deadline);
         else if (bffClients.contains(client.getClientId()) && pending) registerInitialBffCandidate(tx, authorization, deadline);
         outbox(tx, rootId, sid);
-        if (!pending && authorization.getAttribute(OPERATION) != null) enqueueProjection(tx, rootId, sid);
     }
 
     private void registerCandidate(JdbcSecurityLedger tx, OAuth2Authorization authorization, Instant deadline) {

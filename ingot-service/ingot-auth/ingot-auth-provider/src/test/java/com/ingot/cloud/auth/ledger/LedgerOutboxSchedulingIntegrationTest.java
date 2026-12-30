@@ -73,7 +73,7 @@ class LedgerOutboxSchedulingIntegrationTest extends LedgerMysqlFixture {
             Map<LedgerField, String> audit = Map.of(LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue(),
                     LedgerField.LEASE_FENCE, "0", LedgerField.ATTEMPTS, "0", LedgerField.AVAILABLE_AT, tx.now().toString());
             tx.insert(LedgerTable.OUTBOX, new LedgerEntry("audit", 0, null, "audit-fixture", audit));
-            LedgerProjections.enqueue(tx, "root", "sid");
+            legacyProjection(tx, "root", "sid");
             return null;
         });
         assertTrue(poll(signals, LedgerOutboxQueue.AUDIT));

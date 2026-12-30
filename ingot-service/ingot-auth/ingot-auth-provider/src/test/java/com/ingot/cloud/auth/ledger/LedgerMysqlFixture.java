@@ -83,6 +83,14 @@ abstract class LedgerMysqlFixture {
         return pool;
     }
 
+    /** 仅为历史积压的消费测试构造旧版任务。 */
+    protected static void legacyProjection(JdbcSecurityLedger tx, String root, String sid) {
+        var entry = new LedgerEntry(LedgerProjections.OUTBOX_PREFIX + UUID.randomUUID(), 0, null, LedgerProjections.OUTBOX_PREFIX + sid, Map.of(
+                LedgerField.ROOT_ID, root, LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue(), LedgerField.ATTEMPTS, "0",
+                LedgerField.LEASE_FENCE, "0", LedgerField.AVAILABLE_AT, tx.now().toString()));
+        if (!tx.insert(LedgerTable.OUTBOX, entry)) throw new IllegalStateException("Projection task insertion conflict");
+    }
+
     protected void migrate() { new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/schema.sql")).execute(dataSource); }
     protected JdbcSecurityLedger store(String incarnation, boolean standalone) {
         return store(incarnation, standalone, false);

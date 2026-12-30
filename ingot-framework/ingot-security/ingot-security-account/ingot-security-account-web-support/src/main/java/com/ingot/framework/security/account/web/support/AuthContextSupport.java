@@ -115,7 +115,7 @@ public class AuthContextSupport {
             if (account == null && userType == UserTypeEnum.ADMIN) {
                 throw new DataAccessResourceFailureException("Missing account");
             }
-            if (accountState != null && userType == UserTypeEnum.ADMIN && !accountState.legacyAdmission()) {
+            if (accountState != null && userType == UserTypeEnum.ADMIN) {
                 var changed = account.getPasswordChangedAt().toInstant(java.time.ZoneOffset.UTC);
                 var window = accountState.window();
                 var decision = window.at(changed, Boolean.TRUE.equals(account.getMustChangePwd()), java.time.Instant.now());

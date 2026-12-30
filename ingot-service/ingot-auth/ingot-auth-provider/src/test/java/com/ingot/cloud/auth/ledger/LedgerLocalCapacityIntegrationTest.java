@@ -54,7 +54,6 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
         var ledger = new LedgerAuthorizations(store(INCARNATION, standalone(), true, pool),
                 new LedgerAuthorizationCodec(clients), clients, mock(AuthenticatedMemberBinder.class),
                 user -> SessionConcurrencyRule.unlimited(), Set.of());
-        ledger.setProjectionWritesEnabled(false);
         return new Participant(pool, ledger);
     }
 

@@ -75,9 +75,7 @@ public final class LedgerMutationConfirmations {
                 var fields = new EnumMap<>(row.fields());
                 Instant now = tx.now();
                 fields.put(LedgerField.LEASE_UNTIL, now.plusSeconds(60).toString());
-                var claimed = new LedgerEntry(row.id(), row.version() + 1, null, row.payload(), fields);
-                if (!tx.compareAndSet(LedgerTable.OPERATION, row.version(), claimed)) throw invalid();
-                return claimed;
+                return LedgerMutationProof.save(tx, row, fields, proof.extend(settings.getMutationDays()));
             }
             return null;
         });

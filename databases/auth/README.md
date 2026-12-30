@@ -27,7 +27,7 @@ BFF 恢复材料擦除需要在 005 后执行 [006 恢复截止索引](migration
 ## BFF 双读与恢复材料
 
 1. 三环境默认 `ingot.security.ledger.compact-bff-apps: []` 和 `recovery-erasure-enabled: false`。先升级 Auth 全部节点、定时任务、备份恢复工具和回退包。确认两代载荷均可读取、历史密钥仍可用，旧读取器全部退出。此时只写 v1。
-2. 先单独开启 `recovery-erasure-enabled` 并核对运行指标，再按注册名逐个加入 `compact-bff-apps`，如 `[tenant-admin]`。配置随进程启动生效。新操作创建时选定资格，激活时再次检查。已经在途的 v1 操作不会中途升级，停写后尚未完成的操作可落 v1，已完成的操作不转换。保留双读直至存量、备份和工具全部退出。投影开关和 P4 物理保留独立。
+2. 先单独开启 `recovery-erasure-enabled` 并核对运行指标，再按注册名逐个加入 `compact-bff-apps`，如 `[tenant-admin]`。配置随进程启动生效。新操作创建时选定资格，激活时再次检查。已经在途的 v1 操作不会中途升级，停写后尚未完成的操作可落 v1，已完成的操作不转换。保留双读直至存量、备份和工具全部退出。历史投影任务的处理和 P4 物理保留独立。
 3. v2 完成态的 Cookie 索引不含凭据，operation 只在恢复窗内有一份可逆 Cookie。恢复默认 60 秒，以原截止与会话截止的较早者为准。切换或注销关闭结果，撤销后仍保留迟到注销所需的不可逆证明。后台按数据库 UTC 时间每 30 秒扫描，实时和历史分开，每页至多 100 条、每轮按 5 秒预算检查。历史补扫到尾后每小时复访。未交付先撤销再擦除，已交付仅擦除恢复值，保留原期限和版本校验。扫描有延迟也不会续期。未擦除或关联无法证明的结果受物理保留保护。
 4. 关注 `ingot.security.bff.erasure` 下的 `completed`、`deferred`、`overdue`、`failure` 计数。出现逾期、失败、持续推迟或恢复与撤销异常时停止扩围，清空所有节点的写入名单。异常会锁存暂停故障节点的新写和后台擦除，需核查实例、密钥、关联、数据库及积压，修复后受控重启。需全停时另关擦除任务并暂停 P4 物理回收。正常停写时保留擦除任务清空尾量。只能回退到双读包，不重建已擦除的值，不打印或导出原始凭据。存量 v1 继续按原期限淘汰，不执行全表换写。
 
@@ -65,7 +65,7 @@ REQUIRED 启用前可回退应用并保留新增表/索引。启用后只能回�
 
 ## 可靠投递和保留
 
-空库首装使用三组模板时，Auth 默认停止生成新的会话投影，继续处理已有投影。两端开启投递证明及变更确认。IAM 的 `auth-incarnation` 必须与 Auth 的控制记录一致。保留 `legacy`、空的 `enabled` 和关闭的补扫开关。旧包、历史库及已有读者按下方分步迁移。手写配置缺省值沿用兼容行为，不能据模板推断实例已切换。
+Auth 已移除新会话投影生产，只处理已有投影任务。仍依赖新投影的读者或回退包须先退出。三组空库首装使用配套模板。两端开启投递证明及变更确认。IAM 的 `auth-incarnation` 必须与 Auth 的控制记录一致。保留 `legacy`、空的 `enabled` 和关闭的补扫开关。旧包、历史库及已有读者按下方分步迁移。手写配置须核对两端证明和确认开关，不能据模板推断实例已切换。
 
 清理作业每次结束后等 60 秒，默认每表每轮一批，每批最多扫描 100 个候选，受保护行也占名额。仅 `observe` 按拟议的短期限提前取候选，`legacy` 及 `enforce` 中未启用的类别按实际保留期取候选。变更操作按已约定的绝对截止另行判断。扫描范围不代替关联、状态、投递证明及最终截止校验。
 
@@ -83,6 +83,12 @@ Auth 与 IAM 分别在服务文件配置 `ingot.security.retention`。默认 `le
 
 开启 `enforce` 的 CHAIN 后，过期的 LOGIN、SELECT_TENANT 只有在原意图、绑定、状态索引与截止一致，且没有签发候选、有效租约或交付结果时才转 EXPIRED。指标 `expired_unissued` 只计状态转换，原链留到下一轮重验。UNKNOWN、在途、切换和证据不足的操作继续保护。观察模式不会执行该转换。
 
+**保留期调整与积压排查**
+
+- 调大 `mutation-days` 时先调 IAM，再调 Auth。未确认操作在领用时提高声明，已确认操作保留 IAM 原回执。Auth 在获准执行 MUTATION 时按原回执加上声明新增天数持久延长，扫描或重启不重新起算。IAM 自身原期限较长时 Auth 可能多保留一段时间。已物理删除的数据无法补延。回退前暂停清理，旧程序不得处理已带延长证明的行。
+- 连续三轮无进展按单实例、表和完整调度轮次判断，查看 `ingot.security.retention.stalled`，对比 `rows` 的 eligible、budget、scan_deferred、protected、deleted 和独立 failure。事务失败立即暂停。仅预演或业务保护不计作可删。多批只判定一次。
+- `oversize` 是命中次数，同一引用组可能多次命中。按只读快照核对绑定、会话、令牌、操作和任务分布。整组超过 100 行时保留并告警，增加 Outbox 批数不能解除保护。不得手工拆删。评估独立归档方案前计入容量预算。未启用 CHAIN 时盘点放弃登录，未启用 MUTATION 时单列已确认终态。链路受任务引用时按最晚截止加任务保留期估算，任务释放后父链仍须重新核查。
+
 **Auth Outbox 可选续扫**
 
 - `ingot.security.retention.outbox-batches` 为 1–10 的整数，缺省和三组首装均为 1。只作用于 Auth 的 Outbox 清理。各批仍受 `batch-size` 限制，最多 100 行。IAM、账本其他表、回收期限、投递和重试频率不变。
@@ -93,7 +99,7 @@ Auth 与 IAM 分别在服务文件配置 `ingot.security.retention`。默认 `le
 **切换和回退**
 
 1. 仅在批准的只读快照上设 `@cutover_utc` 和 `@current_incarnation`，运行 [Auth 盘点](../../tools/security-storage/auth_retention_inventory.sql)。IAM 使用同一 UTC 分界在本库运行 [IAM 盘点](../../tools/security-storage/iam_retention_inventory.sql)。关注新旧行数、字节、无截止和未确认记录。第二组结果单列等待浏览器、已有结果索引、在途操作与恢复截止分布。到达恢复截止的行可能已经完成擦除，需继续核对作业指标。按表另取数据页、索引页和日志增量。盘点没有解密资格，不能据此直接删除。
-2. 先用 `paused` 部署兼容包。核实所有旧作业与旧写入者退出，离线工具和回退包能读取新格式。IAM 配置 `auth-incarnation` 与 Auth 控制记录一致，先启 IAM 的 `confirmation-enabled`，再开 Auth 的 `proof-writes-enabled`、`confirmation-enabled`。READY 与原 DONE 一起提交，锁外走有签名的内部 POST `/inner/security-mutations/confirm`。丢失回执只重试原声明。ACKED 与原 DONE 只能在同一事务删除。旧变更确认由单实例临时打开 `backfill-enabled`，按两类终态各单向扫一遍，完成后关掉。进程重启会重建内存游标，已确认行不再进入补扫。
+2. 先用 `paused` 部署兼容包。核实所有旧作业与旧写入者退出，离线工具和回退包能读取新格式。IAM 配置 `auth-incarnation` 与 Auth 控制记录一致，先启 IAM 的 `confirmation-enabled`，再开 Auth 的 `proof-writes-enabled`、`confirmation-enabled`。READY 与原 DONE 一起提交，锁外走有签名的内部 POST `/inner/security-mutations/confirm`。丢失回执重试原操作，领取时允许单向增加保留天数。ACKED 与原 DONE 只能在同一事务删除。旧变更确认由单实例临时打开 `backfill-enabled`，按两类终态各单向扫一遍，完成后关掉。进程重启会重建内存游标，已确认行不再进入补扫。
 3. 设 `cutover-at` 为批准的 UTC 盘点分界，例如 `2026-12-25T00:00:00Z`。它用于统计分组，不是删除上限。按类别对照 `observe` 的新候选与同快照隔离副本实删结果。observe 仍可按旧期限删除，完全停删用 paused。验收后仅一个实例使用 `enforce` 并按上表逐项增加 `enabled`，其他实例保持 paused。未开启类别沿用 legacy。两端启用 MUTATION 前复核双方期限。IAM 实删同样要求 `proof-writes-enabled`、确认开关与分界。不能在缩短保留时重算已持久化的较晚约定。
 4. 固定延迟 60 秒。默认每表每轮一批，每批最多 100 行，同一表各批共用最多 5 秒。按索引游标回绕，锁内再核对。受保护记录也消耗扫描名额，整组太大则留待专项处理。刚清除待办的父链留到下一轮。给运行账号授予对 `performance_schema.global_status`、`replication_group_member_stats` 的必要只读权限。上线前实测 `max-running-threads`、`max-replication-queue` 和池等待指标。仅核对当前业务 Druid 或 Hikari 池，有线程等候或连接已占满即停删，未知池类型也停删。监控 `ingot.security.retention` 下的 rows、oldest.seconds、batch、locked.read、failure、confirm.delay 和 confirm.failure。在线延迟、复制或连接池超预算时停止放量，连续 3 轮可删无进展需排查。
 5. 主库、容量、签名确认或完整性异常时停止相应物理作业。切两端 paused，不停止撤销、任务领取、阻断收敛或确认。保留列、索引、回执和兼容读取器。锁存暂停需修复后重启并再次 observe。发现误删时停止发布并隔离恢复到已确认的恢复点，逐项核对，禁止把旧控制记录或恢复副本直接接回在线授权。恢复旧天数无法撤销删除。

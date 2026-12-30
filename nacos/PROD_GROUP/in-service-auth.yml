@@ -24,7 +24,7 @@ ingot:
     # 持久迁移和协调部署先行；密钥由部署秘密注入。
     client-cache-ttl: ${INGOT_CLIENT_CACHE_TTL:300s}
     ledger:
-      # 首装不生成新投影。存量有旧读者时保留写入，重启生效。
+      # 投影生产已退出。仅允许 false，历史任务仍可投递。
       projection-writes-enabled: ${INGOT_LEDGER_PROJECTION_WRITES_ENABLED:false}
       # 提交后按需消费 outbox；改为 false 恢复每秒扫描，重启 Auth 生效。
       adaptive-outbox: ${AUTH_LEDGER_ADAPTIVE_OUTBOX:false}
@@ -74,7 +74,7 @@ ingot:
         security:
           secret: ${SECURITY_AUTHORITY_HMAC_KEY}
           role: RESOURCE
-    # 首装 TARGET。存量先扩展并显式设 SHADOW，排空在途后 Auth 与 IAM 统一切 MIRROR。
+    # 仅支持 TARGET。旧环境变量保留用于阻止误配。
     password-storage: ${INGOT_PASSWORD_STORAGE:TARGET}
     # Auth → IAM 安全变更通道，目标是 IAM；两把双向密钥与会话权威密钥隔离。TEST/PROD 核对内部加密通道。
     # 首装写入投递证明并启用双端确认。存量先升级读者并停旧清理。短保留需另行验收。

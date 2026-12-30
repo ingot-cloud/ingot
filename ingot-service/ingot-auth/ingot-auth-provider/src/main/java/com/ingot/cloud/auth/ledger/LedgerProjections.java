@@ -44,13 +44,6 @@ public final class LedgerProjections {
             StringRedisTemplate redis, String incarnation) {
         this.ledger = ledger; this.authorizations = authorizations; this.codec = codec; this.redis = redis; this.incarnation = incarnation;
     }
-    /** 与身份变更同事务登记；原sid只存入受控AEAD载荷，不进入Redis或普通日志。 */
-    public static void enqueue(JdbcSecurityLedger tx, String root, String sid) {
-        var entry = new LedgerEntry(OUTBOX_PREFIX + UUID.randomUUID(), 0, null, OUTBOX_PREFIX + sid, Map.of(
-                LedgerField.ROOT_ID, root, LedgerField.STATUS, LedgerOutboxStatus.PENDING.getValue(), LedgerField.ATTEMPTS, "0",
-                LedgerField.LEASE_FENCE, "0", LedgerField.AVAILABLE_AT, tx.now().toString()));
-        if (!tx.insert(LedgerTable.OUTBOX, entry)) throw new IllegalStateException("Projection task insertion conflict");
-    }
     /** 重试始终重读当前账本；不得凭任务中的旧版本或Redis旧值恢复身份。 */
     public void deliver(String payload) {
         if (!payload.startsWith(OUTBOX_PREFIX)) throw new IllegalStateException("Invalid projection task");

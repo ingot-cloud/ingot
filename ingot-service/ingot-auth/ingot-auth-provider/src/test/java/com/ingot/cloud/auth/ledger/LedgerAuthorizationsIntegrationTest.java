@@ -92,10 +92,8 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
         assertTrue(authorizations.resolveAccessToken("access-1", "sid").isEmpty());
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
-    void onlyRegisteredAccessTokensAreAcceptedAndPreviousLegitimateAccessSurvivesRefresh(boolean projectionsEnabled) {
-        authorizations.setProjectionWritesEnabled(projectionsEnabled);
+    @Test
+    void onlyRegisteredAccessTokensAreAcceptedAndPreviousLegitimateAccessSurvivesRefresh() {
         var initial = authorization("sid", 2L, "access-1", "refresh-1");
         authorizations.save(initial);
         assertTrue(authorizations.resolveAccessToken("access-1", "sid").isPresent());

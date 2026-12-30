@@ -697,11 +697,15 @@ class SetupTest(unittest.TestCase):
         self.assertNotIn("outbox-batches", iam["retention"])
 
     def test_password_storage_modes_are_checked_before_initialization(self):
-        for values in ({"IAM__INGOT_PASSWORD_STORAGE": "SHADOW"}, {"INGOT_PASSWORD_STORAGE": "unknown"}):
+        for values in ({"IAM__INGOT_PASSWORD_STORAGE": "SHADOW"}, {"INGOT_PASSWORD_STORAGE": "MIRROR"},
+                       {"INGOT_PASSWORD_STORAGE": "unknown"}):
             with self.subTest(keys=list(values)):
                 self.configure("mode = 'NEW'", {**INPUT, **values})
                 self.assertIn("password-storage", self.cmd("setup", "--env", "dev", ok=False))
                 self.assertFalse((self.dev / "secrets.json").exists())
+        self.configure("mode = 'NEW'", {**INPUT, "INGOT_LEDGER_PROJECTION_WRITES_ENABLED": "true"})
+        self.assertIn("projection-writes-enabled", self.cmd("setup", "--env", "dev", ok=False))
+        self.assertFalse((self.dev / "secrets.json").exists())
         self.fresh({**INPUT, "INGOT_PASSWORD_STORAGE": "TARGET"})
 
     def test_retention_uses_initialized_ledger_and_rejects_other_instances(self):
@@ -1045,6 +1049,14 @@ class SetupTest(unittest.TestCase):
         self.assertIn("SpringBootApplicationConfigurationType", (self.idea / "Ingot_DEV_auth.xml").read_text())
         self.cmd(program=command)
 
+    def test_invalid_group_limits_stop_before_initialization(self):
+        for total, search in (("4", "6"), ("13", "6"), ("8", "0"), ("1", "1.5")):
+            with self.subTest(total=total, search=search):
+                self.configure("mode = 'NEW'", {**INPUT, "IAM__INGOT_IAM_GROUP_FILTER_CONCURRENCY": total,
+                                                 "IAM__INGOT_IAM_GROUP_SEARCH_CONCURRENCY": search})
+                self.assertIn("concurrency", self.cmd("setup", "--env", "dev", ok=False))
+                self.assertFalse((self.dev / "secrets.json").exists())
+
     def test_iam_group_concurrency_defaults_and_scoped_overrides(self):
         for group in GROUPS.values():
             with self.subTest(group=group):
@@ -1106,6 +1118,18 @@ class SetupTest(unittest.TestCase):
         archives = dict(line.removeprefix("INGOT_BOOT_JAR ").split(" ", 1) for line in report.splitlines()
                         if line.startswith("INGOT_BOOT_JAR "))
         self.assertEqual(set(ALL_SERVICES), set(archives))
+        packages = ["python3", ROOT / "tools/iam/password_grace.py", "packages", "--jars"]
+        self.cmd(archives["auth"], archives["iam"], program=packages)
+        partial = self.root / "partial-auth.jar"
+        with zipfile.ZipFile(archives["auth"]) as source, zipfile.ZipFile(partial, "w") as target:
+            for entry in source.namelist():
+                if entry.startswith("BOOT-INF/classes/") and not entry.endswith("/LedgerRetentionGroup.class"):
+                    target.writestr(entry, source.read(entry))
+        for auth, iam, reason in ((partial, archives["iam"], "LedgerRetentionGroup"),
+                                  (archives["auth"], partial, "iam missing")):
+            failure = subprocess.run([*packages, auth, iam], cwd=self.root, capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(0, failure.returncode)
+            self.assertIn(reason, failure.stderr)
         for s in ALL_SERVICES:
             resources = classes / s
             resources.mkdir()

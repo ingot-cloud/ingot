@@ -26,18 +26,15 @@ public class PasswordGraceRepository implements PasswordAccountPort, CredentialR
     private final IamAccountMapper accounts;
     private final CredentialPolicyLoader policies;
     private final TransactionTemplate transactions;
-    private final PasswordStorageMode mode;
 
     public PasswordGraceRepository(IamAccountMapper accounts, CredentialPolicyLoader policies,
             PlatformTransactionManager manager, @Value(PasswordStorageMode.PROPERTY) String mode) {
         this.accounts = accounts;
         this.policies = policies;
         this.transactions = new TransactionTemplate(manager);
-        this.mode = java.util.Objects.requireNonNull(PasswordStorageMode.getEnum(mode));
+        PasswordStorageMode.requireTarget(mode);
     }
 
-    @Override public boolean legacyAdmission() { return mode.legacyAdmission(); }
-    @Override public boolean mirrorLegacy() { return mode.mirrorLegacy(); }
     @Override public PasswordWindow window() { return policies.passwordWindow(); }
     @Override public int remaining(long id, Instant changedAt, int limit) {
         String raw = accounts.graceState(id, LocalDateTime.ofInstant(changedAt, ZoneOffset.UTC));
@@ -45,34 +42,14 @@ public class PasswordGraceRepository implements PasswordAccountPort, CredentialR
         return raw.isEmpty() ? limit : PasswordGraceState.parse(raw).remaining(limit);
     }
 
-    @Override public int consumeLegacy(long id, Instant changedAt, int limit) {
-        if (!legacyAdmission()) return -1;
-        return transactions.execute(status -> {
-            var account = accounts.lockPassword(id);
-            if (account == null || !changedAt.equals(account.getPasswordChangedAt().toInstant(ZoneOffset.UTC))) return -1;
-            var before = accounts.legacyRemaining(id);
-            if (before == null || before <= 0) return 0;
-            var state = PasswordGraceState.parse(account.getPasswordGraceState());
-            if (accounts.consumeLegacy(id) != 1) throw new DataAccessResourceFailureException("Legacy grace changed");
-            // 未回填的旧额度只能由有证据的离线对账折算，不从当前 G 倒推。
-            if (before == state.remaining(limit) && state.uses().isEmpty() && limit <= 32) {
-                accounts.saveGrace(id, new PasswordGraceState(1, state.priorUsed() + 1, state.uses()).encode());
-            }
-            return before - 1;
-        });
-    }
-    @Override public void mirrorPassword(long id, int days, int warning, int remaining) {
-        if (mirrorLegacy()) accounts.mirrorPassword(id, days, warning, remaining);
-    }
-
     @Override public Reply reserve(Request request) { return apply(request, null); }
     @Override public Reply resolve(Resolution resolution) { return apply(resolution.request(), resolution.outcome()); }
 
     private Reply apply(Request request, String outcome) {
         var denied = new Reply(request.digest(), "DENIED");
-        if (!request.matches() || (outcome == null && legacyAdmission())) return denied;
+        if (!request.matches()) return denied;
         PasswordWindow policy;
-        try { policy = outcome == null || mirrorLegacy() ? window() : null; }
+        try { policy = outcome == null ? window() : null; }
         catch (RuntimeException unavailable) { throw new DataAccessResourceFailureException("Password policy unavailable"); }
         return transactions.execute(status -> {
             var account = accounts.lockPassword(request.accountId());
@@ -114,8 +91,6 @@ public class PasswordGraceRepository implements PasswordAccountPort, CredentialR
             }
             if (accounts.saveGrace(request.accountId(), state.encode()) != 1)
                 throw new DataAccessResourceFailureException("Grace state lost");
-            if (mirrorLegacy()) mirrorPassword(request.accountId(), policy.maxDays(), policy.warningDays(),
-                    state.remaining(policy.limit()));
             return new Reply(request.digest(), result);
         });
     }

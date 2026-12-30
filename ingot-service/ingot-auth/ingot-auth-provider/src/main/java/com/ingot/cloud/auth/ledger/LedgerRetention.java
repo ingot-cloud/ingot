@@ -42,6 +42,7 @@ public final class LedgerRetention {
     private final LedgerBffTransactions bff;
     private final LongSupplier nanoTime;
     private final Map<String, Position> cursors = new HashMap<>();
+    private final Map<LedgerTable, SecurityRetentionBatch.Progress> progress = new EnumMap<>(LedgerTable.class);
     private int turn;
 
     LedgerRetention(JdbcSecurityLedger ledger) { this(ledger, new SecurityRetentionProperties()); }
@@ -83,6 +84,7 @@ public final class LedgerRetention {
         boolean outbox = table == LedgerTable.OUTBOX;
         int batches = outbox ? settings.getOutboxBatches() : 1;
         long stop = outbox ? deadline() : 0;
+        var rounds = progress.computeIfAbsent(table, key -> new SecurityRetentionBatch.Progress(key.getValue()));
         for (int index = 0; index < batches; index++) {
             if (settings.paused() || (outbox && expired(stop))) break;
             var stats = new SecurityRetentionBatch(table.getValue());
@@ -93,8 +95,10 @@ public final class LedgerRetention {
                 return batch;
             });
             committed.publish();
+            rounds.committed(stats);
             if (stats.total("due") < settings.getBatchSize()) break;
         }
+        rounds.finish();
     }
 
     private long deadline() {
@@ -133,7 +137,6 @@ public final class LedgerRetention {
             sweep.proposed.addAll(delta.proposed);
             sweep.released.addAll(delta.released);
             sweep.drained.addAll(delta.drained);
-            stats.publish();
         }
 
         void scan(LedgerTable table) {
@@ -174,7 +177,7 @@ public final class LedgerRetention {
             for (var candidate : page) {
                 if (expired(stop)) {
                     remaining = 0;
-                    stats.count("budget");
+                    stats.count("scan_deferred");
                     return;
                 }
                 next.put(name, candidate.position());
@@ -189,6 +192,7 @@ public final class LedgerRetention {
                 try {
                     inspect(table, channel, candidate);
                 } catch (Protected reason) {
+                    stats.count("protected");
                     stats.count(reason.getMessage());
                 }
             }
@@ -216,8 +220,12 @@ public final class LedgerRetention {
                 var task = LedgerMutationFences.completedTask(tx, row.id(), confirmation.request());
                 if (Instant.parse(task.fields().get(LedgerField.AVAILABLE_AT)).isAfter(confirmation.completedAt()))
                     throw new Protected("inconsistent");
-                if (confirmation.floor(settings.getMutationDays()).isAfter(row.expiresAt())) throw new Protected("extended");
-                consider(Kind.MUTATION, row.expiresAt(), Map.of(key, row, new Key(LedgerTable.OUTBOX, task.id()), task));
+                var effective = proof.extend(settings.getMutationDays());
+                if (!effective.equals(proof) && !now.isAfter(effective.cutoff())) {
+                    if (settings.enforce(Kind.MUTATION)) LedgerMutationProof.save(tx, row, row.fields(), effective);
+                    throw new Protected("extended");
+                }
+                consider(Kind.MUTATION, effective.cutoff(), Map.of(key, row, new Key(LedgerTable.OUTBOX, task.id()), task));
             } else if (table == LedgerTable.OPERATION && settings.enforce(Kind.CHAIN) && bff != null
                     && bff.expireUnissuedLogin(tx, row, now)) {
                 // 先结束意图。当前轮不扩大实删集合，后续轮次再核验完整引用链与保留期。
@@ -252,6 +260,7 @@ public final class LedgerRetention {
             delta.proposed.addAll(group.keySet());
             stats.add("proposed_" + kind.name(), group.size());
             if (mutation ? !settings.enforce(kind) : !due(now, base, settings.days(kind, false))) return;
+            stats.eligible(base.plus(Duration.ofDays(mutation ? 0 : settings.days(kind, false))), now);
             var counts = new EnumMap<LedgerTable, Integer>(LedgerTable.class);
             for (Key key : group.keySet()) counts.merge(key.table(), 1, Integer::sum);
             for (var count : counts.entrySet()) {
@@ -263,7 +272,6 @@ public final class LedgerRetention {
                         || inBatch + sweep.removed.getOrDefault(table, 0) > batches * settings.getBatchSize())
                     throw new Protected("budget");
             }
-            stats.eligible(base.plus(Duration.ofDays(mutation ? 0 : settings.days(kind, false))), now);
             for (LedgerTable table : TABLES) {
                 for (var entry : group.entrySet()) {
                     if (entry.getKey().table() != table) continue;

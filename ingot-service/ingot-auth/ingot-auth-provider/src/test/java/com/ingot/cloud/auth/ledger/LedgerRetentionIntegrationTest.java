@@ -177,6 +177,36 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
         assertPresent(LedgerTable.OPERATION, "login");
     }
 
+    @Test void largeAtomicChainIsProtectedWithoutBlockingOtherSessions() {
+        Instant old = Instant.now().minus(Duration.ofDays(400));
+        for (int tokens : new int[]{98, 99, 101}) {
+            String root = "root-" + tokens, sid = "session-" + tokens;
+            insert(LedgerTable.CONTEXT, root, old, Map.of());
+            insert(LedgerTable.SESSION, sid, old, Map.of(LedgerField.ROOT_ID, root));
+            ledger.transaction(tx -> {
+                for (int i = 0; i < tokens; i++) {
+                    assertTrue(tx.insert(LedgerTable.TOKEN, new LedgerEntry(sid + "-" + i, 0, old, "{}", Map.of(
+                            LedgerField.ROOT_ID, root, LedgerField.SID, sid, LedgerField.FAMILY_ID, sid,
+                            LedgerField.TOKEN_TYPE, "access_token", LedgerField.STATUS, "REVOKED"))));
+                }
+                return null;
+            });
+        }
+        var settings = enforce(Kind.CHAIN);
+        var cleaner = new LedgerRetention(ledger, settings);
+        for (int i = 0; i < 3; i++) cleaner.clean();
+        assertFalse(settings.paused());
+        assertMissing(LedgerTable.CONTEXT, "root-98");
+        assertMissing(LedgerTable.SESSION, "session-98");
+        for (int tokens : new int[]{99, 101}) {
+            assertPresent(LedgerTable.CONTEXT, "root-" + tokens);
+            assertPresent(LedgerTable.SESSION, "session-" + tokens);
+            assertEquals(tokens, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_token WHERE sid=?",
+                    Integer.class, "session-" + tokens));
+        }
+        assertEquals(200, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_token", Integer.class));
+    }
+
     @Test void longerProjectionProtectionSurvivesEveryRolloutMode() {
         var config = new SecurityRetentionProperties();
         config.setProjectionDoneDays(730);
@@ -446,6 +476,40 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
         assertEquals(3, job.sweep().size());
         assertTrue(tasks().isEmpty());
         assertFalse(settings.paused());
+    }
+
+    @Test
+    void repeatedPageTimeoutsAlertOncePerRoundUntilTheWorkerRecovers() {
+        addReceipts(1);
+        var settings = batches(2, 3);
+        var time = new java.util.concurrent.atomic.AtomicLong();
+        var worker = spy(ledger);
+        var delayed = new java.util.concurrent.atomic.AtomicBoolean(true);
+        doAnswer(call -> {
+            var page = call.callRealMethod();
+            if (delayed.get()) time.addAndGet(Duration.ofMillis(settings.getBudgetMillis()).toNanos());
+            return page;
+        }).when(worker).retentionPage(eq(LedgerTable.OUTBOX), eq("AUDIT"), any(), any(), anyInt());
+        var job = new LedgerRetention(worker, settings, null, time::get);
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        io.micrometer.core.instrument.Metrics.addRegistry(registry);
+        try {
+            var alerts = registry.counter("ingot.security.retention.stalled", "family", LedgerTable.OUTBOX.getValue());
+            job.clean();
+            job.clean();
+            assertEquals(0, alerts.count());
+            job.clean();
+            assertEquals(1, alerts.count());
+            assertEquals(1, tasks().size());
+            delayed.set(false);
+            job.clean();
+            assertFalse(settings.paused());
+            assertTrue(tasks().isEmpty());
+            assertEquals(1, alerts.count());
+        } finally {
+            io.micrometer.core.instrument.Metrics.removeRegistry(registry);
+            registry.close();
+        }
     }
 
     @Test

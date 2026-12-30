@@ -22,6 +22,43 @@ SPEC.loader.exec_module(preflight)
 class EnvironmentPreflightTest(unittest.TestCase):
     """Check conditional consumers, redaction, and independently distributed HMAC values."""
 
+    def test_first_install_snapshots_reject_retired_modes_and_invalid_overrides(self):
+        for group in ("DEV_GROUP", "TEST_GROUP", "PROD_GROUP"):
+            with self.subTest(group=group):
+                configs = {s: preflight.configuration(preflight.ROOT / "nacos" / group, s) for s in ("iam", "auth")}
+                env = {"iam": {}, "auth": {}}
+                self.assertFalse(preflight.projection_issues(configs, env))
+                self.assertFalse(preflight.group_concurrency_issues(configs, env))
+                self.assertFalse(preflight.password_storage_issues(configs, env))
+                env["auth"]["INGOT_LEDGER_PROJECTION_WRITES_ENABLED"] = "true"
+                self.assertTrue(preflight.projection_issues(configs, env))
+                for mode in ("MIRROR", "SHADOW"):
+                    env["iam"]["INGOT_PASSWORD_STORAGE"] = mode
+                    self.assertTrue(preflight.password_storage_issues(configs, env))
+                for total, search in ((4, 6), (13, 6), (8, 0), (4, 4), (12, 6)):
+                    env["iam"] = {"INGOT_IAM_GROUP_FILTER_CONCURRENCY": str(total),
+                                  "INGOT_IAM_GROUP_SEARCH_CONCURRENCY": str(search)}
+                    self.assertEqual(bool(preflight.group_concurrency_issues(configs, env)), (total, search) not in
+                                     ((4, 4), (12, 6)))
+
+    def test_group_limits_are_checked_as_one_effective_pair(self):
+        total, search = "INGOT_IAM_GROUP_FILTER_CONCURRENCY", "INGOT_IAM_GROUP_SEARCH_CONCURRENCY"
+        config = {"group-filter-concurrency": "${INGOT_IAM_GROUP_FILTER_CONCURRENCY:12}",
+                  "group-search-concurrency": "${INGOT_IAM_GROUP_SEARCH_CONCURRENCY:6}"}
+        configs = {"iam": ("", [{"ingot": {"iam": config}}])}
+
+        def check(**env):
+            return preflight.group_concurrency_issues(configs, {"iam": env})
+
+        self.assertFalse(check())
+        self.assertFalse(check(**{total: "4", search: "4"}))
+        for values in ({total: "4"}, {total: "13"}, {search: "0"}, {search: "2.5"}, {search: ""}):
+            self.assertTrue(check(**values))
+        config["group-filter-concurrency"] = 4
+        self.assertTrue(check())
+        self.assertFalse(check(**{search: "2"}))
+        self.assertTrue(check(**{total: "12", search: "2"}))
+
     def test_password_storage_requires_matching_writers_and_explicit_compatible_config(self):
         docs = [{"ingot": {"security": {"password-storage": "${INGOT_PASSWORD_STORAGE:TARGET}"}}}]
         configs = {name: ("", docs) for name in ("auth", "iam")}
@@ -30,7 +67,7 @@ class EnvironmentPreflightTest(unittest.TestCase):
         env["iam"]["INGOT_PASSWORD_STORAGE"] = "SHADOW"
         self.assertTrue(preflight.password_storage_issues(configs, env))
         env["auth"]["INGOT_PASSWORD_STORAGE"] = "SHADOW"
-        self.assertEqual([], preflight.password_storage_issues(configs, env))
+        self.assertTrue(preflight.password_storage_issues(configs, env))
         env["auth"]["INGOT_SECURITY_PASSWORD_STORAGE"] = "unknown"
         self.assertTrue(preflight.password_storage_issues(configs, env))
         self.assertTrue(preflight.password_storage_issues({"iam": ("", [{}])}, {"iam": {}}))

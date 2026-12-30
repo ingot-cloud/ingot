@@ -46,6 +46,8 @@ public final class IamMutationRetention implements MutationConfirmations {
     /** 已锁定的确认记录，不包含业务内容。 */
     private record Row(Position position, long fence, Instant confirmed, Instant deadline, Instant created) {}
 
+    private final SecurityRetentionBatch.Progress progress = new SecurityRetentionBatch.Progress("iam_mutation");
+
     /** 每轮一个独立短事务，确认不复用业务事务。 */
     public IamMutationRetention(JdbcTemplate jdbc, IamSecurityMutations mutations, IamMutationStorageGuard guard,
                                 SecurityRetentionProperties settings, PlatformTransactionManager manager) {
@@ -152,7 +154,8 @@ public final class IamMutationRetention implements MutationConfirmations {
             rollbackFirst = !rollbackFirst;
             cursors.clear();
             cursors.putAll(pending);
-            batch.publish();
+            progress.committed(batch);
+            progress.finish();
         } catch (RuntimeException failure) {
             settings.halt();
             io.micrometer.core.instrument.Metrics.counter("ingot.security.retention.failure", "family", "iam_mutation",

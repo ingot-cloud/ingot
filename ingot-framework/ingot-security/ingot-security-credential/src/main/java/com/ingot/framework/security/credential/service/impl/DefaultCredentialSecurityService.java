@@ -93,7 +93,7 @@ public class DefaultCredentialSecurityService implements CredentialSecurityServi
         }
         if (scene == CredentialScene.LOGIN && id != null && snapshot.expiration() != null
                 && snapshot.expiration().getMaxDays() > 0) {
-            if (accountState != null && !accountState.legacyAdmission()) {
+            if (accountState != null) {
                 var time = request.getPasswordChangedAt();
                 if (time == null) throw new IllegalStateException("Missing password change time");
                 var expiry = snapshot.expiration();
@@ -137,13 +137,7 @@ public class DefaultCredentialSecurityService implements CredentialSecurityServi
     }
 
     private void updateExpiration(Long id, PasswordExpirationPolicy expiry, boolean forceChange) {
-        if (accountState != null) {
-            if (accountState.mirrorLegacy()) accountState.mirrorPassword(id,
-                    expiry == null ? 0 : expiry.getMaxDays(), expiry == null ? 0 : expiry.getWarningDaysBefore(),
-                    expiry == null ? 0 : expiry.getGraceLoginCount());
-            return;
-        }
-        if (expiry == null) return;
+        if (accountState != null || expiry == null) return;
         passwordExpirationService.updateLastChanged(id, expiry.getMaxDays(), expiry.getGraceLoginCount(),
                 expiry.getWarningDaysBefore());
         if (forceChange) markForceChange(id, true);
@@ -151,7 +145,7 @@ public class DefaultCredentialSecurityService implements CredentialSecurityServi
 
     @Override
     public void markForceChange(Long userId, boolean forceChange) {
-        if (accountState != null && !accountState.mirrorLegacy()) return;
+        if (accountState != null) return;
         passwordExpirationService.updateForceChange(userId, forceChange);
     }
 
@@ -161,7 +155,7 @@ public class DefaultCredentialSecurityService implements CredentialSecurityServi
 
     @Override
     public GraceLogin prepareGraceLogin() {
-        if (accountState != null && !accountState.legacyAdmission()) return (id, changed) -> -1;
+        if (accountState != null) return (id, changed) -> -1;
         var expiry = policies().expiration();
         return (userId, accountTime) -> {
             if (expiry == null || expiry.getMaxDays() == 0) return -1;
@@ -170,8 +164,6 @@ public class DefaultCredentialSecurityService implements CredentialSecurityServi
             if (state == null || !expiry.expiredAt(changedAt, LocalDateTime.now(ZoneOffset.UTC))) {
                 return -1;
             }
-            if (accountState != null) return accountState.consumeLegacy(userId, changedAt.toInstant(ZoneOffset.UTC),
-                    expiry.getGraceLoginCount());
             return passwordExpirationService.decrementGraceLogin(userId);
         };
     }

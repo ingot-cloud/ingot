@@ -69,11 +69,10 @@ public class SecurityLedgerConfiguration {
     }
     /** OAuth授权、凭据登记和在线身份共享同一数据库事务。 */
     @Bean public LedgerAuthorizations ledgerAuthorizations(JdbcSecurityLedger store, RegisteredClientRepository clients,
-            AuthenticatedMemberBinder binder, SessionConcurrencyPolicyResolver policies, LedgerBffSettings settings, LedgerProperties properties,
+            AuthenticatedMemberBinder binder, SessionConcurrencyPolicyResolver policies, LedgerBffSettings settings,
             com.ingot.framework.security.oauth2.server.authorization.SecurityMutationTransport transport) {
         var authorizations = new LedgerAuthorizations(store, new LedgerAuthorizationCodec(clients), clients, binder, policies,
                 settings.apps().values().stream().map(LedgerBffSettings.App::clientId).collect(Collectors.toSet()));
-        authorizations.setProjectionWritesEnabled(properties.isProjectionWritesEnabled());
         authorizations.setGrace(new LedgerPasswordGrace(store, transport));
         return authorizations;
     }
@@ -106,7 +105,8 @@ public class SecurityLedgerConfiguration {
     /** 密码证明先后两次校验同一撤销代次。 */
     @Bean public LedgerCredentialAdmission ledgerCredentialAdmission(JdbcSecurityLedger store,
             @org.springframework.beans.factory.annotation.Value(PasswordStorageMode.PROPERTY) String mode) {
-        return new LedgerCredentialAdmission(store, PasswordStorageMode.getEnum(mode));
+        PasswordStorageMode.requireTarget(mode);
+        return new LedgerCredentialAdmission(store);
     }
     /** 预授权上下文不得从Redis或HttpSession恢复为身份权威。 */
     @Bean public LedgerPreAuthorizationSessions ledgerPreAuthorizationSessions(JdbcSecurityLedger store) { return new LedgerPreAuthorizationSessions(store); }
@@ -203,12 +203,9 @@ public class SecurityLedgerConfiguration {
 
     /** 只删除已过凭据截止与安全保留边界的密文，不清理永久撤销fence。 */
     @Bean public LedgerRetention ledgerRetention(JdbcSecurityLedger store, SecurityRetentionProperties retention,
-            LedgerProperties ledger, LedgerBffTransactions transactions) {
+            LedgerBffTransactions transactions) {
         if (retention.isConfirmationEnabled() && !retention.isProofWritesEnabled())
             throw new IllegalStateException("Auth confirmation requires compatible proof writes");
-        if (retention.isProjectionExited() && ledger.isProjectionWritesEnabled()) {
-            throw new IllegalStateException("Projection producer is still enabled");
-        }
         return new LedgerRetention(store, retention, transactions);
     }
 }
