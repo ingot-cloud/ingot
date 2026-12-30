@@ -1,0 +1,6122 @@
+{
+  "baseMixed": {
+    "tag": "baseMixed",
+    "name": "w23mixed",
+    "args": [
+      "baseMixed",
+      3,
+      3,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 5098,
+    "rejected": 902,
+    "failed": 0,
+    "writes": 900,
+    "windows": 2,
+    "revoked": 24,
+    "database": null,
+    "unscheduled": {
+      "reads": 3000,
+      "writes": 450
+    },
+    "overloadedAtSeconds": 60,
+    "readsByNode": [
+      3946,
+      585,
+      567
+    ],
+    "visible": [
+      126,
+      135
+    ],
+    "p95Ms": [
+      3037.94,
+      3034.02,
+      3037.94
+    ],
+    "p99Ms": [
+      3063.85,
+      3055.76,
+      3063.85
+    ],
+    "writeP95Ms": [
+      70.19,
+      57.5,
+      70.19
+    ],
+    "writeP99Ms": [
+      154.71,
+      101.8,
+      154.71
+    ],
+    "writeWaitP95Ms": [
+      4.99,
+      4.8,
+      4.99
+    ],
+    "writeCallP95Ms": [
+      67.26,
+      54.82,
+      67.26
+    ],
+    "dispatchP99Ms": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "endPending": [
+      190,
+      190.0,
+      190
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "mixedPlan": {
+    "tag": "mixedPlan",
+    "name": "w23mixed",
+    "args": [
+      "mixedPlan",
+      3,
+      3,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": null,
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      241,
+      233
+    ],
+    "p95Ms": [
+      889.57,
+      1550.59,
+      1737.79
+    ],
+    "p99Ms": [
+      915.18,
+      1575.67,
+      1771.47
+    ],
+    "writeP95Ms": [
+      73.43,
+      55.35,
+      73.43
+    ],
+    "writeP99Ms": [
+      235.85,
+      67.94,
+      235.85
+    ],
+    "writeWaitP95Ms": [
+      4.85,
+      4.83,
+      4.85
+    ],
+    "writeCallP95Ms": [
+      69.68,
+      53.68,
+      69.68
+    ],
+    "dispatchP99Ms": [
+      4.9,
+      4.88,
+      4.9
+    ],
+    "endPending": [
+      6,
+      63,
+      129
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "restrictedHour": {
+    "tag": "restrictedHour",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour",
+      3,
+      3,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 61627,
+    "rejected": 1373,
+    "failed": 0,
+    "writes": 3150,
+    "windows": 21,
+    "revoked": 24,
+    "database": {
+      "samples": 126,
+      "idleSamples": 0,
+      "maxGap": 5.12,
+      "avg": 4.66,
+      "cpu60": {
+        "startMs": 568692,
+        "peakCores": 5.6362,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        858.78,
+        865.13,
+        null
+      ],
+      "tracked": [
+        690.22,
+        692.27
+      ],
+      "peakConnections": 49,
+      "sqlMs": 42.62,
+      "Opened_tables": 883,
+      "Table_open_cache_overflows": 846,
+      "compress": 1730172,
+      "swap": 0,
+      "pages": 61002,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 297000,
+      "writes": 14850
+    },
+    "overloadedAtSeconds": 630,
+    "preflightMs": 3289,
+    "readsByNode": [
+      20535,
+      20564,
+      20528
+    ],
+    "visible": [
+      830,
+      816
+    ],
+    "p95Ms": [
+      193.03,
+      74.71,
+      3853.48
+    ],
+    "p99Ms": [
+      261.53,
+      96.58,
+      4189.05
+    ],
+    "writeP95Ms": [
+      127.75,
+      39.51,
+      2089.57
+    ],
+    "writeP99Ms": [
+      273.66,
+      62.43,
+      2189.72
+    ],
+    "writeWaitP95Ms": [
+      4.82,
+      4.73,
+      1889.58
+    ],
+    "writeCallP95Ms": [
+      113.06,
+      37.37,
+      338.01
+    ],
+    "dispatchP99Ms": [
+      4.89,
+      4.89,
+      12.52
+    ],
+    "endPending": [
+      5,
+      5,
+      192
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128,
+    "auth": []
+  },
+  "restrictedHour_four_six": {
+    "tag": "restrictedHour_four_six",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_four_six",
+      6,
+      5,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 8657,
+    "rejected": 343,
+    "failed": 0,
+    "writes": 450,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.08,
+      "avg": 7.55,
+      "cpu60": {
+        "startMs": 29914,
+        "peakCores": 7.551,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        1005.97,
+        1029.32,
+        null
+      ],
+      "tracked": [
+        745.17,
+        856.92
+      ],
+      "peakConnections": 61,
+      "sqlMs": 91.46,
+      "Opened_tables": 632,
+      "Table_open_cache_overflows": 0,
+      "compress": 599245,
+      "swap": 0,
+      "pages": 8087,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 351000,
+      "writes": 17550
+    },
+    "overloadedAtSeconds": 90,
+    "preflightMs": 4903,
+    "readsByNode": [
+      2891,
+      2885,
+      2881
+    ],
+    "visible": [
+      115,
+      111
+    ],
+    "p95Ms": [
+      815.21,
+      1787.38,
+      2448.08
+    ],
+    "p99Ms": [
+      942.26,
+      2015.02,
+      2571.79
+    ],
+    "writeP95Ms": [
+      1354.48,
+      5098.72,
+      13271.4
+    ],
+    "writeP99Ms": [
+      1443.71,
+      5876.97,
+      13386.39
+    ],
+    "writeWaitP95Ms": [
+      1154.49,
+      4659.59,
+      13071.4
+    ],
+    "writeCallP95Ms": [
+      286.29,
+      367.1,
+      394.05
+    ],
+    "dispatchP99Ms": [
+      7.6,
+      16.54,
+      20.02
+    ],
+    "endPending": [
+      14,
+      160,
+      178
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128,
+    "auth": []
+  },
+  "restrictedHour_medium_four_large_ready_bounded": {
+    "tag": "restrictedHour_medium_four_large_ready_bounded",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_medium_four_large_ready_bounded",
+      4,
+      4,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 29866,
+    "rejected": 134,
+    "failed": 0,
+    "writes": 1500,
+    "windows": 10,
+    "revoked": 24,
+    "database": {
+      "samples": 60,
+      "idleSamples": 0,
+      "maxGap": 5.11,
+      "avg": 5.0,
+      "cpu60": {
+        "startMs": 228349,
+        "peakCores": 6.3199,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        992.12,
+        1150.09,
+        null
+      ],
+      "tracked": [
+        1051.71,
+        1105.08
+      ],
+      "peakConnections": 52,
+      "sqlMs": 47.01,
+      "Opened_tables": 1097,
+      "Table_open_cache_overflows": 0,
+      "compress": 2418532,
+      "swap": 0,
+      "pages": 29364,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 36.14
+    },
+    "unscheduled": {
+      "reads": 330000,
+      "writes": 16500
+    },
+    "overloadedAtSeconds": 300,
+    "preflightMs": 18761,
+    "readsByNode": [
+      9953,
+      9959,
+      9954
+    ],
+    "visible": [
+      400,
+      393
+    ],
+    "p95Ms": [
+      69.3,
+      98.72,
+      2425.9
+    ],
+    "p99Ms": [
+      96.22,
+      151.81,
+      2619.91
+    ],
+    "writeP95Ms": [
+      39.8,
+      70.11,
+      1060.54
+    ],
+    "writeP99Ms": [
+      154.48,
+      136.87,
+      1183.88
+    ],
+    "writeWaitP95Ms": [
+      4.72,
+      4.68,
+      860.55
+    ],
+    "writeCallP95Ms": [
+      39.24,
+      69.45,
+      271.65
+    ],
+    "dispatchP99Ms": [
+      4.91,
+      4.95,
+      13.01
+    ],
+    "endPending": [
+      4,
+      5.5,
+      192
+    ],
+    "poolPeaks": [
+      7,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 56.5,
+      "length": 20,
+      "median": 2.01,
+      "highest": 5.75,
+      "compress": 0,
+      "swap": 0
+    },
+    "auth": []
+  },
+  "restrictedHour_medium_four_large_ready_bounded_replay": {
+    "tag": "restrictedHour_medium_four_large_ready_bounded_replay",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 360000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 18000,
+    "windows": 120,
+    "revoked": 24,
+    "database": {
+      "samples": 720,
+      "idleSamples": 36,
+      "maxGap": 5.11,
+      "avg": 4.03,
+      "cpu60": {
+        "startMs": 972793,
+        "peakCores": 5.1541,
+        "coresAt70Percent": 8
+      },
+      "anon": [
+        1036.15,
+        1196.13,
+        1197.89
+      ],
+      "tracked": [
+        1056.04,
+        1137.19
+      ],
+      "peakConnections": 51,
+      "sqlMs": 36.59,
+      "Opened_tables": 1882,
+      "Table_open_cache_overflows": 0,
+      "compress": 5171296,
+      "swap": 15525,
+      "pages": 359493,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 13.73
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 18797,
+    "readsByNode": [
+      120000,
+      120000,
+      120000
+    ],
+    "visible": [
+      4832,
+      4778
+    ],
+    "p95Ms": [
+      64.81,
+      62.7,
+      1212.94
+    ],
+    "p99Ms": [
+      119.52,
+      79.93,
+      1291.13
+    ],
+    "writeP95Ms": [
+      32.04,
+      27.43,
+      643.07
+    ],
+    "writeP99Ms": [
+      182.92,
+      41.77,
+      704.46
+    ],
+    "writeWaitP95Ms": [
+      4.85,
+      4.34,
+      443.08
+    ],
+    "writeCallP95Ms": [
+      29.84,
+      25.45,
+      249.45
+    ],
+    "dispatchP99Ms": [
+      4.94,
+      4.94,
+      8.8
+    ],
+    "endPending": [
+      4,
+      4.0,
+      46
+    ],
+    "poolPeaks": [
+      7,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 5.0,
+      "length": 5,
+      "median": 1.97,
+      "highest": 2.58,
+      "compress": 0,
+      "swap": 0
+    },
+    "auth": [
+      {
+        "window": 32,
+        "startedMs": 935143,
+        "completedMs": 1011519,
+        "claimDoneMs": [
+          [
+            102,
+            684
+          ],
+          [
+            37,
+            174
+          ]
+        ]
+      },
+      {
+        "window": 55,
+        "startedMs": 1625134,
+        "completedMs": 1698711,
+        "claimDoneMs": [
+          [
+            41,
+            275
+          ],
+          [
+            18,
+            42
+          ]
+        ]
+      }
+    ]
+  },
+  "restrictedHour_medium_four_large_ready_retry": {
+    "tag": "restrictedHour_medium_four_large_ready_retry",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_medium_four_large_ready_retry",
+      4,
+      4,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 18754,
+    "rejected": 2246,
+    "failed": 0,
+    "writes": 1050,
+    "windows": 7,
+    "revoked": 24,
+    "database": {
+      "samples": 42,
+      "idleSamples": 0,
+      "maxGap": 5.15,
+      "avg": 4.81,
+      "cpu60": {
+        "startMs": 146500,
+        "peakCores": 6.3789,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        1080.18,
+        1117.84,
+        null
+      ],
+      "tracked": [
+        1083.26,
+        1096.67
+      ],
+      "peakConnections": 52,
+      "sqlMs": 51.04,
+      "Opened_tables": 1257,
+      "Table_open_cache_overflows": 0,
+      "compress": 3180284,
+      "swap": 14548,
+      "pages": 18266,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 339000,
+      "writes": 16950
+    },
+    "overloadedAtSeconds": 210,
+    "preflightMs": 15481,
+    "readsByNode": [
+      6249,
+      6258,
+      6247
+    ],
+    "visible": [
+      254,
+      246
+    ],
+    "p95Ms": [
+      351.91,
+      351.91,
+      4521.27
+    ],
+    "p99Ms": [
+      442.07,
+      442.07,
+      4992.42
+    ],
+    "writeP95Ms": [
+      160.97,
+      160.97,
+      19896.94
+    ],
+    "writeP99Ms": [
+      257.24,
+      257.24,
+      20271.35
+    ],
+    "writeWaitP95Ms": [
+      4.86,
+      4.86,
+      19697.02
+    ],
+    "writeCallP95Ms": [
+      155.33,
+      155.33,
+      483.39
+    ],
+    "dispatchP99Ms": [
+      4.99,
+      4.99,
+      16.8
+    ],
+    "endPending": [
+      4,
+      5,
+      191
+    ],
+    "poolPeaks": [
+      7,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 11.0,
+      "median": 2.52,
+      "highest": 3.41,
+      "compress": 0,
+      "swap": 0
+    },
+    "auth": []
+  },
+  "restrictedHour_medium_four_ready_large": {
+    "tag": "restrictedHour_medium_four_ready_large",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_medium_four_ready_large",
+      4,
+      4,
+      false,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 94470,
+    "rejected": 1530,
+    "failed": 0,
+    "writes": 4800,
+    "windows": 32,
+    "revoked": 24,
+    "database": {
+      "samples": 192,
+      "idleSamples": 0,
+      "maxGap": 5.13,
+      "avg": 4.41,
+      "cpu60": {
+        "startMs": 572643,
+        "peakCores": 6.2492,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        1022.19,
+        1157.39,
+        null
+      ],
+      "tracked": [
+        1054.73,
+        1106.8
+      ],
+      "peakConnections": 51,
+      "sqlMs": 40.51,
+      "Opened_tables": 1120,
+      "Table_open_cache_overflows": 0,
+      "compress": 5501044,
+      "swap": 134556,
+      "pages": 93923,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 264000,
+      "writes": 13200
+    },
+    "overloadedAtSeconds": 960,
+    "preflightMs": 14156,
+    "readsByNode": [
+      31494,
+      31490,
+      31486
+    ],
+    "visible": [
+      1261,
+      1262
+    ],
+    "p95Ms": [
+      67.83,
+      61.96,
+      4777.76
+    ],
+    "p99Ms": [
+      95.42,
+      85.48,
+      5176.9
+    ],
+    "writeP95Ms": [
+      39.82,
+      28.91,
+      14784.48
+    ],
+    "writeP99Ms": [
+      190.19,
+      48.48,
+      15164.33
+    ],
+    "writeWaitP95Ms": [
+      2.44,
+      4.07,
+      14584.54
+    ],
+    "writeCallP95Ms": [
+      38.31,
+      26.93,
+      532.15
+    ],
+    "dispatchP99Ms": [
+      2.51,
+      4.9,
+      16.34
+    ],
+    "endPending": [
+      4,
+      5.0,
+      192
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "auth": [
+      {
+        "window": 32,
+        "startedMs": 935063,
+        "completedMs": 1027214,
+        "claimDoneMs": [
+          [
+            40,
+            287
+          ],
+          [
+            44,
+            226
+          ]
+        ]
+      }
+    ]
+  },
+  "restrictedHour_medium_four_ready_large_short240": {
+    "tag": "restrictedHour_medium_four_ready_large_short240",
+    "name": "restrictedHour",
+    "args": [
+      "restrictedHour_medium_four_ready_large_short240",
+      4,
+      4,
+      false,
+      "SCOPE_SEARCH",
+      240,
+      4,
+      "STANDARD",
+      1,
+      false,
+      0,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 23991,
+    "rejected": 9,
+    "failed": 0,
+    "writes": 1200,
+    "windows": 8,
+    "revoked": 24,
+    "database": {
+      "samples": 48,
+      "idleSamples": 0,
+      "maxGap": 5.09,
+      "avg": 4.21,
+      "cpu60": {
+        "startMs": 4112,
+        "peakCores": 4.8732,
+        "coresAt70Percent": 7
+      },
+      "anon": [
+        1131.16,
+        1134.88,
+        null
+      ],
+      "tracked": [
+        1096.88,
+        1096.99
+      ],
+      "peakConnections": 52,
+      "sqlMs": 38.9,
+      "Opened_tables": 1092,
+      "Table_open_cache_overflows": 0,
+      "compress": 1362080,
+      "swap": 7136,
+      "pages": 23491,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 17723,
+    "readsByNode": [
+      7997,
+      7997,
+      7997
+    ],
+    "visible": [
+      323,
+      316
+    ],
+    "p95Ms": [
+      1826.51,
+      58.83,
+      1826.51
+    ],
+    "p99Ms": [
+      2043.32,
+      64.33,
+      2043.32
+    ],
+    "writeP95Ms": [
+      1552.68,
+      27.9,
+      1552.68
+    ],
+    "writeP99Ms": [
+      1729.56,
+      32.13,
+      1729.56
+    ],
+    "writeWaitP95Ms": [
+      1352.7,
+      4.78,
+      1352.7
+    ],
+    "writeCallP95Ms": [
+      293.0,
+      25.27,
+      293.0
+    ],
+    "dispatchP99Ms": [
+      9.92,
+      4.92,
+      9.92
+    ],
+    "endPending": [
+      5,
+      4.5,
+      6
+    ],
+    "poolPeaks": [
+      7,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "auth": [
+      {
+        "window": 1,
+        "startedMs": 5198,
+        "completedMs": 80752,
+        "claimDoneMs": [
+          [
+            78,
+            407
+          ],
+          [
+            15,
+            41
+          ]
+        ]
+      },
+      {
+        "window": 5,
+        "startedMs": 125200,
+        "completedMs": 199457,
+        "claimDoneMs": [
+          [
+            42,
+            248
+          ],
+          [
+            20,
+            106
+          ]
+        ]
+      }
+    ]
+  },
+  "s23bounded2h": {
+    "tag": "s23bounded2h",
+    "name": "s23bounded2h",
+    "args": [
+      "s23bounded2h",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 50697,
+    "rejected": 303,
+    "failed": 0,
+    "writes": 2550,
+    "windows": 17,
+    "revoked": 24,
+    "database": {
+      "samples": 102,
+      "idleSamples": 0,
+      "maxGap": 5.08,
+      "avg": 4.24,
+      "cpu60": {
+        "startMs": 448768,
+        "peakCores": 7.0374,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        852.4,
+        856.09,
+        null
+      ],
+      "tracked": [
+        690.22,
+        697.28
+      ],
+      "peakConnections": 39,
+      "sqlMs": 41.33,
+      "Opened_tables": 37107,
+      "Table_open_cache_overflows": 36479,
+      "compress": 765948,
+      "swap": 0,
+      "pages": 50065,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 669000,
+      "writes": 33450
+    },
+    "overloadedAtSeconds": 510,
+    "preflightMs": 2871,
+    "readsByNode": [
+      16900,
+      16904,
+      16893
+    ],
+    "visible": [
+      683,
+      669
+    ],
+    "p95Ms": [
+      188.01,
+      60.21,
+      2786.34
+    ],
+    "p99Ms": [
+      286.72,
+      65.23,
+      2929.67
+    ],
+    "writeP95Ms": [
+      189.43,
+      29.51,
+      17477.25
+    ],
+    "writeP99Ms": [
+      482.25,
+      34.33,
+      17773.28
+    ],
+    "writeWaitP95Ms": [
+      5.27,
+      4.8,
+      17277.25
+    ],
+    "writeCallP95Ms": [
+      120.35,
+      27.64,
+      415.17
+    ],
+    "dispatchP99Ms": [
+      4.98,
+      4.9,
+      22.06
+    ],
+    "endPending": [
+      5,
+      4,
+      190
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23bounded2h_medium_four_large_ready_bounded_replay": {
+    "tag": "s23bounded2h_medium_four_large_ready_bounded_replay",
+    "name": "s23bounded2h",
+    "args": [
+      "s23bounded2h_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 720000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 36000,
+    "windows": 240,
+    "revoked": 24,
+    "database": {
+      "samples": 1440,
+      "idleSamples": 36,
+      "maxGap": 5.02,
+      "avg": 3.56,
+      "cpu60": {
+        "startMs": 1663015,
+        "peakCores": 3.7777,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        1001.76,
+        1091.44,
+        1090.45
+      ],
+      "tracked": [
+        1045.49,
+        1080.17
+      ],
+      "peakConnections": 27,
+      "sqlMs": 32.42,
+      "Opened_tables": 753,
+      "Table_open_cache_overflows": 0,
+      "compress": 4697514,
+      "swap": 0,
+      "pages": 719499,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 10.77
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 19047,
+    "readsByNode": [
+      240000,
+      240000,
+      240000
+    ],
+    "visible": [
+      9603,
+      9617
+    ],
+    "p95Ms": [
+      65.46,
+      54.74,
+      65.46
+    ],
+    "p99Ms": [
+      91.8,
+      58.77,
+      122.55
+    ],
+    "writeP95Ms": [
+      32.98,
+      24.23,
+      32.98
+    ],
+    "writeP99Ms": [
+      163.83,
+      28.16,
+      163.83
+    ],
+    "writeWaitP95Ms": [
+      2.45,
+      4.31,
+      4.84
+    ],
+    "writeCallP95Ms": [
+      31.93,
+      22.33,
+      31.93
+    ],
+    "dispatchP99Ms": [
+      2.51,
+      4.88,
+      5.0
+    ],
+    "endPending": [
+      4,
+      4.0,
+      7
+    ],
+    "poolPeaks": [
+      6,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 8.0,
+      "length": 5,
+      "median": 3.21,
+      "highest": 5.03,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23bounded2h_six_four": {
+    "tag": "s23bounded2h_six_four",
+    "name": "s23bounded2h",
+    "args": [
+      "s23bounded2h_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 8216,
+    "rejected": 784,
+    "failed": 0,
+    "writes": 450,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.1,
+      "avg": 5.58,
+      "cpu60": {
+        "startMs": 28655,
+        "peakCores": 6.0327,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        916.89,
+        989.83,
+        null
+      ],
+      "tracked": [
+        702.37,
+        816.25
+      ],
+      "peakConnections": 39,
+      "sqlMs": 68.73,
+      "Opened_tables": 1199,
+      "Table_open_cache_overflows": 0,
+      "compress": 1605577,
+      "swap": 0,
+      "pages": 7625,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 711000,
+      "writes": 35550
+    },
+    "overloadedAtSeconds": 90,
+    "preflightMs": 3055,
+    "readsByNode": [
+      2736,
+      2745,
+      2735
+    ],
+    "visible": [
+      99,
+      120
+    ],
+    "p95Ms": [
+      540.97,
+      2095.66,
+      3250.24
+    ],
+    "p99Ms": [
+      648.79,
+      2333.88,
+      3436.78
+    ],
+    "writeP95Ms": [
+      819.85,
+      5680.27,
+      18465.22
+    ],
+    "writeP99Ms": [
+      925.99,
+      6460.25,
+      18976.52
+    ],
+    "writeWaitP95Ms": [
+      619.87,
+      5350.44,
+      18265.23
+    ],
+    "writeCallP95Ms": [
+      245.56,
+      403.87,
+      517.6
+    ],
+    "dispatchP99Ms": [
+      7.22,
+      14.4,
+      22.02
+    ],
+    "endPending": [
+      6,
+      180,
+      188
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23druidBound": {
+    "tag": "s23druidBound",
+    "name": "s23druidBound",
+    "args": [
+      "s23druidBound",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 59969,
+    "rejected": 31,
+    "failed": 0,
+    "writes": 3000,
+    "windows": 20,
+    "revoked": 24,
+    "database": {
+      "samples": 120,
+      "idleSamples": 0,
+      "maxGap": 5.15,
+      "avg": 4.17,
+      "cpu60": {
+        "startMs": 536235,
+        "peakCores": 5.8558,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        977.8,
+        982.91,
+        null
+      ],
+      "tracked": [
+        742.91,
+        747.36
+      ],
+      "peakConnections": 39,
+      "sqlMs": 39.39,
+      "Opened_tables": 3981,
+      "Table_open_cache_overflows": 2105,
+      "compress": 2318857,
+      "swap": 0,
+      "pages": 59504,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 300000,
+      "writes": 15000
+    },
+    "overloadedAtSeconds": 600,
+    "preflightMs": 3471,
+    "readsByNode": [
+      19990,
+      19989,
+      19990
+    ],
+    "visible": [
+      805,
+      795
+    ],
+    "p95Ms": [
+      750.71,
+      59.23,
+      2051.75
+    ],
+    "p99Ms": [
+      868.25,
+      68.01,
+      2137.88
+    ],
+    "writeP95Ms": [
+      916.89,
+      29.85,
+      8433.13
+    ],
+    "writeP99Ms": [
+      977.95,
+      36.95,
+      8571.7
+    ],
+    "writeWaitP95Ms": [
+      716.91,
+      4.9,
+      8233.14
+    ],
+    "writeCallP95Ms": [
+      249.79,
+      27.14,
+      389.77
+    ],
+    "dispatchP99Ms": [
+      7.49,
+      4.99,
+      11.98
+    ],
+    "endPending": [
+      5,
+      4.0,
+      157
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23druidBound_medium_four_large_ready": {
+    "tag": "s23druidBound_medium_four_large_ready",
+    "name": "s23druidBound",
+    "args": [
+      "s23druidBound_medium_four_large_ready",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 79389,
+    "rejected": 1611,
+    "failed": 0,
+    "writes": 4050,
+    "windows": 27,
+    "revoked": 24,
+    "database": {
+      "samples": 162,
+      "idleSamples": 0,
+      "maxGap": 5.24,
+      "avg": 4.3,
+      "cpu60": {
+        "startMs": 747099,
+        "peakCores": 6.1674,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        1046.62,
+        1122.17,
+        null
+      ],
+      "tracked": [
+        1064.61,
+        1103.19
+      ],
+      "peakConnections": 30,
+      "sqlMs": 39.96,
+      "Opened_tables": 1200,
+      "Table_open_cache_overflows": 0,
+      "compress": 4313287,
+      "swap": 0,
+      "pages": 78811,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 279000,
+      "writes": 13950
+    },
+    "overloadedAtSeconds": 810,
+    "preflightMs": 19574,
+    "readsByNode": [
+      26466,
+      26459,
+      26464
+    ],
+    "visible": [
+      1055,
+      1063
+    ],
+    "p95Ms": [
+      87.73,
+      66.7,
+      3462.93
+    ],
+    "p99Ms": [
+      131.28,
+      96.21,
+      3744.97
+    ],
+    "writeP95Ms": [
+      49.45,
+      29.58,
+      12908.84
+    ],
+    "writeP99Ms": [
+      169.23,
+      65.23,
+      13089.39
+    ],
+    "writeWaitP95Ms": [
+      4.54,
+      4.05,
+      12708.85
+    ],
+    "writeCallP95Ms": [
+      48.29,
+      27.65,
+      403.4
+    ],
+    "dispatchP99Ms": [
+      4.99,
+      4.94,
+      15.05
+    ],
+    "endPending": [
+      4,
+      5,
+      191
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512
+  },
+  "s23druidBound_medium_four_large_ready_bounded_replay": {
+    "tag": "s23druidBound_medium_four_large_ready_bounded_replay",
+    "name": "s23druidBound",
+    "args": [
+      "s23druidBound_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 360000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 18000,
+    "windows": 120,
+    "revoked": 24,
+    "database": {
+      "samples": 720,
+      "idleSamples": 36,
+      "maxGap": 5.03,
+      "avg": 3.65,
+      "cpu60": {
+        "startMs": 322902,
+        "peakCores": 5.038,
+        "coresAt70Percent": 8
+      },
+      "anon": [
+        1033.36,
+        1113.63,
+        1112.47
+      ],
+      "tracked": [
+        1068.6,
+        1089.08
+      ],
+      "peakConnections": 30,
+      "sqlMs": 33.17,
+      "Opened_tables": 1183,
+      "Table_open_cache_overflows": 0,
+      "compress": 1810677,
+      "swap": 0,
+      "pages": 359500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 11.89
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 18939,
+    "readsByNode": [
+      120000,
+      120000,
+      120000
+    ],
+    "visible": [
+      4793,
+      4817
+    ],
+    "p95Ms": [
+      85.21,
+      53.78,
+      134.19
+    ],
+    "p99Ms": [
+      112.42,
+      57.97,
+      189.18
+    ],
+    "writeP95Ms": [
+      47.81,
+      24.08,
+      92.03
+    ],
+    "writeP99Ms": [
+      171.83,
+      27.37,
+      171.83
+    ],
+    "writeWaitP95Ms": [
+      4.81,
+      4.71,
+      4.92
+    ],
+    "writeCallP95Ms": [
+      45.36,
+      21.12,
+      90.14
+    ],
+    "dispatchP99Ms": [
+      5.0,
+      4.96,
+      5.0
+    ],
+    "endPending": [
+      4,
+      4.0,
+      13
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 8.5,
+      "length": 5,
+      "median": 2.37,
+      "highest": 3.95,
+      "compress": 4483,
+      "swap": 0
+    }
+  },
+  "s23druidBound_six_four": {
+    "tag": "s23druidBound_six_four",
+    "name": "s23druidBound",
+    "args": [
+      "s23druidBound_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 197083,
+    "rejected": 917,
+    "failed": 0,
+    "writes": 9900,
+    "windows": 66,
+    "revoked": 24,
+    "database": {
+      "samples": 396,
+      "idleSamples": 0,
+      "maxGap": 5.12,
+      "avg": 3.9,
+      "cpu60": {
+        "startMs": 1918819,
+        "peakCores": 6.9789,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        826.65,
+        924.56,
+        null
+      ],
+      "tracked": [
+        665.47,
+        703.35
+      ],
+      "peakConnections": 39,
+      "sqlMs": 36.18,
+      "Opened_tables": 1673,
+      "Table_open_cache_overflows": 0,
+      "compress": 4939185,
+      "swap": 0,
+      "pages": 196443,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 162000,
+      "writes": 8100
+    },
+    "overloadedAtSeconds": 1980,
+    "preflightMs": 3072,
+    "readsByNode": [
+      65683,
+      65706,
+      65694
+    ],
+    "visible": [
+      2635,
+      2630
+    ],
+    "p95Ms": [
+      206.67,
+      60.22,
+      3233.63
+    ],
+    "p99Ms": [
+      304.73,
+      69.47,
+      3446.83
+    ],
+    "writeP95Ms": [
+      226.45,
+      27.99,
+      24658.83
+    ],
+    "writeP99Ms": [
+      527.88,
+      35.73,
+      25013.17
+    ],
+    "writeWaitP95Ms": [
+      26.47,
+      4.65,
+      24458.89
+    ],
+    "writeCallP95Ms": [
+      139.36,
+      25.98,
+      471.17
+    ],
+    "dispatchP99Ms": [
+      4.95,
+      4.87,
+      22.97
+    ],
+    "endPending": [
+      4,
+      4.0,
+      191
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23druidStrict": {
+    "tag": "s23druidStrict",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict",
+      3,
+      3,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 269601,
+    "rejected": 399,
+    "failed": 0,
+    "writes": 13500,
+    "windows": 90,
+    "revoked": 24,
+    "database": {
+      "samples": 540,
+      "idleSamples": 0,
+      "maxGap": 5.09,
+      "avg": 3.8,
+      "cpu60": {
+        "startMs": 2512359,
+        "peakCores": 5.2748,
+        "coresAt70Percent": 8
+      },
+      "anon": [
+        850.52,
+        868.46,
+        null
+      ],
+      "tracked": [
+        678.81,
+        694.89
+      ],
+      "peakConnections": 27,
+      "sqlMs": 34.45,
+      "Opened_tables": 4034,
+      "Table_open_cache_overflows": 3758,
+      "compress": 9313545,
+      "swap": 88812,
+      "pages": 269146,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 90000,
+      "writes": 4500
+    },
+    "overloadedAtSeconds": 2700,
+    "preflightMs": 3680,
+    "readsByNode": [
+      89864,
+      89872,
+      89865
+    ],
+    "visible": [
+      3607,
+      3588
+    ],
+    "p95Ms": [
+      609.32,
+      56.91,
+      2796.66
+    ],
+    "p99Ms": [
+      686.73,
+      64.53,
+      3045.73
+    ],
+    "writeP95Ms": [
+      174.09,
+      26.49,
+      1278.34
+    ],
+    "writeP99Ms": [
+      428.35,
+      34.83,
+      1437.67
+    ],
+    "writeWaitP95Ms": [
+      4.94,
+      4.54,
+      1078.34
+    ],
+    "writeCallP95Ms": [
+      127.17,
+      24.31,
+      256.82
+    ],
+    "dispatchP99Ms": [
+      5.04,
+      4.92,
+      8.76
+    ],
+    "endPending": [
+      5,
+      4.0,
+      188
+    ],
+    "poolPeaks": [
+      6,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23druidStrict_medium_four_large_ready": {
+    "tag": "s23druidStrict_medium_four_large_ready",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_medium_four_large_ready",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 154632,
+    "rejected": 1368,
+    "failed": 0,
+    "writes": 7800,
+    "windows": 52,
+    "revoked": 24,
+    "database": {
+      "samples": 312,
+      "idleSamples": 0,
+      "maxGap": 5.1,
+      "avg": 3.89,
+      "cpu60": {
+        "startMs": 1497462,
+        "peakCores": 6.0177,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        1026.88,
+        1102.02,
+        null
+      ],
+      "tracked": [
+        1053.04,
+        1084.46
+      ],
+      "peakConnections": 30,
+      "sqlMs": 35.67,
+      "Opened_tables": 977,
+      "Table_open_cache_overflows": 0,
+      "compress": 3266483,
+      "swap": 0,
+      "pages": 154072,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 204000,
+      "writes": 10200
+    },
+    "overloadedAtSeconds": 1560,
+    "preflightMs": 19184,
+    "readsByNode": [
+      51544,
+      51548,
+      51540
+    ],
+    "visible": [
+      2080,
+      2050
+    ],
+    "p95Ms": [
+      92.57,
+      56.66,
+      3415.82
+    ],
+    "p99Ms": [
+      151.01,
+      61.01,
+      3592.9
+    ],
+    "writeP95Ms": [
+      57.14,
+      25.9,
+      11149.16
+    ],
+    "writeP99Ms": [
+      184.59,
+      29.86,
+      11509.26
+    ],
+    "writeWaitP95Ms": [
+      4.94,
+      4.61,
+      10949.24
+    ],
+    "writeCallP95Ms": [
+      55.83,
+      23.45,
+      362.63
+    ],
+    "dispatchP99Ms": [
+      5.02,
+      4.95,
+      13.08
+    ],
+    "endPending": [
+      4,
+      4.0,
+      190
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512
+  },
+  "s23druidStrict_medium_four_large_ready_bounded": {
+    "tag": "s23druidStrict_medium_four_large_ready_bounded",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_medium_four_large_ready_bounded",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 51438,
+    "rejected": 2556,
+    "failed": 6,
+    "writes": 2700,
+    "windows": 18,
+    "revoked": 24,
+    "database": {
+      "samples": 108,
+      "idleSamples": 0,
+      "maxGap": 5.1,
+      "avg": 4.38,
+      "cpu60": {
+        "startMs": 477679,
+        "peakCores": 5.5826,
+        "coresAt70Percent": 8
+      },
+      "anon": [
+        1004.51,
+        1124.53,
+        null
+      ],
+      "tracked": [
+        1053.02,
+        1098.56
+      ],
+      "peakConnections": 30,
+      "sqlMs": 42.36,
+      "Opened_tables": 1330,
+      "Table_open_cache_overflows": 0,
+      "compress": 5270635,
+      "swap": 43180,
+      "pages": 50897,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 66.28
+    },
+    "unscheduled": {
+      "reads": 306000,
+      "writes": 15300
+    },
+    "overloadedAtSeconds": 540,
+    "preflightMs": 19421,
+    "readsByNode": [
+      17150,
+      17149,
+      17139
+    ],
+    "visible": [
+      686,
+      687
+    ],
+    "p95Ms": [
+      67.16,
+      87.72,
+      4987.83
+    ],
+    "p99Ms": [
+      88.21,
+      213.5,
+      5307.21
+    ],
+    "writeP95Ms": [
+      35.44,
+      45.55,
+      26604.11
+    ],
+    "writeP99Ms": [
+      160.34,
+      159.13,
+      27032.42
+    ],
+    "writeWaitP95Ms": [
+      4.69,
+      4.66,
+      26404.13
+    ],
+    "writeCallP95Ms": [
+      35.2,
+      44.83,
+      583.61
+    ],
+    "dispatchP99Ms": [
+      4.93,
+      4.97,
+      19.75
+    ],
+    "endPending": [
+      4,
+      5.0,
+      192
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 6,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 18.0,
+      "length": 5,
+      "median": 2.64,
+      "highest": 3.19,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23druidStrict_medium_four_large_ready_bounded_replay": {
+    "tag": "s23druidStrict_medium_four_large_ready_bounded_replay",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 360000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 18000,
+    "windows": 120,
+    "revoked": 24,
+    "database": {
+      "samples": 720,
+      "idleSamples": 36,
+      "maxGap": 5.07,
+      "avg": 3.85,
+      "cpu60": {
+        "startMs": 2588754,
+        "peakCores": 5.9091,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        1048.78,
+        1132.69,
+        1131.64
+      ],
+      "tracked": [
+        1060.95,
+        1102.94
+      ],
+      "peakConnections": 30,
+      "sqlMs": 35.02,
+      "Opened_tables": 1204,
+      "Table_open_cache_overflows": 0,
+      "compress": 2062485,
+      "swap": 0,
+      "pages": 359499,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 17.44
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 17982,
+    "readsByNode": [
+      120000,
+      120000,
+      120000
+    ],
+    "visible": [
+      4791,
+      4819
+    ],
+    "p95Ms": [
+      66.66,
+      55.24,
+      711.63
+    ],
+    "p99Ms": [
+      102.51,
+      60.33,
+      803.15
+    ],
+    "writeP95Ms": [
+      36.91,
+      25.98,
+      258.4
+    ],
+    "writeP99Ms": [
+      192.73,
+      29.97,
+      350.2
+    ],
+    "writeWaitP95Ms": [
+      4.87,
+      4.86,
+      58.41
+    ],
+    "writeCallP95Ms": [
+      34.67,
+      23.01,
+      205.46
+    ],
+    "dispatchP99Ms": [
+      4.89,
+      4.92,
+      6.85
+    ],
+    "endPending": [
+      4,
+      4.0,
+      10
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 223.0,
+      "length": 60,
+      "median": 1.92,
+      "highest": 4.87,
+      "compress": 174066,
+      "swap": 0
+    }
+  },
+  "s23druidStrict_medium_four_large_ready_retry": {
+    "tag": "s23druidStrict_medium_four_large_ready_retry",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_medium_four_large_ready_retry",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 277157,
+    "rejected": 1843,
+    "failed": 0,
+    "writes": 13950,
+    "windows": 93,
+    "revoked": 24,
+    "database": {
+      "samples": 558,
+      "idleSamples": 0,
+      "maxGap": 5.11,
+      "avg": 3.93,
+      "cpu60": {
+        "startMs": 2728833,
+        "peakCores": 6.4001,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        1003.1,
+        1151.19,
+        null
+      ],
+      "tracked": [
+        1042.69,
+        1103.03
+      ],
+      "peakConnections": 30,
+      "sqlMs": 35.98,
+      "Opened_tables": 1080,
+      "Table_open_cache_overflows": 0,
+      "compress": 7500228,
+      "swap": 4056,
+      "pages": 276531,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 81000,
+      "writes": 4050
+    },
+    "overloadedAtSeconds": 2790,
+    "preflightMs": 18161,
+    "readsByNode": [
+      92397,
+      92374,
+      92386
+    ],
+    "visible": [
+      3696,
+      3708
+    ],
+    "p95Ms": [
+      68.55,
+      57.71,
+      3644.69
+    ],
+    "p99Ms": [
+      113.75,
+      65.99,
+      3908.69
+    ],
+    "writeP95Ms": [
+      45.56,
+      26.56,
+      15335.22
+    ],
+    "writeP99Ms": [
+      170.14,
+      32.3,
+      15498.61
+    ],
+    "writeWaitP95Ms": [
+      4.73,
+      4.57,
+      15135.22
+    ],
+    "writeCallP95Ms": [
+      42.8,
+      24.56,
+      403.57
+    ],
+    "dispatchP99Ms": [
+      4.93,
+      4.92,
+      15.4
+    ],
+    "endPending": [
+      4,
+      4,
+      190
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 9.5,
+      "median": 2.36,
+      "highest": 5.8,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23druidStrict_medium_four_large_ready_short900": {
+    "tag": "s23druidStrict_medium_four_large_ready_short900",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_medium_four_large_ready_short900",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      900,
+      4,
+      "STANDARD",
+      1,
+      false,
+      0,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 90000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 4500,
+    "windows": 30,
+    "revoked": 24,
+    "database": {
+      "samples": 180,
+      "idleSamples": 0,
+      "maxGap": 5.02,
+      "avg": 3.74,
+      "cpu60": {
+        "startMs": 2311,
+        "peakCores": 4.0766,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        1023.41,
+        1053.33,
+        null
+      ],
+      "tracked": [
+        1061.39,
+        1084.72
+      ],
+      "peakConnections": 30,
+      "sqlMs": 33.97,
+      "Opened_tables": 393,
+      "Table_open_cache_overflows": 0,
+      "compress": 2298524,
+      "swap": 0,
+      "pages": 89499,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 14551,
+    "readsByNode": [
+      30000,
+      30000,
+      30000
+    ],
+    "visible": [
+      1209,
+      1193
+    ],
+    "p95Ms": [
+      118.6,
+      56.88,
+      118.6
+    ],
+    "p99Ms": [
+      206.89,
+      62.4,
+      206.89
+    ],
+    "writeP95Ms": [
+      100.84,
+      25.63,
+      100.84
+    ],
+    "writeP99Ms": [
+      208.91,
+      30.72,
+      208.91
+    ],
+    "writeWaitP95Ms": [
+      2.47,
+      2.45,
+      4.77
+    ],
+    "writeCallP95Ms": [
+      99.97,
+      23.62,
+      99.97
+    ],
+    "dispatchP99Ms": [
+      2.54,
+      2.53,
+      4.95
+    ],
+    "endPending": [
+      4,
+      4.0,
+      7
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512
+  },
+  "s23druidStrict_six_four": {
+    "tag": "s23druidStrict_six_four",
+    "name": "s23druidStrict",
+    "args": [
+      "s23druidStrict_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      3600,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 119104,
+    "rejected": 896,
+    "failed": 0,
+    "writes": 6000,
+    "windows": 40,
+    "revoked": 24,
+    "database": {
+      "samples": 240,
+      "idleSamples": 0,
+      "maxGap": 5.1,
+      "avg": 4.1,
+      "cpu60": {
+        "startMs": 1138655,
+        "peakCores": 7.0463,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        801.21,
+        940.01,
+        null
+      ],
+      "tracked": [
+        656.36,
+        718.97
+      ],
+      "peakConnections": 39,
+      "sqlMs": 38.29,
+      "Opened_tables": 1676,
+      "Table_open_cache_overflows": 6,
+      "compress": 2072975,
+      "swap": 0,
+      "pages": 118501,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 240000,
+      "writes": 12000
+    },
+    "overloadedAtSeconds": 1200,
+    "preflightMs": 2865,
+    "readsByNode": [
+      39723,
+      39701,
+      39680
+    ],
+    "visible": [
+      1584,
+      1589
+    ],
+    "p95Ms": [
+      149.13,
+      59.17,
+      3321.9
+    ],
+    "p99Ms": [
+      233.47,
+      63.67,
+      3565.52
+    ],
+    "writeP95Ms": [
+      171.65,
+      28.17,
+      24529.38
+    ],
+    "writeP99Ms": [
+      460.11,
+      32.4,
+      25026.73
+    ],
+    "writeWaitP95Ms": [
+      4.99,
+      4.49,
+      24329.41
+    ],
+    "writeCallP95Ms": [
+      105.25,
+      26.07,
+      495.55
+    ],
+    "dispatchP99Ms": [
+      4.9,
+      4.89,
+      24.13
+    ],
+    "endPending": [
+      5,
+      5.0,
+      192
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23refReady": {
+    "tag": "s23refReady",
+    "name": "s23refReady",
+    "args": [
+      "s23refReady",
+      3,
+      3,
+      false,
+      "SCOPE_SEARCH",
+      120,
+      4,
+      "STANDARD",
+      1,
+      false,
+      0,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 12000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 600,
+    "windows": 4,
+    "revoked": 24,
+    "database": {
+      "samples": 24,
+      "idleSamples": 0,
+      "maxGap": 5.02,
+      "avg": 4.08,
+      "cpu60": {
+        "startMs": 34576,
+        "peakCores": 4.1565,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        803.5,
+        824.64,
+        null
+      ],
+      "tracked": [
+        659.12,
+        665.36
+      ],
+      "peakConnections": 39,
+      "sqlMs": 36.54,
+      "Opened_tables": 296,
+      "Table_open_cache_overflows": 0,
+      "compress": 1010657,
+      "swap": 0,
+      "pages": 11500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 21488,
+    "readsByNode": [
+      4000,
+      4000,
+      4000
+    ],
+    "visible": [
+      158,
+      162
+    ],
+    "p95Ms": [
+      110.29,
+      97.75,
+      117.93
+    ],
+    "p99Ms": [
+      183.06,
+      127.22,
+      183.06
+    ],
+    "writeP95Ms": [
+      87.39,
+      73.68,
+      87.39
+    ],
+    "writeP99Ms": [
+      202.11,
+      120.15,
+      202.11
+    ],
+    "writeWaitP95Ms": [
+      4.7,
+      4.71,
+      4.79
+    ],
+    "writeCallP95Ms": [
+      86.56,
+      71.4,
+      86.56
+    ],
+    "dispatchP99Ms": [
+      4.97,
+      4.93,
+      4.97
+    ],
+    "endPending": [
+      4,
+      4.0,
+      14
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23reference": {
+    "tag": "s23reference",
+    "name": "s23reference",
+    "args": [
+      "s23reference",
+      3,
+      3,
+      false,
+      "SCOPE_SEARCH",
+      120,
+      4,
+      "STANDARD",
+      1,
+      false,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 12000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 600,
+    "windows": 4,
+    "revoked": 24,
+    "database": {
+      "samples": 24,
+      "idleSamples": 0,
+      "maxGap": 5.04,
+      "avg": 4.08,
+      "cpu60": {
+        "startMs": 58730,
+        "peakCores": 4.1867,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        813.05,
+        824.47,
+        null
+      ],
+      "tracked": [
+        656.68,
+        668.35
+      ],
+      "peakConnections": 40,
+      "sqlMs": 36.48,
+      "Opened_tables": 341,
+      "Table_open_cache_overflows": 0,
+      "compress": 792597,
+      "swap": 0,
+      "pages": 11500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3073,
+    "readsByNode": [
+      4000,
+      4000,
+      4000
+    ],
+    "visible": [
+      163,
+      157
+    ],
+    "p95Ms": [
+      207.5,
+      77.63,
+      207.5
+    ],
+    "p99Ms": [
+      290.86,
+      130.17,
+      290.86
+    ],
+    "writeP95Ms": [
+      121.33,
+      46.93,
+      121.33
+    ],
+    "writeP99Ms": [
+      275.72,
+      94.57,
+      275.72
+    ],
+    "writeWaitP95Ms": [
+      4.47,
+      4.41,
+      4.68
+    ],
+    "writeCallP95Ms": [
+      118.29,
+      45.2,
+      118.29
+    ],
+    "dispatchP99Ms": [
+      4.95,
+      4.88,
+      4.95
+    ],
+    "endPending": [
+      4,
+      4.0,
+      6
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23repeat2h": {
+    "tag": "s23repeat2h",
+    "name": "s23repeat2h",
+    "args": [
+      "s23repeat2h",
+      12,
+      6,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 104100,
+    "rejected": 900,
+    "failed": 0,
+    "writes": 5250,
+    "windows": 35,
+    "revoked": 24,
+    "database": {
+      "samples": 210,
+      "idleSamples": 0,
+      "maxGap": 5.16,
+      "avg": 4.68,
+      "cpu60": {
+        "startMs": 988036,
+        "peakCores": 7.6178,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        919.1,
+        990.27,
+        null
+      ],
+      "tracked": [
+        716.59,
+        755.04
+      ],
+      "peakConnections": 66,
+      "sqlMs": 48.05,
+      "Opened_tables": 151412,
+      "Table_open_cache_overflows": 150323,
+      "compress": 4863715,
+      "swap": 0,
+      "pages": 103525,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 615000,
+      "writes": 30750
+    },
+    "overloadedAtSeconds": 1050,
+    "preflightMs": 3490,
+    "readsByNode": [
+      34696,
+      34691,
+      34713
+    ],
+    "visible": [
+      1371,
+      1409
+    ],
+    "p95Ms": [
+      137.85,
+      77.4,
+      3102.26
+    ],
+    "p99Ms": [
+      231.51,
+      100.82,
+      3325.16
+    ],
+    "writeP95Ms": [
+      411.64,
+      37.17,
+      34048.28
+    ],
+    "writeP99Ms": [
+      870.87,
+      61.26,
+      34632.63
+    ],
+    "writeWaitP95Ms": [
+      211.66,
+      4.67,
+      33848.29
+    ],
+    "writeCallP95Ms": [
+      86.56,
+      35.66,
+      973.95
+    ],
+    "dispatchP99Ms": [
+      5.04,
+      4.97,
+      30.67
+    ],
+    "endPending": [
+      6,
+      5,
+      182
+    ],
+    "poolPeaks": [
+      19,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23repeat2h_medium_four_large_ready_bounded_replay": {
+    "tag": "s23repeat2h_medium_four_large_ready_bounded_replay",
+    "name": "s23repeat2h",
+    "args": [
+      "s23repeat2h_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 720000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 36000,
+    "windows": 240,
+    "revoked": 24,
+    "database": {
+      "samples": 1440,
+      "idleSamples": 36,
+      "maxGap": 5.04,
+      "avg": 3.55,
+      "cpu60": {
+        "startMs": 6333416,
+        "peakCores": 4.09,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        988.96,
+        1149.11,
+        1142.69
+      ],
+      "tracked": [
+        1036.7,
+        1096.36
+      ],
+      "peakConnections": 30,
+      "sqlMs": 32.31,
+      "Opened_tables": 1148,
+      "Table_open_cache_overflows": 0,
+      "compress": 7317894,
+      "swap": 0,
+      "pages": 719497,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 12.08
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 18367,
+    "readsByNode": [
+      240000,
+      240000,
+      240000
+    ],
+    "visible": [
+      9637,
+      9583
+    ],
+    "p95Ms": [
+      64.35,
+      54.33,
+      147.6
+    ],
+    "p99Ms": [
+      86.61,
+      58.48,
+      215.95
+    ],
+    "writeP95Ms": [
+      33.57,
+      24.45,
+      76.5
+    ],
+    "writeP99Ms": [
+      174.44,
+      28.25,
+      174.44
+    ],
+    "writeWaitP95Ms": [
+      4.69,
+      4.31,
+      4.96
+    ],
+    "writeCallP95Ms": [
+      30.64,
+      22.5,
+      74.08
+    ],
+    "dispatchP99Ms": [
+      4.96,
+      4.81,
+      4.99
+    ],
+    "endPending": [
+      4,
+      4.0,
+      6
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 5.0,
+      "length": 5,
+      "median": 1.73,
+      "highest": 2.6,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23repeat2h_six_four": {
+    "tag": "s23repeat2h_six_four",
+    "name": "s23repeat2h",
+    "args": [
+      "s23repeat2h_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 56366,
+    "rejected": 634,
+    "failed": 0,
+    "writes": 2850,
+    "windows": 19,
+    "revoked": 24,
+    "database": {
+      "samples": 114,
+      "idleSamples": 0,
+      "maxGap": 5.09,
+      "avg": 4.9,
+      "cpu60": {
+        "startMs": 507628,
+        "peakCores": 7.1868,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        991.44,
+        992.62,
+        null
+      ],
+      "tracked": [
+        740.93,
+        738.25
+      ],
+      "peakConnections": 39,
+      "sqlMs": 48.02,
+      "Opened_tables": 1557,
+      "Table_open_cache_overflows": 9,
+      "compress": 4861383,
+      "swap": 0,
+      "pages": 55745,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 663000,
+      "writes": 33150
+    },
+    "overloadedAtSeconds": 570,
+    "preflightMs": 3457,
+    "readsByNode": [
+      18781,
+      18794,
+      18791
+    ],
+    "visible": [
+      752,
+      753
+    ],
+    "p95Ms": [
+      853.81,
+      84.25,
+      2678.48
+    ],
+    "p99Ms": [
+      996.34,
+      126.52,
+      2836.63
+    ],
+    "writeP95Ms": [
+      1731.03,
+      41.78,
+      22251.77
+    ],
+    "writeP99Ms": [
+      1777.0,
+      80.41,
+      22707.72
+    ],
+    "writeWaitP95Ms": [
+      1531.04,
+      4.38,
+      22051.78
+    ],
+    "writeCallP95Ms": [
+      289.76,
+      40.59,
+      439.59
+    ],
+    "dispatchP99Ms": [
+      11.04,
+      4.89,
+      21.64
+    ],
+    "endPending": [
+      7,
+      5,
+      189
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23service2h": {
+    "tag": "s23service2h",
+    "name": "s23service2h",
+    "args": [
+      "s23service2h",
+      12,
+      6,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 11658,
+    "rejected": 342,
+    "failed": 0,
+    "writes": 600,
+    "windows": 4,
+    "revoked": 24,
+    "database": {
+      "samples": 24,
+      "idleSamples": 0,
+      "maxGap": 5.16,
+      "avg": 7.14,
+      "cpu60": {
+        "startMs": 56120,
+        "peakCores": 7.2707,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        1367.13,
+        1373.19,
+        null
+      ],
+      "tracked": [
+        853.24,
+        931.73
+      ],
+      "peakConnections": 66,
+      "sqlMs": 138.12,
+      "Opened_tables": 184132,
+      "Table_open_cache_overflows": 182815,
+      "compress": 3256160,
+      "swap": 118188,
+      "pages": 11208,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 708000,
+      "writes": 35400
+    },
+    "overloadedAtSeconds": 120,
+    "preflightMs": 4451,
+    "readsByNode": [
+      3880,
+      3888,
+      3890
+    ],
+    "visible": [
+      152,
+      162
+    ],
+    "p95Ms": [
+      2263.14,
+      2229.22,
+      2425.92
+    ],
+    "p99Ms": [
+      2451.38,
+      2430.21,
+      2678.88
+    ],
+    "writeP95Ms": [
+      13089.21,
+      15858.67,
+      18898.43
+    ],
+    "writeP99Ms": [
+      13205.59,
+      16062.01,
+      19171.66
+    ],
+    "writeWaitP95Ms": [
+      12889.22,
+      15656.18,
+      18749.4
+    ],
+    "writeCallP95Ms": [
+      577.35,
+      372.07,
+      773.71
+    ],
+    "dispatchP99Ms": [
+      20.41,
+      18.7,
+      20.41
+    ],
+    "endPending": [
+      17,
+      13.5,
+      158
+    ],
+    "poolPeaks": [
+      19,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23service2h_medium_four_large_ready_bounded_replay": {
+    "tag": "s23service2h_medium_four_large_ready_bounded_replay",
+    "name": "s23service2h",
+    "args": [
+      "s23service2h_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 720000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 36000,
+    "windows": 240,
+    "revoked": 24,
+    "database": {
+      "samples": 1440,
+      "idleSamples": 36,
+      "maxGap": 5.01,
+      "avg": 3.49,
+      "cpu60": {
+        "startMs": 33602,
+        "peakCores": 3.6702,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        985.83,
+        1058.38,
+        1058.97
+      ],
+      "tracked": [
+        1037.57,
+        1056.05
+      ],
+      "peakConnections": 24,
+      "sqlMs": 31.83,
+      "Opened_tables": 427,
+      "Table_open_cache_overflows": 0,
+      "compress": 1691386,
+      "swap": 33231,
+      "pages": 719497,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 10.48
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 18185,
+    "readsByNode": [
+      240000,
+      240000,
+      240000
+    ],
+    "visible": [
+      9593,
+      9627
+    ],
+    "p95Ms": [
+      62.91,
+      53.7,
+      62.91
+    ],
+    "p99Ms": [
+      93.04,
+      57.71,
+      100.52
+    ],
+    "writeP95Ms": [
+      33.3,
+      23.38,
+      33.3
+    ],
+    "writeP99Ms": [
+      173.79,
+      26.09,
+      173.79
+    ],
+    "writeWaitP95Ms": [
+      4.85,
+      4.71,
+      4.94
+    ],
+    "writeCallP95Ms": [
+      31.12,
+      20.92,
+      31.12
+    ],
+    "dispatchP99Ms": [
+      4.95,
+      4.94,
+      5.0
+    ],
+    "endPending": [
+      4,
+      4.0,
+      6
+    ],
+    "poolPeaks": [
+      5,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 5.0,
+      "length": 5,
+      "median": 1.46,
+      "highest": 2.44,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23service2h_six_four": {
+    "tag": "s23service2h_six_four",
+    "name": "s23service2h",
+    "args": [
+      "s23service2h_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 89440,
+    "rejected": 560,
+    "failed": 0,
+    "writes": 4500,
+    "windows": 30,
+    "revoked": 24,
+    "database": {
+      "samples": 180,
+      "idleSamples": 0,
+      "maxGap": 5.16,
+      "avg": 3.98,
+      "cpu60": {
+        "startMs": 838625,
+        "peakCores": 7.3513,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        1031.28,
+        1031.4,
+        null
+      ],
+      "tracked": [
+        728.19,
+        739.52
+      ],
+      "peakConnections": 39,
+      "sqlMs": 38.26,
+      "Opened_tables": 1496,
+      "Table_open_cache_overflows": 17,
+      "compress": 1184713,
+      "swap": 0,
+      "pages": 88970,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 630000,
+      "writes": 31500
+    },
+    "overloadedAtSeconds": 900,
+    "preflightMs": 5368,
+    "readsByNode": [
+      29809,
+      29813,
+      29818
+    ],
+    "visible": [
+      1185,
+      1202
+    ],
+    "p95Ms": [
+      2491.46,
+      55.84,
+      2491.46
+    ],
+    "p99Ms": [
+      2873.68,
+      62.0,
+      2873.68
+    ],
+    "writeP95Ms": [
+      3767.28,
+      26.7,
+      22085.15
+    ],
+    "writeP99Ms": [
+      3826.6,
+      33.11,
+      22466.37
+    ],
+    "writeWaitP95Ms": [
+      3567.3,
+      2.45,
+      21885.16
+    ],
+    "writeCallP95Ms": [
+      350.77,
+      24.87,
+      433.7
+    ],
+    "dispatchP99Ms": [
+      10.37,
+      2.5,
+      21.01
+    ],
+    "endPending": [
+      7,
+      4.0,
+      183
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23settled2h": {
+    "tag": "s23settled2h",
+    "name": "s23settled2h",
+    "args": [
+      "s23settled2h",
+      12,
+      6,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 86603,
+    "rejected": 397,
+    "failed": 0,
+    "writes": 4350,
+    "windows": 29,
+    "revoked": 24,
+    "database": {
+      "samples": 174,
+      "idleSamples": 0,
+      "maxGap": 5.12,
+      "avg": 4.33,
+      "cpu60": {
+        "startMs": 808856,
+        "peakCores": 8.2801,
+        "coresAt70Percent": 12
+      },
+      "anon": [
+        1313.06,
+        1313.28,
+        null
+      ],
+      "tracked": [
+        790.58,
+        787.81
+      ],
+      "peakConnections": 66,
+      "sqlMs": 49.94,
+      "Opened_tables": 273864,
+      "Table_open_cache_overflows": 273567,
+      "compress": 1279403,
+      "swap": 0,
+      "pages": 86122,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 633000,
+      "writes": 31650
+    },
+    "overloadedAtSeconds": 870,
+    "preflightMs": 5362,
+    "readsByNode": [
+      28878,
+      28872,
+      28853
+    ],
+    "visible": [
+      1152,
+      1156
+    ],
+    "p95Ms": [
+      2714.65,
+      60.53,
+      2714.65
+    ],
+    "p99Ms": [
+      2963.43,
+      67.32,
+      2963.43
+    ],
+    "writeP95Ms": [
+      16215.85,
+      29.11,
+      36472.45
+    ],
+    "writeP99Ms": [
+      16332.03,
+      32.79,
+      37047.85
+    ],
+    "writeWaitP95Ms": [
+      16015.87,
+      4.52,
+      36272.46
+    ],
+    "writeCallP95Ms": [
+      656.03,
+      26.53,
+      755.52
+    ],
+    "dispatchP99Ms": [
+      23.72,
+      4.95,
+      26.53
+    ],
+    "endPending": [
+      9,
+      4,
+      175
+    ],
+    "poolPeaks": [
+      19,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23settled2h_medium_four_large_ready_bounded_replay": {
+    "tag": "s23settled2h_medium_four_large_ready_bounded_replay",
+    "name": "s23settled2h",
+    "args": [
+      "s23settled2h_medium_four_large_ready_bounded_replay",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 499512,
+    "rejected": 1488,
+    "failed": 0,
+    "writes": 25050,
+    "windows": 167,
+    "revoked": 24,
+    "database": {
+      "samples": 1002,
+      "idleSamples": 0,
+      "maxGap": 5.12,
+      "avg": 3.67,
+      "cpu60": {
+        "startMs": 4947984,
+        "peakCores": 6.6436,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        982.34,
+        1099.89,
+        null
+      ],
+      "tracked": [
+        1037.48,
+        1092.07
+      ],
+      "peakConnections": 30,
+      "sqlMs": 33.55,
+      "Opened_tables": 1441,
+      "Table_open_cache_overflows": 0,
+      "compress": 6084546,
+      "swap": 23632,
+      "pages": 498883,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 24.59
+    },
+    "unscheduled": {
+      "reads": 219000,
+      "writes": 10950
+    },
+    "overloadedAtSeconds": 5010,
+    "preflightMs": 19006,
+    "readsByNode": [
+      166506,
+      166491,
+      166515
+    ],
+    "visible": [
+      6656,
+      6671
+    ],
+    "p95Ms": [
+      64.26,
+      55.07,
+      3144.09
+    ],
+    "p99Ms": [
+      84.47,
+      59.12,
+      3355.42
+    ],
+    "writeP95Ms": [
+      39.62,
+      24.49,
+      10692.75
+    ],
+    "writeP99Ms": [
+      175.49,
+      27.62,
+      10856.57
+    ],
+    "writeWaitP95Ms": [
+      4.69,
+      4.43,
+      10492.77
+    ],
+    "writeCallP95Ms": [
+      39.44,
+      21.88,
+      333.57
+    ],
+    "dispatchP99Ms": [
+      4.86,
+      4.88,
+      14.27
+    ],
+    "endPending": [
+      4,
+      4,
+      192
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 70.5,
+      "length": 5,
+      "median": 2.3,
+      "highest": 5.08,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23settled2h_medium_four_large_ready_bounded_replay_repeat": {
+    "tag": "s23settled2h_medium_four_large_ready_bounded_replay_repeat",
+    "name": "s23settled2h",
+    "args": [
+      "s23settled2h_medium_four_large_ready_bounded_replay_repeat",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 38454,
+    "rejected": 546,
+    "failed": 0,
+    "writes": 1950,
+    "windows": 13,
+    "revoked": 24,
+    "database": {
+      "samples": 78,
+      "idleSamples": 0,
+      "maxGap": 5.08,
+      "avg": 4.53,
+      "cpu60": {
+        "startMs": 323323,
+        "peakCores": 6.9995,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        986.84,
+        1038.4,
+        null
+      ],
+      "tracked": [
+        1041.44,
+        1067.13
+      ],
+      "peakConnections": 30,
+      "sqlMs": 43.59,
+      "Opened_tables": 1232,
+      "Table_open_cache_overflows": 0,
+      "compress": 1179000,
+      "swap": 0,
+      "pages": 37812,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 25.52
+    },
+    "unscheduled": {
+      "reads": 681000,
+      "writes": 34050
+    },
+    "overloadedAtSeconds": 390,
+    "preflightMs": 18408,
+    "readsByNode": [
+      12805,
+      12822,
+      12827
+    ],
+    "visible": [
+      525,
+      499
+    ],
+    "p95Ms": [
+      65.96,
+      57.29,
+      2452.63
+    ],
+    "p99Ms": [
+      99.07,
+      63.34,
+      2689.37
+    ],
+    "writeP95Ms": [
+      38.57,
+      27.14,
+      1209.53
+    ],
+    "writeP99Ms": [
+      174.22,
+      30.06,
+      1305.35
+    ],
+    "writeWaitP95Ms": [
+      4.99,
+      4.93,
+      1009.54
+    ],
+    "writeCallP95Ms": [
+      37.48,
+      25.13,
+      267.33
+    ],
+    "dispatchP99Ms": [
+      5.02,
+      5.01,
+      11.63
+    ],
+    "endPending": [
+      5,
+      4,
+      187
+    ],
+    "poolPeaks": [
+      7,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 38.0,
+      "length": 5,
+      "median": 2.85,
+      "highest": 4.94,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23settled2h_medium_four_large_ready_bounded_replay_retry": {
+    "tag": "s23settled2h_medium_four_large_ready_bounded_replay_retry",
+    "name": "s23settled2h",
+    "args": [
+      "s23settled2h_medium_four_large_ready_bounded_replay_retry",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 720000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 36000,
+    "windows": 240,
+    "revoked": 24,
+    "database": {
+      "samples": 1440,
+      "idleSamples": 36,
+      "maxGap": 5.02,
+      "avg": 3.54,
+      "cpu60": {
+        "startMs": 2786473,
+        "peakCores": 3.7987,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        991.31,
+        1067.41,
+        1059.95
+      ],
+      "tracked": [
+        1039.45,
+        1057.01
+      ],
+      "peakConnections": 24,
+      "sqlMs": 32.2,
+      "Opened_tables": 547,
+      "Table_open_cache_overflows": 0,
+      "compress": 1094663,
+      "swap": 0,
+      "pages": 719498,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 9.67
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 20400,
+    "readsByNode": [
+      240000,
+      240000,
+      240000
+    ],
+    "visible": [
+      9640,
+      9580
+    ],
+    "p95Ms": [
+      66.54,
+      54.26,
+      72.08
+    ],
+    "p99Ms": [
+      88.65,
+      58.08,
+      111.89
+    ],
+    "writeP95Ms": [
+      34.42,
+      23.78,
+      34.42
+    ],
+    "writeP99Ms": [
+      169.14,
+      26.69,
+      169.14
+    ],
+    "writeWaitP95Ms": [
+      4.62,
+      4.77,
+      4.95
+    ],
+    "writeCallP95Ms": [
+      32.43,
+      21.13,
+      32.43
+    ],
+    "dispatchP99Ms": [
+      4.97,
+      4.97,
+      5.0
+    ],
+    "endPending": [
+      3,
+      4.0,
+      5
+    ],
+    "poolPeaks": [
+      5,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 15.5,
+      "length": 5,
+      "median": 2.97,
+      "highest": 5.52,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23settled2h_six_four": {
+    "tag": "s23settled2h_six_four",
+    "name": "s23settled2h",
+    "args": [
+      "s23settled2h_six_four",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 95287,
+    "rejected": 713,
+    "failed": 0,
+    "writes": 4800,
+    "windows": 32,
+    "revoked": 24,
+    "database": {
+      "samples": 192,
+      "idleSamples": 0,
+      "maxGap": 5.13,
+      "avg": 4.46,
+      "cpu60": {
+        "startMs": 897921,
+        "peakCores": 6.6393,
+        "coresAt70Percent": 10
+      },
+      "anon": [
+        876.62,
+        1020.94,
+        null
+      ],
+      "tracked": [
+        691.31,
+        751.23
+      ],
+      "peakConnections": 39,
+      "sqlMs": 41.58,
+      "Opened_tables": 1217,
+      "Table_open_cache_overflows": 5,
+      "compress": 2986010,
+      "swap": 0,
+      "pages": 94661,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 624000,
+      "writes": 31200
+    },
+    "overloadedAtSeconds": 960,
+    "preflightMs": 3064,
+    "readsByNode": [
+      31757,
+      31762,
+      31768
+    ],
+    "visible": [
+      1261,
+      1271
+    ],
+    "p95Ms": [
+      291.69,
+      68.97,
+      2937.0
+    ],
+    "p99Ms": [
+      370.58,
+      79.84,
+      3121.59
+    ],
+    "writeP95Ms": [
+      316.78,
+      33.76,
+      20689.73
+    ],
+    "writeP99Ms": [
+      599.74,
+      46.88,
+      20875.69
+    ],
+    "writeWaitP95Ms": [
+      116.8,
+      4.71,
+      20489.74
+    ],
+    "writeCallP95Ms": [
+      176.01,
+      31.83,
+      463.22
+    ],
+    "dispatchP99Ms": [
+      5.08,
+      4.89,
+      22.59
+    ],
+    "endPending": [
+      6,
+      5.0,
+      183
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23vanilla2h": {
+    "tag": "s23vanilla2h",
+    "name": "s23vanilla2h",
+    "args": [
+      "s23vanilla2h",
+      12,
+      6,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      16,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "native"
+    ],
+    "passed": false,
+    "ok": 104903,
+    "rejected": 97,
+    "failed": 0,
+    "writes": 5250,
+    "windows": 35,
+    "revoked": 24,
+    "database": {
+      "samples": 210,
+      "idleSamples": 0,
+      "maxGap": 5.22,
+      "avg": 4.32,
+      "cpu60": {
+        "startMs": 975948,
+        "peakCores": 8.9402,
+        "coresAt70Percent": 13
+      },
+      "anon": [
+        1637.05,
+        1646.4,
+        null
+      ],
+      "tracked": [
+        748.36,
+        750.42
+      ],
+      "peakConnections": 66,
+      "sqlMs": 46.99,
+      "Opened_tables": 236570,
+      "Table_open_cache_overflows": 235189,
+      "compress": 2523062,
+      "swap": 0,
+      "pages": 104416,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 615000,
+      "writes": 30750
+    },
+    "overloadedAtSeconds": 1050,
+    "preflightMs": 4281,
+    "readsByNode": [
+      34968,
+      34970,
+      34965
+    ],
+    "visible": [
+      1405,
+      1396
+    ],
+    "p95Ms": [
+      284.17,
+      58.08,
+      2120.57
+    ],
+    "p99Ms": [
+      385.94,
+      65.03,
+      2253.75
+    ],
+    "writeP95Ms": [
+      1169.83,
+      27.47,
+      56927.12
+    ],
+    "writeP99Ms": [
+      1353.14,
+      33.59,
+      56997.73
+    ],
+    "writeWaitP95Ms": [
+      969.85,
+      4.75,
+      56727.13
+    ],
+    "writeCallP95Ms": [
+      220.21,
+      25.24,
+      756.47
+    ],
+    "dispatchP99Ms": [
+      6.34,
+      4.95,
+      27.43
+    ],
+    "endPending": [
+      6,
+      4,
+      191
+    ],
+    "poolPeaks": [
+      19,
+      2
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "s23vanilla2h_medium_four_large_ready_bounded_replay_limit": {
+    "tag": "s23vanilla2h_medium_four_large_ready_bounded_replay_limit",
+    "name": "s23vanilla2h",
+    "args": [
+      "s23vanilla2h_medium_four_large_ready_bounded_replay_limit",
+      4,
+      4,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      true,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 720000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 36000,
+    "windows": 240,
+    "revoked": 24,
+    "database": {
+      "samples": 1440,
+      "idleSamples": 36,
+      "maxGap": 5.01,
+      "avg": 3.55,
+      "cpu60": {
+        "startMs": 33136,
+        "peakCores": 3.74,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        973.49,
+        1037.89,
+        1036.46
+      ],
+      "tracked": [
+        1040.71,
+        1058.11
+      ],
+      "peakConnections": 24,
+      "sqlMs": 32.37,
+      "Opened_tables": 414,
+      "Table_open_cache_overflows": 0,
+      "compress": 2617364,
+      "swap": 0,
+      "pages": 719500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0,
+      "hostLoad1Max": 8.6
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 18758,
+    "readsByNode": [
+      240000,
+      240000,
+      240000
+    ],
+    "visible": [
+      9594,
+      9626
+    ],
+    "p95Ms": [
+      63.94,
+      54.5,
+      63.94
+    ],
+    "p99Ms": [
+      92.23,
+      58.36,
+      92.23
+    ],
+    "writeP95Ms": [
+      31.76,
+      23.56,
+      31.76
+    ],
+    "writeP99Ms": [
+      175.19,
+      26.47,
+      175.19
+    ],
+    "writeWaitP95Ms": [
+      4.95,
+      4.72,
+      4.97
+    ],
+    "writeCallP95Ms": [
+      30.53,
+      20.57,
+      30.53
+    ],
+    "dispatchP99Ms": [
+      5.01,
+      4.99,
+      5.01
+    ],
+    "endPending": [
+      4,
+      4.0,
+      10
+    ],
+    "poolPeaks": [
+      5,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 512,
+    "quietBefore": {
+      "minutes": 5.0,
+      "length": 5,
+      "median": 1.53,
+      "highest": 1.94,
+      "compress": 0,
+      "swap": 0
+    }
+  },
+  "s23vanilla2h_six_four_limit": {
+    "tag": "s23vanilla2h_six_four_limit",
+    "name": "s23vanilla2h",
+    "args": [
+      "s23vanilla2h_six_four_limit",
+      6,
+      5,
+      true,
+      "SCOPE_SEARCH",
+      7200,
+      4,
+      "STANDARD",
+      1,
+      false,
+      180,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 44223,
+    "rejected": 777,
+    "failed": 0,
+    "writes": 2250,
+    "windows": 15,
+    "revoked": 24,
+    "database": {
+      "samples": 90,
+      "idleSamples": 0,
+      "maxGap": 5.13,
+      "avg": 4.42,
+      "cpu60": {
+        "startMs": 386620,
+        "peakCores": 7.1502,
+        "coresAt70Percent": 11
+      },
+      "anon": [
+        963.05,
+        974.18,
+        null
+      ],
+      "tracked": [
+        718.55,
+        718.45
+      ],
+      "peakConnections": 39,
+      "sqlMs": 44.22,
+      "Opened_tables": 2038,
+      "Table_open_cache_overflows": 8,
+      "compress": 1802675,
+      "swap": 24503,
+      "pages": 43681,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 675000,
+      "writes": 33750
+    },
+    "overloadedAtSeconds": 450,
+    "preflightMs": 4100,
+    "readsByNode": [
+      14746,
+      14738,
+      14739
+    ],
+    "visible": [
+      593,
+      587
+    ],
+    "p95Ms": [
+      937.21,
+      61.02,
+      2745.01
+    ],
+    "p99Ms": [
+      1037.64,
+      70.45,
+      2921.48
+    ],
+    "writeP95Ms": [
+      1669.58,
+      29.49,
+      25028.45
+    ],
+    "writeP99Ms": [
+      1695.53,
+      38.13,
+      25391.99
+    ],
+    "writeWaitP95Ms": [
+      1469.6,
+      4.77,
+      24828.46
+    ],
+    "writeCallP95Ms": [
+      264.19,
+      27.44,
+      492.88
+    ],
+    "dispatchP99Ms": [
+      9.9,
+      4.96,
+      23.51
+    ],
+    "endPending": [
+      5,
+      5,
+      181
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w22coupled": {
+    "tag": "w22coupled",
+    "name": "w22coupled",
+    "args": [
+      "w22coupled",
+      3,
+      3,
+      false,
+      "WIDE",
+      60,
+      16,
+      "STANDARD",
+      1,
+      false,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 3263,
+    "rejected": 2737,
+    "failed": 0,
+    "writes": 300,
+    "windows": 2,
+    "revoked": 24,
+    "database": {
+      "samples": 12,
+      "idleSamples": 0,
+      "maxGap": 5.11,
+      "avg": 5.43,
+      "cpu60": null,
+      "anon": [
+        793.8,
+        809.96,
+        null
+      ],
+      "tracked": [
+        673.34,
+        702.75
+      ],
+      "peakConnections": 49,
+      "sqlMs": 97.6,
+      "Opened_tables": 272,
+      "Table_open_cache_overflows": 0,
+      "compress": 1847294,
+      "swap": 0,
+      "pages": 2869,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": 60,
+    "preflightMs": 8490,
+    "readsByNode": [
+      1077,
+      1088,
+      1098
+    ],
+    "visible": [
+      75,
+      77
+    ],
+    "p95Ms": [
+      4183.86,
+      4228.1,
+      4272.33
+    ],
+    "p99Ms": [
+      4345.36,
+      4427.01,
+      4508.67
+    ],
+    "writeP95Ms": [
+      15966.4,
+      17663.52,
+      19360.65
+    ],
+    "writeP99Ms": [
+      16793.55,
+      18147.43,
+      19501.31
+    ],
+    "writeWaitP95Ms": [
+      15745.76,
+      17453.21,
+      19160.66
+    ],
+    "writeCallP95Ms": [
+      499.59,
+      415.81,
+      499.59
+    ],
+    "dispatchP99Ms": [
+      14.38,
+      16.01,
+      17.64
+    ],
+    "endPending": [
+      191,
+      188.5,
+      191
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128,
+    "build": {
+      "relativeMs": -8296,
+      "passed": false,
+      "vitest": 0,
+      "node": 0
+    }
+  },
+  "w22coupled_bounded": {
+    "tag": "w22coupled_bounded",
+    "name": "w22coupled",
+    "args": [
+      "w22coupled_bounded",
+      3,
+      3,
+      false,
+      "WIDE",
+      60,
+      16,
+      "STANDARD",
+      1,
+      false,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 6000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 300,
+    "windows": 2,
+    "revoked": 24,
+    "database": {
+      "samples": 12,
+      "idleSamples": 0,
+      "maxGap": 5.07,
+      "avg": 4.66,
+      "cpu60": null,
+      "anon": [
+        802.84,
+        801.95,
+        null
+      ],
+      "tracked": [
+        668.85,
+        661.71
+      ],
+      "peakConnections": 39,
+      "sqlMs": 40.64,
+      "Opened_tables": 331,
+      "Table_open_cache_overflows": 0,
+      "compress": 49768,
+      "swap": 0,
+      "pages": 5605,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3926,
+    "readsByNode": [
+      2000,
+      2000,
+      2000
+    ],
+    "visible": [
+      154,
+      162
+    ],
+    "p95Ms": [
+      1695.98,
+      881.07,
+      1695.98
+    ],
+    "p99Ms": [
+      1775.37,
+      924.19,
+      1775.37
+    ],
+    "writeP95Ms": [
+      738.22,
+      386.88,
+      738.22
+    ],
+    "writeP99Ms": [
+      789.16,
+      416.21,
+      789.16
+    ],
+    "writeWaitP95Ms": [
+      538.24,
+      271.36,
+      538.24
+    ],
+    "writeCallP95Ms": [
+      229.22,
+      131.83,
+      229.22
+    ],
+    "dispatchP99Ms": [
+      8.75,
+      6.84,
+      8.75
+    ],
+    "endPending": [
+      5,
+      5.0,
+      5
+    ],
+    "poolPeaks": [
+      6,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128,
+    "build": {
+      "relativeMs": -3817,
+      "passed": true,
+      "vitest": 1402,
+      "node": 43
+    }
+  },
+  "w22coupled_retry": {
+    "tag": "w22coupled_retry",
+    "name": "w22coupled",
+    "args": [
+      "w22coupled_retry",
+      3,
+      3,
+      false,
+      "WIDE",
+      60,
+      16,
+      "STANDARD",
+      1,
+      false,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 5674,
+    "rejected": 326,
+    "failed": 0,
+    "writes": 300,
+    "windows": 2,
+    "revoked": 24,
+    "database": {
+      "samples": 12,
+      "idleSamples": 0,
+      "maxGap": 5.06,
+      "avg": 5.32,
+      "cpu60": null,
+      "anon": [
+        807.37,
+        826.02,
+        null
+      ],
+      "tracked": [
+        666.69,
+        671.56
+      ],
+      "peakConnections": 49,
+      "sqlMs": 50.28,
+      "Opened_tables": 932,
+      "Table_open_cache_overflows": 0,
+      "compress": 525335,
+      "swap": 0,
+      "pages": 5255,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": 60,
+    "preflightMs": 4755,
+    "readsByNode": [
+      1891,
+      1892,
+      1891
+    ],
+    "visible": [
+      154,
+      146
+    ],
+    "p95Ms": [
+      2407.95,
+      3018.83,
+      3629.7
+    ],
+    "p99Ms": [
+      2625.71,
+      3280.99,
+      3936.27
+    ],
+    "writeP95Ms": [
+      1501.16,
+      2657.35,
+      3813.54
+    ],
+    "writeP99Ms": [
+      1609.9,
+      2819.13,
+      4028.36
+    ],
+    "writeWaitP95Ms": [
+      1301.2,
+      2457.38,
+      3613.55
+    ],
+    "writeCallP95Ms": [
+      294.55,
+      331.06,
+      367.56
+    ],
+    "dispatchP99Ms": [
+      12.56,
+      11.97,
+      12.56
+    ],
+    "endPending": [
+      130,
+      158.5,
+      187
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128,
+    "build": {
+      "relativeMs": -4574,
+      "passed": true,
+      "vitest": 1402,
+      "node": 43
+    }
+  },
+  "w23mixed_check": {
+    "tag": "w23mixed_check",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_check",
+      3,
+      3,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 8987,
+    "rejected": 13,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.01,
+      "avg": 4.2,
+      "cpu60": {
+        "startMs": 8542,
+        "peakCores": 4.1962,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        687.32,
+        688.61,
+        null
+      ],
+      "tracked": [
+        581.78,
+        584.74
+      ],
+      "peakConnections": 37,
+      "sqlMs": 37.71,
+      "Opened_tables": 58,
+      "Table_open_cache_overflows": 0,
+      "compress": 628495,
+      "swap": 0,
+      "pages": 8378,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3073,
+    "readsByNode": [
+      7189,
+      900,
+      898
+    ],
+    "visible": [
+      230,
+      244
+    ],
+    "p95Ms": [
+      841.11,
+      908.28,
+      2457.49
+    ],
+    "p99Ms": [
+      863.6,
+      1039.58,
+      2499.27
+    ],
+    "writeP95Ms": [
+      71.04,
+      67.76,
+      71.04
+    ],
+    "writeP99Ms": [
+      142.49,
+      86.35,
+      142.49
+    ],
+    "writeWaitP95Ms": [
+      4.97,
+      4.91,
+      4.97
+    ],
+    "writeCallP95Ms": [
+      68.83,
+      67.63,
+      68.83
+    ],
+    "dispatchP99Ms": [
+      4.99,
+      4.99,
+      4.99
+    ],
+    "endPending": [
+      40,
+      81,
+      174
+    ],
+    "poolPeaks": [
+      6,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_default": {
+    "tag": "w23mixed_default",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_default",
+      12,
+      6,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.01,
+      "avg": 4.02,
+      "cpu60": {
+        "startMs": 3616,
+        "peakCores": 4.0826,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        715.71,
+        720.33,
+        null
+      ],
+      "tracked": [
+        597.83,
+        599.12
+      ],
+      "peakConnections": 37,
+      "sqlMs": 35.89,
+      "Opened_tables": 137,
+      "Table_open_cache_overflows": 0,
+      "compress": 157978,
+      "swap": 0,
+      "pages": 8501,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3069,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      237,
+      237
+    ],
+    "p95Ms": [
+      85.37,
+      58.41,
+      85.37
+    ],
+    "p99Ms": [
+      206.44,
+      63.95,
+      206.44
+    ],
+    "writeP95Ms": [
+      74.31,
+      42.83,
+      74.31
+    ],
+    "writeP99Ms": [
+      339.45,
+      48.89,
+      339.45
+    ],
+    "writeWaitP95Ms": [
+      4.77,
+      4.74,
+      4.77
+    ],
+    "writeCallP95Ms": [
+      72.61,
+      40.2,
+      72.61
+    ],
+    "dispatchP99Ms": [
+      4.94,
+      4.91,
+      4.94
+    ],
+    "endPending": [
+      4,
+      4,
+      4
+    ],
+    "poolPeaks": [
+      12,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_default_repeat": {
+    "tag": "w23mixed_default_repeat",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_default_repeat",
+      12,
+      6,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.02,
+      "avg": 3.95,
+      "cpu60": {
+        "startMs": 3609,
+        "peakCores": 4.012,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        712.27,
+        726.64,
+        null
+      ],
+      "tracked": [
+        597.0,
+        596.36
+      ],
+      "peakConnections": 39,
+      "sqlMs": 35.32,
+      "Opened_tables": 84,
+      "Table_open_cache_overflows": 0,
+      "compress": 166666,
+      "swap": 0,
+      "pages": 8499,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3084,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      234,
+      240
+    ],
+    "p95Ms": [
+      80.24,
+      58.13,
+      80.24
+    ],
+    "p99Ms": [
+      178.9,
+      63.24,
+      178.9
+    ],
+    "writeP95Ms": [
+      79.67,
+      41.43,
+      79.67
+    ],
+    "writeP99Ms": [
+      272.5,
+      47.95,
+      272.5
+    ],
+    "writeWaitP95Ms": [
+      4.84,
+      4.8,
+      4.84
+    ],
+    "writeCallP95Ms": [
+      76.61,
+      39.71,
+      76.61
+    ],
+    "dispatchP99Ms": [
+      4.94,
+      4.9,
+      4.94
+    ],
+    "endPending": [
+      4,
+      4,
+      4
+    ],
+    "poolPeaks": [
+      12,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_default_retry": {
+    "tag": "w23mixed_default_retry",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_default_retry",
+      12,
+      6,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.01,
+      "avg": 3.95,
+      "cpu60": {
+        "startMs": 3522,
+        "peakCores": 3.996,
+        "coresAt70Percent": 6
+      },
+      "anon": [
+        717.06,
+        718.78,
+        null
+      ],
+      "tracked": [
+        601.5,
+        599.86
+      ],
+      "peakConnections": 38,
+      "sqlMs": 35.25,
+      "Opened_tables": 105,
+      "Table_open_cache_overflows": 0,
+      "compress": 141361,
+      "swap": 0,
+      "pages": 8500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3065,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      233,
+      241
+    ],
+    "p95Ms": [
+      99.72,
+      57.86,
+      99.72
+    ],
+    "p99Ms": [
+      211.94,
+      62.08,
+      211.94
+    ],
+    "writeP95Ms": [
+      107.93,
+      40.7,
+      107.93
+    ],
+    "writeP99Ms": [
+      279.11,
+      45.37,
+      279.11
+    ],
+    "writeWaitP95Ms": [
+      4.86,
+      4.84,
+      4.86
+    ],
+    "writeCallP95Ms": [
+      102.25,
+      39.1,
+      102.25
+    ],
+    "dispatchP99Ms": [
+      4.92,
+      4.88,
+      4.92
+    ],
+    "endPending": [
+      4,
+      4,
+      4
+    ],
+    "poolPeaks": [
+      13,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_default_short600": {
+    "tag": "w23mixed_default_short600",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_default_short600",
+      12,
+      6,
+      false,
+      "WIDE",
+      600,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 60000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 9000,
+    "windows": 20,
+    "revoked": 24,
+    "database": {
+      "samples": 120,
+      "idleSamples": 0,
+      "maxGap": 5.04,
+      "avg": 3.8,
+      "cpu60": {
+        "startMs": 538660,
+        "peakCores": 4.368,
+        "coresAt70Percent": 7
+      },
+      "anon": [
+        719.82,
+        720.73,
+        null
+      ],
+      "tracked": [
+        600.07,
+        602.92
+      ],
+      "peakConnections": 48,
+      "sqlMs": 34.16,
+      "Opened_tables": 253,
+      "Table_open_cache_overflows": 0,
+      "compress": 1300130,
+      "swap": 0,
+      "pages": 59500,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 2875,
+    "readsByNode": [
+      48000,
+      6000,
+      6000
+    ],
+    "visible": [
+      1575,
+      1592
+    ],
+    "p95Ms": [
+      85.95,
+      55.14,
+      238.17
+    ],
+    "p99Ms": [
+      205.95,
+      60.42,
+      302.16
+    ],
+    "writeP95Ms": [
+      95.44,
+      37.94,
+      107.71
+    ],
+    "writeP99Ms": [
+      330.73,
+      41.73,
+      330.73
+    ],
+    "writeWaitP95Ms": [
+      4.95,
+      4.51,
+      4.95
+    ],
+    "writeCallP95Ms": [
+      92.42,
+      35.71,
+      106.15
+    ],
+    "dispatchP99Ms": [
+      4.99,
+      4.96,
+      4.99
+    ],
+    "endPending": [
+      4,
+      4.0,
+      5
+    ],
+    "poolPeaks": [
+      18,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_six": {
+    "tag": "w23mixed_six",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_six",
+      6,
+      5,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.02,
+      "avg": 4.56,
+      "cpu60": {
+        "startMs": 2071,
+        "peakCores": 4.6753,
+        "coresAt70Percent": 7
+      },
+      "anon": [
+        715.54,
+        716.9,
+        null
+      ],
+      "tracked": [
+        596.19,
+        600.25
+      ],
+      "peakConnections": 42,
+      "sqlMs": 40.33,
+      "Opened_tables": 119,
+      "Table_open_cache_overflows": 0,
+      "compress": 0,
+      "swap": 0,
+      "pages": 8530,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3487,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      238,
+      236
+    ],
+    "p95Ms": [
+      419.64,
+      66.84,
+      419.64
+    ],
+    "p99Ms": [
+      507.13,
+      99.96,
+      507.13
+    ],
+    "writeP95Ms": [
+      114.1,
+      48.11,
+      114.1
+    ],
+    "writeP99Ms": [
+      198.44,
+      65.9,
+      198.44
+    ],
+    "writeWaitP95Ms": [
+      4.59,
+      4.69,
+      4.72
+    ],
+    "writeCallP95Ms": [
+      110.65,
+      47.01,
+      110.65
+    ],
+    "dispatchP99Ms": [
+      4.95,
+      4.95,
+      4.95
+    ],
+    "endPending": [
+      5,
+      4,
+      5
+    ],
+    "poolPeaks": [
+      10,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_six_four": {
+    "tag": "w23mixed_six_four",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_six_four",
+      6,
+      5,
+      false,
+      "WIDE",
+      90,
+      4,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 8225,
+    "rejected": 775,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.08,
+      "avg": 5.7,
+      "cpu60": {
+        "startMs": 18122,
+        "peakCores": 5.8205,
+        "coresAt70Percent": 9
+      },
+      "anon": [
+        715.69,
+        741.32,
+        null
+      ],
+      "tracked": [
+        591.0,
+        601.36
+      ],
+      "peakConnections": 45,
+      "sqlMs": 54.32,
+      "Opened_tables": 129,
+      "Table_open_cache_overflows": 0,
+      "compress": 546179,
+      "swap": 0,
+      "pages": 7772,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": 90,
+    "preflightMs": 3684,
+    "readsByNode": [
+      6609,
+      805,
+      811
+    ],
+    "visible": [
+      215,
+      213
+    ],
+    "p95Ms": [
+      659.08,
+      2552.24,
+      3496.78
+    ],
+    "p99Ms": [
+      729.84,
+      2584.62,
+      3573.81
+    ],
+    "writeP95Ms": [
+      163.14,
+      754.85,
+      3658.71
+    ],
+    "writeP99Ms": [
+      373.58,
+      1238.95,
+      3888.72
+    ],
+    "writeWaitP95Ms": [
+      4.99,
+      607.39,
+      3458.73
+    ],
+    "writeCallP95Ms": [
+      147.72,
+      183.02,
+      292.46
+    ],
+    "dispatchP99Ms": [
+      5.05,
+      5.68,
+      10.09
+    ],
+    "endPending": [
+      39,
+      39,
+      191
+    ],
+    "poolPeaks": [
+      12,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_six_repeat": {
+    "tag": "w23mixed_six_repeat",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_six_repeat",
+      6,
+      5,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": true,
+    "ok": 9000,
+    "rejected": 0,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.01,
+      "avg": 4.3,
+      "cpu60": {
+        "startMs": 3687,
+        "peakCores": 4.3212,
+        "coresAt70Percent": 7
+      },
+      "anon": [
+        715.2,
+        713.95,
+        null
+      ],
+      "tracked": [
+        597.14,
+        596.99
+      ],
+      "peakConnections": 37,
+      "sqlMs": 38.16,
+      "Opened_tables": 86,
+      "Table_open_cache_overflows": 0,
+      "compress": 0,
+      "swap": 0,
+      "pages": 8501,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3072,
+    "readsByNode": [
+      7200,
+      900,
+      900
+    ],
+    "visible": [
+      236,
+      238
+    ],
+    "p95Ms": [
+      156.02,
+      62.42,
+      156.02
+    ],
+    "p99Ms": [
+      371.41,
+      89.36,
+      371.41
+    ],
+    "writeP95Ms": [
+      103.26,
+      46.09,
+      103.26
+    ],
+    "writeP99Ms": [
+      222.61,
+      55.43,
+      222.61
+    ],
+    "writeWaitP95Ms": [
+      4.81,
+      4.81,
+      4.85
+    ],
+    "writeCallP95Ms": [
+      99.31,
+      42.97,
+      99.31
+    ],
+    "dispatchP99Ms": [
+      4.93,
+      4.91,
+      4.93
+    ],
+    "endPending": [
+      4,
+      4,
+      4
+    ],
+    "poolPeaks": [
+      10,
+      1
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  },
+  "w23mixed_six_retry": {
+    "tag": "w23mixed_six_retry",
+    "name": "w23mixed",
+    "args": [
+      "w23mixed_six_retry",
+      6,
+      5,
+      false,
+      "WIDE",
+      90,
+      16,
+      "SPARSE_DISTRIBUTED",
+      3,
+      true,
+      0,
+      false,
+      "limited"
+    ],
+    "passed": false,
+    "ok": 8358,
+    "rejected": 642,
+    "failed": 0,
+    "writes": 1350,
+    "windows": 3,
+    "revoked": 24,
+    "database": {
+      "samples": 18,
+      "idleSamples": 0,
+      "maxGap": 5.08,
+      "avg": 4.63,
+      "cpu60": {
+        "startMs": 28441,
+        "peakCores": 4.6866,
+        "coresAt70Percent": 7
+      },
+      "anon": [
+        710.46,
+        724.95,
+        null
+      ],
+      "tracked": [
+        596.48,
+        597.91
+      ],
+      "peakConnections": 46,
+      "sqlMs": 44.91,
+      "Opened_tables": 231,
+      "Table_open_cache_overflows": 0,
+      "compress": 729691,
+      "swap": 0,
+      "pages": 7792,
+      "Innodb_row_lock_waits": 0,
+      "Created_tmp_disk_tables": 0,
+      "Performance_schema_digest_lost": 0
+    },
+    "unscheduled": {
+      "reads": 0,
+      "writes": 0
+    },
+    "overloadedAtSeconds": null,
+    "preflightMs": 3092,
+    "readsByNode": [
+      6674,
+      847,
+      837
+    ],
+    "visible": [
+      231,
+      216
+    ],
+    "p95Ms": [
+      241.2,
+      241.2,
+      4656.76
+    ],
+    "p99Ms": [
+      371.24,
+      371.24,
+      5023.0
+    ],
+    "writeP95Ms": [
+      92.61,
+      92.61,
+      5739.36
+    ],
+    "writeP99Ms": [
+      195.73,
+      195.73,
+      6436.86
+    ],
+    "writeWaitP95Ms": [
+      4.97,
+      4.97,
+      5539.37
+    ],
+    "writeCallP95Ms": [
+      88.84,
+      88.84,
+      364.75
+    ],
+    "dispatchP99Ms": [
+      5.0,
+      5.0,
+      10.76
+    ],
+    "endPending": [
+      5,
+      5,
+      192
+    ],
+    "poolPeaks": [
+      12,
+      0
+    ],
+    "timeout": 0,
+    "bufferMiB": 128
+  }
+}

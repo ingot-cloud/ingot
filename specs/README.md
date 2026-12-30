@@ -204,6 +204,10 @@ current/<domain>/<capability>/
 
 已归档（2026）：
 
+### 2026-12-30 归档
+
+- [IAM 大组过载治理与发布前本机模拟](./changes/archive/2026/20261229-iam-group-load-recovery/README.md)（completed，本机范围）。[逐场记录](./changes/archive/2026/20261229-iam-group-load-recovery/results.md) · [当前有效成员规格](./current/iam/tenant-groups/SPEC.md) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#storage-lifecycle)
+
 ### 2026-12-28 归档
 
 - [安全数据模型精简与存储生命周期治理](./changes/archive/2026/20261225-security-storage-lifecycle/README.md)（completed，首装与隔离功能验收）。[联合验证](./changes/archive/2026/20261225-security-storage-lifecycle/phases/24-final.md) · [账本基线](./current/security/session-ledger/SPEC.md) · [现场待验](./changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#storage-lifecycle)
