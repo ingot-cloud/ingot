@@ -23,6 +23,7 @@
 | BFF 会话/事务预算、指纹、服务身份、认证 RPC 日志 | [in-service-bff.yml](./DEV_GROUP/in-service-bff.yml) | 四个敏感 Feign context 固定 NONE |
 | 路由、验证码、网关服务身份、安全域执行/策略缓存 | [in-service-gateway.yml](./DEV_GROUP/in-service-gateway.yml) | 不保留已删除的 `/auth/token/**` 路由 |
 | IAM 数据库/服务身份、双向安全变更、锁定、下载/微信 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | IAM_DATABASE 必须显式核对，导入原件与错误报告由 File 私有保存 |
+| IAM 大组成员分页与姓名检索 | [in-service-iam.yml](./DEV_GROUP/in-service-iam.yml) | [每实例并发上限与高负载调优](#iam-大组查询并发) |
 | File 独立库、存储与受信入口 | [in-service-file.yml](./DEV_GROUP/in-service-file.yml) | 默认启用，要求认证代理、私有桶及显式来源 |
 | Member 数据库/服务身份、锁定、微信 | [in-service-member.yml](./DEV_GROUP/in-service-member.yml) | 锁定规则可以与 IAM 不同 |
 | 安全中心数据库/服务身份、事件接收/存储/保留 | [in-service-security.yml](./DEV_GROUP/in-service-security.yml) | 当前不消费 Crypto；会话管理 RPC 固定 NONE |
@@ -110,6 +111,39 @@ DEV、TEST、PROD 三份仓库模板供空库首次安装使用。推送配置�
 | 保留和恢复 | `legacy`，链路 30 天、已证明任务 365 天。不补扫、不缩短期限，不启用 BFF v2 写入或恢复材料擦除 | 按已批准的保留期限及开关运行。只有预演验证及独立审批通过后才可按类别缩短 |
 
 建表后用匹配的持久实例和密钥完成离线 `initialize`、`promote`，分别核对 PREPARE、REQUIRED。组织切换另行 `allow-switch`。环境工具只生成待核对快照。登录前核对实际控制记录、进程覆盖及两端加载的生效值。
+
+## IAM 大组查询并发
+
+[DEV](./DEV_GROUP/in-service-iam.yml)、[TEST](./TEST_GROUP/in-service-iam.yml) 和 [PROD](./PROD_GROUP/in-service-iam.yml) 的默认值相同。下表按单个 IAM 实例计算，仅限制[大组有效成员查询](../specs/current/iam/tenant-groups/SPEC.md#大组分页与并发)。全范围姓名搜索在过滤总额度内另设上限。受限范围查询使用总额度。
+
+| 配置项 | IAM 进程环境变量 | 默认值 | 取值 |
+|---|---|---:|---|
+| `ingot.iam.group-filter-concurrency` | `INGOT_IAM_GROUP_FILTER_CONCURRENCY` | 12 | 1 至 12 的整数 |
+| `ingot.iam.group-search-concurrency` | `INGOT_IAM_GROUP_SEARCH_CONCURRENCY` | 6 | 1 至过滤总上限的整数 |
+
+### 高负载试验示例
+
+多个 IAM 实例共用一个数据库，受限范围查询持续占用较多 CPU、写入排队时，可在隔离环境将以下两个变量一起注入 IAM 进程。仅将总上限降到 4 会使默认搜索上限 6 超出预算，导致 IAM 启动失败。
+
+```dotenv
+INGOT_IAM_GROUP_FILTER_CONCURRENCY=4
+INGOT_IAM_GROUP_SEARCH_CONCURRENCY=4
+```
+
+使用[环境工具](../services-env/README.md#overrides)时，将以下两行加入已有的 `ingotEnvironment` 下的 `overrides` 块。工具会去掉 `IAM__` 前缀，只写入 `runtime/iam.env`。
+
+```groovy
+IAM__INGOT_IAM_GROUP_FILTER_CONCURRENCY = '4'
+IAM__INGOT_IAM_GROUP_SEARCH_CONCURRENCY = '4'
+```
+
+已有站点先核对目标 Group 的 `in-service-iam.yml` 保留了对应占位符。按部署流程更新 IAM 运行环境，滚动重启或重建 IAM 实例后生效。
+
+### 调优与回退
+
+1. 先用 12 / 6 记录基线，再固定实例数、数据分布、请求速率和数据库参数，单独对照 4 / 4。三实例共享库时，过滤 SQL 并发总上限从 36 降到 12。调整这两项不会改变连接池配置，入口排队和等待 SQL 许可仍共用 5 秒预算。
+2. 分开检查各节点的流量占比、读写 P95 / P99、排队与超时、数据库 CPU 和表缓存溢出。请求集中在少数实例时先核对分流。[本机复验](../specs/changes/archive/2026/20261229-iam-group-load-recovery/results.md#条件差异)中，80% 偏流的全范围搜索在 12 / 6 下通过。受限查询长测通过时还调整了数据库缓存和接流前检查，不能据此将 4 / 4 推广到所有站点。
+3. 若排队加重、出现超时或写入延迟恶化，停止扩大流量，恢复上一次验证通过的参数。使用仓库默认值时移除两个覆盖，重新生成或更新 IAM 运行环境并滚动重启，复核同一负载下的结果。
 
 ## DEV：IDE 配置
 
@@ -377,6 +411,8 @@ PyYAML 不可用时换用已配置 PyYAML 的项目 Python 环境。预检只检
 | `IAM_DATABASE` | iam | 必填 |
 | `IAM_MUTATION_HMAC_KEY` | auth, iam | 必填 |
 | `INGOT_CLIENT_CACHE_TTL` | auth | 可选覆盖 |
+| `INGOT_IAM_GROUP_FILTER_CONCURRENCY` | iam | 可选覆盖 |
+| `INGOT_IAM_GROUP_SEARCH_CONCURRENCY` | iam | 可选覆盖 |
 | `INGOT_LEDGER_PROJECTION_WRITES_ENABLED` | auth | 可选覆盖 |
 | `INGOT_PASSWORD_STORAGE` | auth, iam | 可选覆盖 |
 | `INGOT_SECURITY_LEDGER_STORAGE_MODE` | auth, iam | 可选实例覆盖，默认读对应 Group 的显式拓扑 |

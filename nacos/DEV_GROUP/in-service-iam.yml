@@ -9,6 +9,10 @@ spring:
 
 # Ingot业务配置
 ingot:
+  iam:
+    # 每个 IAM 实例的大组查询并发。搜索占用过滤总额度，1 ≤ 搜索 ≤ 过滤 ≤ 12。调优见 nacos/README.md。
+    group-filter-concurrency: ${INGOT_IAM_GROUP_FILTER_CONCURRENCY:12}
+    group-search-concurrency: ${INGOT_IAM_GROUP_SEARCH_CONCURRENCY:6}
   file-isolation:
     # 单机 DEV 专用预算，目标环境由部署清单按实际副本与连接额度注入。
     requests: { total: 232, reserved: 200, overhead: 0, file: 32, replicas: 1 }

@@ -1045,6 +1045,22 @@ class SetupTest(unittest.TestCase):
         self.assertIn("SpringBootApplicationConfigurationType", (self.idea / "Ingot_DEV_auth.xml").read_text())
         self.cmd(program=command)
 
+    def test_iam_group_concurrency_defaults_and_scoped_overrides(self):
+        for group in GROUPS.values():
+            with self.subTest(group=group):
+                config = yaml.safe_load((self.root / "nacos" / group / "in-service-iam.yml").read_text())
+                iam = config["ingot"]["iam"]
+                self.assertEqual(iam["group-filter-concurrency"], "${INGOT_IAM_GROUP_FILTER_CONCURRENCY:12}")
+                self.assertEqual(iam["group-search-concurrency"], "${INGOT_IAM_GROUP_SEARCH_CONCURRENCY:6}")
+
+        limits = {"INGOT_IAM_GROUP_FILTER_CONCURRENCY": "4", "INGOT_IAM_GROUP_SEARCH_CONCURRENCY": "4"}
+        self.fresh({**INPUT, **{f"IAM__{key}": value for key, value in limits.items()}})
+        runtime = self.dev / "runtime"
+        self.assertTrue(limits.keys().isdisjoint(read_env(runtime / "common.env")))
+        for service in SERVICES:
+            env = read_env(runtime / f"{service}.env")
+            self.assertEqual({k: env[k] for k in limits if k in env}, limits if service == "iam" else {})
+
     def test_catalog_matches_documentation(self):
         catalog = self.cmd("--catalog", program=["python3", ROOT / "deploy/services/preflight.py"])
         doc = (ROOT / "nacos/README.md").read_text()
