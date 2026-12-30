@@ -1621,6 +1621,7 @@ class TenantLiveMySqlHttpTest {
             GroupReadTraffic.Profile profile) throws Exception {
         var scenario = GroupReadTraffic.Scenario.valueOf(mode);
         int seconds = Integer.parseInt(System.getenv().getOrDefault("IAM_GROUP_RW_SECONDS", "1800"));
+        System.out.println("IAM_GROUP_RW_DATABASE container=" + container);
         System.out.println("IAM_GROUP_RW_BUFFER bytes=" + jdbc.queryForObject("SELECT @@innodb_buffer_pool_size", Long.class));
         System.out.println("IAM_GROUP_RW_TABLES instances=" + jdbc.queryForObject("SELECT @@table_open_cache_instances", Integer.class)
                 + " size=" + jdbc.queryForObject("SELECT @@table_open_cache", Integer.class));
@@ -2035,6 +2036,9 @@ class TenantLiveMySqlHttpTest {
             var last = mapper.pageLargeNameSearch(10, 3210, 16, 10, pattern);
             assertEquals(18, last.getFirst().getEffectiveTotal());
             assertEquals(List.of(32100017L, 32100018L), last.stream().map(row -> row.getId().longValueExact()).toList());
+            var direct = mapper.pageMultiDepartmentSearch(10, 3210, 16, 10, pattern);
+            assertEquals(18, direct.getFirst().getEffectiveTotal());
+            assertEquals(last.stream().map(row -> row.getId()).toList(), direct.stream().map(row -> row.getId()).toList());
             var scoped = mapper.pageDepartmentNameSearch(10, 3210, 0, 20, pattern, BigInteger.valueOf(12));
             assertEquals(2, scoped.getFirst().getEffectiveTotal());
             assertEquals(List.of(32100001L, 32100017L), scoped.stream().map(row -> row.getId().longValueExact()).toList());
@@ -2048,7 +2052,13 @@ class TenantLiveMySqlHttpTest {
             assertEquals(BigInteger.valueOf(32100145), pair.getFirst().getId());
             assertNull(pair.getLast().getId());
             assertTrue(pair.stream().allMatch(row -> row.getEffectiveTotal() == 19));
+            var both = mapper.pageTwoMultiDepartmentSearches(10, 3210, 18, 1, 19, 1, pattern);
+            assertEquals(2, both.size());
+            assertEquals(BigInteger.valueOf(32100145), both.getFirst().getId());
+            assertNull(both.getLast().getId());
+            assertTrue(both.stream().allMatch(row -> row.getEffectiveTotal() == 19));
             jdbc.update("DELETE FROM iam_tenant_group_department WHERE tenant_id=10 AND group_id=3210");
+            assertEquals(3, mapper.pageMultiDepartmentSearch(10, 3210, 0, 1, pattern).getFirst().getEffectiveTotal());
             assertEquals(3, mapper.pageLargeNameSearch(10, 3210, 0, 1, pattern).getFirst().getEffectiveTotal());
         });
     }

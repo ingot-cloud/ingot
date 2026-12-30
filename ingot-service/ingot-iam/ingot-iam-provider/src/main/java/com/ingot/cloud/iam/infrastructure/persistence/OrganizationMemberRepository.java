@@ -132,7 +132,8 @@ public class OrganizationMemberRepository {
 
     private List<IamTenantMemberEntity> filteredRows(long tenantId, long groupId, ObjectScope scope, String name,
             long offset, int size, Long viewerId, long waitedNanos) {
-        boolean large = members.hasGroupSourceAt(tenantId, groupId, GROUP_SOURCE_PROBE_LIMIT - 1);
+        var plan = members.groupSourcePlan(tenantId, groupId, GROUP_SOURCE_PROBE_LIMIT - 1);
+        boolean large = plan.large();
         BigInteger department = large ? ObjectScopeSql.singleMemberDepartment(scope) : null;
         var page = new FilteredGroupReads.Slice(offset, size);
         if (department != null && name == null) {
@@ -148,14 +149,19 @@ public class OrganizationMemberRepository {
             var search = viewerId != null
                     && !TransactionSynchronizationManager.isActualTransactionActive()
                     ? new FilteredGroupReads.Search(tenantId, viewerId, groupId, name) : null;
+            boolean multiple = plan.multipleDepartments();
             return filteredGroupReads.execute(waitedNanos, search, page, second -> {
                 if (second != null) {
-                    return members.pageTwoEffectiveSearches(tenantId, groupId, offset, size,
-                            second.offset(), second.size(), pattern);
+                    return multiple
+                            ? members.pageTwoMultiDepartmentSearches(tenantId, groupId, offset, size,
+                                    second.offset(), second.size(), pattern)
+                            : members.pageTwoEffectiveSearches(tenantId, groupId, offset, size,
+                                    second.offset(), second.size(), pattern);
                 }
                 // 仅首屏在同一许可内判空，翻页不重复扫描。命中仍由完整查询重新核对姓名、来源与页。
                 var empty = offset == 0 ? members.emptyNamePage(tenantId, pattern) : null;
-                return empty != null ? List.of(empty)
+                if (empty != null) return List.of(empty);
+                return multiple ? members.pageMultiDepartmentSearch(tenantId, groupId, offset, size, pattern)
                         : members.pageLargeNameSearch(tenantId, groupId, offset, size, pattern);
             });
         }

@@ -11,6 +11,7 @@ import com.ingot.cloud.iam.infrastructure.persistence.TenantAuthorizationOptionS
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamDepartmentMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamMemberDepartmentMapper;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper;
+import com.ingot.cloud.iam.infrastructure.persistence.mapper.IamTenantMemberMapper.GroupSourcePlan;
 import com.ingot.cloud.iam.infrastructure.persistence.mapper.TenantAdministrationMapper;
 
 import java.math.BigInteger;
@@ -221,6 +222,40 @@ class OrganizationMemberRepositoryTest {
     }
 
     @Test
+    void multipleRulesUseTheCurrentSourcesWithoutExpandingTheReadScope() {
+        jdbc.update("INSERT INTO iam_tenant_group_department VALUES(10,31,11,TRUE),(20,31,21,FALSE)");
+        assertEquals(new GroupSourcePlan(false, false), memberMapper.groupSourcePlan(10, 31, 4095));
+        jdbc.update("INSERT INTO iam_tenant_group_department VALUES(10,31,12,FALSE)");
+        assertEquals(new GroupSourcePlan(false, true), memberMapper.groupSourcePlan(10, 31, 4095));
+        jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name,status) "
+                + "SELECT 10000+x,10,10000+x,'outside','ACTIVE' FROM SYSTEM_RANGE(1,4096)");
+        jdbc.update("INSERT INTO iam_tenant_group_member SELECT 10,31,10000+x FROM SYSTEM_RANGE(1,4096)");
+        jdbc.update("UPDATE iam_tenant_member SET display_name='张%_!' WHERE id IN (102,103,201)");
+        jdbc.update("DELETE FROM iam_tenant_group_member WHERE tenant_id=10 AND member_id=102");
+        assertEquals(new GroupSourcePlan(true, true), memberMapper.groupSourcePlan(10, 31, 4095));
+        var all = ObjectScope.all();
+        var onlyChild = ObjectScope.of(List.of(new ObjectScopeClause(Set.of(), List.of(Set.of(id(12))))));
+        var page = members.pageEffective(10, all, "张", 31, 2, 1, 101L);
+        assertEquals(2, page.getTotal());
+        assertEquals(id(102), page.getRecords().getFirst().getId());
+        assertEquals(1, members.pageEffective(10, all, "%_!", 31, 1, 20).getTotal());
+        assertEquals(1, members.pageEffective(10, onlyChild, "张", 31, 1, 20).getTotal());
+        assertEquals(0, members.pageEffective(10, onlyChild, "%_!", 31, 1, 20).getTotal());
+        var pair = memberMapper.pageTwoMultiDepartmentSearches(10, 31, 1, 1, 2, 1, "%张%");
+        assertEquals(2, pair.size());
+        assertEquals(id(102), pair.getFirst().getId());
+        assertNull(pair.getLast().getId());
+        assertTrue(pair.stream().allMatch(row -> row.getEffectiveTotal() == 2));
+        jdbc.update("DELETE FROM iam_member_department WHERE tenant_id=10 AND member_id=102");
+        assertEquals(0, members.pageEffective(10, all, "%_!", 31, 1, 20).getTotal());
+        jdbc.update("DELETE FROM iam_tenant_group_department WHERE tenant_id=10 AND group_id=31");
+        // 即使探测后切换了规则，原执行计划也只能看到实时的直接绑定。
+        var after = memberMapper.pageMultiDepartmentSearch(10, 31, 0, 20, "%张%");
+        assertEquals(1, after.getFirst().getEffectiveTotal());
+        assertEquals(id(101), after.getFirst().getId());
+    }
+
+    @Test
     void changingPlanAtSourceThresholdPreservesDistinctMembersAndIntersectingScopes() {
         jdbc.update("INSERT INTO iam_tenant_member(id,tenant_id,account_id,display_name,status) "
                 + "SELECT 10000+x,10,10000+x,'outside','ACTIVE' FROM SYSTEM_RANGE(1,4093)");
@@ -228,15 +263,15 @@ class OrganizationMemberRepositoryTest {
         var restricted = ObjectScope.of(List.of(
                 new ObjectScopeClause(Set.of(), List.of(Set.of(id(11)), Set.of(id(12)))),
                 new ObjectScopeClause(Set.of(id(102)), List.of(Set.of(id(12))))));
-        assertFalse(memberMapper.hasGroupSourceAt(10, 31, 4095));
+        assertEquals(new GroupSourcePlan(false, false), memberMapper.groupSourcePlan(10, 31, 4095));
         var small = members.pageEffective(10, restricted, "张", 31, 1, 20);
         assertEquals(1, small.getTotal());
         assertEquals(id(101), small.getRecords().getFirst().getId());
 
         // 101 已在组内，多一条部门来源跨过探测边界。真实人数和授权范围均不变。
         jdbc.update("INSERT INTO iam_tenant_group_department VALUES(10,31,12,FALSE)");
-        assertTrue(memberMapper.hasGroupSourceAt(10, 31, 4095));
-        assertFalse(memberMapper.hasGroupSourceAt(20, 31, 4095));
+        assertEquals(new GroupSourcePlan(true, false), memberMapper.groupSourcePlan(10, 31, 4095));
+        assertEquals(new GroupSourcePlan(false, false), memberMapper.groupSourcePlan(20, 31, 4095));
         var large = members.pageEffective(10, restricted, "张", 31, 1, 20);
         assertEquals(1, large.getTotal());
         assertEquals(List.of(id(101)), large.getRecords().stream().map(row -> row.getId()).toList());
@@ -362,7 +397,7 @@ class OrganizationMemberRepositoryTest {
     void probesOnlyTheFirstUnrestrictedPageAndRechecksLaterPages() {
         var mapper = mock(IamTenantMemberMapper.class);
         var repository = new OrganizationMemberRepository(mapper);
-        when(mapper.hasGroupSourceAt(10, 31, 4095)).thenReturn(true);
+        when(mapper.groupSourcePlan(10, 31, 4095)).thenReturn(new GroupSourcePlan(true, false));
         when(mapper.emptyNamePage(10, "%新名字%")).thenReturn(memberMapper.emptyNamePage(10, "%新名字%"));
         assertTrue(repository.pageEffective(10, ObjectScope.all(), "新名字", 31, 1, 1).getRecords().isEmpty());
         jdbc.update("UPDATE iam_tenant_member SET display_name='新名字' WHERE tenant_id=10");
@@ -379,7 +414,8 @@ class OrganizationMemberRepositoryTest {
         var mapper = mock(IamTenantMemberMapper.class);
         var repository = new OrganizationMemberRepository(mapper);
         var department = ObjectScope.of(List.of(new ObjectScopeClause(Set.of(), List.of(Set.of(id(11))))));
-        when(mapper.hasGroupSourceAt(10, 31, 4095)).thenReturn(true);
+        when(mapper.groupSourcePlan(10, 31, 4095)).thenReturn(new GroupSourcePlan(true, false));
+        when(mapper.groupSourcePlan(10, 32, 4095)).thenReturn(new GroupSourcePlan(false, false));
         var entered = new CountDownLatch(12);
         var release = new CountDownLatch(1);
         when(mapper.pageDepartmentEffectiveMembers(10, 31, id(11), 0, 20)).thenAnswer(call -> {

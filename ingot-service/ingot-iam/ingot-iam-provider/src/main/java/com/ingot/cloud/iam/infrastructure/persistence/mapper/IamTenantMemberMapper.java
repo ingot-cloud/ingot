@@ -100,9 +100,17 @@ public interface IamTenantMemberMapper extends BaseMapper<IamTenantMemberEntity>
     List<IamTenantMemberEntity> pageAllEffectiveMembers(@Param("tenantId") long tenantId,
             @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size);
 
-    /** 仅探测给定偏移是否仍有来源行，避免对小组按全租户条件扫描。 */
-    @Select("SELECT COUNT(*) FROM (" + IamMembershipSql.GROUP_SOURCES + " LIMIT 1 OFFSET #{offset}) sample_rows")
-    boolean hasGroupSourceAt(@Param("tenantId") long tenantId, @Param("groupId") long groupId, @Param("offset") int offset);
+    /** 探测只决定执行计划。分页语句在自己的快照内独立核对成员来源。 */
+    record GroupSourcePlan(boolean large, boolean multipleDepartments) { }
+
+    /** 只探测来源行阈值和第二条显式部门规则，不统计整组人数。 */
+    @Select("""
+            SELECT COUNT(*) AS large,
+                   EXISTS (SELECT 1 FROM iam_tenant_group_department
+                                 WHERE tenant_id=#{tenantId} AND group_id=#{groupId} LIMIT 1 OFFSET 1) AS multipleDepartments
+              FROM (""" + IamMembershipSql.GROUP_SOURCES + " LIMIT 1 OFFSET #{offset}) sample_rows")
+    GroupSourcePlan groupSourcePlan(@Param("tenantId") long tenantId, @Param("groupId") long groupId,
+            @Param("offset") int offset);
 
     /** 姓名包含匹配可用覆盖索引，保留主键计划。 */
     String SEARCH_INDEX = "/*+ INDEX(iam_tenant_member PRIMARY, idx_iam_tenant_member_name) */";
@@ -134,6 +142,19 @@ public interface IamTenantMemberMapper extends BaseMapper<IamTenantMemberEntity>
     @Select(IamMembershipSql.LARGE_NAME_SEARCH + IamMembershipSql.FILTERED_MEMBERSHIP + IamMembershipSql.LARGE_FILTERED_PAGE)
     List<IamTenantMemberEntity> pageLargeNameSearch(@Param("tenantId") long tenantId, @Param("groupId") long groupId,
             @Param("offset") long offset, @Param("size") int size, @Param("pattern") String pattern);
+
+    /** 全范围检索直接核对组内全部来源，不再先物化一份姓名候选。 */
+    @Select(IamMembershipSql.MULTI_DEPARTMENT_SEARCH + IamMembershipSql.LARGE_FILTERED_PAGE)
+    List<IamTenantMemberEntity> pageMultiDepartmentSearch(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size,
+            @Param("pattern") String pattern);
+
+    /** 仅用于同一查看人已获准配对的两次全范围查询。 */
+    @Select(IamMembershipSql.MULTI_DEPARTMENT_SEARCH + IamMembershipSql.TWO_EFFECTIVE_PAGES)
+    List<IamTenantMemberEntity> pageTwoMultiDepartmentSearches(@Param("tenantId") long tenantId,
+            @Param("groupId") long groupId, @Param("offset") long offset, @Param("size") int size,
+            @Param("secondOffset") long secondOffset, @Param("secondSize") int secondSize,
+            @Param("pattern") String pattern);
 
     /** 恰好一个部门时，先求任职交集再分页计数。 */
     @Select(IamMembershipSql.LARGE_NAME_SEARCH

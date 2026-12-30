@@ -150,11 +150,20 @@ public final class IamMembershipSql {
              WHERE tenant_id=#{tenantId} AND department_id=#{departmentId}
             """;
 
-    /** 大组姓名检索先按租户取唯一候选。调用方在此处追加已授权的单部门条件。 */
-    public static final String LARGE_NAME_SEARCH = GROUP_CANDIDATES + """
+    private static final String TENANT_NAME_MATCHES = """
             SELECT /*+ INDEX(iam_tenant_member idx_iam_tenant_member_name) */ id AS member_id
               FROM iam_tenant_member WHERE tenant_id=#{tenantId} AND display_name LIKE #{pattern} ESCAPE '!'
             """;
+
+    /** 大组姓名检索先按租户取唯一候选。调用方在此处追加已授权的单部门条件。 */
+    public static final String LARGE_NAME_SEARCH = GROUP_CANDIDATES + TENANT_NAME_MATCHES;
+
+    private static final String SOURCE_MEMBERS = "(SELECT /*+ SEMIJOIN(FIRSTMATCH) */ "
+            + "src.member_id + 0 FROM (" + REACHED_SOURCES + ") src)";
+
+    /** 多条部门规则下的全范围姓名检索。按唯一成员做半连接，重复来源不会放大结果。 */
+    public static final String MULTI_DEPARTMENT_SEARCH = GROUP_REACH + ", membership (member_id) AS ( "
+            + TENANT_NAME_MATCHES + " AND id IN " + SOURCE_MEMBERS + ") ";
 
     private static final int COVERAGE_SAMPLE = 16;
     private static final int GAP_LIMIT = 129;
@@ -213,8 +222,7 @@ public final class IamMembershipSql {
                 UNION ALL
                 SELECT /*+ NO_MERGE(t) */ t.member_id FROM candidates t
                  WHERE (SELECT COUNT(*) FROM gaps) >=""" + GAP_LIMIT + " " + """
-                   AND t.member_id IN (SELECT /*+ SEMIJOIN(FIRSTMATCH) */
-                       src.member_id + 0 FROM (""" + REACHED_SOURCES + ") src)) ";
+                   AND t.member_id IN\s""" + SOURCE_MEMBERS + ") ";
 
     // 大组半连接每个连接缓冲 4 MiB、每次排序 3 MiB。分页的多份 ID 中间表只需定长列，
     // 用语句级 MEMORY 减少并发分配峰值，不改连接默认值和临时表大小上限。
