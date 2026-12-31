@@ -214,6 +214,18 @@ public final class JdbcSecurityLedger {
         return rows.stream().findFirst();
     }
 
+    /** 刷新预检随行取得数据库时钟。先完整解码，即使已经过期也不跳过完整性检查。 */
+    Optional<TimedEntry> readAt(LedgerTable table, String id) {
+        requireTransaction();
+        return jdbc.query("SELECT t.*, UTC_TIMESTAMP(6) AS db_now FROM " + table.getValue()
+                        + " t WHERE t.id = ? AND t.authority_incarnation = ?",
+                (rs, n) -> new TimedEntry(decode(table, rs),
+                        rs.getObject("db_now", LocalDateTime.class).toInstant(ZoneOffset.UTC)), id, incarnation)
+                .stream().findFirst();
+    }
+
+    record TimedEntry(LedgerEntry entry, Instant now) {}
+
     /** 按有界主键集合批读当前实例，逐行验证完整AAD，不缓存不存在的记录。 */
     public Map<String, LedgerEntry> readMany(LedgerTable table, Collection<String> ids) {
         requireTransaction();

@@ -63,6 +63,21 @@ REQUIRED 启用前可回退应用并保留新增表/索引。启用后只能回�
 
 日志容量巡检必须覆盖数据、binlog、GR applier relay log 和恢复副本空间。维护轮转使用 `FLUSH LOCAL BINARY LOGS` / `FLUSH LOCAL RELAY LOGS FOR CHANNEL 'group_replication_applier'`，避免在成员上产生额外本地 GTID；维护连接另设 `SESSION sql_log_bin=0`。仅由 MySQL 原生机制回收已执行且不再需要的日志，不手删 relay 文件，不缩短已批准的恢复保留期以凑足验收空间。空间不足时停止验收并恢复容量后重新计数。本轮曾漏加 LOCAL 产生一条纯维护 GTID，核对事件后使用官方 Clone 恢复并逐表验证，详见 [容量故障及恢复记录](../../specs/changes/archive/2026/20261112-security-tenant-organization-switch/LEDGER-CAPACITY-RECOVERY.md)。
 
+## Auth 数据源耗时
+
+Auth 的 Druid 过滤器在原有数据源记录 Micrometer Timer `ingot.auth.jdbc.duration`。统计包含共享该数据源的其他 Auth SQL。通过受控监控通道查看，无需对外开放管理端点。
+
+| stage | 边界 |
+|---|---|
+| acquire | 请求连接到取得连接或失败，包含可能的建连、校验和排队 |
+| hold | 取得连接到归还池，含应用处理、SQL 和提交。归还成功不代表事务成功 |
+| execute | 每次 JDBC 执行或执行批次，含驱动和网络等待，不含调用方随后遍历结果集的时间 |
+| commit | 物理连接提交调用，回滚不计入提交 |
+
+`outcome` 取 `success` 或 `failure`，Druid 借连接超时单独记作 `timeout`。指标不带语句、参数、业务主键或异常消息。按相同时间窗口看计数增量、累计耗时增量与最大值，持有时间与执行、提交存在重叠，不能相加。
+
+排查超时时先分别检查每实例活跃连接、等待线程、主机负载和数据库锁等待。若持有及执行同步变慢，先查数据库往返与资源争用。仅借用变慢时再核对连接泄漏、池上限和多实例总连接预算。分段采样见[本机容量实验](../../tools/session-ledger-perf/README.md#本机容量实验)。
+
 ## 可靠投递和保留
 
 Auth 已移除新会话投影生产，只处理已有投影任务。仍依赖新投影的读者或回退包须先退出。三组空库首装使用配套模板。两端开启投递证明及变更确认。IAM 的 `auth-incarnation` 必须与 Auth 的控制记录一致。保留 `legacy`、空的 `enabled` 和关闭的补扫开关。旧包、历史库及已有读者按下方分步迁移。手写配置须核对两端证明和确认开关，不能据模板推断实例已切换。

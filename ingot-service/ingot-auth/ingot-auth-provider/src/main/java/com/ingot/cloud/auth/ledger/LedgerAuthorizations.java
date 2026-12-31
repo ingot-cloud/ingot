@@ -139,7 +139,7 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     public OAuth2Authorization findById(String id) {
         return ledger.transaction(tx -> {
             LedgerEntry row = tx.read(LedgerTable.SESSION, id, false).orElse(null);
-            return row == null || !readable(row, tx.now()) ? null : view(tx, row);
+            return row == null || !readable(row, tx.now()) ? null : view(tx, row, codec.decode(row.payload()));
         });
     }
 
@@ -148,15 +148,16 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     public OAuth2Authorization findByToken(String value, OAuth2TokenType tokenType) {
         return ledger.transaction(tx -> {
             for (LedgerTokenKind kind : tokenKinds(tokenType)) {
-                LedgerEntry token = tx.read(LedgerTable.TOKEN, digest(kind, value), false).orElse(null);
-                if (token == null || !credentialReadable(token, tx.now())) continue;
+                var token = lookup(tx, kind, LedgerTable.TOKEN, digest(kind, value));
+                if (token == null) continue;
                 String sid = token.fields().get(LedgerField.SID);
                 if (sid == null) continue;
-                LedgerEntry row = tx.read(LedgerTable.SESSION, sid, false).orElse(null);
-                if (row == null || !readable(row, tx.now())) continue;
-                OAuth2Authorization authorization = view(tx, row);
+                var row = lookup(tx, kind, LedgerTable.SESSION, sid);
+                if (row == null) continue;
+                var decoded = codec.decode(row.payload());
+                OAuth2Authorization authorization = view(tx, row, decoded);
                 if (kind != LedgerTokenKind.ACCESS) {
-                    try { validateDerivation(tx, row); }
+                    try { validateDerivation(tx, decoded); }
                     catch (org.springframework.security.authentication.BadCredentialsException changed) { continue; }
                 }
                 OAuth2Authorization.Token<?> current = token(authorization, kind);
@@ -168,11 +169,20 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                 }
                 if (kind != LedgerTokenKind.STATE && (current == null || !current.isActive()
                         || !value.equals(current.getToken().getTokenValue()))) continue;
-                if (kind == LedgerTokenKind.REFRESH && active(tx, row).isEmpty()) continue;
+                if (kind == LedgerTokenKind.REFRESH && activeSession(tx, row, decoded, token.expiresAt()).isEmpty()) continue;
                 return authorization;
             }
             return null;
         });
+    }
+
+    private LedgerEntry lookup(JdbcSecurityLedger tx, LedgerTokenKind kind, LedgerTable table, String id) {
+        // 仅刷新在后续 activeSession 中对凭据和会话一起复核最终时钟。
+        var timed = kind == LedgerTokenKind.REFRESH ? tx.readAt(table, id)
+                : tx.read(table, id, false).map(row -> new JdbcSecurityLedger.TimedEntry(row, tx.now()));
+        return timed.filter(hit -> table == LedgerTable.TOKEN
+                        ? credentialReadable(hit.entry(), hit.now()) : readable(hit.entry(), hit.now()))
+                .map(JdbcSecurityLedger.TimedEntry::entry).orElse(null);
     }
 
     /** 资源请求必须同时持有实际获准 AT 和当前在线身份，不能只凭 sid 放行。 */
@@ -483,7 +493,10 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
         ledger.transaction(tx -> { validateDerivation(tx, tx.read(LedgerTable.SESSION, sid, false).orElseThrow(this::invalid)); return null; });
     }
     private void validateDerivation(JdbcSecurityLedger tx, LedgerEntry row) {
-        var state = codec.decode(row.payload());
+        validateDerivation(tx, codec.decode(row.payload()));
+    }
+
+    private void validateDerivation(JdbcSecurityLedger tx, LedgerAuthorizationCodec.State state) {
         Map<String, Long> proof = state.authorization().getAttribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE);
         if (proof != null) {
             InUser account = user(state.online());
@@ -500,10 +513,11 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                       LedgerPasswordGrace.Ticket ticket) {
         String sid = input.getId();
         LedgerEntry observed = tx.read(LedgerTable.SESSION, sid, false).orElse(null);
+        var snapshot = observed == null ? null : codec.decode(observed.payload());
         if (user != null) {
             Map<String, Long> credentialProof = input.getAttribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE);
-            if (credentialProof == null && observed != null)
-                credentialProof = codec.decode(observed.payload()).authorization().getAttribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE);
+            if (credentialProof == null && snapshot != null)
+                credentialProof = snapshot.authorization().getAttribute(LedgerCredentialAdmission.PROOF_ATTRIBUTE);
             if (credentialProof == null) credentialProof = LedgerCredentialAdmission.currentProof();
             // RT、组织候选和首次签发都继承同一凭据证明；账号变更不能被迟到worker越过。
             if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes() != null || credentialProof != null) {
@@ -514,7 +528,7 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
             if (observed == null && input.getToken(OAuth2AuthorizationCode.class) != null && grant instanceof String id)
                 LedgerPreAuthorizationSessions.consume(tx, id, sid);
         }
-        Map<String, Long> expectedScopes = observed == null ? captureScopes(tx, user) : scopes(codec.decode(observed.payload()).authorization());
+        Map<String, Long> expectedScopes = snapshot == null ? captureScopes(tx, user) : scopes(snapshot.authorization());
         lockScopes(tx, expectedScopes);
         String rootId = observed == null ? input.getAttribute(ROOT) : observed.fields().get(LedgerField.ROOT_ID);
         boolean existingRoot = rootId != null;
@@ -553,7 +567,9 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                 .attribute(SCOPES, new HashMap<>(expectedScopes));
         if (deadline != null) builder.attribute(AbsoluteTokenExpiry.ATTRIBUTE, deadline.getEpochSecond());
         OAuth2Authorization authorization = builder.build();
-        OnlineToken oldOnline = previous == null ? null : codec.decode(previous.payload()).online();
+        // 锁定重读后只有完整行一致才复用，同一 sid 的不同版本必须重新解码。
+        var locked = previous == null ? null : previous.equals(observed) ? snapshot : codec.decode(previous.payload());
+        OnlineToken oldOnline = locked == null ? null : locked.online();
         OnlineToken online = user == null || !hasAccess ? null : online(user, authorization, oldOnline, expires, loginInfo);
         if (!pending && (previous == null || !LedgerLifecycle.ACTIVE.getValue().equals(previous.fields().get(LedgerField.STATUS)))) {
             enforce(tx, user, sid, rule);
@@ -582,7 +598,7 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
                 if (!tx.insert(LedgerTable.CONTEXT, new LedgerEntry(rootId, 0, expires, EMPTY, rootFields))) throw invalid();
             } else replace(tx, LedgerTable.CONTEXT, root, expires, root.payload(), rootFields);
         }
-        if (previous != null) consumeReplacedCredentials(tx, codec.decode(previous.payload()).authorization(), authorization);
+        if (locked != null) consumeReplacedCredentials(tx, locked.authorization(), authorization);
         registerCredentials(tx, authorization, rootId, generation, pending);
         if (hasAccess && authorization.getAttribute(ISSUANCE_FENCE) != null) registerCandidate(tx, authorization, deadline);
         else if (bffClients.contains(client.getClientId()) && pending) registerInitialBffCandidate(tx, authorization, deadline);
@@ -609,9 +625,14 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
     }
 
     private Optional<OnlineToken> active(JdbcSecurityLedger tx, LedgerEntry row) {
+        return activeSession(tx, row, null, null);
+    }
+
+    private Optional<OnlineToken> activeSession(JdbcSecurityLedger tx, LedgerEntry row,
+                                                LedgerAuthorizationCodec.State decoded, Instant refreshDeadline) {
         if (!LedgerLifecycle.ACTIVE.getValue().equals(row.fields().get(LedgerField.STATUS))) return Optional.empty();
         LedgerEntry root = tx.read(LedgerTable.CONTEXT, row.fields().get(LedgerField.ROOT_ID), false).orElse(null);
-        return active(tx, row, root, null);
+        return active(tx, row, root, null, decoded, refreshDeadline, null, null);
     }
 
     private Optional<OnlineToken> active(JdbcSecurityLedger tx, LedgerEntry row, LedgerEntry root, LedgerEntry credential) {
@@ -620,7 +641,7 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
 
     private Optional<OnlineToken> active(JdbcSecurityLedger tx, LedgerEntry row, LedgerEntry root,
                                          LedgerEntry credential, LedgerAuthorizationCodec.State decoded,
-                                         Instant bffDeadline, BffSession cookie, String bindingDigest) {
+                                         Instant additionalDeadline, BffSession cookie, String bindingDigest) {
         if (!LedgerLifecycle.ACTIVE.getValue().equals(row.fields().get(LedgerField.STATUS))) return Optional.empty();
         String generation = row.fields().get(LedgerField.GENERATION);
         if (root == null || !LedgerLifecycle.ACTIVE.getValue().equals(root.fields().get(LedgerField.STATUS))
@@ -639,7 +660,7 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
         }
         Instant now = tx.now();
         if (!alive(row.expiresAt(), now) || !alive(root.expiresAt(), now)
-                || (bffDeadline != null && !alive(bffDeadline, now))
+                || (additionalDeadline != null && !alive(additionalDeadline, now))
                 || (credential != null && !alive(credential.expiresAt(), now))) return Optional.empty();
         if (root.fields().containsKey(LedgerField.APP_ID)) {
             var delivery = contextCodec.decode(root.payload());
@@ -659,8 +680,8 @@ public final class LedgerAuthorizations implements OAuth2AuthorizationService, S
         return Optional.ofNullable(state.online());
     }
 
-    private OAuth2Authorization view(JdbcSecurityLedger tx, LedgerEntry row) {
-        var authorization = codec.decode(row.payload()).authorization();
+    private OAuth2Authorization view(JdbcSecurityLedger tx, LedgerEntry row, LedgerAuthorizationCodec.State decoded) {
+        var authorization = decoded.authorization();
         var builder = OAuth2Authorization.from(authorization).attribute(VERSION, row.version())
                 .attributes(attributes -> attributes.remove(ISSUANCE_FENCE));
         var client = clients.findById(authorization.getRegisteredClientId());

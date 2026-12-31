@@ -12,6 +12,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.ToLongFunction;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.ingot.framework.commons.model.iam.AuthorizationContext;
 import com.ingot.framework.commons.model.iam.AuthorizationDomain;
@@ -45,6 +48,13 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
     @Override
     protected boolean standalone() {
         return !Boolean.parseBoolean(System.getenv("LEDGER_TEST_CAPACITY_GR"));
+    }
+
+    @Override
+    protected DruidDataSource pool(int limit) {
+        var pool = super.pool(limit);
+        pool.getProxyFilters().add(new AuthJdbcMetrics(new SimpleMeterRegistry()));
+        return pool;
     }
 
     private record Participant(DruidDataSource pool, LedgerAuthorizations ledger) {}
@@ -208,8 +218,10 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
 
     private void measure(ExecutorService workers, List<Participant> services, int reads, int seconds,
                          int refreshes, int offset, String stage) throws Exception {
-        var access = new ArrayList<Future<Long>>();
-        var writes = new ArrayList<Future<Long>>();
+        var access = new ArrayList<Future<Timing>>();
+        var writes = new ArrayList<Future<Timing>>();
+        var firstFailure = new AtomicBoolean();
+        String name = stage == null ? "local" : stage;
         long origin = System.nanoTime();
         for (int second = 0; second < seconds; second++) {
             for (int tick = 0; tick < reads; tick++) {
@@ -217,26 +229,25 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
                 TimeUnit.NANOSECONDS.sleep(scheduled - System.nanoTime());
                 if (stage != null && tick == 0 && second % 5 == 0) samplePools(stage, services, second, origin);
                 int n = second * reads + tick;
-                var reader = services.get(n % services.size()).ledger();
+                int readPool = n % services.size();
+                var reader = services.get(readPool);
                 int id = (int) (((long) n + offset) * 7919 % SIZE) + 1;
-                access.add(workers.submit(() -> {
-                    var online = reader.resolveAccessToken("at-" + id, "sid-" + id).orElseThrow();
+                access.add(submit(workers, scheduled, () -> {
+                    var online = reader.ledger().resolveAccessToken("at-" + id, "sid-" + id).orElseThrow();
                     assertEquals((long) id, online.getUserId());
-                    return System.nanoTime() - scheduled;
-                }));
+                }, firstFailure, name, "read", readPool, reader.pool(), origin));
                 if (tick * refreshes / reads != (tick + 1) * refreshes / reads) {
                     int rotation = offset + writes.size() + 1;
-                    var writer = services.get(writes.size() % services.size()).ledger();
-                    writes.add(workers.submit(() -> {
-                        rotate(writer, rotation);
-                        return System.nanoTime() - scheduled;
-                    }));
+                    int writePool = writes.size() % services.size();
+                    var writer = services.get(writePool);
+                    writes.add(submit(workers, scheduled, () -> rotate(writer.ledger(), rotation),
+                            firstFailure, name, "rotate", writePool, writer.pool(), origin));
                 }
             }
         }
         assertEquals(seconds * reads, access.size());
-        report("read", services.size(), reads, access);
-        if (!writes.isEmpty()) report("rotate", services.size(), refreshes, writes);
+        report(name, "read", services.size(), reads, access);
+        if (!writes.isEmpty()) report(name, "rotate", services.size(), refreshes, writes);
         assertEquals(seconds * refreshes, writes.size());
         if (stage != null) samplePools(stage, services, seconds, origin);
     }
@@ -261,12 +272,47 @@ class LedgerLocalCapacityIntegrationTest extends LedgerMysqlFixture {
         assertNotNull(service.findByToken("next-rt-" + id, OAuth2TokenType.REFRESH_TOKEN));
     }
 
-    private void report(String kind, int pools, int rate, List<Future<Long>> jobs) throws Exception {
-        long[] elapsed = new long[jobs.size()];
-        for (int n = 0; n < elapsed.length; n++) elapsed[n] = jobs.get(n).get();
-        Arrays.sort(elapsed);
-        System.out.printf("authority-local kind=%s pools=%d rate=%d samples=%d p50us=%d p95us=%d p99us=%d%n",
-                kind, pools, rate, elapsed.length, percentile(elapsed, 50), percentile(elapsed, 95), percentile(elapsed, 99));
+    record Timing(long dispatch, long queue, long execution) {
+        long total() { return dispatch + queue + execution; }
+    }
+
+    private Future<Timing> submit(ExecutorService workers, long scheduled, Runnable task, AtomicBoolean firstFailure,
+                                  String stage, String kind, int index, DruidDataSource pool, long origin) {
+        long submitted = System.nanoTime();
+        return workers.submit(() -> {
+            long started = System.nanoTime();
+            try {
+                task.run();
+                return new Timing(submitted - scheduled, started - submitted, System.nanoTime() - started);
+            } catch (RuntimeException | Error error) {
+                if (firstFailure.compareAndSet(false, true)) {
+                    long failed = System.nanoTime();
+                    System.out.printf("authority-failure stage=%s kind=%s index=%d elapsedMs=%d queueUs=%d executionUs=%d "
+                                    + "active=%d limit=%d waiting=%d type=%s%n", stage, kind, index,
+                            TimeUnit.NANOSECONDS.toMillis(failed - origin), TimeUnit.NANOSECONDS.toMicros(started - submitted),
+                            TimeUnit.NANOSECONDS.toMicros(failed - started), pool.getActiveCount(), pool.getMaxActive(),
+                            pool.getWaitThreadCount(), error.getClass().getSimpleName());
+                }
+                throw error;
+            }
+        });
+    }
+
+    private void report(String stage, String kind, int pools, int rate, List<Future<Timing>> jobs) throws Exception {
+        var samples = new Timing[jobs.size()];
+        for (int n = 0; n < samples.length; n++) samples[n] = jobs.get(n).get();
+        String dimensions = "kind=" + kind + " pools=" + pools + " rate=" + rate;
+        distribution("authority-local " + dimensions, samples, Timing::total);
+        String label = "authority-timing stage=" + stage + " " + dimensions + " part=";
+        distribution(label + "dispatch", samples, Timing::dispatch);
+        distribution(label + "queue", samples, Timing::queue);
+        distribution(label + "execution", samples, Timing::execution);
+    }
+
+    private void distribution(String label, Timing[] samples, ToLongFunction<Timing> part) {
+        long[] elapsed = Arrays.stream(samples).mapToLong(part).sorted().toArray();
+        System.out.printf("%s samples=%d p50us=%d p95us=%d p99us=%d%n", label, elapsed.length,
+                percentile(elapsed, 50), percentile(elapsed, 95), percentile(elapsed, 99));
     }
 
     private long percentile(long[] values, int pct) {

@@ -44,7 +44,12 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyString;
 
 /**
  * <p>真实MySQL验证Auth凭据生效、轮换、撤销及旧执行者竞争，独立于Redis内容。</p>
@@ -90,6 +95,38 @@ class LedgerAuthorizationsIntegrationTest extends LedgerMysqlFixture {
             return null;
         });
         assertTrue(authorizations.resolveAccessToken("access-1", "sid").isEmpty());
+    }
+
+    @Test
+    void refreshUsesOneDecodedSnapshotAndRechecksItsOwnDeadlineAfterScopes() {
+        Instant refreshEnd = issued.plusSeconds(80);
+        authorizations.save(OAuth2Authorization.from(authorization("sid", 2L, "access", null))
+                .refreshToken(new OAuth2RefreshToken("refresh", issued, refreshEnd)).build());
+        var db = spy(ledger);
+        var codec = spy(new LedgerAuthorizationCodec(clients));
+        var reader = new LedgerAuthorizations(db, codec, clients, mock(AuthenticatedMemberBinder.class),
+                user -> SessionConcurrencyRule.unlimited(), Set.of());
+        assertNotNull(reader.findByToken("refresh", OAuth2TokenType.REFRESH_TOKEN));
+        verify(codec).decode(anyString());
+        verify(db).now();
+        // 模拟预检之后才到达 RT 的截止。会话与 AT 的截止都更晚。
+        doReturn(refreshEnd).when(db).now();
+        assertNull(reader.findByToken("refresh", OAuth2TokenType.REFRESH_TOKEN));
+        assertTrue(reader.resolveAccessToken("access", "sid").isPresent());
+    }
+
+    @Test
+    void refreshSaveDecodesOncePerTransactionAndConsumesPreviousCredential() {
+        authorizations.save(authorization("sid", 2L, "access", "refresh"));
+        var base = authorizations.findByToken("refresh", OAuth2TokenType.REFRESH_TOKEN);
+        var codec = spy(new LedgerAuthorizationCodec(clients));
+        var writer = new LedgerAuthorizations(ledger, codec, clients, mock(AuthenticatedMemberBinder.class),
+                user -> SessionConcurrencyRule.unlimited(), Set.of());
+        writer.save(renew(base, "next-access", "next-refresh"));
+        // 外层准备和加锁写入分属不同事务，各解码一次。
+        verify(codec, times(2)).decode(anyString());
+        assertNull(authorizations.findByToken("refresh", OAuth2TokenType.REFRESH_TOKEN));
+        assertNotNull(authorizations.findByToken("next-refresh", OAuth2TokenType.REFRESH_TOKEN));
     }
 
     @Test

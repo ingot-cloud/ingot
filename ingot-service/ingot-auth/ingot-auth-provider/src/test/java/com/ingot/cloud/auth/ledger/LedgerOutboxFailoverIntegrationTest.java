@@ -58,6 +58,10 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
                     return ready(endpoint);
                 }, 90);
             }
+            for (String stage : List.of("acquire", "hold", "execute", "commit")) {
+                URI metric = health.getFirst().resolve("/actuator/metrics/ingot.auth.jdbc.duration?tag=stage:" + stage);
+                waitFor(() -> count(metric) > 0, 10);
+            }
             // 先保留原进程，把首次成功响应延迟到新 fence 已提交后再放行。
             exercise(false);
             // 随后强制终止首个持有者，另外两个独立实例继续消费。
@@ -255,7 +259,10 @@ class LedgerOutboxFailoverIntegrationTest extends LedgerMysqlFixture {
     }
 
     private double claims(int node) {
-        URI metric = health.get(node).resolve("/actuator/metrics/ingot.auth.outbox.claimed?tag=queue:AUDIT");
+        return count(health.get(node).resolve("/actuator/metrics/ingot.auth.outbox.claimed?tag=queue:AUDIT"));
+    }
+
+    private double count(URI metric) {
         try {
             var response = client.send(HttpRequest.newBuilder(metric).timeout(Duration.ofSeconds(2)).build(), HttpResponse.BodyHandlers.ofString());
             return mapper.readTree(response.body()).path("measurements").path(0).path("value").asDouble();

@@ -14,6 +14,7 @@ import com.ingot.framework.security.oauth2.server.authorization.SecurityLedgerSt
 import com.ingot.framework.security.oauth2.server.authorization.authentication.AuthenticatedMemberBinder;
 import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyPolicyResolver;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 @org.springframework.scheduling.annotation.EnableScheduling
 @EnableConfigurationProperties({SecurityRetentionProperties.class, LedgerProperties.class, AuthorityServiceProperties.class, com.ingot.framework.security.oauth2.server.authorization.SecurityMutationPeerProperties.class})
 public class SecurityLedgerConfiguration {
+    /** Druid 启动时将过滤器加入原有数据源，避免注入注册表时提前初始化连接池。 */
+    @Bean public AuthJdbcMetrics authJdbcMetrics() {
+        return new AuthJdbcMetrics(Metrics.globalRegistry);
+    }
+
     /** 外置加密及索引密钥。 */
     @Bean public LedgerCryptography ledgerCryptography(LedgerProperties properties) {
         return new LedgerCryptography(properties.getCurrentKeyId(), properties.getEncryptionKeys(), properties.getIndexKey());
