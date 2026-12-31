@@ -174,7 +174,7 @@ class LedgerCompactBffIntegrationTest extends LedgerBffTransactionsIntegrationTe
                 erased.payload().replace(ref.accessDigest(), ref.cookieDigest()), erased.fields());
         assertNotEquals(erased.payload(), invalid.payload());
         ledger.transaction(tx -> {
-            var group = new LedgerRetentionGroup(tx, 100, tx.now().plusSeconds(400L * 86400));
+            var group = new LedgerRetentionGroup(tx, tx.now().plusSeconds(400L * 86400), () -> false);
             var blocked = assertThrows(LedgerRetentionGroup.Protected.class,
                     () -> group.inspect(LedgerTable.OPERATION, invalid, null));
             assertEquals("missing", blocked.getMessage());
@@ -212,7 +212,7 @@ class LedgerCompactBffIntegrationTest extends LedgerBffTransactionsIntegrationTe
         var result = login("2", "1");
         var due = endRecovery(result);
         ledger.transaction(tx -> {
-            var group = new LedgerRetentionGroup(tx, 100, due.expiresAt().plusSeconds(86400));
+            var group = new LedgerRetentionGroup(tx, due.expiresAt().plusSeconds(86400), () -> false);
             var protectedRow = assertThrows(LedgerRetentionGroup.Protected.class,
                     () -> group.inspect(LedgerTable.OPERATION, due, null));
             assertEquals("recovery", protectedRow.getMessage());

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -26,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @EnabledIfEnvironmentVariable(named = "LEDGER_TEST_JDBC_URL", matches = ".+/ingot_ledger_test.*")
 abstract class LedgerMysqlFixture {
     protected static final String INCARNATION = "ledger-test-authority-0001";
+    protected static final String POOLED_SAMPLE = "pooled-sample";
+    private DruidDataSource samplingPool;
     protected JdbcTemplate admin;
     protected JdbcTemplate jdbc;
     protected DriverManagerDataSource dataSource;
@@ -38,14 +41,15 @@ abstract class LedgerMysqlFixture {
     }
 
     @BeforeEach
-    void createIsolatedDatabase() {
+    void createIsolatedDatabase(TestInfo info) {
         String url = System.getenv("LEDGER_TEST_JDBC_URL");
         String password = System.getenv("LEDGER_TEST_JDBC_PASSWORD");
         admin = new JdbcTemplate(new DriverManagerDataSource(url, "root", password));
         database = "ingot_ledger_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE DATABASE " + database + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
         dataSource = new DriverManagerDataSource(url.replace("/ingot_ledger_test", "/" + database), "root", password);
-        jdbc = new JdbcTemplate(dataSource);
+        if (info.getTags().contains(POOLED_SAMPLE)) samplingPool = pool(8);
+        jdbc = new JdbcTemplate(samplingPool == null ? dataSource : samplingPool);
         migrate();
         new ResourceDatabasePopulator(new ClassPathResource("sql/auth-security-ledger/retention-indexes.sql")).execute(dataSource);
         for (String migration : java.util.List.of("outbox-channel.sql", "outbox-channel-indexes.sql", "security-retention.sql", "security-recovery.sql"))
@@ -69,6 +73,7 @@ abstract class LedgerMysqlFixture {
 
     @AfterEach
     void removeOnlyThisTestDatabase() {
+        if (samplingPool != null) samplingPool.close();
         if (admin != null && database != null) admin.execute("DROP DATABASE " + database);
     }
 
@@ -97,7 +102,7 @@ abstract class LedgerMysqlFixture {
     }
 
     protected JdbcSecurityLedger store(String incarnation, boolean standalone, boolean clusterOutbox) {
-        return store(incarnation, standalone, clusterOutbox, dataSource);
+        return store(incarnation, standalone, clusterOutbox, jdbc.getDataSource());
     }
 
     protected JdbcSecurityLedger store(String incarnation, boolean standalone, boolean clusterOutbox, DataSource source) {

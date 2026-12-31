@@ -2,10 +2,15 @@ package com.ingot.cloud.auth.ledger;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import com.ingot.framework.commons.model.bff.BffLoginStage;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties.Kind;
@@ -17,57 +22,88 @@ import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentio
  * @since 1.0.0
  */
 final class LedgerRetentionGroup {
+    /** 表内唯一键，仅用于本轮内存去重。 */
     record Key(LedgerTable table, String id) {}
+    /** 同一索引方向的多个条件可合并。field 为空时按主键读取。 */
+    private record Index(LedgerTable table, LedgerField field) {}
+    /** 业务保护或预算耗尽不改变安全账本状态。 */
     static final class Protected extends RuntimeException {
         Protected(String reason) { super(reason, null, false, false); }
     }
 
     private static final LedgerContextCodec CONTEXTS = new LedgerContextCodec();
     private static final LedgerOperationCodec OPERATIONS = new LedgerOperationCodec();
+    private static final int PAGE_SIZE = 100;
     private final JdbcSecurityLedger tx;
-    private final int limit;
+    private final BooleanSupplier expired;
+    private final Map<Index, Set<String>> requests = new LinkedHashMap<>();
+    private final Map<Key, Set<Key>> incoming = new HashMap<>();
+    private final List<Runnable> checks = new ArrayList<>();
+    private Key source;
     private final Instant now;
     private final Map<Key, LedgerEntry> rows = new LinkedHashMap<>();
     private final ArrayDeque<Key> pending = new ArrayDeque<>();
     private Instant latest = Instant.MIN;
     private boolean delivery;
 
-    LedgerRetentionGroup(JdbcSecurityLedger tx, int limit, Instant now) {
+    LedgerRetentionGroup(JdbcSecurityLedger tx, Instant now, BooleanSupplier expired) {
         this.tx = tx;
-        this.limit = limit;
+        this.expired = expired;
         this.now = now;
     }
 
     Instant inspect(LedgerTable table, LedgerEntry entry, LedgerDelivery proof) {
         delivery = proof != null;
         if (delivery) {
-            later(proof.doneAt());
             String root = entry.fields().get(LedgerField.ROOT_ID);
             String operation = entry.fields().get(LedgerField.OPERATION_ID);
             link(LedgerTable.CONTEXT, root);
             if (operation != null) {
                 if (!entry.id().equals(LedgerPasswordGrace.PREFIX + tx.digest("grace-operation", operation))) protect("unknown");
-                if (root == null || tx.read(LedgerTable.OPERATION, operation, true).isPresent()) {
+                if (root == null || tx.read(LedgerTable.OPERATION, operation, true).isPresent())
                     link(LedgerTable.OPERATION, operation);
-                }
             } else if (proof.kind() != Kind.AUDIT) {
-                String sid = proof.kind() == Kind.PROJECTION
-                        ? proof.original().substring(LedgerProjections.OUTBOX_PREFIX.length()) : proof.original();
-                link(LedgerTable.SESSION, sid);
-                if (!Objects.equals(root, rows.get(new Key(LedgerTable.SESSION, sid)).fields().get(LedgerField.ROOT_ID))) protect("missing");
+                link(LedgerTable.SESSION, sessionId(proof));
             }
         } else add(table, entry);
-        while (!pending.isEmpty()) {
-            Key key = pending.remove();
-            visit(key.table(), rows.get(key));
+
+        // 逐层合并索引查找。任何一页未读完都不允许按已发现的子集删除。
+        while (!pending.isEmpty() || !requests.isEmpty()) {
+            while (!pending.isEmpty()) {
+                checkBudget();
+                source = pending.remove();
+                visit(source.table(), rows.get(source));
+            }
+            // 先验证本层直接引用的归属，避免后续未投递记录掩盖凭据错链。
+            requests.forEach((index, ids) -> { if (index.field() == null) load(index, ids); });
+            for (var check : checks) {
+                checkBudget();
+                check.run();
+            }
+            checks.clear();
+            requests.forEach((index, ids) -> { if (index.field() != null) load(index, ids); });
+            requests.clear();
         }
-        if (delivery) {
-            String op = entry.fields().get(LedgerField.OPERATION_ID);
-            if (op != null && !rows.containsKey(new Key(LedgerTable.OPERATION, op))
+        return delivery ? verifyDelivery(entry, proof) : latest;
+    }
+
+    private String sessionId(LedgerDelivery proof) {
+        return proof.kind() == Kind.PROJECTION
+                ? proof.original().substring(LedgerProjections.OUTBOX_PREFIX.length()) : proof.original();
+    }
+
+    /** 只复用本事务已锁定的身份关系。任务归属、完成时间和投递证明逐条检查。 */
+    Instant verifyDelivery(LedgerEntry entry, LedgerDelivery proof) {
+        String op = entry.fields().get(LedgerField.OPERATION_ID);
+        if (op != null) {
+            if (!rows.containsKey(new Key(LedgerTable.OPERATION, op))
                     && rows.keySet().stream().noneMatch(key -> key.table() == LedgerTable.SESSION
                     && op.equals(tx.digest("grace-authorization", key.id())))) protect("missing");
+        } else if (proof.kind() != Kind.AUDIT) {
+            verifySession(sessionId(proof), entry.fields().get(LedgerField.ROOT_ID));
         }
-        return latest;
+        if (!proof.doneAt().isBefore(now)) protect("active");
+        return proof.doneAt().isAfter(latest) ? proof.doneAt() : latest;
     }
 
     Map<Key, LedgerEntry> rows() { return rows; }
@@ -126,12 +162,14 @@ final class LedgerRetentionGroup {
                     var ref = data.getCompletion().reference();
                     link(LedgerTable.TOKEN, ref.cookieDigest());
                     link(LedgerTable.TOKEN, ref.accessDigest());
-                    var access = rows.get(new Key(LedgerTable.TOKEN, ref.accessDigest()));
-                    if (!ref.ownsAccess(access, fields.get(LedgerField.RESULT_SID))) protect("missing");
-                    var cookie = rows.get(new Key(LedgerTable.TOKEN, ref.cookieDigest()));
-                    var value = LedgerBffPayloads.cookie(cookie);
-                    if (value == null || !value.bindingDigest().equals(fields.get(LedgerField.BINDING_DIGEST))) protect("missing");
-                    ref.verify(row, value.view(cookie, null));
+                    checks.add(() -> {
+                        var access = rows.get(new Key(LedgerTable.TOKEN, ref.accessDigest()));
+                        if (!ref.ownsAccess(access, fields.get(LedgerField.RESULT_SID))) protect("missing");
+                        var cookie = rows.get(new Key(LedgerTable.TOKEN, ref.cookieDigest()));
+                        var value = LedgerBffPayloads.cookie(cookie);
+                        if (value == null || !value.bindingDigest().equals(fields.get(LedgerField.BINDING_DIGEST))) protect("missing");
+                        ref.verify(row, value.view(cookie, null));
+                    });
                 }
                 link(LedgerTable.BINDING, fields.get(LedgerField.BINDING_DIGEST));
                 link(LedgerTable.SESSION, fields.get(LedgerField.RESULT_SID));
@@ -161,13 +199,13 @@ final class LedgerRetentionGroup {
         if (kind == LedgerTokenKind.BFF_STATE || kind == LedgerTokenKind.BFF_COOKIE) {
             if (family == null) protect("missing");
             link(LedgerTable.OPERATION, family);
-            if (kind == LedgerTokenKind.BFF_COOKIE) {
+            if (kind == LedgerTokenKind.BFF_COOKIE) checks.add(() -> {
                 var op = rows.get(new Key(LedgerTable.OPERATION, family));
                 var completion = OPERATIONS.decode(op.payload()).getCompletion();
                 if (completion == null) {
                     if (LedgerBffPayloads.cookie(row) != null || !idMatchesLegacyCookie(row, family)) protect("unknown");
                 } else if (!row.id().equals(completion.reference().cookieDigest())) protect("missing");
-            }
+            });
         } else if (family != null) {
             if (!family.equals(sid)) protect("missing");
         }
@@ -180,8 +218,12 @@ final class LedgerRetentionGroup {
     private void linkSession(String sid, String root) {
         if (sid == null) return;
         link(LedgerTable.SESSION, sid);
-        if (root == null || !root.equals(rows.get(new Key(LedgerTable.SESSION, sid)).fields().get(LedgerField.ROOT_ID)))
-            protect("missing");
+        checks.add(() -> verifySession(sid, root));
+    }
+
+    private void verifySession(String sid, String root) {
+        var session = rows.get(new Key(LedgerTable.SESSION, sid));
+        if (session == null || root == null || !root.equals(session.fields().get(LedgerField.ROOT_ID))) protect("missing");
     }
 
     private boolean idMatchesLegacyCookie(LedgerEntry row, String family) {
@@ -193,22 +235,71 @@ final class LedgerRetentionGroup {
         if (time != null && time.isAfter(latest)) latest = time;
         if (!latest.isBefore(now)) protect("active");
     }
+
     private void link(LedgerTable table, String id) {
-        if (id == null || rows.containsKey(new Key(table, id))) return;
-        add(table, tx.read(table, id, true).orElseThrow(() -> new Protected("missing")));
+        if (id == null) return;
+        Key target = new Key(table, id);
+        if (!delivery && source != null) incoming.computeIfAbsent(target, ignored -> new LinkedHashSet<>()).add(source);
+        if (!rows.containsKey(target)) request(table, null, id);
     }
+
     private void reverse(LedgerTable table, LedgerField field, String id) {
-        var children = tx.find(table, Map.of(field, id), limit + 1, true);
-        if (children.size() > limit) protect("oversize");
-        for (var child : children) {
-            if (table != LedgerTable.OUTBOX) add(table, child);
-            else if (!delivery || LedgerDelivery.verified(child) == null) protect("outstanding");
+        request(table, field, id);
+    }
+
+    private void request(LedgerTable table, LedgerField field, String id) {
+        requests.computeIfAbsent(new Index(table, field), ignored -> new LinkedHashSet<>()).add(id);
+    }
+
+    private void load(Index index, Set<String> values) {
+        var table = index.table();
+        var ids = values.stream().filter(id -> index.field() != null || !rows.containsKey(new Key(table, id))).sorted().toList();
+        for (int i = 0; i < ids.size(); i += PAGE_SIZE) {
+            var keys = ids.subList(i, Math.min(i + PAGE_SIZE, ids.size()));
+            String after = null;
+            while (true) {
+                checkBudget();
+                var page = tx.retentionLinks(table, index.field(), keys, after, PAGE_SIZE);
+                if (index.field() == null && page.size() != keys.size()) protect("missing");
+                for (var child : page) {
+                    if (table != LedgerTable.OUTBOX) add(table, child);
+                    else if (!delivery || LedgerDelivery.verified(child) == null) protect("outstanding");
+                }
+                if (index.field() == null || page.size() < PAGE_SIZE) break;
+                after = page.getLast().id();
+            }
         }
     }
+
     private void add(LedgerTable table, LedgerEntry row) {
         Key key = new Key(table, row.id());
         if (rows.putIfAbsent(key, row) == null) pending.add(key);
-        if (rows.size() > limit) protect("oversize");
     }
+
+    /** 删除一行时必须带走所有仍引用它的行。按入边闭包选取，互引的行永不跨批。 */
+    Map<Key, LedgerEntry> slice(int limit) {
+        if (rows.size() <= limit) return rows;
+        var result = new LinkedHashMap<Key, LedgerEntry>();
+        for (var key : rows.keySet()) {
+            if (result.size() == limit) break;
+            if (result.containsKey(key)) continue;
+            checkBudget();
+            var unit = new LinkedHashSet<Key>();
+            var queue = new ArrayDeque<Key>();
+            queue.add(key);
+            while (!queue.isEmpty() && unit.size() + result.size() <= limit) {
+                var next = queue.remove();
+                if (!result.containsKey(next) && unit.add(next))
+                    queue.addAll(incoming.getOrDefault(next, Set.of()));
+            }
+            if (unit.size() + result.size() <= limit) unit.forEach(k -> result.put(k, rows.get(k)));
+        }
+        return result;
+    }
+
+    private void checkBudget() {
+        if (expired.getAsBoolean()) protect("scan_deferred");
+    }
+
     private static void protect(String reason) { throw new Protected(reason); }
 }

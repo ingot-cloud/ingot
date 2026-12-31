@@ -30,7 +30,10 @@ import com.ingot.framework.security.oauth2.server.authorization.authentication.A
 import com.ingot.framework.security.oauth2.server.authorization.session.concurrency.SessionConcurrencyRule;
 import com.ingot.framework.security.oauth2.server.authorization.token.AbsoluteTokenExpiry;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
@@ -913,6 +916,67 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
         assertTrue(rows(LedgerTable.SCOPE) > 0);
     }
 
+    @Tag(POOLED_SAMPLE)
+    @ParameterizedTest
+    @CsvSource({"12,0,97", "13,0,105", "1,23,101", "1,26,113"})
+    void longBrowserHistoryReleasesOnlyAfterDeliveryAndRechecksEverySlice(int logins, int changes, int total) {
+        var session = login("2", "1");
+        for (int i = 1; i < logins; i++) session = login("2", "1");
+        for (int i = 0; i < changes; i++) {
+            session = finish(prepareSwitch(session, i % 2 == 0 ? "3" : "2"));
+            var confirm = command(BffLedgerAction.CONFIRM);
+            confirm.setId(session.getSessionId());
+            assertTrue(bff.execute(confirm).isAccepted());
+        }
+        assertTrue(logout(session).isAccepted());
+        var retention = freshRetention();
+        var future = spy(ledger);
+        var clock = Instant.now().plusSeconds(410L * 86400);
+        doReturn(clock).when(future).now();
+        var cleaner = new LedgerRetention(future, retention, bff);
+        assertEquals(total, identityRows());
+        var before = inventory();
+        cleaner.clean();
+        assertEquals(before, inventory());
+        var worker = new LedgerReconciler(ledger, authorizations, bff,
+                new LedgerAuthorizationCodec(new InMemoryRegisteredClientRepository(client)), null,
+                new LedgerAuditOutbox(event -> {}), null, retention);
+        for (int i = 0; i < 5; i++) {
+            worker.reconcile();
+            worker.reconcileAudit();
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE status <> 'DONE'", Integer.class) == 0) break;
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_outbox WHERE status <> 'DONE'", Integer.class));
+        if (compactWriter()) {
+            var controls = new LedgerProperties();
+            controls.setRecoveryErasureEnabled(true);
+            new LedgerRecoveryErasure(future, bff, controls).sweep();
+        }
+        int tasks = rows(LedgerTable.OUTBOX);
+        clearInvocations(future);
+        cleaner.clean();
+        assertFalse(retention.paused());
+        assertEquals(total, identityRows());
+        assertEquals(Math.max(0, tasks - 100), rows(LedgerTable.OUTBOX));
+        // 多条完成证明共用一次整组核验。单个任务不应再次遍历每条会话。
+        long queries = mockingDetails(future).getInvocations().stream()
+                .filter(invocation -> invocation.getMethod().getName().equals("retentionLinks")).count();
+        assertTrue(queries > 0 && queries <= 100, "关联锁读次数 " + queries);
+        System.out.printf("retention rows=%d tasks=%d linkQueries=%d%n", total, tasks, queries);
+        for (int round = 0; round < 5 && identityRows() > 0; round++) {
+            int previous = identityRows();
+            new LedgerRetention(future, retention, bff).clean();
+            assertFalse(retention.paused());
+            assertTrue(previous - identityRows() <= 100);
+        }
+        assertEquals(List.of(0, 0, 0, 0, 0, 0), inventory());
+        assertTrue(rows(LedgerTable.SCOPE) > 0);
+    }
+
+    private int identityRows() {
+        return inventory().stream().limit(5).mapToInt(Integer::intValue).sum();
+    }
+
     private SecurityRetentionProperties freshRetention() {
         var retention = new SecurityRetentionProperties();
         retention.setProofWritesEnabled(true);
@@ -1141,6 +1205,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     private long startStatements, startWrites, startPosition;
 
     @Test
+    @Tag(POOLED_SAMPLE)
     @EnabledIfEnvironmentVariable(named = "P5_SAMPLES", matches = "true")
     void syntheticStorageAndReadSample() {
         startStatements = statements();
@@ -1169,6 +1234,7 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    @Tag(POOLED_SAMPLE)
     @EnabledIfEnvironmentVariable(named = "P5_SAMPLES", matches = "true")
     void syntheticLoginLatency() {
         long[] times = new long[100];
@@ -1179,6 +1245,9 @@ class LedgerBffTransactionsIntegrationTest extends LedgerMysqlFixture {
             if (i >= 0) times[i] = (System.nanoTime() - start) / 1000;
             assertNotNull(result);
         }
+        var pool = assertInstanceOf(com.alibaba.druid.pool.DruidDataSource.class, jdbc.getDataSource());
+        assertTrue(pool.getCreateCount() > 0 && pool.getCreateCount() <= pool.getMaxActive());
+        System.out.printf("P5 ledger physical connections=%d%n", pool.getCreateCount());
         Arrays.sort(times);
         System.out.printf("P5 login n=%d p95_us=%d p99_us=%d%n", times.length, times[94], times[98]);
         for (var table : LedgerTable.values()) admin.execute("ANALYZE TABLE " + database + "." + table.getValue());

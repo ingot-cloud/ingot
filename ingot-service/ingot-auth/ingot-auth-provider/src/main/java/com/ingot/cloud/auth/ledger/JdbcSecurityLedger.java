@@ -330,6 +330,23 @@ public final class JdbcSecurityLedger {
                 + " ORDER BY id LIMIT ?" + (forUpdate ? " FOR UPDATE" : ""), (rs, row) -> decode(table, rs), values.toArray());
     }
 
+    /** 回收专用的锁读。主键或反向索引按页读取，锁竞争时拒绝残缺引用集。 */
+    List<LedgerEntry> retentionLinks(LedgerTable table, LedgerField field, List<String> ids, String after, int size) {
+        requireTransaction();
+        if (size < 1 || size > MAX_QUERY_ROWS || ids.isEmpty() || ids.size() > MAX_QUERY_ROWS
+                || field != null && !COLUMNS.get(table).contains(field)) throw new IllegalArgumentException("Invalid retention links");
+        String column = field == null ? "id" : field.getValue();
+        var args = new ArrayList<Object>();
+        args.add(incarnation);
+        args.addAll(ids);
+        if (after != null) args.add(after);
+        args.add(size);
+        return jdbc.query("SELECT * FROM " + table.getValue() + " WHERE authority_incarnation = ? AND " + column
+                + " IN (" + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")"
+                + (after == null ? "" : " AND id > ?") + " ORDER BY id LIMIT ? FOR UPDATE NOWAIT",
+                (rs, n) -> decode(table, rs), args.toArray());
+    }
+
     record Position(Instant time, String id) {}
     record Candidate(LedgerEntry entry, Position position, Instant created, long bytes) {}
 

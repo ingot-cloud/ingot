@@ -5,13 +5,18 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties.Kind;
 import com.ingot.framework.security.oauth2.server.authorization.SecurityRetentionProperties.Mode;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -177,34 +182,252 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
         assertPresent(LedgerTable.OPERATION, "login");
     }
 
-    @Test void largeAtomicChainIsProtectedWithoutBlockingOtherSessions() {
-        Instant old = Instant.now().minus(Duration.ofDays(400));
-        for (int tokens : new int[]{98, 99, 101}) {
-            String root = "root-" + tokens, sid = "session-" + tokens;
-            insert(LedgerTable.CONTEXT, root, old, Map.of());
-            insert(LedgerTable.SESSION, sid, old, Map.of(LedgerField.ROOT_ID, root));
+    @ParameterizedTest
+    @Tag(POOLED_SAMPLE)
+    @ValueSource(ints = {100, 101, 103, 200, 500, 1000})
+    void expiredGroupDrainsInBoundedClosedSlicesAcrossRestarts(int size) {
+        largeChain(size);
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        io.micrometer.core.instrument.Metrics.addRegistry(registry);
+        try {
+            int left = size;
+            for (int round = 0; round <= size / 100 && left > 0; round++) {
+                var settings = enforce(Kind.CHAIN);
+                var worker = spy(ledger);
+                int deleted = new LedgerRetention(worker, settings).sweep().size();
+                assertFalse(settings.paused());
+                assertTrue(deleted > 0 && deleted <= 100);
+                left -= deleted;
+                assertEquals(left, chainRows());
+                // 未清完时互相引用的上下文和会话必须一起留下。
+                if (left > 0) {
+                    assertPresent(LedgerTable.CONTEXT, "root");
+                    assertPresent(LedgerTable.SESSION, "sid");
+                }
+                verify(worker, atMost(50)).retentionLinks(any(), any(), anyList(), any(), anyInt());
+                if (round == 0 && size > 100) {
+                    var family = LedgerTable.TOKEN.getValue();
+                    assertEquals(1, registry.counter("ingot.security.retention.rows",
+                            "family", family, "outcome", "oversize_groups").count());
+                    assertTrue(registry.get("ingot.security.retention.oversize.age.seconds")
+                            .tag("family", family).summary().max() >= Duration.ofDays(399).toSeconds());
+                }
+            }
+            assertEquals(0, left);
+            assertTrue(new LedgerRetention(ledger).sweep().isEmpty());
+        } finally {
+            io.micrometer.core.instrument.Metrics.removeRegistry(registry);
+            registry.close();
+        }
+    }
+
+    private void largeChain(int size) {
+        var old = Instant.now().minus(Duration.ofDays(400));
+        insert(LedgerTable.CONTEXT, "root", old, Map.of(LedgerField.CURRENT_SID, "sid"));
+        insert(LedgerTable.SESSION, "sid", old, Map.of(LedgerField.ROOT_ID, "root"));
+        for (int i = 0; i < size - 2; i += 100) {
+            int offset = i;
             ledger.transaction(tx -> {
-                for (int i = 0; i < tokens; i++) {
-                    assertTrue(tx.insert(LedgerTable.TOKEN, new LedgerEntry(sid + "-" + i, 0, old, "{}", Map.of(
-                            LedgerField.ROOT_ID, root, LedgerField.SID, sid, LedgerField.FAMILY_ID, sid,
+                for (int j = offset; j < Math.min(offset + 100, size - 2); j++) {
+                    assertTrue(tx.insert(LedgerTable.TOKEN, new LedgerEntry("token-" + j, 0, old, "{}", Map.of(
+                            LedgerField.ROOT_ID, "root", LedgerField.SID, "sid", LedgerField.FAMILY_ID, "sid",
                             LedgerField.TOKEN_TYPE, "access_token", LedgerField.STATUS, "REVOKED"))));
                 }
                 return null;
             });
         }
+    }
+
+    private int chainRows() {
+        return jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM auth_security_token) + "
+                + "(SELECT COUNT(*) FROM auth_security_session) + (SELECT COUNT(*) FROM auth_security_context)", Integer.class);
+    }
+
+    @Test
+    @Tag(POOLED_SAMPLE)
+    void latePageLiveOrPendingChildPreventsAnySlice() {
+        largeChain(200);
+        var links = Map.of(LedgerField.ROOT_ID, "root", LedgerField.SID, "sid", LedgerField.TOKEN_TYPE, "access_token");
+        insert(LedgerTable.TOKEN, "zzz", Instant.now().plusSeconds(500), links);
+        var retention = new LedgerRetention(ledger);
+        retention.clean();
+        assertEquals(201, chainRows());
+        ledger.transaction(tx -> {
+            var fields = new HashMap<>(links);
+            fields.put(LedgerField.STATUS, "PENDING");
+            assertTrue(tx.compareAndSet(LedgerTable.TOKEN, 0, new LedgerEntry("zzz", 1,
+                    Instant.now().minus(Duration.ofDays(400)), "{}", fields)));
+            return null;
+        });
+        retention.clean();
+        assertEquals(201, chainRows());
+    }
+
+    @Test
+    @Tag(POOLED_SAMPLE)
+    void lockedParentIsNeverSkippedAndTwoWorkersDrainWithoutDoubleDelete() throws Exception {
+        largeChain(500);
         var settings = enforce(Kind.CHAIN);
-        var cleaner = new LedgerRetention(ledger, settings);
-        for (int i = 0; i < 3; i++) cleaner.clean();
-        assertFalse(settings.paused());
-        assertMissing(LedgerTable.CONTEXT, "root-98");
-        assertMissing(LedgerTable.SESSION, "session-98");
-        for (int tokens : new int[]{99, 101}) {
-            assertPresent(LedgerTable.CONTEXT, "root-" + tokens);
-            assertPresent(LedgerTable.SESSION, "session-" + tokens);
-            assertEquals(tokens, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_token WHERE sid=?",
-                    Integer.class, "session-" + tokens));
+        var one = new LedgerRetention(ledger, settings);
+        try (var secondSource = pool(8);
+                var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var two = new LedgerRetention(store(INCARNATION, standalone(), false, secondSource), settings);
+            ledger.transaction(tx -> {
+                tx.read(LedgerTable.CONTEXT, "root", true).orElseThrow();
+                try { pool.submit(one::clean).get(4, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (Exception failure) { throw new AssertionError(failure); }
+                assertEquals(500, chainRows());
+                return null;
+            });
+            assertFalse(settings.paused());
+            int left = 500;
+            for (int i = 0; i < 10 && left > 0; i++) {
+                var first = pool.submit(one::sweep);
+                var second = pool.submit(two::sweep);
+                var a = first.get();
+                var b = second.get();
+                assertTrue(java.util.Collections.disjoint(a, b));
+                left -= a.size() + b.size();
+                assertEquals(left, chainRows());
+                assertFalse(settings.paused());
+            }
+            one.clean();
+            two.clean();
+            assertEquals(0, chainRows());
         }
-        assertEquals(200, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_token", Integer.class));
+    }
+
+    @Test
+    void rollbackOfTimedOutBatchKeepsPriorCommitAndAllowsOtherTablesAndRetry() {
+        addReceipts(5);
+        insert(LedgerTable.TOKEN, "other-table", Instant.now().minus(Duration.ofDays(40)), Map.of());
+        var settings = batches(2, 3);
+        var worker = spy(ledger);
+        doCallRealMethod().doCallRealMethod().doAnswer(call -> {
+            call.callRealMethod();
+            throw new org.springframework.transaction.TransactionTimedOutException("synthetic timeout after first delete");
+        }).doCallRealMethod().when(worker).removeRetained(eq(LedgerTable.OUTBOX), any());
+        var job = new LedgerRetention(worker, settings);
+        assertEquals(3, job.sweep().size());
+        assertEquals(Set.of("receipt-2", "receipt-3", "receipt-4"), tasks());
+        assertFalse(settings.paused());
+        assertMissing(LedgerTable.TOKEN, "other-table");
+        job.clean();
+        assertTrue(tasks().isEmpty());
+    }
+
+    @Test
+    void slowInspectionYieldsBeforeFirstWriteAndNeverSplitsAnAtomicUnit() {
+        largeChain(10);
+        var clock = new java.util.concurrent.atomic.AtomicLong();
+        var worker = spy(ledger);
+        var settings = enforce(Kind.CHAIN);
+        var slow = new java.util.concurrent.atomic.AtomicBoolean(true);
+        doAnswer(call -> {
+            var result = call.callRealMethod();
+            if (slow.get()) clock.addAndGet(Duration.ofMillis(4200).toNanos());
+            return result;
+        }).when(worker).retentionLinks(any(), any(), anyList(), any(), anyInt());
+        var job = new LedgerRetention(worker, settings, null, clock::get);
+        job.clean();
+        assertFalse(settings.paused());
+        assertEquals(10, chainRows());
+        slow.set(false);
+        doAnswer(call -> {
+            call.callRealMethod();
+            clock.addAndGet(Duration.ofMillis(4200).toNanos());
+            return null;
+        }).when(worker).removeRetained(any(), any());
+        job.clean();
+        assertEquals(0, chainRows());
+        assertFalse(settings.paused());
+    }
+
+    @Test
+    void expiredBindingCycleIsOpenedOnlyAfterEveryRootIsDue() {
+        var age = Instant.now().minus(Duration.ofDays(12));
+        insert(LedgerTable.BINDING, "binding", age, Map.of(LedgerField.APP_ID, "tenant",
+                LedgerField.SLOT_EPOCH, "4", LedgerField.CURRENT_CONTEXT, "root-3"));
+        ledger.transaction(tx -> {
+            for (int i = 0; i < 4; i++) {
+                var context = new LedgerContextData();
+                context.setAppId("tenant");
+                context.setBindingDigest("binding");
+                context.setOperationId("op-" + i);
+                var operation = new LedgerOperationData();
+                if (i > 0) operation.setSourceRootId("root-" + (i - 1));
+                assertTrue(tx.insert(LedgerTable.CONTEXT, new LedgerEntry("root-" + i, 0, age,
+                        new LedgerContextCodec().encode(context), Map.of(LedgerField.APP_ID, "tenant", LedgerField.STATUS, "EXPIRED"))));
+                assertTrue(tx.insert(LedgerTable.OPERATION, new LedgerEntry("op-" + i, 0, age,
+                        new LedgerOperationCodec().encode(operation), Map.of(LedgerField.ROOT_ID, "root-" + i,
+                        LedgerField.BINDING_DIGEST, "binding", LedgerField.STATUS, "COMPLETED"))));
+            }
+            return null;
+        });
+        var settings = enforce(Kind.CHAIN);
+        settings.setBatchSize(5);
+        settings.setMode(Mode.OBSERVE);
+        var job = new LedgerRetention(ledger, settings);
+        job.clean();
+        var binding = ledger.transaction(tx -> tx.read(LedgerTable.BINDING, "binding", false).orElseThrow());
+        assertEquals("root-3", binding.fields().get(LedgerField.CURRENT_CONTEXT));
+        settings.setMode(Mode.ENFORCE);
+        job.clean();
+        binding = ledger.transaction(tx -> tx.read(LedgerTable.BINDING, "binding", false).orElseThrow());
+        assertEquals(1, binding.version());
+        assertEquals("5", binding.fields().get(LedgerField.SLOT_EPOCH));
+        assertFalse(binding.fields().containsKey(LedgerField.CURRENT_CONTEXT));
+        for (int i = 0; i < 4; i++) job.clean();
+        assertFalse(settings.paused());
+        assertMissing(LedgerTable.BINDING, "binding");
+        assertEquals(0, chainRows());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_operation", Integer.class));
+    }
+
+    @Test
+    void reusedGroupDoesNotShareTaskDeadlineOrAuthorizeAMissingSession() {
+        var old = Instant.now().minus(Duration.ofDays(400));
+        insert(LedgerTable.CONTEXT, "root", old, Map.of());
+        insert(LedgerTable.SESSION, "sid", old, Map.of(LedgerField.ROOT_ID, "root"));
+        ledger.transaction(tx -> {
+            for (String id : List.of("a", "b", "c")) {
+                var done = id.equals("b") ? Instant.now().minus(Duration.ofDays(1)) : old;
+                var fields = Map.of(LedgerField.STATUS, "DONE", LedgerField.ATTEMPTS, "1", LedgerField.LEASE_FENCE, "1",
+                        LedgerField.ROOT_ID, "root", LedgerField.AVAILABLE_AT, done.toString());
+                var raw = new LedgerEntry(id, 0, null, id.equals("c") ? "missing" : "sid", fields);
+                assertTrue(tx.insert(LedgerTable.OUTBOX, new LedgerEntry(id, 0, null,
+                        LedgerDelivery.completed(raw, done.truncatedTo(ChronoUnit.MICROS)), fields)));
+            }
+            return null;
+        });
+        jdbc.update("UPDATE auth_security_outbox SET updated_at=?", LocalDateTime.ofInstant(old, ZoneOffset.UTC));
+        var settings = enforce(Kind.CHAIN, Kind.SECURITY);
+        new LedgerRetention(ledger, settings).clean();
+        assertFalse(settings.paused());
+        assertEquals(Set.of("b", "c"), tasks());
+        assertPresent(LedgerTable.SESSION, "sid");
+    }
+
+    @Test
+    void actualTransactionTimeoutWhileWalkingTheGraphRollsBackAndRetries() {
+        largeChain(10);
+        insert(LedgerTable.TOKEN, "a-single", Instant.now().minus(Duration.ofDays(410)), Map.of());
+        insert(LedgerTable.TOKEN, "z-independent", Instant.now().minus(Duration.ofDays(40)), Map.of());
+        var settings = enforce(Kind.CHAIN);
+        var worker = spy(ledger);
+        // 让 Spring 自己在下一条 SQL 前判断超时。首条独立记录已删除，必须随整批回滚。
+        doAnswer(call -> {
+            Thread.sleep(5100);
+            return call.callRealMethod();
+        }).doCallRealMethod().when(worker).retentionLinks(any(), any(), anyList(), any(), anyInt());
+        var job = new LedgerRetention(worker, settings);
+        job.clean();
+        assertFalse(settings.paused());
+        assertPresent(LedgerTable.TOKEN, "a-single");
+        assertPresent(LedgerTable.TOKEN, "z-independent");
+        job.clean();
+        assertEquals(0, chainRows());
+        assertFalse(settings.paused());
     }
 
     @Test void longerProjectionProtectionSurvivesEveryRolloutMode() {
@@ -358,10 +581,9 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
     }
 
     @Test
+    @Tag(POOLED_SAMPLE)
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "P5_SAMPLES", matches = "true")
     void syntheticCleanupWithTwoOfThreeWorkers() throws Exception {
-        var workers = java.util.stream.IntStream.range(0, 3)
-                .mapToObj(i -> new LedgerRetention(store(INCARNATION, standalone()), enforce(Kind.CHAIN))).toList();
         var expired = Instant.now().minus(Duration.ofDays(44));
         ledger.transaction(tx -> {
             for (int i = 0; i < 450; i++) {
@@ -372,7 +594,14 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
             return null;
         });
         int left = 450;
-        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+        // 三实例各用自己的池与暂停状态，避免把另一工作者的建连等待误当成本实例池饱和。
+        try (var secondSource = pool(8); var thirdSource = pool(8);
+                var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var settings = List.of(enforce(Kind.CHAIN), enforce(Kind.CHAIN), enforce(Kind.CHAIN));
+            var sources = List.of(jdbc.getDataSource(), secondSource, thirdSource);
+            var workers = java.util.stream.IntStream.range(0, sources.size())
+                    .mapToObj(i -> new LedgerRetention(store(INCARNATION, standalone(), false, sources.get(i)), settings.get(i)))
+                    .toList();
             for (int i = 1; i <= 10 && left > 0; i++) {
                 long start = System.nanoTime();
                 var first = pool.submit(workers.get(0)::sweep);
@@ -380,6 +609,7 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
                 var one = first.get();
                 var two = second.get();
                 long elapsed = (System.nanoTime() - start) / 1000;
+                assertFalse(settings.stream().anyMatch(SecurityRetentionProperties::paused));
                 assertTrue(one.size() <= 100 && two.size() <= 100 && java.util.Collections.disjoint(one, two));
                 int count = jdbc.queryForObject("SELECT COUNT(*) FROM auth_security_token", Integer.class);
                 assertEquals(left - count, one.size() + two.size());
@@ -425,6 +655,8 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
     void capacityIsCheckedInEveryTransactionAndStopsBeforeTheNextScan() {
         addReceipts(5);
         var settings = batches(2, 3);
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        io.micrometer.core.instrument.Metrics.addRegistry(registry);
         try (var pool = pool(2)) {
             var worker = spy(store(INCARNATION, standalone(), false, pool));
             // 首批提交后，另一请求占用最后一个可借连接。新事务必须重新检查当前池。
@@ -440,6 +672,11 @@ class LedgerRetentionIntegrationTest extends LedgerMysqlFixture {
             job.clean();
             verify(worker, times(2)).checkRetention(any(), same(settings));
             verify(worker).retentionPage(eq(LedgerTable.OUTBOX), anyString(), any(), any(), anyInt());
+            assertEquals(1, registry.counter("ingot.security.retention.failure", "family",
+                    LedgerTable.OUTBOX.getValue(), "cause", "capacity").count());
+        } finally {
+            io.micrometer.core.instrument.Metrics.removeRegistry(registry);
+            registry.close();
         }
     }
 

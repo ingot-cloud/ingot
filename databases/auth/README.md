@@ -86,14 +86,16 @@ Auth 与 IAM 分别在服务文件配置 `ingot.security.retention`。默认 `le
 **保留期调整与积压排查**
 
 - 调大 `mutation-days` 时先调 IAM，再调 Auth。未确认操作在领用时提高声明，已确认操作保留 IAM 原回执。Auth 在获准执行 MUTATION 时按原回执加上声明新增天数持久延长，扫描或重启不重新起算。IAM 自身原期限较长时 Auth 可能多保留一段时间。已物理删除的数据无法补延。回退前暂停清理，旧程序不得处理已带延长证明的行。
-- 连续三轮无进展按单实例、表和完整调度轮次判断，查看 `ingot.security.retention.stalled`，对比 `rows` 的 eligible、budget、scan_deferred、protected、deleted 和独立 failure。事务失败立即暂停。仅预演或业务保护不计作可删。多批只判定一次。
-- `oversize` 是命中次数，同一引用组可能多次命中。按只读快照核对绑定、会话、令牌、操作和任务分布。整组超过 100 行时保留并告警，增加 Outbox 批数不能解除保护。不得手工拆删。评估独立归档方案前计入容量预算。未启用 CHAIN 时盘点放弃登录，未启用 MUTATION 时单列已确认终态。链路受任务引用时按最晚截止加任务保留期估算，任务释放后父链仍须重新核查。
+- 同一浏览器绑定的重复登录、连续切换组织或凭据轮换会积累历史行。先按最晚关联截止加任务保留期估算，再等父链释放。未启用 CHAIN 时盘点放弃登录，未启用 MUTATION 时单列已确认终态。禁止手工拆删。
+- 身份组超过 `batch-size` 时，按索引分页锁读并验证全部关联。每个投递证明仍须单独符合归属和截止要求。任务未清完，或刚在本轮解除引用时，保持父链。届时每个删除子集必须包含所有引用它的行，互相引用的记录一起提交。下轮重新核验余组，重启无需补写进度。已过物理回收期限的绑定若仍指向最后上下文并形成无法拆开的长环，可先按版本清掉该指针并推进槽位代次，再于后续轮次复验。未决、仍有效、缺证明或关系不全的组不拆。
+- 观察 `ingot.security.retention.rows` 的 `outcome`。同一实例、同一轮按关联行去重的已核实大组数为 `oversize_groups`，可跨轮重复。原始命中看 `oversize`，不能把这些累计值当作全库库存。大组年龄看 `ingot.security.retention.oversize.age.seconds`，按本批最老组的核验基准计算。已满足物理期限的积压秒数看 `oldest.seconds`。结合 `reused`、`sliced`、`detached`、`deleted` 和 `inseparable` 判断是否推进。不可拆分时核对引用环和单批额度。
+- 取回非空页后预算耗尽记 `scan_deferred`。清理语句超时或锁冲突回滚本批，分别记 `timeout` 或 `lock`，后续表和轮次继续。按实例和表连续三轮可删无进展或持续延后时查看 `ingot.security.retention.stalled`，排查索引、长事务和数据库时延。仅预演或业务保护不计作可删。多批仅判定一次。主库、容量、完整性、版本及结果不明等异常仍锁存暂停，查看 `ingot.security.retention.failure` 的 `cause` 后按下方步骤恢复。明确的容量拒绝为 `capacity`，分别检查在线线程、复制队列及当前实例池的等待和占用。
 
 **Auth Outbox 可选续扫**
 
 - `ingot.security.retention.outbox-batches` 为 1–10 的整数，缺省和三组首装均为 1。只作用于 Auth 的 Outbox 清理。各批仍受 `batch-size` 限制，最多 100 行。IAM、账本其他表、回收期限、投递和重试频率不变。
-- 前一批取满候选才会继续，每批重新开始短事务，检查暂停、当前主库、实例、在线线程、复制与连接池。按轮轮转类型，已扫到尾的通道本轮不再回绕。各批共用该表的 `budget-millis`，上限 5000 ms。用完不再开始下一批。数据库等待及提交的实耗仍需监测。
-- 只有提交后才登记游标和删除统计。失败批次整体回滚并锁存暂停，前面成功的批次保留。关联组不能拆分，跨表删除不会借用新增的专用额度。本轮刚解除任务引用的父链须下一轮重新核验。
+- 前一批取满候选才会继续，每批重新开始短事务，检查暂停、当前主库、实例、在线线程、复制与连接池。按轮轮转类型，已扫到尾的通道本轮不再回绕。各批共用该表的 `budget-millis`，配置上限 5000 ms。Auth 扫描使用配置值与 4000 ms 中的较小值，为 5 秒事务留出提交余量。用完不再开新单元，已开始的删除子集须整体提交或回滚。数据库等待及提交的实耗仍需监测。
+- 只有提交后才登记游标和删除统计。失败批次整体回滚，前面成功的批次保留。关联组的安全子集不能借用新增的 Outbox 专用额度。本轮刚解除任务引用的父链须下一轮重新核验。
 - 在隔离库按真实到期量、保护比例和现行业务负载，比较默认值与候选批数，同时验证少一工作者的余量、主库连接、在线时延和各成员复制。按批准的窗口逐实例调整。若错误或资源指标超限立即暂停并核查，恢复前先在隔离副本验证。将批数调回 1 只能限制后续工作，已删除数据仍依赖可靠恢复点。
 
 **切换和回退**
@@ -101,7 +103,7 @@ Auth 与 IAM 分别在服务文件配置 `ingot.security.retention`。默认 `le
 1. 仅在批准的只读快照上设 `@cutover_utc` 和 `@current_incarnation`，运行 [Auth 盘点](../../tools/security-storage/auth_retention_inventory.sql)。IAM 使用同一 UTC 分界在本库运行 [IAM 盘点](../../tools/security-storage/iam_retention_inventory.sql)。关注新旧行数、字节、无截止和未确认记录。第二组结果单列等待浏览器、已有结果索引、在途操作与恢复截止分布。到达恢复截止的行可能已经完成擦除，需继续核对作业指标。按表另取数据页、索引页和日志增量。盘点没有解密资格，不能据此直接删除。
 2. 先用 `paused` 部署兼容包。核实所有旧作业与旧写入者退出，离线工具和回退包能读取新格式。IAM 配置 `auth-incarnation` 与 Auth 控制记录一致，先启 IAM 的 `confirmation-enabled`，再开 Auth 的 `proof-writes-enabled`、`confirmation-enabled`。READY 与原 DONE 一起提交，锁外走有签名的内部 POST `/inner/security-mutations/confirm`。丢失回执重试原操作，领取时允许单向增加保留天数。ACKED 与原 DONE 只能在同一事务删除。旧变更确认由单实例临时打开 `backfill-enabled`，按两类终态各单向扫一遍，完成后关掉。进程重启会重建内存游标，已确认行不再进入补扫。
 3. 设 `cutover-at` 为批准的 UTC 盘点分界，例如 `2026-12-25T00:00:00Z`。它用于统计分组，不是删除上限。按类别对照 `observe` 的新候选与同快照隔离副本实删结果。observe 仍可按旧期限删除，完全停删用 paused。验收后仅一个实例使用 `enforce` 并按上表逐项增加 `enabled`，其他实例保持 paused。未开启类别沿用 legacy。两端启用 MUTATION 前复核双方期限。IAM 实删同样要求 `proof-writes-enabled`、确认开关与分界。不能在缩短保留时重算已持久化的较晚约定。
-4. 固定延迟 60 秒。默认每表每轮一批，每批最多 100 行，同一表各批共用最多 5 秒。按索引游标回绕，锁内再核对。受保护记录也消耗扫描名额，整组太大则留待专项处理。刚清除待办的父链留到下一轮。给运行账号授予对 `performance_schema.global_status`、`replication_group_member_stats` 的必要只读权限。上线前实测 `max-running-threads`、`max-replication-queue` 和池等待指标。仅核对当前业务 Druid 或 Hikari 池，有线程等候或连接已占满即停删，未知池类型也停删。监控 `ingot.security.retention` 下的 rows、oldest.seconds、batch、locked.read、failure、confirm.delay 和 confirm.failure。在线延迟、复制或连接池超预算时停止放量，连续 3 轮可删无进展需排查。
+4. 固定延迟 60 秒。默认每表每轮一批，每批最多 100 行，同一表各批共用最多 5 秒。按索引游标回绕，锁内再核对。受保护记录也消耗扫描名额，大组在完整验证后按入引用分批释放。刚清除待办的父链留到下一轮。给运行账号授予对 `performance_schema.global_status`、`replication_group_member_stats` 的必要只读权限。上线前实测 `max-running-threads`、`max-replication-queue` 和池等待指标。仅核对当前业务 Druid 或 Hikari 池，有线程等候或连接已占满即停删，未知池类型也停删。监控 `ingot.security.retention` 下的 rows、oldest.seconds、batch、locked.read、failure、confirm.delay 和 confirm.failure。在线延迟、复制或连接池超预算时停止放量，连续 3 轮可删无进展需排查。
 5. 主库、容量、签名确认或完整性异常时停止相应物理作业。切两端 paused，不停止撤销、任务领取、阻断收敛或确认。保留列、索引、回执和兼容读取器。锁存暂停需修复后重启并再次 observe。发现误删时停止发布并隔离恢复到已确认的恢复点，逐项核对，禁止把旧控制记录或恢复副本直接接回在线授权。恢复旧天数无法撤销删除。
 
 运行时监控 GR 成员/主角色、只读状态、复制/提交等待、连接池余量、503/409、各 outbox 积压/最老年龄/租约重试、密钥历史和保留作业延迟。依赖故障不能伪装成零候选，也不得使用 JWT-only、旧缓存或延长截止降低错误率。性能门槛及真实故障证据未通过时维持发布阻断。
