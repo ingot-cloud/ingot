@@ -206,6 +206,8 @@ current/<domain>/<capability>/
 
 ### 2026-12-31 归档
 
+- [Auth 刷新与 JDBC 耗时](./changes/archive/2026/20261231-security-ledger-observability/README.md)（completed，本机范围）。[同规模前后对照和峰值复测](./changes/archive/2026/20261231-security-ledger-observability/VALIDATION.md) · [会话账本](./current/security/session-ledger/SPEC.md)
+
 - [Auth 大组回收与超时隔离](./changes/archive/2026/20261231-security-ledger-retention/README.md)（completed，本机范围）。[回收边界与连接复用验证](./changes/archive/2026/20261231-security-ledger-retention/VALIDATION.md) · [会话账本](./current/security/session-ledger/SPEC.md)
 
 - [Auth 与 IAM 首装存储收尾](./changes/archive/2026/20261230-security-storage-closeout/README.md)（completed，本机范围）。[隔离验证及兼容边界](./changes/archive/2026/20261230-security-storage-closeout/VALIDATION.md)
